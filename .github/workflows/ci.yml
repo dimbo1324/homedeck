@@ -86,9 +86,9 @@ jobs:
       # steps that skip is what CI did — the checks existed and never ran anywhere except a
       # developer's machine. `xtask` now also hard-fails instead of skipping when `CI` is
       # set, so deleting these steps breaks the build loudly rather than silently.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
@@ -99,10 +99,10 @@ jobs:
       - name: Install pinned Rust toolchain
         run: rustup show
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@d438492cf8a250514fa2d34b30bc3c0dc37c65ff # v2.87.8
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-deny
 
@@ -110,7 +110,7 @@ jobs:
       # clean-project's protected-path logic. It fails rather than skips when CI is set,
       # so the interpreter is pinned here instead of relying on whatever the runner image
       # happens to ship -- the same reasoning as the pnpm steps above.
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -122,7 +122,7 @@ jobs:
       # rights; this uploads the full per-section logs and JUnit XML alongside it for
       # whichever section actually failed. `if: failure()` only -- a green run has
       # nothing here worth the storage.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: gate-logs-${{ matrix.os }}
