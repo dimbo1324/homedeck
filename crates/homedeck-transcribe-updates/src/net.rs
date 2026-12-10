@@ -34,9 +34,43 @@ pub(crate) trait Fetcher: Send + Sync {
     fn open_download(&self, url: &str, range_from: u64) -> Result<Download, UpdateError>;
 }
 
+/// Attempts at a metadata request before its failure is reported. Hugging Face drops
+/// connections now and then ("connection reset"); a pause and another try is what gets
+/// through, as the standalone tool's notes found with `curl --retry`.
+const TEXT_ATTEMPTS: u32 = 4;
+
 pub(crate) fn get_text(fetcher: &dyn Fetcher, url: &str) -> Result<String, UpdateError> {
     ensure_allowed(url)?;
-    fetcher.get_text(url)
+    let mut attempt = 1;
+    loop {
+        match fetcher.get_text(url) {
+            Err(error) if is_transient(&error) && attempt < TEXT_ATTEMPTS => {
+                std::thread::sleep(backoff(attempt));
+                attempt += 1;
+            }
+            outcome => return outcome,
+        }
+    }
+}
+
+/// A failure worth another try: the connection dropped or timed out, or the server said
+/// it is busy (429) or failing (5xx). A refusal, a missing file or a bad answer is not.
+pub(crate) fn is_transient(error: &UpdateError) -> bool {
+    match error {
+        UpdateError::Network { .. } => true,
+        UpdateError::HttpStatus { status, .. } => *status == 429 || *status >= 500,
+        _ => false,
+    }
+}
+
+/// 1 s, 2 s, 4 s, … capped at 30 s; a millisecond each under test.
+pub(crate) fn backoff(attempt: u32) -> std::time::Duration {
+    let unit = if cfg!(test) {
+        std::time::Duration::from_millis(1)
+    } else {
+        std::time::Duration::from_secs(1)
+    };
+    (unit * 2u32.saturating_pow(attempt.saturating_sub(1))).min(unit * 30)
 }
 
 pub(crate) fn open_download(

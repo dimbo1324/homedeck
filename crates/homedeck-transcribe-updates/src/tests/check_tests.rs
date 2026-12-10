@@ -310,17 +310,25 @@ fn a_recorded_catalog_hash_that_matches_is_up_to_date() {
 }
 
 #[test]
-fn news_lists_unknown_gguf_repositories_of_watched_authors_only() {
+fn news_lists_unknown_speech_recognition_gguf_repositories_of_watched_authors_only() {
     let fx = Fixture::new();
     let fetcher = healthy_world("0.9.0");
     fetcher.text(
         AUTHOR_URL,
         r#"[
-          {"id": "cstr/brand-new-GGUF", "lastModified": "2026-12-05T01:02:03.000Z"},
-          {"id": "cstr/gigaam-multilingual-v2-GGUF", "lastModified": "2026-12-04T00:00:00Z"},
-          {"id": "cstr/some-tool", "lastModified": "2026-12-03T00:00:00Z"},
-          {"id": "cstr/Another-gguf", "createdAt": "2026-12-02T00:00:00Z"},
-          {"id": "cstr/brand-new-GGUF"}
+          {"id": "cstr/brand-new-GGUF", "lastModified": "2026-12-05T01:02:03.000Z",
+           "pipeline_tag": "automatic-speech-recognition"},
+          {"id": "cstr/gigaam-multilingual-v2-GGUF", "lastModified": "2026-12-04T00:00:00Z",
+           "pipeline_tag": "automatic-speech-recognition"},
+          {"id": "cstr/some-tool", "lastModified": "2026-12-03T00:00:00Z",
+           "pipeline_tag": "automatic-speech-recognition"},
+          {"id": "cstr/an-ocr-GGUF", "lastModified": "2026-12-03T00:00:00Z",
+           "pipeline_tag": "image-text-to-text", "tags": ["ocr"]},
+          {"id": "cstr/a-voice-GGUF", "lastModified": "2026-12-03T00:00:00Z",
+           "pipeline_tag": "text-to-speech"},
+          {"id": "cstr/Another-gguf", "createdAt": "2026-12-02T00:00:00Z",
+           "tags": ["audio", "ASR"]},
+          {"id": "cstr/brand-new-GGUF", "pipeline_tag": "automatic-speech-recognition"}
         ]"#,
     );
     let check = run(&fx, &fetcher).unwrap();

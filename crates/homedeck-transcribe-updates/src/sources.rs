@@ -223,12 +223,23 @@ struct AuthorModelJson {
     last_modified: Option<String>,
     #[serde(default, rename = "createdAt")]
     created_at: Option<String>,
+    #[serde(default)]
+    pipeline_tag: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 pub(crate) struct AuthorModel {
     pub id: String,
     pub published_utc: Option<String>,
+    /// Hugging Face files it under speech recognition, by its pipeline or its tags. An
+    /// author publishes text, image and speech-synthesis models too; only these are news
+    /// for a transcription module.
+    pub speech_recognition: bool,
 }
+
+const SPEECH_RECOGNITION_TAGS: [&str; 3] =
+    ["automatic-speech-recognition", "speech-recognition", "asr"];
 
 pub(crate) fn fetch_author_models(
     fetcher: &dyn Fetcher,
@@ -244,8 +255,14 @@ pub(crate) fn fetch_author_models(
         .filter_map(|model| {
             let id = model.id.or(model.model_id)?;
             let published = model.last_modified.or(model.created_at);
+            let speech_recognition = model
+                .pipeline_tag
+                .iter()
+                .chain(model.tags.iter())
+                .any(|tag| SPEECH_RECOGNITION_TAGS.contains(&tag.to_ascii_lowercase().as_str()));
             Some(AuthorModel {
                 id,
+                speech_recognition,
                 published_utc: published.as_deref().map(normalise_utc),
             })
         })

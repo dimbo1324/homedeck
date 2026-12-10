@@ -6,11 +6,14 @@ use homedeck_core::CancellationToken;
 use sha2::{Digest, Sha256};
 
 use crate::UpdateError;
-use crate::net::{Fetcher, open_download};
+use crate::net::{Fetcher, backoff, is_transient, open_download};
 use crate::util::{feed_file, hex, path_io};
 
 const CHUNK: usize = 64 * 1024;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
+/// Attempts at one download, each resuming from what the earlier ones wrote, as the
+/// standalone tool's notes did with `curl --retry 10 -C -` against Hugging Face.
+const DOWNLOAD_ATTEMPTS: u32 = 10;
 
 pub(crate) struct DownloadSpec<'a> {
     pub item: &'a str,
@@ -45,10 +48,34 @@ pub(crate) fn download_verified(
     if existing > 0 && spec.expected_size == Some(existing) {
         feed_file(spec.part, &mut hasher, cancel)?;
         progress(existing, Some(existing));
-    } else {
-        stream(fetcher, spec, existing, &mut hasher, cancel, progress)?;
+        return verify(spec, hasher);
+    }
+    let mut attempt = 1;
+    loop {
+        hasher = Sha256::new();
+        match stream(fetcher, spec, existing, &mut hasher, cancel, progress) {
+            Ok(()) => break,
+            Err(error) if is_transient(&error) && attempt < DOWNLOAD_ATTEMPTS => {
+                pause(backoff(attempt), cancel)?;
+                attempt += 1;
+                existing = std::fs::metadata(spec.part).map_or(0, |meta| meta.len());
+            }
+            Err(error) => return Err(error),
+        }
     }
     verify(spec, hasher)
+}
+
+/// Waits out a retry pause in short steps, so a cancel is not held up by it.
+fn pause(total: Duration, cancel: &CancellationToken) -> Result<(), UpdateError> {
+    let until = Instant::now() + total;
+    while Instant::now() < until {
+        if cancel.is_cancelled() {
+            return Err(UpdateError::Cancelled);
+        }
+        std::thread::sleep(Duration::from_millis(100).min(total));
+    }
+    Ok(())
 }
 
 fn stream(

@@ -494,6 +494,7 @@ fn check_news(
                 for model in models {
                     let lowered = model.id.to_ascii_lowercase();
                     if !lowered.contains("gguf")
+                        || !model.speech_recognition
                         || named.contains(&lowered)
                         || listed.contains(&lowered)
                     {

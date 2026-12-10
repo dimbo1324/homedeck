@@ -1,6 +1,7 @@
 mod apply_tests;
 mod check_tests;
 mod live_tests;
+mod retry_tests;
 mod rollback_tests;
 mod unpack_tests;
 
