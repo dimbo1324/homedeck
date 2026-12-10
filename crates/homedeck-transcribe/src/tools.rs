@@ -105,14 +105,10 @@ pub(crate) fn find_browser_on_this_machine() -> Option<PathBuf> {
     )
 }
 
-/// Total and available physical memory. Read through the machine snapshot, the only call
-/// `homedeck-system` offers for it, so it costs a process and socket listing: ask once
-/// per run, not per tick.
+/// Total and available physical memory, without listing processes.
 pub(crate) fn host_memory() -> (Option<u64>, Option<u64>) {
-    match homedeck_system::snapshot() {
-        Ok(snapshot) => (snapshot.total_memory_bytes, snapshot.available_memory_bytes),
-        Err(_) => (None, None),
-    }
+    let memory = homedeck_system::host_memory();
+    (memory.total_bytes, memory.available_bytes)
 }
 
 #[cfg(test)]

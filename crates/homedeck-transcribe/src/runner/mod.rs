@@ -12,7 +12,7 @@ use homedeck_core::time::UtcDateTime;
 
 use crate::context::Context;
 use crate::model::{
-    JobResult, JobStatus, REPORT_SCHEMA_VERSION, TranscribeEvent, TranscribeOptions,
+    JobResult, JobStatus, LogLevel, REPORT_SCHEMA_VERSION, TranscribeEvent, TranscribeOptions,
     TranscribeReport,
 };
 use crate::plan::{Prepared, prepare};
@@ -61,6 +61,17 @@ pub(crate) fn run_with(
     reporter.emit(TranscribeEvent::Planned {
         plan: prepared.plan.clone(),
     });
+    let _awake = match homedeck_system::KeepAwake::acquire("transcribing recordings") {
+        Ok(guard) => Some(guard),
+        Err(error) => {
+            reporter.log(
+                None,
+                LogLevel::Warning,
+                &format!("{}: {error}", crate::warning::KEEP_AWAKE_UNAVAILABLE),
+            );
+            None
+        }
+    };
 
     let env = JobEnv {
         context,
