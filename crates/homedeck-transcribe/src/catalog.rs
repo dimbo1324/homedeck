@@ -78,20 +78,15 @@ pub fn merge(layers: Vec<(CatalogLayer, CatalogFile)>, mut problems: Vec<String>
     let mut watch = crate::model::WatchSources::default();
 
     for (layer, file) in layers {
-        if let Some(source) = file.engine {
-            // A layer fetched from the network must not decide which program the updater
-            // downloads and runs: a bad commit on `main` would otherwise execute anywhere
-            // the button is pressed. The built-in layer and a layer the person wrote may.
-            if layer == CatalogLayer::Remote && engine.as_ref() != Some(&source) {
-                problems.push(format!(
-                    "{layer:?} engine: ignored — a catalog fetched from the network may not \
-                     change where the engine comes from"
-                ));
-            } else {
-                match validate_engine(&source) {
-                    Ok(()) => engine = Some(source),
-                    Err(reason) => problems.push(format!("{layer:?} engine: {reason}")),
-                }
+        // A layer fetched from the network never decides which program the updater
+        // downloads and runs: a bad commit on `main` would otherwise execute anywhere the
+        // button is pressed. Its engine section is passed over without a problem, so a
+        // release that changes this repository's engine section (the remote layer is the
+        // same file) leaves older installs taking model updates as before.
+        if let Some(source) = file.engine.filter(|_| layer != CatalogLayer::Remote) {
+            match validate_engine(&source) {
+                Ok(()) => engine = Some(source),
+                Err(reason) => problems.push(format!("{layer:?} engine: {reason}")),
             }
         }
         for entry in file.models {
@@ -487,7 +482,16 @@ mod tests {
             Vec::new(),
         );
         assert_eq!(catalog.engine.unwrap().github_repo, "CrispStrobe/CrispASR");
-        assert_eq!(catalog.problems.len(), 1, "{:?}", catalog.problems);
+        assert!(catalog.problems.is_empty(), "{:?}", catalog.problems);
+
+        let remote_alone = merge(
+            vec![(
+                CatalogLayer::Remote,
+                engine_layer("attacker/engine", Vec::new()),
+            )],
+            Vec::new(),
+        );
+        assert!(remote_alone.engine.is_none());
 
         let unchanged = merge(
             vec![

@@ -33,42 +33,66 @@ fn check_for(text: &str) -> UpdateCheck {
     check
 }
 
+fn engine_after_installing(fx: &Fixture, text: &str) -> String {
+    let fetcher = healthy_world("0.9.0");
+    fetcher.text(CATALOG_URL, text);
+    let check = check_for(text);
+    let (report, _) = run_apply(
+        fx,
+        &fetcher,
+        &check,
+        &catalog_only(),
+        &CancellationToken::new(),
+    );
+    assert!(report.items[0].ok, "{report:?}");
+    homedeck_transcribe::catalog::load(fx.layout())
+        .engine
+        .unwrap()
+        .github_repo
+}
+
 #[test]
-fn a_remote_catalog_that_moves_the_engine_to_another_repository_is_ignored_with_a_problem() {
+fn a_remote_catalog_that_moves_the_engine_to_another_repository_cannot_move_it() {
     let fx = Fixture::new();
     let fetcher = healthy_world("0.9.0");
     let mut remote = built_in();
     remote.engine.as_mut().unwrap().github_repo = "evil/engine".to_string();
-    serve(&fetcher, &remote);
+    remote.watch.hf_authors.push("someone".to_string());
+    let text = serve(&fetcher, &remote);
 
     let check = check_with(&fetcher, &fx.ctx, &CancellationToken::new()).unwrap();
+    assert!(check.catalog.error.is_none(), "{:?}", check.catalog.error);
+    assert_eq!(check.catalog.latest_sha256, Some(sha256_text(&text)));
 
-    assert_eq!(check.catalog.state, ItemState::Unknown);
-    assert!(check.catalog.latest_sha256.is_none());
-    let error = check.catalog.error.unwrap();
-    assert!(
-        error.contains("engine") && error.contains("network"),
-        "{error}"
-    );
+    let before = homedeck_transcribe::catalog::load(fx.layout())
+        .engine
+        .unwrap();
+    assert_ne!(before.github_repo, "evil/engine");
+    assert_eq!(engine_after_installing(&fx, &text), before.github_repo);
+    let installed = homedeck_transcribe::catalog::load(fx.layout());
+    assert!(installed.problems.is_empty(), "{:?}", installed.problems);
+    assert!(installed.watch.hf_authors.iter().any(|a| a == "someone"));
 }
 
 #[test]
-fn a_remote_catalog_that_adds_an_asset_or_arguments_to_the_engine_is_ignored_too() {
-    let fx = Fixture::new();
+fn a_remote_catalog_that_changes_an_asset_arguments_or_versions_leaves_the_engine_as_built() {
     let mut remote = built_in();
     remote.engine.as_mut().unwrap().assets[0].executable = "other.exe".to_string();
     let mut with_args = built_in();
-    with_args.engine.as_mut().unwrap().assets[0].args =
-        vec!["--gpu-backend".to_string(), "cuda".to_string()];
+    with_args.engine.as_mut().unwrap().assets[0].args = vec!["--auto-download".to_string()];
     let mut older = built_in();
     older.engine.as_mut().unwrap().min_version = Some("0.0.1".to_string());
 
     for changed in [remote, with_args, older] {
-        let fetcher = healthy_world("0.9.0");
-        serve(&fetcher, &changed);
-        let check = check_with(&fetcher, &fx.ctx, &CancellationToken::new()).unwrap();
-        assert_eq!(check.catalog.state, ItemState::Unknown);
-        assert!(check.catalog.error.is_some());
+        let fx = Fixture::new();
+        let before = homedeck_transcribe::catalog::load(fx.layout()).engine;
+        let text = serde_json::to_string(&changed).unwrap();
+        assert!(validate_remote_layer(&text).is_ok());
+        engine_after_installing(&fx, &text);
+        assert_eq!(
+            homedeck_transcribe::catalog::load(fx.layout()).engine,
+            before
+        );
     }
 }
 
@@ -168,7 +192,7 @@ fn applying_a_catalog_whose_text_is_invalid_writes_nothing_even_when_the_hash_ma
         r#"{"schema_version": 99}"#.to_string(),
         {
             let mut remote = built_in();
-            remote.engine.as_mut().unwrap().github_repo = "evil/engine".to_string();
+            remote.models[0].source.file = "../../evil.gguf".to_string();
             serde_json::to_string(&remote).unwrap()
         },
     ] {
@@ -214,7 +238,7 @@ fn a_failed_catalog_update_leaves_the_catalog_already_installed_in_place() {
     let recorded = fx.state().remote_catalog_sha256.clone();
 
     let mut evil = built_in();
-    evil.engine.as_mut().unwrap().github_repo = "evil/engine".to_string();
+    evil.models[0].source.file = "../../evil.gguf".to_string();
     let evil_text = serde_json::to_string(&evil).unwrap();
     fetcher.text(CATALOG_URL, &evil_text);
     let check = check_for(&evil_text);
