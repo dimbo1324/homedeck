@@ -12,6 +12,7 @@
 mod action;
 mod autostart;
 mod elevation;
+mod gpu;
 mod hostload;
 mod join;
 mod keepawake;
@@ -53,6 +54,7 @@ pub use autostart::{
     list_autostart, verify_autostart,
 };
 pub use elevation::is_elevated;
+pub use gpu::{GpuLoad, GpuSampler};
 pub use hostload::{HostCpuSampler, HostMemory, host_memory};
 pub use keepawake::KeepAwake;
 pub use model::{
