@@ -24,6 +24,10 @@ homedeck-core.workspace = true
 homedeck-engine.workspace = true
 # `inventory` records this machine before a reinstall; local and read-only.
 homedeck-inventory.workspace = true
+# `homedeck transcribe` (Q68): local transcription, and the updater — the second network
+# exception of invariant I1, which only the two front ends may depend on.
+homedeck-transcribe.workspace = true
+homedeck-transcribe-updates.workspace = true
 homedeck-sanitize.workspace = true
 homedeck-security.workspace = true
 homedeck-storage.workspace = true

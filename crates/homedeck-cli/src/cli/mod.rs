@@ -10,6 +10,7 @@ mod onefile;
 mod scan;
 #[cfg(test)]
 mod tests;
+mod transcribe;
 mod values;
 
 use std::path::PathBuf;
@@ -18,6 +19,10 @@ use clap::{Args, Parser, Subcommand};
 
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
+pub(crate) use transcribe::{
+    DocumentLanguageArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
+    TranscribeRollbackArgs, TranscribeRunArgs, TranscribeToolsArgs, TranscribeUpdatesArgs,
+};
 pub(crate) use values::{ArchiveFormat, DiffMode, SafeMode};
 
 #[derive(Debug, Parser)]
@@ -84,6 +89,9 @@ pub(crate) enum Command {
     /// Record this computer's hardware, settings, software and data before reinstalling
     /// or moving to a new one, with backups of what can be restored. Local and read-only.
     Inventory(InventoryArgs),
+    /// Transcribe recordings (MP3, MP4, M4A, WAV, MKV) into Markdown, text, PDF and JSON
+    /// through the CrispASR engine on this machine; keep the engine and models current.
+    Transcribe(TranscribeArgs),
     /// Serve the Model Context Protocol over stdin/stdout, so a coding agent can ask
     /// these questions itself. Speaks JSON-RPC on stdout; nothing else may go there.
     Mcp,

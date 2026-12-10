@@ -61,6 +61,12 @@ pub(crate) enum CliError {
 
     #[error(transparent)]
     Sanitize(#[from] homedeck_sanitize::SanitizeError),
+
+    #[error(transparent)]
+    Transcribe(#[from] homedeck_transcribe::TranscribeError),
+
+    #[error(transparent)]
+    TranscribeUpdate(#[from] homedeck_transcribe_updates::UpdateError),
 }
 
 impl CliError {
