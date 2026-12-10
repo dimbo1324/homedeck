@@ -54,8 +54,14 @@ fn speakers_are_numbered_in_the_document_language() {
 
 #[test]
 fn a_speaker_and_a_time_are_joined_with_a_dash() {
-    assert_eq!(EN.speaker_time("Speaker 1", "00:01:02"), "Speaker 1 — 00:01:02");
-    assert_eq!(RU.speaker_time("Спикер 2", "00:00:09"), "Спикер 2 — 00:00:09");
+    assert_eq!(
+        EN.speaker_time("Speaker 1", "00:01:02"),
+        "Speaker 1 — 00:01:02"
+    );
+    assert_eq!(
+        RU.speaker_time("Спикер 2", "00:00:09"),
+        "Спикер 2 — 00:00:09"
+    );
 }
 
 #[test]

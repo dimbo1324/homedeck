@@ -60,7 +60,11 @@ fn an_empty_tools_folder_has_no_engine() {
     assert!(context.facts.is_empty());
     let error = context.require_tools().unwrap_err();
     assert_eq!(error.code(), code::ENGINE_MISSING);
-    assert!(error.to_string().contains(&dir.path().display().to_string()));
+    assert!(
+        error
+            .to_string()
+            .contains(&dir.path().display().to_string())
+    );
 }
 
 #[test]
@@ -124,9 +128,13 @@ fn a_folder_that_cannot_be_resolved_is_an_empty_machine_with_the_built_in_catalo
     assert!(context.engines.gpu.is_none() && context.engines.cpu.is_none());
     assert!(context.facts.is_empty());
     assert!(!context.catalog.models.is_empty());
-    assert!(context.catalog.models.iter().all(|model| {
-        model.layer == CatalogLayer::BuiltIn
-    }));
+    assert!(
+        context
+            .catalog
+            .models
+            .iter()
+            .all(|model| { model.layer == CatalogLayer::BuiltIn })
+    );
     assert_eq!(
         context.require_tools().unwrap_err().code(),
         code::ENGINE_MISSING

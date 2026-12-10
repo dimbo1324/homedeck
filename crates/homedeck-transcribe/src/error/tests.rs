@@ -56,10 +56,19 @@ fn every_error_has_its_own_stable_code() {
 fn codes_match_their_named_constants() {
     let pairs = [
         (TranscribeError::NoInputs, code::NO_INPUTS),
-        (TranscribeError::BadLanguage(String::new()), code::BAD_LANGUAGE),
-        (TranscribeError::UnknownModel(String::new()), code::UNKNOWN_MODEL),
+        (
+            TranscribeError::BadLanguage(String::new()),
+            code::BAD_LANGUAGE,
+        ),
+        (
+            TranscribeError::UnknownModel(String::new()),
+            code::UNKNOWN_MODEL,
+        ),
         (TranscribeError::NoDestination, code::NO_DESTINATION),
-        (TranscribeError::FfmpegMissing("ffmpeg"), code::FFMPEG_MISSING),
+        (
+            TranscribeError::FfmpegMissing("ffmpeg"),
+            code::FFMPEG_MISSING,
+        ),
         (
             TranscribeError::BadParallel { got: 0, max: 10 },
             code::BAD_PARALLEL,
@@ -93,7 +102,9 @@ fn codes_match_their_named_constants() {
 #[test]
 fn messages_name_what_the_person_must_fix() {
     let message = |error: TranscribeError| error.to_string();
-    assert!(message(TranscribeError::BadParallel { got: 11, max: 10 }).contains("between 1 and 10"));
+    assert!(
+        message(TranscribeError::BadParallel { got: 11, max: 10 }).contains("between 1 and 10")
+    );
     assert!(message(TranscribeError::BadParallel { got: 11, max: 10 }).contains("11"));
     assert!(message(TranscribeError::BadLanguage("RU".to_string())).contains("\"RU\""));
     assert!(message(TranscribeError::FfmpegMissing("ffprobe")).starts_with("ffprobe"));

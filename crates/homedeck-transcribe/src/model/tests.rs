@@ -804,7 +804,9 @@ fn an_install_state_defaults_to_nothing_installed_and_round_trips() {
     assert_eq!(parsed, state);
 
     let mut filled = InstallState::default();
-    filled.current.insert(EngineBuild::Gpu, "0.8.58".to_string());
+    filled
+        .current
+        .insert(EngineBuild::Gpu, "0.8.58".to_string());
     filled.files.insert(
         "g.gguf".to_string(),
         InstalledFile {
