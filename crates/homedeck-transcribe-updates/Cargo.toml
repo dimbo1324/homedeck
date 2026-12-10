@@ -1,0 +1,22 @@
+[package]
+name = "homedeck-transcribe-updates"
+description = "Updates of the transcription engine, its models and the model catalog, on an explicit user action."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+homedeck-core.workspace = true
+homedeck-transcribe.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

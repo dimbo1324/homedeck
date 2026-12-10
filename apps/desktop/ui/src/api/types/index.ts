@@ -11,3 +11,4 @@ export type * from "./inventory";
 export type * from "./pack";
 export type * from "./singleFile";
 export type * from "./system";
+export type * from "./transcribe";

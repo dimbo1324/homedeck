@@ -278,6 +278,14 @@ homedeck-environment = { path = "crates/homedeck-environment" }
 # reinstalling or moving to a new computer" script, per OS. Runs local, read-only commands
 # with a timeout each and writes one result folder. Adds no external dependency.
 homedeck-inventory = { path = "crates/homedeck-inventory" }
+# 2026-12-10 (desktop module "Transcription", Q68): local transcription through the
+# CrispASR engine, ffmpeg and a browser already on the machine — catalog, runner, documents.
+# No network: updates live in the crate below.
+homedeck-transcribe = { path = "crates/homedeck-transcribe" }
+# 2026-12-10 (Q68): updates of the transcription engine, models and catalog, on a button.
+# The second crate invariant I1 permits to reach the network; only the front ends may
+# depend on it (`network isolation` in `cargo xtask gate`).
+homedeck-transcribe-updates = { path = "crates/homedeck-transcribe-updates" }
 # homedeck-system, Windows only: Toolhelp32, the process, thread, token, window,
 # registry and volume calls, and IP Helper's owner-PID TCP/UDP tables. Already in the
 # graph through Tauri and others at this version, so no new crate is downloaded; raw

@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "engine": {
+    "github_repo": "CrispStrobe/CrispASR",
+    "min_version": "0.8.58",
+    "assets": [
+      {
+        "os": "windows",
+        "arch": "x86_64",
+        "build": "gpu",
+        "asset": "crispasr-windows-x86_64-vulkan.zip",
+        "executable": "crispasr.exe"
+      },
+      {
+        "os": "windows",
+        "arch": "x86_64",
+        "build": "cpu",
+        "asset": "crispasr-windows-x86_64-cpu.zip",
+        "executable": "crispasr.exe"
+      },
+      {
+        "os": "linux",
+        "arch": "x86_64",
+        "build": "gpu",
+        "asset": "crispasr-linux-x86_64-vulkan.tar.gz",
+        "executable": "crispasr"
+      },
+      {
+        "os": "linux",
+        "arch": "x86_64",
+        "build": "cpu",
+        "asset": "crispasr-linux-x86_64.tar.gz",
+        "executable": "crispasr"
+      },
+      {
+        "os": "linux",
+        "arch": "aarch64",
+        "build": "cpu",
+        "asset": "crispasr-linux-arm64.tar.gz",
+        "executable": "crispasr"
+      },
+      {
+        "os": "macos",
+        "arch": "aarch64",
+        "build": "gpu",
+        "asset": "crispasr-macos-arm64.tar.gz",
+        "executable": "crispasr"
+      },
+      {
+        "os": "macos",
+        "arch": "aarch64",
+        "build": "cpu",
+        "asset": "crispasr-macos-arm64.tar.gz",
+        "executable": "crispasr",
+        "args": ["--gpu-backend", "cpu"]
+      },
+      {
+        "os": "macos",
+        "arch": "x86_64",
+        "build": "cpu",
+        "asset": "crispasr-macos-x86_64.tar.gz",
+        "executable": "crispasr"
+      }
+    ]
+  },
+  "models": [
+    {
+      "id": "gigaam",
+      "title": "GigaAM-Multilingual-v2 q8_0",
+      "backend": "gigaam-mlv2",
+      "engine_backend": "gigaam",
+      "source": {
+        "repo": "cstr/gigaam-multilingual-v2-GGUF",
+        "file": "gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf"
+      },
+      "sha256": "a1914fda06e41dbedca369c965c75ba9467ca39d4cd0609cda1522d14bc8ce46",
+      "size_bytes": 864106048,
+      "languages": [
+        "ru",
+        "en",
+        "de",
+        "es",
+        "fr",
+        "it",
+        "nl",
+        "pl",
+        "pt",
+        "ro",
+        "az",
+        "ba",
+        "be",
+        "hy",
+        "ka",
+        "ky",
+        "kk",
+        "tg",
+        "tk",
+        "tt",
+        "uz"
+      ],
+      "hotwords": false,
+      "approx_ram_mb": 2600,
+      "license": "MIT",
+      "notes": "Best measured for Russian: punctuation and the letter yo, near verbatim on live speech."
+    },
+    {
+      "id": "cohere",
+      "title": "Cohere Transcribe 2 q8_0",
+      "backend": "cohere_v2",
+      "engine_backend": "cohere_v2",
+      "source": {
+        "repo": "cstr/cohere-transcribe-2.0-GGUF",
+        "file": "cohere-transcribe-2-q8_0.gguf"
+      },
+      "sha256": "4f9e7fa9b5af1f4f993d6984f2218ffa38502a8578dc821f99aecefbea561820",
+      "size_bytes": 2313732064,
+      "languages": [
+        "en",
+        "de",
+        "fr",
+        "it",
+        "es",
+        "pt",
+        "el",
+        "nl",
+        "pl",
+        "ar",
+        "vi",
+        "zh",
+        "ja",
+        "ko"
+      ],
+      "hotwords": true,
+      "approx_ram_mb": 4200,
+      "license": "Apache-2.0",
+      "notes": "Most accurate measured for English, German, Spanish and Portuguese; about three times slower than GigaAM."
+    },
+    {
+      "id": "whisper",
+      "title": "Whisper large-v3 q5_0",
+      "backend": "whisper",
+      "engine_backend": "whisper",
+      "source": {
+        "repo": "ggerganov/whisper.cpp",
+        "file": "ggml-large-v3-q5_0.bin"
+      },
+      "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+      "size_bytes": 1081140203,
+      "hotwords": false,
+      "approx_ram_mb": 3200,
+      "license": "MIT",
+      "notes": "The fallback for languages the others do not know; slower, and without punctuation in Russian."
+    }
+  ],
+  "companions": [
+    {
+      "id": "silero-vad",
+      "role": "vad",
+      "title": "Silero VAD v6.2.0",
+      "source": {
+        "repo": "ggml-org/whisper-vad",
+        "file": "ggml-silero-v6.2.0.bin"
+      },
+      "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+      "size_bytes": 885098,
+      "license": "MIT"
+    },
+    {
+      "id": "wespeaker",
+      "role": "speaker_embedder",
+      "title": "WeSpeaker ResNet34-LM",
+      "source": {
+        "repo": "cstr/wespeaker-resnet34-lm-GGUF",
+        "file": "wespeaker-resnet34-lm.gguf"
+      },
+      "sha256": "2461a2b9a07023a1689fbdb79bd2929dd8793b8bd1ecd9f6ca3b66b4c3668d26",
+      "size_bytes": 23904352,
+      "license": "CC-BY-4.0"
+    }
+  ],
+  "preferences": {
+    "ru": ["gigaam", "whisper"],
+    "en": ["cohere", "gigaam", "whisper"],
+    "de": ["cohere", "gigaam", "whisper"],
+    "es": ["cohere", "gigaam", "whisper"],
+    "pt": ["cohere", "gigaam", "whisper"]
+  },
+  "fallback_order": ["gigaam", "cohere", "whisper"],
+  "watch": {
+    "hf_authors": ["cstr"]
+  }
+}

@@ -2063,6 +2063,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "homedeck-transcribe"
+version = "2.3.1"
+dependencies = [
+ "homedeck-core",
+ "homedeck-system",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "walkdir",
+]
+
+[[package]]
+name = "homedeck-transcribe-updates"
+version = "2.3.1"
+dependencies = [
+ "homedeck-core",
+ "homedeck-transcribe",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
