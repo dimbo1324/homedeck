@@ -11,10 +11,13 @@
 //! option that lets it download a model itself. Sources are only read (I2); links are not
 //! followed (I7).
 
+pub mod catalog;
 mod error;
+pub mod layout;
 mod model;
 
 pub use error::{Result, TranscribeError, code, warning};
+pub use layout::{ToolsLayout, resolve_tools_dir, resolve_tools_dir_from_env, write_atomically};
 pub use model::*;
 
 /// The longest console line a [`TranscribeEvent::Log`] carries.
