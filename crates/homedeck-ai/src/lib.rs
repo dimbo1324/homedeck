@@ -19,8 +19,9 @@
 //! chose to finish the stage rather than keep a dead path alive. It has a command and a
 //! screen now, so it is back in the product and gated like every other member. The
 //! boundary stayed, because it is what keeps the transport in one crate the
-//! `network isolation` gate step can name — invariant I1's single exception, reachable
-//! only from the two front ends and never from under the export pipeline.
+//! `network isolation` gate step can name — one of invariant I1's two named exceptions
+//! (the other is the transcription updater, Q68), reachable only from the two front ends
+//! and never from under the export pipeline.
 //!
 //! Nothing here starts on its own. [`handoff::prepare`] writes one Markdown file when a
 //! user asks for it.

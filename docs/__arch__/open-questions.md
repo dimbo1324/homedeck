@@ -589,6 +589,14 @@ conversation the same day:
 - **CLI.** `homedeck transcribe` as well.
 - **`homedeck-system`** gains a keep-awake guard (per OS) and GPU load (Windows).
 
+Settled by the lead in the completion round the same evening, under the owner's
+instruction to finish autonomously (the owner may revisit it): **the remote catalog's
+`engine` section is passed over, not refused.** The remote layer is this repository's own
+`crates/homedeck-transcribe/catalog/models.json` on `main`, so refusing a remote catalog
+whose engine section differs from a client's built-in one would have cut every older
+install off from model updates the first time a release changed that section. The engine's
+source and arguments still come only from the built-in or the local layer.
+
 ---
 
 ## Open questions

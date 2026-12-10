@@ -28,6 +28,9 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
   is used, and the previous engine and model can be rolled back. A three-layer model catalog
   (built in, published in this repository, added by hand) and **Compare models** decide
   which model serves which language.
+- Quitting homedeck, or pressing Ctrl-C in `homedeck transcribe` on Linux or macOS, stops
+  the engine with the run instead of leaving it working; a run folder left by a crash is
+  removed by a later run.
 - The module has its own dark green-and-indigo look with a grain texture.
 
 ### Changed

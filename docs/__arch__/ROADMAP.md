@@ -687,7 +687,7 @@ with live stages, machine load and progress; engine and model updates from the d
 button; its own green-and-indigo style with grain. Decisions in `open-questions.md` (Q68).
 Outside the S0–S14 order by that instruction, like the Inventory module before it.
 
-**Status.** Built 2026-12-10 on `feat/transcription-module`, not yet merged or released:
+**Status.** Built 2026-12-10, merged into `main` the same day, not yet released:
 `homedeck-transcribe` (three-layer catalog, tools folder and install state, discovery,
 model choice, CrispASR runner of 1–10 parallel jobs with stages, progress, ETA, GPU-to-CPU
 fallback, keep-awake and cancellation that kills the engine; Markdown, text, HTML/PDF and
@@ -699,6 +699,19 @@ desktop commands and the Transcription module (its own dark green-and-indigo sty
 grain), `homedeck transcribe run|status|updates|rollback`, consent version 4. Run for real on
 Windows: a folder of three recordings two at a time, a cancel within a second, and an
 update check against GitHub and Hugging Face. Built by a lead and four senior subagents.
+A completion round the same evening added about 560 tests across the module (the two
+crates, `homedeck-system`, the desktop commands, the CLI, `xtask` and the frontend) and
+fixed what they and an independent review found: a quit or a Unix Ctrl-C mid-run no longer
+orphans the engine; run folders a killed process left are swept after a week; an update
+check no longer overwrites an install that finished meanwhile; downloads stop just past
+their size; a same-version reinstall cannot lose the engine; the tools folder is always
+absolute; the remote catalog's engine section is passed over instead of refusing the whole
+catalog; a speaker number of `u32::MAX`, a malformed `ffprobe` answer and a non-object
+comparison result are refused instead of panicking or passing. Not done: the real
+Tauri window was not driven with the real engine (checked in the browser preview over the
+mock backend); macOS and Linux run only in CI; a `.zip` engine archive is unpacked in
+`homedeck-archive` without a cancellation check (bounded by its size limits); a smoke test
+(at most two probes of 20 s) and an update check from the desktop cannot be cancelled.
 
 ---
 

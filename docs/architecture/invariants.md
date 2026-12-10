@@ -35,8 +35,8 @@ reach).
 the exception named in the first paragraph is real again — and the check now enforces two
 things rather than one:
 
-- `homedeck-ai-api` is the only crate that may declare a network client. Every other
-  member is refused exactly as before.
+- `homedeck-ai-api` was then the only crate that may declare a network client (Q68 later
+  added a second, below). Every other member is refused exactly as before.
 - Only `homedeck-cli` and `homedeck-desktop` may depend on it. This is the half that
   matters now that the transport is back in the product: a client reachable from
   `homedeck-engine` or a domain crate would sit *underneath* the pipeline, where every
@@ -61,7 +61,10 @@ is checked again on every redirect, and carry no user data — they ask for rele
 metadata and download files that are verified by SHA-256 before use. The transcription work
 itself (`homedeck-transcribe`) stays offline, and the engine it runs is given only explicit
 local paths, never an option that would let it download a model by itself; a test pins
-that.
+that. Nor does the network decide which program runs: the catalog fetched from this
+repository may add or change models, but its engine section is passed over, so where the
+engine comes from and the arguments it gets (only `--gpu-backend` with a known value) are
+set by the built-in catalog or by the person's own local one.
 
 The checker subtracts `workspace.exclude` from the member globs, as cargo does. It did not,
 and the first thing the 2026-09-06 exclusion produced was the check reporting the product
