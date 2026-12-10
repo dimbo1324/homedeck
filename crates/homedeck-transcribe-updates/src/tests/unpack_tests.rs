@@ -247,3 +247,106 @@ fn the_executable_is_searched_a_few_levels_deep_and_never_through_links() {
     assert_eq!(find_executable(dir.path(), "other"), None);
     assert_eq!(find_executable(dir.path(), "absent"), None);
 }
+
+#[test]
+fn a_tar_entry_declaring_more_than_the_entry_limit_is_refused_without_reading_it() {
+    let mut header = raw_header(
+        "big.bin",
+        tar::EntryType::Regular,
+        3 * 1024 * 1024 * 1024,
+        0o644,
+    );
+    header.set_cksum();
+    let mut builder = tar::Builder::new(Vec::new());
+    builder.append(&header, std::io::empty()).unwrap();
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    encoder.write_all(&builder.into_inner().unwrap()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("engine.tar.gz");
+    std::fs::write(&archive, encoder.finish().unwrap()).unwrap();
+    std::fs::create_dir_all(dir.path().join("out")).unwrap();
+
+    let result = unpack("engine:gpu", &archive, &dir.path().join("out"));
+
+    let Err(UpdateError::Extract { reason, .. }) = result else {
+        panic!("{result:?}");
+    };
+    assert!(reason.contains("larger than"), "{reason}");
+    assert!(!dir.path().join("out/big.bin").exists());
+}
+
+#[test]
+fn a_tar_with_more_entries_than_allowed_is_refused() {
+    let members: Vec<Member<'_>> = (0..=crate::unpack::MAX_ENTRIES)
+        .map(|_| Member::Dir("d"))
+        .collect();
+    let (_dir, result) = unpack_members(&members);
+    let Err(UpdateError::Extract { reason, .. }) = result else {
+        panic!("{result:?}");
+    };
+    assert!(reason.contains("entries"), "{reason}");
+}
+
+#[test]
+fn a_repeated_tar_entry_keeps_the_last_one_and_stays_inside_the_folder() {
+    let (dir, result) = unpack_members(&[
+        Member::File("bin/crispasr.exe", b"first", 0o755),
+        Member::File("bin/crispasr.exe", b"second", 0o755),
+    ]);
+    result.unwrap();
+    assert_eq!(
+        std::fs::read(dir.path().join("out/bin/crispasr.exe")).unwrap(),
+        b"second"
+    );
+    assert!(outside_is_untouched(dir.path()));
+}
+
+#[test]
+fn a_tar_file_under_a_name_that_is_also_a_folder_is_refused_not_merged() {
+    let (_dir, result) = unpack_members(&[
+        Member::File("bin", b"a file", 0o644),
+        Member::File("bin/crispasr.exe", b"under it", 0o755),
+    ]);
+    assert!(
+        matches!(result, Err(UpdateError::Extract { .. })),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn a_tar_link_to_a_folder_or_through_a_folder_outside_is_refused() {
+    for member in [
+        Member::Symlink("lib/dir-link", "."),
+        Member::Symlink("lib/up", "../.."),
+        Member::Hardlink("lib/hard", "/etc/passwd"),
+        Member::Hardlink("lib/hard", "a/../../etc/passwd"),
+    ] {
+        let (dir, result) = unpack_members(&[Member::File("a/f", b"x", 0o644), member]);
+        assert!(
+            matches!(result, Err(UpdateError::Extract { .. })),
+            "{result:?}"
+        );
+        assert!(outside_is_untouched(dir.path()));
+    }
+}
+
+#[test]
+fn a_truncated_or_corrupt_tarball_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = tar_gz(&[Member::File("bin/crispasr.exe", &[9u8; 20_000], 0o755)]);
+    for (name, content) in [
+        ("cut.tar.gz", bytes[..bytes.len() / 2].to_vec()),
+        ("junk.tar.gz", b"this is not gzip".to_vec()),
+        ("empty.tar.gz", Vec::new()),
+    ] {
+        let archive = dir.path().join(name);
+        std::fs::write(&archive, content).unwrap();
+        let out = dir.path().join(format!("out-{name}"));
+        std::fs::create_dir_all(&out).unwrap();
+        let result = unpack("engine:gpu", &archive, &out);
+        assert!(
+            matches!(result, Err(UpdateError::Extract { .. })),
+            "{name}: {result:?}"
+        );
+    }
+}

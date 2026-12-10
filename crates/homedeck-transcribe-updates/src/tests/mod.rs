@@ -1,9 +1,15 @@
 mod apply_tests;
+mod catalog_tests;
 mod check_tests;
+mod download_tests;
+mod install_tests;
 mod live_tests;
+mod redirect_tests;
 mod retry_tests;
 mod rollback_tests;
+mod sources_tests;
 mod unpack_tests;
+mod zip_tests;
 
 use crate::testing::*;
 
