@@ -18,6 +18,7 @@ mod history_doctor;
 mod mcp;
 mod sanitize;
 mod settings;
+mod transcribe;
 mod verify_allow;
 
 use std::path::Path;
