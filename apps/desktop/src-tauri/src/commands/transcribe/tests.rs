@@ -318,3 +318,33 @@ fn a_destination_must_be_absolute() {
     let absolute = std::env::temp_dir();
     assert!(validate_destination(Some(&absolute)).is_ok());
 }
+
+#[test]
+fn an_update_installs_only_what_this_process_last_checked_for_that_folder() {
+    use homedeck_transcribe_updates::{CatalogUpdate, ItemState, UpdateCheck};
+    let check = UpdateCheck {
+        checked_utc: "2026-12-10T20:00:00Z".to_string(),
+        engines: Vec::new(),
+        files: Vec::new(),
+        catalog: CatalogUpdate {
+            state: ItemState::UpToDate,
+            installed_sha256: None,
+            latest_sha256: None,
+            added_models: Vec::new(),
+            error: None,
+        },
+        news: Vec::new(),
+        news_errors: Vec::new(),
+    };
+    let activity = TranscribeActivity::default();
+    let root = std::path::Path::new("/tools");
+    assert!(!activity.is_last_check(root, &check));
+
+    activity.remember_check(root, &check);
+    assert!(activity.is_last_check(root, &check));
+    assert!(!activity.is_last_check(std::path::Path::new("/elsewhere"), &check));
+
+    let mut tampered = check.clone();
+    tampered.catalog.latest_sha256 = Some("0".repeat(64));
+    assert!(!activity.is_last_check(root, &tampered));
+}

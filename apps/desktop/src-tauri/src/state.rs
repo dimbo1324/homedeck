@@ -200,6 +200,7 @@ pub enum TranscribeActivityKind {
 #[derive(Default)]
 pub struct TranscribeActivity {
     current: Mutex<Option<(String, TranscribeActivityKind)>>,
+    last_check: Mutex<Option<(std::path::PathBuf, homedeck_transcribe_updates::UpdateCheck)>>,
 }
 
 impl TranscribeActivity {
@@ -223,6 +224,27 @@ impl TranscribeActivity {
 
     pub fn current(&self) -> Option<TranscribeActivityKind> {
         lock(&self.current).as_ref().map(|(_, kind)| *kind)
+    }
+
+    /// Keeps the update check this process made for a tools folder, so an update can
+    /// only install what that check found — versions, revisions and SHA-256 values the
+    /// webview hands back are compared, never trusted.
+    pub fn remember_check(
+        &self,
+        tools_root: &std::path::Path,
+        check: &homedeck_transcribe_updates::UpdateCheck,
+    ) {
+        *lock(&self.last_check) = Some((tools_root.to_path_buf(), check.clone()));
+    }
+
+    pub fn is_last_check(
+        &self,
+        tools_root: &std::path::Path,
+        check: &homedeck_transcribe_updates::UpdateCheck,
+    ) -> bool {
+        lock(&self.last_check)
+            .as_ref()
+            .is_some_and(|(root, last)| root == tools_root && last == check)
     }
 }
 

@@ -21,11 +21,17 @@ use crate::state::{AppState, RunRegistry, TranscribeActivity, TranscribeActivity
 
 /// What is installed and what is published. Reaches GitHub and Hugging Face.
 #[tauri::command]
-pub async fn check_transcribe_updates(tools_dir: Option<String>) -> CommandResult<UpdateCheck> {
+pub async fn check_transcribe_updates(
+    state: State<'_, AppState>,
+    tools_dir: Option<String>,
+) -> CommandResult<UpdateCheck> {
+    let activity = Arc::clone(&state.transcribe);
     blocking(move || {
         let context = update_context(tools_dir)?;
-        homedeck_transcribe_updates::check(&context, &CancellationToken::new())
-            .map_err(CommandError::from)
+        let check = homedeck_transcribe_updates::check(&context, &CancellationToken::new())
+            .map_err(CommandError::from)?;
+        activity.remember_check(context.layout.root(), &check);
+        Ok(check)
     })
     .await
 }
@@ -40,6 +46,15 @@ pub fn start_transcribe_update<R: Runtime>(
     tools_dir: Option<String>,
 ) -> CommandResult<String> {
     let context = update_context(tools_dir)?;
+    if !state
+        .transcribe
+        .is_last_check(context.layout.root(), &check)
+    {
+        return Err(CommandError::coded(
+            code::NOT_IN_CHECK,
+            "this is not the last update check made for this tools folder; check again",
+        ));
+    }
     let event_app = app.clone();
     spawn_update(
         Arc::clone(&state.runs),
@@ -66,17 +81,9 @@ pub async fn rollback_transcribe_component(
     let activity = Arc::clone(&state.transcribe);
     let runs = Arc::clone(&state.runs);
     blocking(move || {
-        let (run_id, _cancel) = runs.start();
-        if !activity.begin(&run_id, TranscribeActivityKind::Update) {
-            runs.finish(&run_id);
-            return Err(busy());
-        }
-        let outcome = update_context(tools_dir.clone()).and_then(|context| {
-            homedeck_transcribe_updates::rollback(&context, &target).map_err(CommandError::from)
-        });
-        runs.finish(&run_id);
-        activity.end(&run_id);
-        outcome?;
+        let _held = Held::claim(&runs, &activity, TranscribeActivityKind::Update)?;
+        let context = update_context(tools_dir.clone())?;
+        homedeck_transcribe_updates::rollback(&context, &target).map_err(CommandError::from)?;
         Ok(status_for(tools_dir))
     })
     .await
@@ -106,6 +113,40 @@ pub async fn remove_local_transcribe_model(
         Ok(status_for(tools_dir))
     })
     .await
+}
+
+/// The module held by a short command for as long as it runs, released however it ends,
+/// a panic included.
+struct Held<'a> {
+    runs: &'a RunRegistry,
+    activity: &'a TranscribeActivity,
+    run_id: String,
+}
+
+impl<'a> Held<'a> {
+    fn claim(
+        runs: &'a RunRegistry,
+        activity: &'a TranscribeActivity,
+        kind: TranscribeActivityKind,
+    ) -> CommandResult<Self> {
+        let (run_id, _cancel) = runs.start();
+        if !activity.begin(&run_id, kind) {
+            runs.finish(&run_id);
+            return Err(busy());
+        }
+        Ok(Self {
+            runs,
+            activity,
+            run_id,
+        })
+    }
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        self.runs.finish(&self.run_id);
+        self.activity.end(&self.run_id);
+    }
 }
 
 fn status_for(tools_dir: Option<String>) -> ToolsStatus {
