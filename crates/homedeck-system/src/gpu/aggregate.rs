@@ -103,6 +103,41 @@ mod tests {
     }
 
     #[test]
+    fn engine_type_uses_the_last_marker_and_is_case_sensitive() {
+        assert_eq!(engine_type("a_engtype_x_engtype_Copy"), Some("Copy"));
+        assert_eq!(engine_type("pid_1_ENGTYPE_3D"), None);
+        assert_eq!(engine_type(""), None);
+        assert_eq!(engine_type("_engtype_3D"), Some("3D"));
+    }
+
+    #[test]
+    fn engine_types_that_differ_only_in_suffix_stay_separate() {
+        let instances = [
+            instance(&format!("pid_1_{PREFIX}_eng_0_engtype_Compute_0"), 40.0),
+            instance(&format!("pid_2_{PREFIX}_eng_1_engtype_Compute_1"), 40.0),
+        ];
+        assert_eq!(utilization_percent(&instances), Some(40.0));
+    }
+
+    #[test]
+    fn infinite_values_are_ignored() {
+        let instances = [
+            instance(&format!("pid_1_{PREFIX}_eng_0_engtype_3D"), f64::INFINITY),
+            instance(&format!("pid_2_{PREFIX}_eng_0_engtype_3D"), 12.0),
+        ];
+        assert_eq!(utilization_percent(&instances), Some(12.0));
+        assert_eq!(
+            memory_bytes(&[instance("a", f64::INFINITY), instance("b", 8.0)]),
+            Some(8)
+        );
+    }
+
+    #[test]
+    fn negative_memory_counts_as_zero_but_is_still_a_reading() {
+        assert_eq!(memory_bytes(&[instance("a", -4.0)]), Some(0));
+    }
+
+    #[test]
     fn memory_sums_over_adapters() {
         let instances = [
             instance("luid_0x00000000_0x0000D1E5_phys_0", 1_000.0),

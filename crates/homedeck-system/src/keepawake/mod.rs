@@ -118,6 +118,39 @@ mod tests {
     }
 
     #[test]
+    fn guards_release_in_either_order() {
+        let first = KeepAwake::acquire("first");
+        let second = KeepAwake::acquire("second");
+        drop(second);
+        drop(first);
+        let third = KeepAwake::acquire("third");
+        let fourth = KeepAwake::acquire("fourth");
+        drop(third);
+        drop(fourth);
+    }
+
+    #[test]
+    fn a_guard_can_be_dropped_on_another_thread() {
+        if let Ok(guard) = KeepAwake::acquire("moved") {
+            std::thread::spawn(move || drop(guard)).join().unwrap();
+        }
+    }
+
+    #[test]
+    fn reason_at_the_limit_is_kept_whole() {
+        let exact = "a".repeat(REASON_LIMIT);
+        assert_eq!(sanitize_reason(&exact), exact);
+        let over = "a".repeat(REASON_LIMIT + 1);
+        assert_eq!(sanitize_reason(&over).len(), REASON_LIMIT);
+    }
+
+    #[test]
+    fn tabs_and_delete_are_replaced_and_control_only_reasons_stay_visible() {
+        assert_eq!(sanitize_reason("a\tb\u{7f}c"), "a?b?c");
+        assert_eq!(sanitize_reason("\n\n"), "??");
+    }
+
+    #[test]
     fn released_while_unwinding() {
         let outcome = std::panic::catch_unwind(|| {
             let _awake = KeepAwake::acquire("panics");

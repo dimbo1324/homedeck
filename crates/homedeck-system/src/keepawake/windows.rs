@@ -65,3 +65,57 @@ impl Drop for Guard {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn held(guard: &Guard) -> bool {
+        guard
+            .thread
+            .as_ref()
+            .is_some_and(|thread| !thread.is_finished())
+    }
+
+    #[test]
+    fn acquiring_holds_a_thread_until_the_guard_drops() {
+        let guard = acquire("homedeck test").expect("Windows always supports keeping awake");
+        assert!(held(&guard));
+        drop(guard);
+    }
+
+    #[test]
+    fn guards_nest_and_release_in_any_order() {
+        let first = acquire("first").unwrap();
+        let second = acquire("second").unwrap();
+        let third = acquire("third").unwrap();
+        assert!(held(&first) && held(&second) && held(&third));
+        drop(second);
+        assert!(held(&first) && held(&third));
+        drop(first);
+        assert!(held(&third));
+        drop(third);
+    }
+
+    #[test]
+    fn a_released_guard_leaves_room_for_a_new_one() {
+        for _ in 0..3 {
+            let guard = acquire("again").unwrap();
+            assert!(held(&guard));
+        }
+    }
+
+    #[test]
+    fn releasing_ends_the_thread_cleanly() {
+        let mut guard = acquire("join").unwrap();
+        let thread = guard.thread.take().unwrap();
+        drop(guard.release.take());
+        thread.join().expect("the keep-awake thread ends cleanly");
+    }
+
+    #[test]
+    fn any_reason_is_accepted() {
+        assert!(acquire("").is_ok());
+        assert!(acquire(&"x".repeat(10_000)).is_ok());
+    }
+}

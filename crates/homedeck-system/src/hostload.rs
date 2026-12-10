@@ -115,6 +115,28 @@ mod tests {
     }
 
     #[test]
+    fn windows_ticks_saturate_and_never_report_negative_busy() {
+        assert_eq!(windows_ticks(u64::MAX, u64::MAX, u64::MAX).busy, 0);
+        assert_eq!(windows_ticks(0, u64::MAX, u64::MAX).total, u64::MAX);
+        assert_eq!(windows_ticks(500, 100, 100), ticks(0, 200));
+    }
+
+    #[test]
+    fn mach_states_do_not_overflow_at_the_u32_limit() {
+        let max = u64::from(u32::MAX);
+        assert_eq!(
+            mach_ticks([u32::MAX, u32::MAX, u32::MAX, u32::MAX]),
+            ticks(max * 3, max * 4)
+        );
+        assert_eq!(mach_ticks([0, 0, 0, 0]), ticks(0, 0));
+    }
+
+    #[test]
+    fn identical_samples_with_zero_totals_are_none() {
+        assert_eq!(busy_percent(ticks(0, 0), ticks(0, 0)), None);
+    }
+
+    #[test]
     fn mach_states_sum_with_nice_counted_busy() {
         assert_eq!(mach_ticks([10, 20, 60, 10]), ticks(40, 100));
     }

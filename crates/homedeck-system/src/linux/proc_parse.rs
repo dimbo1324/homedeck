@@ -294,4 +294,82 @@ mod tests {
         let meminfo = "MemTotal:       16000 kB\nMemFree: 1 kB\nMemAvailable:    8000 kB\n";
         assert_eq!(parse_meminfo(meminfo), (Some(16_384_000), Some(8_192_000)));
     }
+
+    #[test]
+    fn meminfo_without_available_memory_keeps_the_total() {
+        let old_kernel = "MemTotal:       16000 kB\nMemFree:         100 kB\n";
+        assert_eq!(parse_meminfo(old_kernel), (Some(16_384_000), None));
+    }
+
+    #[test]
+    fn malformed_meminfo_yields_no_figures() {
+        assert_eq!(parse_meminfo(""), (None, None));
+        assert_eq!(parse_meminfo("MemTotal: lots kB\n"), (None, None));
+        assert_eq!(parse_meminfo("MemTotal:\nMemAvailable:\n"), (None, None));
+        assert_eq!(parse_meminfo("MemTotal: -5 kB\n"), (None, None));
+        assert_eq!(parse_meminfo("  MemTotal: 5 kB\n"), (None, None));
+    }
+
+    #[test]
+    fn meminfo_value_that_overflows_in_bytes_is_none() {
+        let meminfo = format!("MemTotal: {} kB\n", u64::MAX);
+        assert_eq!(parse_meminfo(&meminfo), (None, None));
+    }
+
+    #[test]
+    fn cpu_line_ignores_fields_after_steal() {
+        assert_eq!(
+            parse_cpu_ticks("cpu 1 2 3 4 5 6 7 8 9 10\n"),
+            Some(CpuTicks {
+                busy: 27,
+                total: 36
+            })
+        );
+    }
+
+    #[test]
+    fn cpu_line_with_negative_or_bare_content_is_none() {
+        assert_eq!(parse_cpu_ticks("cpu 1 -2 3 4 5\n"), None);
+        assert_eq!(parse_cpu_ticks("cpu\n"), None);
+        assert_eq!(parse_cpu_ticks("cpu 1 2 3 4\n"), None);
+        assert_eq!(parse_cpu_ticks("intr 1 2 3 4 5\n"), None);
+    }
+
+    #[test]
+    fn cpu_line_of_zeros_and_huge_values_does_not_overflow() {
+        assert_eq!(
+            parse_cpu_ticks("cpu 0 0 0 0 0\n"),
+            Some(CpuTicks { busy: 0, total: 0 })
+        );
+        let huge = format!("cpu {} {} 0 0 0\n", u64::MAX, u64::MAX);
+        assert_eq!(
+            parse_cpu_ticks(&huge),
+            Some(CpuTicks {
+                busy: u64::MAX,
+                total: u64::MAX
+            })
+        );
+    }
+
+    #[test]
+    fn cpu_line_separated_by_tabs_parses() {
+        assert_eq!(
+            parse_cpu_ticks("cpu\t1\t2\t3\t4\t5\n"),
+            Some(CpuTicks { busy: 6, total: 15 })
+        );
+    }
+
+    #[test]
+    fn malformed_boot_time_is_none() {
+        assert_eq!(parse_boot_time("btime soon\n"), None);
+        assert_eq!(parse_boot_time("btime\n"), None);
+        assert_eq!(parse_boot_time("btime 1700000000"), Some(1_700_000_000));
+    }
+
+    #[test]
+    fn malformed_vm_rss_is_none() {
+        assert_eq!(parse_vm_rss("VmRSS:\tmuch kB\n"), None);
+        assert_eq!(parse_vm_rss(&format!("VmRSS: {} kB\n", u64::MAX)), None);
+        assert_eq!(parse_vm_rss(""), None);
+    }
 }
