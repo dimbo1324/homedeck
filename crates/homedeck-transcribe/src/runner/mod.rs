@@ -54,6 +54,9 @@ pub(crate) fn run_with(
         return Err(TranscribeError::NoInputs);
     }
     create_destination(&prepared)?;
+    context
+        .layout
+        .sweep_stale_work(crate::layout::STALE_WORK_AGE);
     let started_utc = UtcDateTime::now().format_iso8601_utc();
 
     let durations: Vec<Option<f64>> = prepared

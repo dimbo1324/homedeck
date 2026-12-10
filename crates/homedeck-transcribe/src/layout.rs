@@ -8,6 +8,9 @@ use crate::{Result, TranscribeError};
 pub const TOOLS_ENV: &str = "HOMEDECK_TRANSCRIBE_TOOLS";
 pub const LEGACY_TOOLS_ENV: &str = "TRANSCRIBE_TOOLS";
 pub const INSTALL_STATE_FILE: &str = "homedeck-installed.json";
+/// How old a run folder of another process must be before a new run removes it: older
+/// than any recording a run can take (a WAV holds about 37 hours).
+pub const STALE_WORK_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
 
 /// The tools folder: `models/`, `engines/`, `catalog/`, `downloads/`, `work/` and the
 /// install state. A folder the standalone tool set up by hand has `crispasr-vulkan/` and
@@ -63,6 +66,32 @@ impl ToolsLayout {
     /// must be plain ASCII.
     pub fn work_dir(&self) -> PathBuf {
         self.root.join("work")
+    }
+
+    /// Removes run folders under `work/` that another process left behind — one killed
+    /// mid-run never reaches its own clean-up — once they are older than `age`. A folder
+    /// of this process, or one too recent to rule out a run still working, is kept.
+    /// Best effort: a folder that cannot be removed now is tried again next time.
+    pub fn sweep_stale_work(&self, age: std::time::Duration) {
+        let Ok(entries) = std::fs::read_dir(self.work_dir()) else {
+            return;
+        };
+        let own = format!("-{}-", std::process::id());
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.contains(&own) {
+                continue;
+            }
+            let old_enough = entry
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .ok()
+                .and_then(|modified| modified.elapsed().ok())
+                .is_some_and(|elapsed| elapsed >= age);
+            if old_enough && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
     }
 
     pub fn install_state_file(&self) -> PathBuf {
@@ -157,7 +186,10 @@ pub fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let temporary = parent.join(format!(".{name}.{}.tmp", std::process::id()));
+    // Two threads of one process writing the same file must not share a temporary name.
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let serial = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let temporary = parent.join(format!(".{name}.{}.{serial}.tmp", std::process::id()));
     std::fs::write(&temporary, bytes)
         .map_err(|source| io_error(&temporary, "cannot write", source))?;
     std::fs::rename(&temporary, path).map_err(|source| {
@@ -267,5 +299,55 @@ mod tests {
         let layout = ToolsLayout::new(dir.path());
         std::fs::write(layout.install_state_file(), "{ not json").unwrap();
         assert!(layout.read_install_state().is_err());
+    }
+
+    #[test]
+    fn a_sweep_removes_other_processes_run_folders_and_keeps_this_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = ToolsLayout::new(dir.path());
+        let work = layout.work_dir();
+        let stranger = work.join("20261210T000000Z-4000000001-0");
+        let own = work.join(format!("20261210T000000Z-{}-0", std::process::id()));
+        std::fs::create_dir_all(stranger.join("deep")).unwrap();
+        std::fs::write(stranger.join("deep/audio.wav"), b"wav").unwrap();
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(work.join("note.txt"), b"not a run folder").unwrap();
+
+        layout.sweep_stale_work(std::time::Duration::from_secs(3600));
+        assert!(
+            stranger.exists(),
+            "a recent folder may belong to a run still working"
+        );
+
+        layout.sweep_stale_work(std::time::Duration::ZERO);
+        assert!(!stranger.exists());
+        assert!(own.exists());
+        assert!(work.join("note.txt").exists());
+    }
+
+    #[test]
+    fn a_sweep_without_a_work_folder_does_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        ToolsLayout::new(dir.path().join("absent")).sweep_stale_work(std::time::Duration::ZERO);
+        assert!(!dir.path().join("absent").exists());
+    }
+
+    #[test]
+    fn concurrent_atomic_writes_of_one_file_all_succeed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        std::thread::scope(|scope| {
+            for writer in 0..8 {
+                let path = &path;
+                scope.spawn(move || {
+                    for round in 0..25 {
+                        write_atomically(path, format!("{writer}-{round}").as_bytes()).unwrap();
+                    }
+                });
+            }
+        });
+        assert!(std::fs::read_to_string(&path).unwrap().contains('-'));
+        let leftovers = std::fs::read_dir(dir.path()).unwrap().count();
+        assert_eq!(leftovers, 1, "no temporary file is left behind");
     }
 }

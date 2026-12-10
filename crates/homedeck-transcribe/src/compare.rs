@@ -60,6 +60,9 @@ pub(crate) fn compare_with(
         .filter(|path| path.is_file())
         .ok_or_else(|| TranscribeError::CompanionMissing(context.layout.models_dir()))?;
     let models = models_to_compare(context, options, model_preferences)?;
+    context
+        .layout
+        .sweep_stale_work(crate::layout::STALE_WORK_AGE);
 
     let work = WorkDir(context.layout.work_dir().join(format!(
         "{}-{}-compare",
