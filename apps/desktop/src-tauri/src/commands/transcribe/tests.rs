@@ -559,3 +559,16 @@ fn an_update_installs_only_what_this_process_last_checked_for_that_folder() {
     tampered.catalog.latest_sha256 = Some("0".repeat(64));
     assert!(!activity.is_last_check(root, &tampered));
 }
+
+#[test]
+fn a_saved_tools_folder_must_be_absolute() {
+    let code_of =
+        |path: Option<&std::path::Path>| validate_tools_dir(path).err().and_then(|e| e.code);
+    assert_eq!(
+        code_of(Some(std::path::Path::new("tools"))),
+        Some(code::NOT_ABSOLUTE)
+    );
+    assert_eq!(code_of(None), None);
+    let absolute = std::env::temp_dir().join("tools");
+    assert_eq!(code_of(Some(&absolute)), None);
+}

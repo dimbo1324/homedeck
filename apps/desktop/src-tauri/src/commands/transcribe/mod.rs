@@ -76,6 +76,7 @@ pub async fn transcribe_load_settings() -> CommandResult<TranscribeSettings> {
 #[tauri::command]
 pub async fn transcribe_save_settings(settings: TranscribeSettings) -> CommandResult<()> {
     blocking(move || {
+        validate_tools_dir(settings.tools_dir.as_deref())?;
         let paths = app_paths()?;
         settings::save(&paths, &settings).map_err(CommandError::from)
     })
@@ -154,6 +155,21 @@ fn with_defaults<R: Runtime>(
         options.tools_dir = load_settings().tools_dir;
     }
     Ok(options)
+}
+
+/// A saved tools folder is where the updater writes engines and models: it must not
+/// depend on the directory the application happened to start in.
+pub fn validate_tools_dir(tools_dir: Option<&Path>) -> CommandResult<()> {
+    match tools_dir {
+        Some(path) if !path.is_absolute() => Err(CommandError::coded(
+            code::NOT_ABSOLUTE,
+            format!(
+                "the tools folder must be an absolute path: {}",
+                path.display()
+            ),
+        )),
+        _ => Ok(()),
+    }
 }
 
 pub fn validate_destination(destination: Option<&Path>) -> CommandResult<()> {

@@ -162,7 +162,18 @@ pub fn resolve_tools_dir_from_env(setting: Option<&Path>) -> Option<(PathBuf, To
     let home = homedeck_core::AppPaths::resolve()
         .ok()
         .map(|paths| paths.home_dir().to_path_buf());
-    resolve_tools_dir(setting, |name| std::env::var(name).ok(), home.as_deref())
+    absolute_root(resolve_tools_dir(
+        setting,
+        |name| std::env::var(name).ok(),
+        home.as_deref(),
+    ))
+}
+
+/// A relative tools folder (a typed `--tools`, a variable) is taken against the current
+/// directory once, here, so every consumer — the updater writing `engines/` above all —
+/// works on the same absolute folder and shows the person where it is.
+fn absolute_root(resolved: Option<(PathBuf, ToolsDirSource)>) -> Option<(PathBuf, ToolsDirSource)> {
+    resolved.map(|(root, source)| (std::path::absolute(&root).unwrap_or(root), source))
 }
 
 pub(crate) fn io_error(path: &Path, what: &str, source: std::io::Error) -> TranscribeError {
@@ -349,5 +360,15 @@ mod tests {
         assert!(std::fs::read_to_string(&path).unwrap().contains('-'));
         let leftovers = std::fs::read_dir(dir.path()).unwrap().count();
         assert_eq!(leftovers, 1, "no temporary file is left behind");
+    }
+
+    #[test]
+    fn a_relative_tools_folder_is_made_absolute_once_resolved() {
+        let (root, source) =
+            absolute_root(Some((PathBuf::from("tools"), ToolsDirSource::Setting))).unwrap();
+        assert!(root.is_absolute(), "{}", root.display());
+        assert!(root.ends_with("tools"));
+        assert_eq!(source, ToolsDirSource::Setting);
+        assert_eq!(absolute_root(None), None);
     }
 }
