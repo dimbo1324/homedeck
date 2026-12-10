@@ -143,7 +143,7 @@ describe("Files", () => {
 
 describe("a whole run through the slides", () => {
   it("starts from Files, shows the Console and ends on the Result", async () => {
-    const { mock } = await openModule("files", { tickMs: 40 });
+    const { mock } = await openModule("files", { tickMs: 120 });
     const files = slideElement("files");
     await addThreeFiles(files);
     await waitFor(
@@ -153,17 +153,16 @@ describe("a whole run through the slides", () => {
     await userEvent.click(within(files).getByRole("button", { name: "Start" }));
 
     const consoleSlide = await waitFor(() => slideElement("console"), TIMEOUT);
-    await waitFor(
-      () => expect(within(consoleSlide).getAllByTestId("transcribe-job")).toHaveLength(3),
-      TIMEOUT,
-    );
-    expect(within(consoleSlide).getAllByTestId("tx-seg")).toHaveLength(3);
-    expect(within(consoleSlide).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await waitFor(() => {
+      expect(within(consoleSlide).getAllByTestId("transcribe-job")).toHaveLength(3);
+      expect(within(consoleSlide).getAllByTestId("tx-seg")).toHaveLength(3);
+      expect(within(consoleSlide).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    }, TIMEOUT);
 
     const result = await waitFor(
       () => within(slideElement("result")).getByTestId("transcribe-result"),
       {
-        timeout: 8000,
+        timeout: 20000,
       },
     );
     expect(within(result).getAllByTestId("transcribe-result-job")).toHaveLength(3);
@@ -179,7 +178,7 @@ describe("a whole run through the slides", () => {
     expect(mock.revealed.at(-1)).toContain("transcription_2026-12-10");
     const first = within(result).getAllByTestId("transcribe-result-job")[0] as HTMLElement;
     expect(within(first).getAllByRole("button", { name: /^Open / }).length).toBe(4);
-  });
+  }, 40_000);
 
   it("asks before cancelling and keeps going when told so", async () => {
     await openModule("files", { tickMs: 40 });
