@@ -16,9 +16,23 @@ pub(super) struct Guard {
 
 impl Drop for Guard {
     fn drop(&mut self) {
+        #[cfg(target_os = "linux")]
+        kill_group(self.child.id());
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The inhibitor leads its own process group, so the group's id is its pid and one
+/// signal reaches the `tail` it started as well.
+#[cfg(target_os = "linux")]
+fn kill_group(pid: u32) {
+    let _ = Command::new("kill")
+        .args(["-KILL", &format!("-{pid}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 #[cfg(target_os = "macos")]
@@ -52,6 +66,7 @@ fn command(reason: &str) -> Command {
             .arg(format!("--pid={}", std::process::id()))
             .arg("-f")
             .arg("/dev/null");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         command
     }
 }
@@ -95,4 +110,53 @@ pub(super) fn acquire(reason: &str) -> Result<Guard, SystemError> {
         }
     }
     Ok(Guard { child })
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    fn processes_in_group(group: u32) -> usize {
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return 0;
+        };
+        entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
+            })
+            .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
+            .filter(|stat| {
+                let Some((_, rest)) = stat.rsplit_once(')') else {
+                    return false;
+                };
+                let mut fields = rest.split_whitespace();
+                let state = fields.next();
+                let group_field = fields.nth(1);
+                state != Some("Z") && group_field == Some(group.to_string().as_str())
+            })
+            .count()
+    }
+
+    #[test]
+    fn dropping_the_guard_ends_the_inhibitor_and_its_tail() {
+        let Ok(guard) = acquire("homedeck test") else {
+            return;
+        };
+        let group = guard.child.id();
+        assert!(
+            processes_in_group(group) >= 1,
+            "the inhibitor group is alive while the guard is held"
+        );
+        drop(guard);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while processes_in_group(group) > 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert_eq!(processes_in_group(group), 0);
+    }
 }
