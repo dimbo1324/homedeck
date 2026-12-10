@@ -10,6 +10,7 @@ pub mod code {
     pub const MODEL_NO_LANGUAGE: &str = "model_no_language";
     pub const NO_MODEL_FOR_LANGUAGE: &str = "no_model_for_language";
     pub const MODEL_NOT_INSTALLED: &str = "model_not_installed";
+    pub const MODEL_INCOMPATIBLE: &str = "model_incompatible";
     pub const ENGINE_MISSING: &str = "engine_missing";
     pub const FFMPEG_MISSING: &str = "ffmpeg_missing";
     pub const COMPANION_MISSING: &str = "companion_missing";
@@ -61,6 +62,9 @@ pub enum TranscribeError {
     #[error("the model file is not installed: {0}")]
     ModelNotInstalled(PathBuf),
 
+    #[error("{model} cannot run with the installed engine: {reason}")]
+    ModelIncompatible { model: String, reason: String },
+
     #[error("the transcription engine is not installed in {0}")]
     EngineMissing(PathBuf),
 
@@ -105,6 +109,7 @@ impl TranscribeError {
             TranscribeError::ModelNoLanguage { .. } => code::MODEL_NO_LANGUAGE,
             TranscribeError::NoModelForLanguage(_) => code::NO_MODEL_FOR_LANGUAGE,
             TranscribeError::ModelNotInstalled(_) => code::MODEL_NOT_INSTALLED,
+            TranscribeError::ModelIncompatible { .. } => code::MODEL_INCOMPATIBLE,
             TranscribeError::EngineMissing(_) => code::ENGINE_MISSING,
             TranscribeError::FfmpegMissing(_) => code::FFMPEG_MISSING,
             TranscribeError::CompanionMissing(_) => code::COMPANION_MISSING,
