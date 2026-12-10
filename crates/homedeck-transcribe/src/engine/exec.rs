@@ -210,3 +210,6 @@ fn attempt(
         )),
     }
 }
+
+#[cfg(test)]
+mod extra_tests;
