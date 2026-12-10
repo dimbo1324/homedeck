@@ -268,6 +268,16 @@ fn execute(
                     format!("the engine's result is not valid JSON: {error}"),
                 )
             })
+        })
+        .and_then(|value: Value| {
+            if value.is_object() {
+                Ok(value)
+            } else {
+                Err(Stop::Failed(
+                    code::BAD_ENGINE_OUTPUT,
+                    "the engine's result is not a JSON object".to_string(),
+                ))
+            }
         })?;
 
     reporter.stage(index, Stage::WritingDocuments, None, None);

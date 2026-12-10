@@ -89,7 +89,7 @@ impl Launcher for SystemLauncher {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        hide_window(&mut command);
+        own_group_without_window(&mut command);
         let mut child = command.spawn()?;
         on_start(child.id());
 
@@ -135,10 +135,40 @@ impl Launcher for SystemLauncher {
     }
 }
 
+/// Ends the child and whatever it started: a browser's launcher hands printing to helper
+/// processes that would otherwise outlive a cancel and hold the work folder.
 fn stop(child: &mut std::process::Child) -> std::io::Result<std::process::ExitStatus> {
+    kill_tree(child.id());
     let _ = child.kill();
     child.wait()
 }
+
+#[cfg(windows)]
+fn kill_tree(pid: u32) {
+    let mut command = Command::new("taskkill");
+    command
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    own_group_without_window(&mut command);
+    let _ = command.status();
+}
+
+/// The child leads its own process group (see [`own_group_without_window`]), so the
+/// group's id is its pid.
+#[cfg(unix)]
+fn kill_tree(pid: u32) {
+    let _ = Command::new("kill")
+        .args(["-KILL", &format!("-{pid}")])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+#[cfg(not(any(windows, unix)))]
+fn kill_tree(_pid: u32) {}
 
 fn spawn_reader(mut stream: impl Read + Send + 'static, sender: mpsc::Sender<String>) {
     std::thread::spawn(move || {
@@ -164,14 +194,21 @@ fn spawn_reader(mut stream: impl Read + Send + 'static, sender: mpsc::Sender<Str
     });
 }
 
-fn hide_window(command: &mut Command) {
+/// No console window on Windows; on Unix a process group of its own, so a cancel can end
+/// the child's helpers with it.
+fn own_group_without_window(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(not(any(windows, unix)))]
     let _ = command;
 }
 
