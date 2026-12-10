@@ -160,7 +160,7 @@ fn kill_tree(pid: u32) {
 #[cfg(unix)]
 fn kill_tree(pid: u32) {
     let _ = Command::new("kill")
-        .args(["-KILL", &format!("-{pid}")])
+        .args(["-KILL", "--", &format!("-{pid}")])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -212,6 +212,10 @@ fn own_group_without_window(command: &mut Command) {
     let _ = command;
 }
 
+/// A line longer than this is passed on in pieces, so output that never breaks a line
+/// cannot grow without bound.
+const MAX_LINE_BYTES: usize = 64 * 1024;
+
 /// Splits a byte stream into lines on `\n` and on `\r`, so a progress line that rewrites
 /// itself arrives as it is printed. Empty lines are dropped.
 #[derive(Default)]
@@ -228,6 +232,11 @@ impl LineSplitter {
                 }
             } else {
                 self.pending.push(byte);
+                if self.pending.len() >= MAX_LINE_BYTES
+                    && let Some(line) = self.take()
+                {
+                    out.push(line);
+                }
             }
         }
     }
@@ -259,6 +268,23 @@ mod tests {
         assert_eq!(out, ["one", "two", "three"]);
         assert_eq!(splitter.finish().as_deref(), Some("four"));
         assert_eq!(splitter.finish(), None);
+    }
+
+    #[test]
+    fn output_that_never_ends_a_line_is_passed_on_in_bounded_pieces() {
+        let mut splitter = LineSplitter::default();
+        let mut out = Vec::new();
+        let chunk = vec![b'x'; 10_000];
+        for _ in 0..20 {
+            splitter.push(&chunk, &mut out);
+        }
+        assert_eq!(out.len(), 3);
+        assert!(out.iter().all(|line| line.len() == MAX_LINE_BYTES));
+        assert!(splitter.pending.len() < MAX_LINE_BYTES);
+        assert_eq!(
+            splitter.finish().map(|rest| rest.len()),
+            Some(200_000 - 3 * MAX_LINE_BYTES)
+        );
     }
 
     #[test]
