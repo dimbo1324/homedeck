@@ -76,7 +76,8 @@ impl Transcript {
                     .get("speaker")
                     .and_then(Value::as_str)
                     .and_then(|label| SPEAKER_LABEL.captures(label))
-                    .and_then(|captures| captures[1].parse().ok());
+                    .and_then(|captures| captures[1].parse::<u32>().ok())
+                    .filter(|speaker| *speaker < u32::MAX);
                 Some(Segment {
                     start_ms: moment(item, "from"),
                     end_ms: moment(item, "to"),
