@@ -89,5 +89,5 @@ export const commandErrorsRu: Record<keyof typeof commandErrorsEn, string> = {
   "error.nothing_to_roll_back": "Предыдущей версии для возврата нет.",
   "error.not_in_check": "Этого элемента не было в последней проверке обновлений.",
   "error.transcribe_busy":
-    "Расшифровка, сравнение или обновление уже идёт: дождитесь его или отмените.",
+    "Транскрибация, сравнение или обновление уже идёт: дождитесь его или отмените.",
 };

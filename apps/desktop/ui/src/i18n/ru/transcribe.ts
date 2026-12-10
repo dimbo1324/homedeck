@@ -1,7 +1,7 @@
 import type { transcribeEn } from "../en/transcribe";
 
 export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
-  "module.transcribe": "Расшифровка",
+  "module.transcribe": "Транскрибация",
   "transcribe.slide.files": "Файлы",
   "transcribe.slide.console": "Консоль",
   "transcribe.slide.result": "Результат",
@@ -38,7 +38,7 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.speakers.count": "Число",
   "transcribe.track": "Звуковая дорожка",
   "transcribe.device": "Устройство",
-  "transcribe.device.auto": "Видеокарта, иначе процессор",
+  "transcribe.device.auto": "Видеокарта",
   "transcribe.device.cpu": "Только процессор",
   "transcribe.device.gpu": "Видеокарта",
   "transcribe.hotwords": "Файл ключевых слов",
@@ -63,7 +63,7 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.destination.desktop": "Рабочий стол",
   "transcribe.destination.reset": "Рабочий стол",
 
-  "transcribe.notReady": "Расшифровку пока нельзя запустить. Не хватает:",
+  "transcribe.notReady": "Транскрибацию пока нельзя запустить. Не хватает:",
   "transcribe.missing.engine": "движка распознавания",
   "transcribe.missing.ffmpeg": "ffmpeg или ffprobe",
   "transcribe.missing.model": "установленной модели",
@@ -77,8 +77,8 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.start.notReady": "Инструменты не готовы: см. «Компоненты».",
   "transcribe.start.noFiles": "Добавьте записи, чтобы начать.",
   "transcribe.start.nothingToDo": "Ни один из этих файлов нельзя расшифровать.",
-  "transcribe.start.busy": "Уже идёт другая расшифровка, сравнение или обновление.",
-  "transcribe.startFailed": "Не удалось начать расшифровку.",
+  "transcribe.start.busy": "Уже идёт другая транскрибация, сравнение или обновление.",
+  "transcribe.startFailed": "Не удалось начать транскрибацию.",
   "transcribe.planning": "Планируем…",
   "transcribe.planFailed": "Не удалось спланировать запуск.",
   "transcribe.summary": "Файлов: {count}, записей на {duration}",
@@ -112,7 +112,7 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.console.processes.kind": "Процесс",
   "transcribe.cancel": "Отменить",
   "transcribe.cancelling": "Отменяем…",
-  "transcribe.cancel.title": "Отменить расшифровку?",
+  "transcribe.cancel.title": "Отменить транскрибацию?",
   "transcribe.cancel.text":
     "Файлы, которые распознаются сейчас, будут остановлены. Уже записанные документы останутся.",
   "transcribe.cancel.confirm": "Отменить запуск",
@@ -120,8 +120,8 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.cancelFailed": "Не удалось отменить.",
   "transcribe.log.stage": "{stage}",
 
-  "transcribe.result.none": "Ни одна расшифровка ещё не завершилась.",
-  "transcribe.result.failed": "Расшифровка не завершилась.",
+  "transcribe.result.none": "Ни одна транскрибация ещё не завершилась.",
+  "transcribe.result.failed": "Транскрибация не завершилась.",
   "transcribe.result.cancelled": "Запуск отменён; документы есть только у завершённых файлов.",
   "transcribe.result.folder": "Папка с результатом",
   "transcribe.result.open": "Открыть папку",

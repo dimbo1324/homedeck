@@ -1,7 +1,7 @@
 import type { helpTranscribeEn } from "../en/helpTranscribe";
 
 export const helpTranscribeRu: Record<keyof typeof helpTranscribeEn, string> = {
-  "help.slide.transcribe.files.short": "Выберите записи и способ расшифровки.",
+  "help.slide.transcribe.files.short": "Выберите записи и способ транскрибации.",
   "help.slide.transcribe.files.body":
     "Добавьте аудио- или видеофайлы, папку или перетащите их на окно. Выберите язык, модель и форматы и нажмите «Начать». Всё выполняется на этом компьютере: записи с него не уходят.",
 

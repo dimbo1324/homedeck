@@ -35,7 +35,7 @@ export const transcribeEn = {
   "transcribe.speakers.count": "Number",
   "transcribe.track": "Audio track",
   "transcribe.device": "Device",
-  "transcribe.device.auto": "Graphics card, else processor",
+  "transcribe.device.auto": "Graphics card",
   "transcribe.device.cpu": "Processor only",
   "transcribe.device.gpu": "Graphics card",
   "transcribe.hotwords": "Hotwords file",

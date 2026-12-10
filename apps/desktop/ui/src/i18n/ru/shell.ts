@@ -36,7 +36,7 @@ export const shellRu: Record<keyof typeof shellEn, string> = {
   "shell.watchOn": "Слежение за изменениями",
   "shell.exporting": "Идёт экспорт",
   "shell.dropActive": "Отпустите, чтобы открыть эту папку",
-  "shell.dropTranscribe": "Отпустите, чтобы добавить их к расшифровке",
+  "shell.dropTranscribe": "Отпустите, чтобы добавить их к транскрибации",
   "shell.dropSterile": "Отпустите, чтобы сделать эту папку источником стерильной копии",
   "shell.locked.project": "Сначала выберите папку проекта.",
   "shell.locked.export": "Сначала выполните экспорт.",
