@@ -12,13 +12,39 @@
 //! followed (I7).
 
 pub mod catalog;
+mod choice;
+mod compare;
+mod context;
+mod discover;
+mod documents;
+mod engine;
 mod error;
 pub mod layout;
+mod media;
 mod model;
+mod monitor;
+mod names;
+mod overall;
+mod pdf;
+mod plan;
+mod process;
+mod runner;
+pub mod settings;
+mod status;
+#[cfg(test)]
+mod testing;
+mod tools;
 
+pub use compare::compare;
+pub use discover::discover;
+pub use engine::{EngineInfo, ResolvedEngine, engine_info, find_engine};
 pub use error::{Result, TranscribeError, code, warning};
 pub use layout::{ToolsLayout, resolve_tools_dir, resolve_tools_dir_from_env, write_atomically};
 pub use model::*;
+pub use monitor::ResourceMonitor;
+pub use plan::plan;
+pub use runner::run;
+pub use status::status;
 
 /// The longest console line a [`TranscribeEvent::Log`] carries.
 pub const MAX_LOG_MESSAGE_CHARS: usize = 400;
