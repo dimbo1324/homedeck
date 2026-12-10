@@ -426,3 +426,181 @@ fn every_listed_client_is_detected() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+#[test]
+fn no_member_but_a_front_end_may_take_either_client_crate() {
+    let members = [
+        "homedeck-core",
+        "homedeck-engine",
+        "homedeck-transcribe",
+        "homedeck-ai",
+        "homedeck-system",
+        "xtask",
+    ];
+    for client in CLIENT_CRATES {
+        for member in members {
+            let root = scratch_workspace(&format!("{member}-takes-{client}"));
+            write_bare_root_manifest(&root);
+            write_crate(
+                &root,
+                member,
+                &format!("[dependencies]\n{client} = {{ workspace = true }}\n"),
+            );
+            let error = check(&root).unwrap_err();
+            assert!(
+                error.contains(&format!("{member} depends on {client}")),
+                "{member} -> {client}: {error}"
+            );
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+}
+
+#[test]
+fn the_two_client_crates_may_not_depend_on_each_other() {
+    let root = scratch_workspace("clients-on-each-other");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-ai-api",
+        "[dependencies]\nhomedeck-transcribe-updates = { workspace = true }\n",
+    );
+    write_crate(
+        &root,
+        "homedeck-transcribe-updates",
+        "[dependencies]\nhomedeck-ai-api = { workspace = true }\n",
+    );
+    let error = check(&root).unwrap_err();
+    assert!(
+        error.contains("homedeck-ai-api depends on homedeck-transcribe-updates"),
+        "{error}"
+    );
+    assert!(
+        error.contains("homedeck-transcribe-updates depends on homedeck-ai-api"),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_front_end_may_not_declare_a_network_client_itself() {
+    for front_end in ["homedeck-cli", "homedeck-desktop"] {
+        for client in ["ureq", "reqwest"] {
+            let root = scratch_workspace(&format!("{front_end}-declares-{client}"));
+            write_bare_root_manifest(&root);
+            write_crate(
+                &root,
+                front_end,
+                &format!("[dependencies]\n{client} = \"1\"\n"),
+            );
+            let error = check(&root).unwrap_err();
+            assert!(
+                error.contains(&format!("{front_end} depends on {client}")),
+                "{error}"
+            );
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+}
+
+#[test]
+fn a_client_crate_reached_through_any_dependency_table_is_refused() {
+    let tables = [
+        (
+            "dev",
+            "[dev-dependencies]\nhomedeck-transcribe-updates = { workspace = true }\n",
+        ),
+        (
+            "build",
+            "[build-dependencies]\nhomedeck-transcribe-updates = { workspace = true }\n",
+        ),
+        (
+            "target",
+            "[target.'cfg(windows)'.dependencies]\nhomedeck-transcribe-updates = { workspace = true }\n",
+        ),
+        (
+            "table",
+            "[dependencies.homedeck-transcribe-updates]\nworkspace = true\n",
+        ),
+        (
+            "renamed-feature",
+            "[dependencies]\nhomedeck-transcribe-updates = { workspace = true, optional = true }\n",
+        ),
+    ];
+    for (name, manifest) in tables {
+        let root = scratch_workspace(&format!("updates-through-{name}"));
+        write_bare_root_manifest(&root);
+        write_crate(&root, "homedeck-engine", manifest);
+        let error = check(&root).unwrap_err();
+        assert!(
+            error.contains("homedeck-engine depends on homedeck-transcribe-updates"),
+            "{name}: {error}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn every_offender_is_named_in_one_failure() {
+    let root = scratch_workspace("several-offenders");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-scanner",
+        "[dependencies]\nreqwest = \"1\"\n",
+    );
+    write_crate(
+        &root,
+        "homedeck-transcribe",
+        "[dependencies]\nhomedeck-transcribe-updates = { workspace = true }\n",
+    );
+    write_crate(
+        &root,
+        "homedeck-ai",
+        "[dependencies]\nhomedeck-ai-api = { workspace = true }\n",
+    );
+    let error = check(&root).unwrap_err();
+    for expected in [
+        "homedeck-scanner depends on reqwest",
+        "homedeck-transcribe depends on homedeck-transcribe-updates",
+        "homedeck-ai depends on homedeck-ai-api",
+    ] {
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_front_ends_may_take_both_clients_and_the_offline_transcription_crate() {
+    let root = scratch_workspace("front-ends-take-everything-allowed");
+    write_bare_root_manifest(&root);
+    for front_end in ["homedeck-cli", "homedeck-desktop"] {
+        write_crate(
+            &root,
+            front_end,
+            "[dependencies]
+homedeck-ai-api = { workspace = true }
+homedeck-transcribe = { workspace = true }
+homedeck-transcribe-updates = { workspace = true }
+",
+        );
+    }
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_unreadable_member_manifest_fails_the_check_instead_of_passing_it() {
+    let root = scratch_workspace("unreadable-member");
+    write_bare_root_manifest(&root);
+    std::fs::create_dir_all(root.join("crates").join("homedeck-broken")).unwrap();
+    std::fs::write(
+        root.join("crates")
+            .join("homedeck-broken")
+            .join("Cargo.toml"),
+        [0xff, 0xfe, 0xfd],
+    )
+    .unwrap();
+    assert!(check(&root).is_err());
+    let _ = std::fs::remove_dir_all(&root);
+}
