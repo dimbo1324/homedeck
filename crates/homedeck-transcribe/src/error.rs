@@ -125,3 +125,6 @@ impl TranscribeError {
 }
 
 pub type Result<T> = std::result::Result<T, TranscribeError>;
+
+#[cfg(test)]
+mod tests;

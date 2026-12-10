@@ -2,6 +2,8 @@ mod catalog;
 mod options;
 mod run;
 mod status;
+#[cfg(test)]
+mod tests;
 
 pub use catalog::{
     CATALOG_REPO_PATH, CATALOG_SCHEMA_VERSION, Catalog, CatalogCompanion, CatalogFile,

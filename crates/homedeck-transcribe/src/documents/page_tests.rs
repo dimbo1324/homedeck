@@ -141,3 +141,77 @@ fn the_legend_orders_by_speaking_time_and_scales_the_bars() {
     assert!(page.contains("width:33.3%"));
     assert!(page.contains("00:00:03 · 75%"));
 }
+
+#[test]
+fn the_model_title_and_the_language_are_escaped_too() {
+    let transcript = Transcript::from_crispasr(&json!({ "transcription": [item(0, "a", None)] }));
+    let mut run = info("a.mp3");
+    run.model_title = "<b>Model</b> & \"co\"".to_string();
+    run.language = "en\"><script>x</script>".to_string();
+    let page = html(&transcript, &run, EN);
+    assert!(!page.contains("<b>Model"));
+    assert!(!page.contains("<script>"));
+    assert!(page.contains("&lt;b&gt;Model&lt;/b&gt; &amp; &quot;co&quot;"));
+    assert!(page.contains("<html lang=\"en&quot;&gt;&lt;script&gt;x&lt;/script&gt;\">"));
+}
+
+#[test]
+fn a_speaker_label_with_markup_shows_only_its_number() {
+    let page = page(
+        vec![json!({
+            "offsets": {"from": 0, "to": 1000},
+            "text": "hi",
+            "speaker": "(speaker 3)<img src=x onerror=alert(1)>"
+        })],
+        "a.mp3",
+        EN,
+    );
+    assert!(!page.contains("<img"));
+    assert!(page.contains("Speaker 4"));
+}
+
+#[test]
+fn an_ampersand_is_escaped_once() {
+    let page = page(vec![item(0, "fish &amp; chips", None)], "a.mp3", EN);
+    assert!(page.contains("fish &amp;amp; chips"));
+}
+
+#[test]
+fn a_file_name_with_a_backslash_or_a_line_break_stays_inside_the_css_string() {
+    let page = page(
+        vec![item(0, "a", None)],
+        "a\\\"; } body{display:none}\n.mp4",
+        EN,
+    );
+    assert!(page.contains("a\\\\\\\"; } body{display:none} .mp4"));
+    assert_eq!(page.matches("</style>").count(), 1);
+}
+
+#[test]
+fn an_empty_transcript_still_prints_a_page_with_its_header() {
+    let page = page(Vec::new(), "silence.wav", EN);
+    assert!(page.starts_with("<!doctype html>"));
+    assert!(page.ends_with("</body></html>"));
+    assert!(page.contains("<h1>silence</h1>"));
+    assert!(page.contains("<main></main>"));
+    assert!(!page.contains("class=\"legend\""));
+}
+
+#[test]
+fn many_alternating_speakers_give_a_turn_each_and_every_one_a_colour() {
+    let items: Vec<Value> = (0..40)
+        .map(|index| item(index * 1000, "x", Some((index % 20) as u32)))
+        .collect();
+    let page = page(items, "a.mp3", EN);
+    assert_eq!(page.matches("<section class=\"turn\">").count(), 40);
+    assert_eq!(page.matches("<li>").count(), 20);
+    for colour in PALETTE {
+        assert!(page.contains(colour));
+    }
+}
+
+#[test]
+fn a_cyrillic_name_with_spaces_and_dots_titles_the_page() {
+    let page = page(vec![item(0, "a", None)], "Мой разговор_2026.12.10.m4a", RU);
+    assert!(page.contains("<h1>Мой разговор 2026.12.10</h1>"));
+}

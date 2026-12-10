@@ -1,4 +1,6 @@
 mod labels;
+#[cfg(test)]
+mod labels_tests;
 mod page;
 #[cfg(test)]
 mod page_tests;
