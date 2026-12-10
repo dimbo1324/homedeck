@@ -677,6 +677,29 @@ fixed: the release workflow's GPG step had lost its line continuations. New: eac
 also publishes its installers under version-free names, linked from a README download
 table through `releases/latest/download/`.
 
+## 15. The Transcription module (2026-12-10)
+
+Owner instruction 2026-12-10: bring the owner's standalone transcription tool (Python over
+the CrispASR engine, outside this repository) into homedeck as its own module — MP3 and MP4
+of any length to text in the tool's formats; one file or whole folders, one to ten at a
+time, results on the Desktop or in a chosen folder with a folder per recording; a console
+with live stages, machine load and progress; engine and model updates from the desktop on a
+button; its own green-and-indigo style with grain. Decisions in `open-questions.md` (Q68).
+Outside the S0–S14 order by that instruction, like the Inventory module before it.
+
+**Status.** Built 2026-12-10 on `feat/transcription-module`, not yet merged or released:
+`homedeck-transcribe` (three-layer catalog, tools folder and install state, discovery,
+model choice, CrispASR runner of 1–10 parallel jobs with stages, progress, ETA, GPU-to-CPU
+fallback, keep-awake and cancellation that kills the engine; Markdown, text, HTML/PDF and
+JSON in English or Russian; model comparison; resource monitor), `homedeck-transcribe-updates`
+(I1's second exception: allowlisted HTTPS with per-hop checks, retries, resumable SHA-256
+verified downloads, smoke-tested engine installs, rollback, speech-recognition news),
+`homedeck-system` additions (`KeepAwake`, `HostCpuSampler`, `host_memory`, `GpuSampler`),
+desktop commands and the Transcription module (its own dark green-and-indigo style with
+grain), `homedeck transcribe run|status|updates|rollback`, consent version 4. Run for real on
+Windows: a folder of three recordings two at a time, a cancel within a second, and an
+update check against GitHub and Hugging Face. Built by a lead and four senior subagents.
+
 ---
 
 *Update §1 and the `**Status.**` lines as work completes. When the plan and the code

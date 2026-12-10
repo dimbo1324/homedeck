@@ -7,6 +7,40 @@ under.
 This file is for people who use homedeck. The rule-system changelog for the AI assistants
 that build it is a separate file, `.ai/CHANGELOG.md`.
 
+## Unreleased
+
+### Transcription: a new module and `homedeck transcribe`
+
+- Recordings to text on this machine through the CrispASR speech engine: MP3 and MP4, and
+  M4A, WAV and MKV, of any file size. Speakers are told apart across the whole recording;
+  each recording gets Markdown, text, a printable PDF with a speaker legend, a detailed JSON
+  with word times, and the engine's log.
+- One file, several, or whole folders (subfolders included unless turned off); one to ten
+  recordings at a time, with a memory forecast before the start. Results go to the Desktop
+  or a chosen folder: one recording gets its own folder, several get a common
+  `homedeck-transcripts_<UTC time>` folder with a folder per recording.
+- A console with each recording's stage and progress, the run's share done and time left,
+  recognised phrases as they come, and the machine's load (processor, memory, GPU on
+  Windows, each engine process). The computer is kept awake while a run works.
+- The engine and its models stay current from the Components screen or
+  `homedeck transcribe updates --apply`: GitHub and Hugging Face are asked only when you
+  press the button, every download is verified by SHA-256, a new engine is tried before it
+  is used, and the previous engine and model can be rolled back. A three-layer model catalog
+  (built in, published in this repository, added by hand) and **Compare models** decide
+  which model serves which language.
+- The module has its own dark green-and-indigo look with a grain texture.
+
+### Changed
+
+- A second crate may reach the network: the Transcription module's updater, only on its
+  button. The installer's consent text and the in-app consent say so, in both languages;
+  the in-app consent is version 4, so everyone is asked again.
+
+### Fixed
+
+- `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), and the yanked `serde` and
+  `pin-project-lite` versions replaced.
+
 ## 2.3.1 — 2026-11-30
 
 ### Download links that always work

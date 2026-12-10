@@ -20,36 +20,46 @@ keep-awake and GPU load in `homedeck-system`.
 
 ## Preparation
 
-- [ ] Orientation; both projects studied; palette taken from the presentation video
-- [ ] Decisions recorded; checklist committed before the main work
-- [ ] Contract: public types of both crates and the IPC/TypeScript types, committed
+- [+] Orientation; both projects studied; palette taken from the presentation video
+      (near-black green `#0c1011`, mint `#36eea0`, deep indigo `#14204d`/`#111b45`,
+      periwinkle `#699ef7`)
+- [+] Decisions recorded (Q68); checklist committed before the main work
+- [+] Contract: public types of both crates and the IPC/TypeScript types, committed
 
 ## Implementation
 
-- [ ] `homedeck-transcribe`: catalog layers, tool discovery, media, CrispASR command
+- [+] `homedeck-transcribe`: catalog layers, tool discovery, media, CrispASR command
       (explicit local paths only, never its own downloads), transcript, Markdown, text,
       HTML/PDF, output layout, input discovery, parallel runner with cancellation,
-      progress and ETA, model comparison, resource monitor
-- [ ] `homedeck-transcribe-updates`: check and apply engine/model/catalog updates over
-      HTTPS to an allowlist of hosts, resumable downloads, SHA-256 verification, versioned
-      install with a smoke test, rollback
-- [ ] `network isolation` gate step admits the second network crate; I1 amended
-- [ ] `homedeck-system`: keep-awake guard per OS; GPU load on Windows
-- [ ] Tauri commands and events; `homedeck transcribe` CLI command
-- [ ] Frontend module "Transcription": files and settings, console, result, components
-      and updates; own palette and grain; English and Russian; Guide section and hints
+      progress and ETA, model comparison, resource monitor; keep-awake for a run
+- [+] `homedeck-transcribe-updates`: check and apply engine/model/catalog updates over
+      HTTPS to an allowlist of hosts, resumable downloads with retries, SHA-256
+      verification, versioned install with a smoke test, rollback, speech-recognition news
+- [+] `network isolation` gate step admits the second network crate; I1 amended
+- [+] `homedeck-system`: keep-awake guard per OS; host CPU and memory; GPU load on Windows
+- [+] Tauri commands and events; `homedeck transcribe run|status|updates|rollback`
+- [+] Frontend module "Transcription": files and settings, console, result, components
+      and updates; own dark palette in both themes and grain; English and Russian; Guide
+      section and hints; in-app consent version 4, installer consent updated
 
 ## Verification
 
-- [ ] Unit tests in every new part; frontend tests; Russian-interface test still green
-- [ ] A real transcription on this machine through the desktop commands (one file and a
-      folder, parallel), and through the CLI
-- [ ] A real update check against GitHub and Hugging Face
+- [+] Unit tests in every new part; frontend tests (383); Russian-interface test green
+- [-] A real transcription on this machine: through the CLI, yes — a Cyrillic folder of
+      three recordings with a subfolder, two at a time, 3/3 in 53 s, every document
+      written, `work/` left empty; a real cancel stopped the engine 0.7 s after the token.
+      Through the desktop commands with the real engine: see below. The real window
+      (Tauri) was not driven: the module was checked in the browser preview over the mock
+      backend, both languages and both themes
+- [+] A real update check against GitHub and Hugging Face: engine 0.8.58 up to date,
+      models up to date once retries were added (Hugging Face dropped connections),
+      speech-recognition news listed; the remote catalog answers 404 until `main` has it
 - [ ] `cargo xtask gate` full and green
 - [ ] Code review of the whole diff
 
 ## Completion
 
-- [ ] `ROADMAP.md`, `overview.md`, `invariants.md`, README, CHANGELOG, `.ai` modules
-      (repository map) updated; `AGENTS.md` regenerated
+- [+] `ROADMAP.md`, `overview.md`, `invariants.md`, README, CHANGELOG, `.ai` modules
+      (project map, domain rules, repository map) updated; `AGENTS.md` regenerated
 - [ ] Checklist filled; final report
+- [ ] Merged into `main` fast-forward and pushed (owner instruction 2026-12-10)

@@ -29,6 +29,7 @@ Everything runs **locally**. Nothing is uploaded, ever.
 - [The desktop modules](#the-desktop-modules)
 - [The System module and process control](#the-system-module-and-process-control)
 - [System inventory](#system-inventory)
+- [Transcription](#transcription)
 - [Hand a bundle to a local agent](#hand-a-bundle-to-a-local-agent)
 - [Ask a model directly](#ask-a-model-directly)
 - [Let an agent ask for itself (MCP)](#let-an-agent-ask-for-itself-mcp)
@@ -186,9 +187,11 @@ removes most of these warnings.
 
 ### Updating
 
-There is **no auto-update**, by decision: an updater would make the application reach the
-network, which only the opt-in `ask` command may do. To update, download the new release
-and install it over the old one; settings and history stay.
+There is **no auto-update** of homedeck itself, by decision: it never checks the network
+for a newer version of itself. To update, download the new release and install it over
+the old one; settings and history stay. (The Transcription module can update its own
+speech engine and models, but only when you press its button — see
+[Transcription](#transcription).)
 
 ### Upgrading from codepack
 
@@ -269,13 +272,14 @@ success, because "it was excluded, here is why" is the explanation working.
 | `onefile <project>` | The whole project's readable source in one Markdown or text file |
 | `sanitize` | Sterile copy: code with comments stripped and reformatted, optionally archived |
 | `handoff <bundle>` | Point a coding agent on this machine at a finished bundle |
-| `ask <bundle>` | Ask a model about a bundle. **The only command that uses the network**, and only when you have switched the integration on |
+| `ask <bundle>` | Ask a model about a bundle. Uses the network, and only when you have switched the integration on |
 | `key set\|status\|clear` | The API key, in your OS credential store. Read from stdin, never from a flag |
 | `init --hook` | Install the pre-commit hook into this project |
 | `settings export\|import` | Move one configuration between machines, so a team exports alike |
 | `mcp` | Serve the Model Context Protocol on stdin/stdout, for a coding agent |
 | `history` | Previous runs. `history --compare BASE TARGET` lists the files added, removed and modified between two successful exports of the same project, by the `#` numbers the list shows |
 | `inventory` | A read-only record of this computer before a reinstall: hardware, software, settings and the data that is easy to lose. See [System inventory](#system-inventory) |
+| `transcribe run\|status\|updates\|rollback` | Recordings to Markdown, text, PDF and JSON on this machine; `updates` is the one subcommand that uses the network. See [Transcription](#transcription) |
 | `doctor` | Environment diagnostics |
 | `completions <shell>` | A shell completion script |
 
@@ -424,6 +428,7 @@ the bar; the Guide is always last. Paths are shown plainly, without Windows' `\\
 | **Environment** | Developer tools found on this machine with their versions (each is run with its version option), environment variables with secret values masked, and the `PATH` entries. Read-only. |
 | **Autostart** | The programs that start with the system or at login, by the mechanism each operating system uses. Command lines are redacted. Your own entries can be switched off and on (undoable, nothing is deleted, only for your own user); system-wide entries are listed but left alone, and nothing can be changed while homedeck runs as administrator. |
 | **Inventory** | Runs the [system inventory](#system-inventory): the questions wait a minute and default to yes, and the result folder opens when it is done. |
+| **Transcription** | Recordings to text: one file, several, or whole folders, one to ten at a time, with a live console of stages, progress and machine load, and the engine and models kept current from the screen. In its own green-and-indigo style. See [Transcription](#transcription). |
 | **Guide** | Every part of homedeck explained in plain words, in English and Russian. The help hints link into it. |
 
 **Help hints.** A question-mark icon beside a setting, a column or a result shows a short
@@ -513,6 +518,79 @@ drivers, Wi-Fi profiles, bookmarks, configuration, package lists), `diagnostics/
 - **Two questions** (continue without administrator rights; include secrets) wait 60
   seconds on a terminal and then take yes. `--yes`, or input that is not a terminal, takes
   yes at once.
+
+## Transcription
+
+The Transcription module (and `homedeck transcribe`) turns recordings into text on this
+machine: MP3 and MP4, and M4A, WAV and MKV. Speakers are told apart ("Speaker 1",
+"Speaker 2"…) across the whole recording, and every phrase keeps its time from the start.
+Each recording gets a folder with:
+
+- `name.md` — Markdown, phrases grouped by speaker;
+- `name.txt` — one line per phrase, `[00:12:34] Speaker 2: text`;
+- `name.pdf` — a printable A4 document with a speaker legend and a colour per speaker;
+- `name.json` — the detailed result, with the time of every word;
+- `name.transcribe.log` — the engine's log.
+
+**Where results go.** Your Desktop by default, or a folder you choose. One recording gets
+`<folder>/<name>/`; several get a common `homedeck-transcripts_<UTC time>/` with a folder
+per recording inside. Recordings are only read, never changed.
+
+**Several at once.** Give files, or folders to search (subfolders included unless you turn
+that off). One recording runs at a time by default; up to ten can run in parallel. Each
+needs memory (about 2.5 GB with GigaAM, about 4 GB with Cohere), and the screen forecasts
+the total before you start and warns when it will not fit. Recordings of any file size
+work: only the audio track is extracted, the video is not decoded, and nothing is held in
+memory whole. A recording longer than about 37 hours is refused, because cutting it would
+renumber its speakers.
+
+**The console** shows each recording's stage (extracting the audio, loading the model,
+detecting speech, recognising, telling speakers apart, writing the documents, printing the
+PDF), the share done and left, the time left, recognised phrases as they come, and the
+machine's load: processor, memory, GPU (Windows) and each engine process. While a run
+works, the computer is kept from going to sleep (power settings are not changed).
+
+**What it needs.** The [CrispASR](https://github.com/CrispStrobe/CrispASR) engine and its
+models in a tools folder (the module's setting, else `HOMEDECK_TRANSCRIBE_TOOLS`, else
+`TRANSCRIBE_TOOLS`, else `~/tools/transcribe`), `ffmpeg` and `ffprobe` on `PATH`, and
+Microsoft Edge, Google Chrome or Chromium for the PDF. The engine cannot open paths with
+non-Latin characters, so the tools folder must not contain any. Which model serves which
+language comes from a catalog: GigaAM for Russian, Cohere Transcribe for English, German,
+Spanish and Portuguese, Whisper for the rest. **Compare models** runs a fragment of one of
+your recordings through each and lets you choose; your choice wins.
+
+**Updates — the module's only network access.** "Check for updates" asks GitHub (the
+engine's releases) and Hugging Face (the models) what is published, and only when you press
+it. "Update" downloads what you select over HTTPS from those hosts only, verifies every
+file by SHA-256 before using it, starts a new engine once to make sure it works before
+switching to it, and keeps the previous engine and model for **Roll back**. The model
+catalog itself has three layers: the one built into homedeck, a newer one published in
+this repository (fetched by the same button), and models you add by hand. The engine is
+never allowed to download anything by itself.
+
+```bash
+homedeck transcribe status
+homedeck transcribe run -l ru "D:/recordings/meeting.mp4"
+homedeck transcribe run -l en -j 3 --formats md,txt ~/interviews
+homedeck transcribe updates            # what is newer; nothing is installed
+homedeck transcribe updates --apply    # download, verify and install it
+homedeck transcribe rollback engine-gpu
+```
+
+| Option of `run` | What it does |
+|---|---|
+| `-l CODE` | The language spoken (`ru`, `en`, `de`, `es`, `pt`, …). Required: it is not guessed |
+| `--model ID` | A catalog model instead of the one chosen for the language |
+| `--speakers N` / `--max-speakers N` / `--no-speakers` | Exactly N people; at most N (default 8); do not tell speakers apart |
+| `--track N` | The audio track, from 0 |
+| `--hotwords FILE` | Names and terms, one per line, for a model that takes them (Cohere) |
+| `--cpu` | Processor only; by default the GPU build runs and a failure is repeated on the processor |
+| `--out DIR` | Where results go. Default: the Desktop |
+| `-j N` | Recordings at the same time, 1 to 10 |
+| `--formats md,txt,pdf,json` | Which documents to write. Default: all four |
+| `--no-recursive` | Do not search subfolders |
+| `--document-language en\|ru` | The language of the labels inside the documents |
+| `--dry-run` | Show what would be transcribed, where, and with which model |
 
 ## Hand a bundle to a local agent
 
@@ -751,11 +829,13 @@ directory replaced by `<home>` in every line first.
 
 These are held by tests, not by promises in this file:
 
-- **Privacy is absolute, with one door you open yourself.** Exactly one crate may reach
-  the network — the `ask` command's — and only the two front ends may even depend on it, so
-  no export can carry a request underneath itself. A quality-gate step reads every manifest
-  and fails the build if either rule is broken. On a fresh installation the door is shut:
-  `ask` refuses before it reads your bundle or touches your key.
+- **Privacy is absolute, with two doors you open yourself.** Exactly two crates may reach
+  the network — the `ask` command's, and the Transcription module's updater — and only the
+  two front ends may even depend on them, so no export can carry a request underneath
+  itself. A quality-gate step reads every manifest and fails the build if either rule is
+  broken. On a fresh installation both doors are shut: `ask` refuses before it reads your
+  bundle or touches your key, and the updater sends nothing until you press its button —
+  and then only asks GitHub and Hugging Face for published versions and files.
 - **The source is immutable.** An export never writes inside the folder it reads — refused
   by the engine both front ends go through, before anything is created on disk.
 - **Secrets never reach what homedeck writes.** Not a report, a log, the history, the

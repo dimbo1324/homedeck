@@ -4,7 +4,7 @@
 > system changes: a new crate, a new layer, a new operational job. The engineering history
 > is in the git log.
 
-**Last revised:** 2026-11-30 · **Version:** 2.3.1
+**Last revised:** 2026-12-10 · **Version:** 2.3.1, with the unreleased Transcription module
 (the product was named codepack until 2026-11-29; see the changelog)
 **Platforms:** Windows 10/11, macOS and Linux — the quality gate runs on all three.
 `cargo xtask package` produces an NSIS installer on Windows, `.deb`/`.rpm`/`.AppImage` on
@@ -25,12 +25,14 @@ homedeck-scanner  homedeck-security  homedeck-diff  homedeck-storage  homedeck-t
 homedeck-reports  homedeck-archive   homedeck-sanitize
 homedeck-system   homedeck-disk      homedeck-environment (→ homedeck-security)
 homedeck-inventory       (→ system, disk, environment, security)
+homedeck-transcribe      (→ system)
    ↑
 homedeck-engine          the eight-step export pipeline, and the single-file export
    ↑                ↑
 homedeck-cli      apps/desktop (Tauri + React)  ──→  system, disk, environment
    ↑        ↖      ↗
 homedeck mcp   homedeck-ai, homedeck-ai-api (stage S13)
+               homedeck-transcribe-updates (→ transcribe, archive; Q68)
 ```
 
 Dependencies point strictly downward with no cycles. The two front ends sit **side by
@@ -58,15 +60,17 @@ about Tauri or the frontend (invariant I8), so the core builds and tests headles
 | `homedeck-disk` | A read-only usage scan: sizes per folder, the largest files, and reclaimable directories (`node_modules`, Rust and Maven `target`, Python environments and caches, Gradle and .NET output). Redirecting links are skipped; OneDrive cloud folders are walked. Depends on `homedeck-core` only. |
 | `homedeck-environment` | Developer tool versions, environment variables with secrets masked through `homedeck-security`, and `PATH` entries. Read-only. |
 | `homedeck-inventory` | A read-only record of this computer before a reinstall or a move to a new one: ~80 sections (system, hardware, disks and their health, encryption, network, devices and drivers, power, accounts, programs and package lists, developer tools, browsers, language and display settings, certificates, logs, startup, scheduled tasks, user-folder sizes, data that is easy to lose), each collected by local, read-only commands per OS (PowerShell on Windows; `system_profiler`, `diskutil`, `defaults` on macOS; `hostnamectl`, `lsblk`, `ip`, `systemctl`, the package database on Linux) and recorded as `ok`, `partial`, `failed`, `timed_out`, `skipped` (needs administrator rights, never obtained by elevating) or `unavailable` (no equivalent on the OS, never faked). One result folder `homedeck-inventory_<HOST>_<UTC time>` with `README.txt`, `Summary.txt`, `Full_Report.txt`, `Combined_Report.txt`, `report.json`, `sections/`, `backup/`, `diagnostics/` and, only when asked, `SECRETS/`. Each command has a time budget and is killed on cancel; report text is redacted whatever wrote it; Wi-Fi passwords, recovery keys, product keys and credential-bearing files go only into `SECRETS/`. Runs no command that refreshes an index or checks for updates. |
+| `homedeck-transcribe` | The Transcription module's work (Q68): recordings (MP3, MP4, M4A, WAV, MKV) to Markdown, text, printable HTML/PDF and JSON through the CrispASR engine, ffmpeg and a Chromium-based browser already on the machine. The tools folder and its install state; a three-layer model catalog (built in, remote, local), validated entry by entry and offered only when the installed engine lists the backend; input discovery (links not followed); output folders per recording; a runner of one to ten parallel jobs with stages, progress, an ETA, GPU-to-CPU fallback, cancellation that kills the child process, and a keep-awake guard for the run; model comparison on a fragment; a resource monitor. The engine is given explicit local paths only, never an option that downloads. No network. |
+| `homedeck-transcribe-updates` | Engine, model and catalog updates on a button — the **second** crate allowed to reach the network (I1, Q68). HTTPS to an allowlist of hosts checked on every redirect; resumable downloads verified by SHA-256; a new engine smoke-tested before it is switched to; the previous engine and model kept for a rollback. Only the front ends depend on it. |
 | `homedeck-ai` | Stage S13's offline half: a briefing file and a command for a coding agent already on the machine. No transport. |
-| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. **The only crate allowed to reach the network** (I1). |
+| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the two crates allowed to reach the network (I1). |
 | `xtask` | Task runner and quality gate. |
 
 ## The front ends
 
 **`homedeck-cli`** — the `homedeck` binary: `export`, `preview`, `scan`, `verify`,
 `explain`, `onefile` (`--tree`, `--split-tokens`, `--changed`, `--include`, `--exclude`, `--dry-run`), `sanitize`, `handoff`, `ask`, `key set|status|clear`, `init --hook`,
-`settings export|import`, `history` (`--compare BASE TARGET`), `inventory` (`--out`, `--no-secrets`, `--yes`, `--sections`; two questions that wait 60 s and default to yes, progress on stderr, no file manager opened), `doctor`, `completions`, and `mcp`. Published
+`settings export|import`, `history` (`--compare BASE TARGET`), `inventory` (`--out`, `--no-secrets`, `--yes`, `--sections`; two questions that wait 60 s and default to yes, progress on stderr, no file manager opened), `transcribe run|status|updates|rollback` (`updates` is the only subcommand that reaches the network; `--apply` installs), `doctor`, `completions`, and `mcp`. Published
 contracts, each in its own module with its own tests:
 
 - **Exit codes** `0` success, `1` error, `2` bad arguments, `3` critical secrets found. A
@@ -125,12 +129,22 @@ module is a horizontal workspace of cards:
   to the administrator question ends the flow before anything runs. A run that finishes
   without being cancelled opens its folder through `commands::reveal::after_save`
   (decided by `folder_to_reveal`). Section titles are localized in the UI by section id.
+- **Module 7 "Transcription"** — the screen over `homedeck-transcribe` and
+  `homedeck-transcribe-updates`: Files (pick or drop files and folders, language, model,
+  speakers, formats, one to ten parallel jobs with a memory forecast, destination), Console
+  (per-recording stages and progress, the whole run's share done and time left, a live log,
+  and the machine's load from `transcribe:resources`), Result, and Components (tools folder,
+  engine builds, models, check and apply updates, roll back, add a model by hand, compare
+  models per language). It keeps its own dark green-and-indigo palette with a grain texture
+  in either theme (`:root[data-module="transcribe"]`). The module does one thing at a time
+  (`TranscribeActivity`): a run, a comparison or an update. A run that ends with something
+  transcribed opens its folder through `commands::reveal::after_save`.
 - **The last module, "Guide"** — the product explained in plain words, in English and
   Russian (`i18n/guide/`). Every explanation elsewhere sits behind a help hint (a
   question-mark icon: tooltip on hover or focus, dialog on click, a link to the matching
   Guide section); the hint topics are in `i18n/help/topics.ts`.
 
-`Alt`+`1`…`7` switch modules in the order of the top bar; the Guide stays last.
+`Alt`+`1`…`8` switch modules in the order of the top bar; the Guide stays last.
 
 **The tray** (`tray.rs`) holds "Show homedeck" and "Quit", with labels in the interface
 language chosen at startup. Closing the window hides it only while the tray icon exists
@@ -154,7 +168,7 @@ the API key crosses the IPC boundary inbound only.
 | Part | State |
 |---|---|
 | Quality gate (`cargo xtask gate`) | Format, clippy with warnings denied, tests, `cargo deny`, ignored-advisory review, frontend format/typecheck/lint/tests, the `scripts/` suite, agent-rule sync, report redaction, network isolation, installer artifact. Runs every section and reports all of them; writes `target/gate-logs/<timestamp>/` (summary, per-command logs, JUnit XML) and a `latest/` copy, keeping 20 runs. |
-| Network isolation | A gate step enforcing I1: only `homedeck-ai-api` may declare an HTTP client, and only `homedeck-cli` and `homedeck-desktop` may depend on it. |
+| Network isolation | A gate step enforcing I1: only `homedeck-ai-api` and `homedeck-transcribe-updates` may declare an HTTP client, and only `homedeck-cli` and `homedeck-desktop` may depend on either. |
 | Report redaction | A gate step: raw file content is reachable only through `text::read_text_unredacted`, and every caller is declared with a reason in `crates/xtask/src/report_redaction.rs`. |
 | Golden parity (`tests/golden/`) | References produced by running the previous implementation on three fixtures; regenerated by `cargo xtask golden`, never edited to pass. |
 | Machine paths in artifacts | `Config::disclose_absolute_paths`, off by default: artifacts carry the project's name instead of absolute paths. |
@@ -169,6 +183,22 @@ the API key crosses the IPC boundary inbound only.
 | Dev scripts (`dev_tools_scripts_runner.py`, `scripts/`) | The cross-platform door to routine jobs: quality gate, formatting, dev run, installer, doctor, hooks, clean, selftest, the real-window end-to-end run. |
 
 ## Known debt
+
+- **Transcription has run for real on Windows only.** Its Linux and macOS paths (engine
+  builds from `.tar.gz`, `systemd-inhibit` and `caffeinate`, `/proc/stat` and mach CPU
+  readings, the browser lookups) are compiled, linted and unit-tested, never executed. GPU
+  load is read on Windows only.
+- **An engine update from a `.tar.gz` was never installed end to end**: no live tarball was
+  used; extraction is tested on built archives and the install path through a zip.
+- **Hugging Face drops connections now and then**; the updater retries and resumes, and an
+  item that still fails is reported as unchecked rather than failing the whole check. A
+  download has no idle timeout (a stalled one ends on cancel or after six hours).
+- **The remote catalog layer answers 404 until this repository's `main` carries
+  `crates/homedeck-transcribe/catalog/models.json`.**
+- **An installed model file is re-hashed only when its size changes**; a replacement of the
+  same size keeps the recorded hash until then.
+- **The PDF needs a Chromium-based browser** (Edge, Chrome or Chromium); without one the
+  other documents are written and the job carries a warning.
 
 - **No complete exchange with a provider has been made.** S13's API path is tested end to
   end and a real TLS handshake with the endpoint is proven, but a question-and-answer
