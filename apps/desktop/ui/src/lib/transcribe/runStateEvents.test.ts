@@ -49,7 +49,7 @@ const result = (job: number, patch: Partial<TranscribeJobResult> = {}): Transcri
   elapsed_secs: 3,
   duration_secs: 60,
   speakers: null,
-  segments: null,
+  segments: 0,
   ...patch,
 });
 
