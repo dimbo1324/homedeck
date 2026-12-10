@@ -194,8 +194,11 @@ pub(crate) fn compare_with(
 fn read_result(out_base: &std::path::Path) -> std::result::Result<Transcript, String> {
     let text = std::fs::read_to_string(out_base.with_extension("json"))
         .map_err(|error| format!("the engine wrote no result: {error}"))?;
-    let value = serde_json::from_str(&text)
+    let value: serde_json::Value = serde_json::from_str(&text)
         .map_err(|error| format!("the engine's result is not valid JSON: {error}"))?;
+    if !value.is_object() {
+        return Err("the engine's result is not a JSON object".to_string());
+    }
     Ok(Transcript::from_crispasr(&value))
 }
 
@@ -408,3 +411,4 @@ mod tests {
         assert!(!work_dir.exists() || std::fs::read_dir(work_dir).unwrap().next().is_none());
     }
 }
+
