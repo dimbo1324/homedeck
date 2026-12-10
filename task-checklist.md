@@ -99,6 +99,18 @@ but `main`, local and remote, losing nothing — each branch's changes must be i
       starting with `#` (legacy behaviour)
 - [+] `cargo xtask gate` full and green on the final state: 11/11 at 2026-12-10T22:14:42Z
       on `feb0482` (Rust 3287 passed, 10 ignored; frontend 523 passed)
-- [ ] Merged into `main` fast-forward and pushed
-- [ ] Working branches and their worktrees deleted, local and remote, after a last
-      containment check
+- [+] Merged into `main` fast-forward and pushed: `536116b..62a9cdb` at
+      2026-12-10T22:23Z; this checklist follows as one more fast-forward
+- [-] Working branches and their worktrees deleted, after a last containment check (every
+      branch: no commit whose patch is missing from `main`). Done: the remote Dependabot
+      branch (its update is `45549d0`; PR #10 closes with it), so `origin` has `main` only;
+      locally the eleven branches already contained in `main` (`git branch -d`), and this
+      session's own branch after this commit; nine worktrees unregistered. Not done, for
+      the owner: seven local branches whose commits reached `main` as cherry-picks
+      (`feat/transcribe-crate`, `feat/transcribe-ui`, `feat/transcribe-updates`,
+      `test/transcribe-crate`, `test/transcribe-integration`, `test/transcribe-ui`,
+      `test/transcribe-updates`) need `git branch -D`, which `.claude/settings.json`
+      denies to assistants; and three unregistered worktree folders under
+      `.claude/worktrees/` (`agent-a14729c6c39f91ce0`, `agent-af03601e72c5b011b`,
+      `homedeck-transcription-module-961da7`: clean copies plus `node_modules`/`target`)
+      that `git worktree remove` could not delete over pnpm's long paths
