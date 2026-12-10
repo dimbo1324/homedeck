@@ -14,6 +14,7 @@ mod autostart;
 mod elevation;
 mod hostload;
 mod join;
+mod keepawake;
 mod model;
 mod protection;
 mod sampler;
@@ -53,6 +54,7 @@ pub use autostart::{
 };
 pub use elevation::is_elevated;
 pub use hostload::{HostCpuSampler, HostMemory, host_memory};
+pub use keepawake::KeepAwake;
 pub use model::{
     PortInfo, ProcessInfo, Protection, Protocol, SystemError, SystemSnapshot, VolumeInfo,
 };
