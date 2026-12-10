@@ -28,7 +28,7 @@ impl Drop for Guard {
 #[cfg(target_os = "linux")]
 fn kill_group(pid: u32) {
     let _ = Command::new("kill")
-        .args(["-KILL", &format!("-{pid}")])
+        .args(["-KILL", "--", &format!("-{pid}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
