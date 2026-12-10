@@ -48,6 +48,41 @@ pub struct UpdateContext {
     pub smoke_test: SmokeTest,
 }
 
+impl UpdateContext {
+    /// The context for a tools folder as `homedeck-transcribe` sees it: the engine in use
+    /// is found and asked for its version, and a new engine is smoke-tested by asking it
+    /// for its version and its backends. Refused on a platform the catalog cannot name.
+    pub fn for_installed_tools(layout: ToolsLayout) -> Result<Self, UpdateError> {
+        let platform = homedeck_transcribe::catalog::current_platform().ok_or_else(|| {
+            UpdateError::NoAsset {
+                asset: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+                version: "any".to_string(),
+            }
+        })?;
+        let version_layout = layout.clone();
+        Ok(Self {
+            layout,
+            platform,
+            installed_engine_version: Box::new(move |build| {
+                let catalog = homedeck_transcribe::catalog::load(&version_layout);
+                let engine = homedeck_transcribe::find_engine(&version_layout, &catalog, build)?;
+                homedeck_transcribe::engine_info(&engine.executable, &engine.args)
+                    .ok()?
+                    .version
+            }),
+            smoke_test: Box::new(|executable: &Path, args: &[String]| {
+                let info = homedeck_transcribe::engine_info(executable, args)
+                    .map_err(|error| error.to_string())?;
+                if info.backends.is_empty() {
+                    return Err("the engine listed no backends".to_string());
+                }
+                info.version
+                    .ok_or_else(|| "the engine reported no version".to_string())
+            }),
+        })
+    }
+}
+
 /// Reads what is published and compares it with what is installed. Downloads metadata
 /// only; the one thing it may write is the install state, to remember the SHA-256 of a
 /// model file it had to hash.
