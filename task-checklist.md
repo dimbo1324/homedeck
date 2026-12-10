@@ -63,3 +63,22 @@ keep-awake and GPU load in `homedeck-system`.
       (project map, domain rules, repository map) updated; `AGENTS.md` regenerated
 - [ ] Checklist filled; final report
 - [ ] Merged into `main` fast-forward and pushed (owner instruction 2026-12-10)
+
+## Completion round (second session, 2026-12-10)
+
+Owner instruction 2026-12-10, evening: finish the module autonomously, cover it with
+tests, make sure nothing is broken, merge into `main` and push; then delete every branch
+but `main`, local and remote, losing nothing — each branch's changes must be in `main`.
+
+- [ ] The review fixes left uncommitted by the first session committed, by concern
+- [ ] Every working branch checked against this one: the four subagent branches and the
+      empty `worktree-agent-*` and `claude/*` branches; Dependabot's pending
+      GitHub Actions update brought over rather than lost
+- [ ] Baseline: `cargo xtask gate` on the committed state
+- [ ] More tests: `homedeck-transcribe`, `homedeck-transcribe-updates`, the
+      `homedeck-system` additions, desktop commands and CLI, the frontend module
+- [ ] Independent review of the whole module diff; findings fixed or recorded
+- [ ] `cargo xtask gate` full and green on the final state
+- [ ] Merged into `main` fast-forward and pushed
+- [ ] Working branches and their worktrees deleted, local and remote, after a last
+      containment check
