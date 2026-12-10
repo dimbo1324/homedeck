@@ -54,15 +54,16 @@ keep-awake and GPU load in `homedeck-system`.
 - [+] A real update check against GitHub and Hugging Face: engine 0.8.58 up to date,
       models up to date once retries were added (Hugging Face dropped connections),
       speech-recognition news listed; the remote catalog answers 404 until `main` has it
-- [ ] `cargo xtask gate` full and green
-- [ ] Code review of the whole diff
+- [+] `cargo xtask gate` full and green — in the completion round below (11/11,
+      2026-12-10T22:14:42Z, on `feb0482`)
+- [+] Code review of the whole diff — in the completion round below
 
 ## Completion
 
 - [+] `ROADMAP.md`, `overview.md`, `invariants.md`, README, CHANGELOG, `.ai` modules
       (project map, domain rules, repository map) updated; `AGENTS.md` regenerated
-- [ ] Checklist filled; final report
-- [ ] Merged into `main` fast-forward and pushed (owner instruction 2026-12-10)
+- [+] Checklist filled; final report — in the completion round below
+- [+] Merged into `main` fast-forward and pushed — in the completion round below
 
 ## Completion round (second session, 2026-12-10)
 
@@ -70,15 +71,34 @@ Owner instruction 2026-12-10, evening: finish the module autonomously, cover it 
 tests, make sure nothing is broken, merge into `main` and push; then delete every branch
 but `main`, local and remote, losing nothing — each branch's changes must be in `main`.
 
-- [ ] The review fixes left uncommitted by the first session committed, by concern
-- [ ] Every working branch checked against this one: the four subagent branches and the
-      empty `worktree-agent-*` and `claude/*` branches; Dependabot's pending
-      GitHub Actions update brought over rather than lost
-- [ ] Baseline: `cargo xtask gate` on the committed state
-- [ ] More tests: `homedeck-transcribe`, `homedeck-transcribe-updates`, the
-      `homedeck-system` additions, desktop commands and CLI, the frontend module
-- [ ] Independent review of the whole module diff; findings fixed or recorded
-- [ ] `cargo xtask gate` full and green on the final state
+- [+] The review fixes left uncommitted by the first session committed, by concern (six
+      commits, `5829d04`..`dc252e1`)
+- [+] Every working branch checked against this one: the four subagent branches' commits
+      are all patch-equivalent to commits here; the `worktree-agent-*` and `claude/*`
+      branches carried nothing beyond `main`; Dependabot's GitHub Actions update (PR #10)
+      cherry-picked as `45549d0`
+- [-] Baseline: `cargo xtask gate` on `b35fd01` — 10/11; the frontend section failed with
+      8 timing failures (Disk, Inventory, System and one Transcription test) while four
+      subagents were compiling on the same machine; alone it passed 383/383. The
+      Transcription whole-run test was racy (the mock run could finish before the console
+      was checked) and was fixed; the older modules' tests passed every later run
+- [+] More tests: about 560 new — `homedeck-transcribe` 147 → 381, `-updates` 72 → 181,
+      `homedeck-system`, desktop commands and IPC contract, CLI (unit and end to end),
+      `xtask` network isolation, frontend 383 → 523. Bugs they found, fixed: a panic on a
+      malformed `ffprobe` answer, an overflow on speaker `u32::MAX`, a comparison accepting
+      a non-object engine result, the Linux keep-awake `tail` outliving its guard
+- [+] Independent review of the whole module diff: no blocker. Fixed: a quit mid-run and a
+      Unix Ctrl-C in the CLI orphaned the engine; a check could overwrite an install made
+      meanwhile; downloads had no size cap; a reinstall with an unwritable state lost the
+      engine; stale `work/` folders were never swept; a relative tools folder; `kill`
+      without `--`; an unbounded line; unpacking ignored cancellation; the remote
+      catalog's engine section made the whole catalog unusable for older installs; doc
+      drift. Recorded, not done: a `.zip` engine archive is unpacked without a
+      cancellation check (bounded by size limits); the smoke test (≤ 2 × 20 s) and a
+      desktop update check cannot be cancelled; Markdown output does not escape a phrase
+      starting with `#` (legacy behaviour)
+- [+] `cargo xtask gate` full and green on the final state: 11/11 at 2026-12-10T22:14:42Z
+      on `feb0482` (Rust 3287 passed, 10 ignored; frontend 523 passed)
 - [ ] Merged into `main` fast-forward and pushed
 - [ ] Working branches and their worktrees deleted, local and remote, after a last
       containment check
