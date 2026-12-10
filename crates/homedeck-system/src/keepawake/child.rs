@@ -45,8 +45,13 @@ fn command(reason: &str) -> Command {
             .arg("--who=homedeck")
             .arg(format!("--why={}", super::sanitize_reason(reason)))
             .arg("--mode=block")
-            .arg("sleep")
-            .arg("infinity");
+            // Holds the lock for as long as homedeck lives, even if it is killed before
+            // the guard drops: `tail --pid` exits with this process, and the inhibitor
+            // with it.
+            .arg("tail")
+            .arg(format!("--pid={}", std::process::id()))
+            .arg("-f")
+            .arg("/dev/null");
         command
     }
 }
