@@ -61,13 +61,28 @@ fn safe_segments(name: &str) -> Option<Vec<String>> {
         match segment {
             "" | "." => {}
             ".." => return None,
+            other if !portable_segment(other) => return None,
             other => segments.push(other.to_string()),
         }
     }
-    if segments.first().is_some_and(|first| first.contains(':')) {
-        return None;
-    }
     Some(segments)
+}
+
+const RESERVED_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// A name that means the same on every filesystem: no `:` anywhere (a drive on Windows,
+/// an alternate data stream after it), no trailing dot or space (Windows drops them, so
+/// two names would meet), and no device name such as `CON` or `nul.txt`.
+fn portable_segment(segment: &str) -> bool {
+    let base = segment.split('.').next().unwrap_or_default().trim_end();
+    !segment.contains(':')
+        && !segment.ends_with(['.', ' '])
+        && !RESERVED_NAMES
+            .iter()
+            .any(|reserved| reserved.eq_ignore_ascii_case(base))
 }
 
 /// Where a link inside the archive points, as segments from the archive root; `None`
@@ -83,11 +98,9 @@ fn link_target(link_dir: &[String], target: &str) -> Option<Vec<String>> {
             ".." => {
                 resolved.pop()?;
             }
+            other if !portable_segment(other) => return None,
             other => resolved.push(other.to_string()),
         }
-    }
-    if resolved.first().is_some_and(|first| first.contains(':')) {
-        return None;
     }
     Some(resolved)
 }

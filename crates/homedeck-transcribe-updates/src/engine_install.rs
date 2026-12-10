@@ -133,11 +133,26 @@ pub(crate) fn install_engine(
 
     progress.phase(ApplyPhase::Installing, 0, None);
     let final_dir = engines_dir.join(&dir_name);
-    remove_dir_if_present(&final_dir)?;
-    std::fs::rename(&temporary, &final_dir).map_err(|source| {
+    // A reinstall of the same version moves the old folder aside first and puts it back if
+    // the new one cannot take its place, so a failed rename never leaves the install state
+    // naming a folder that is gone.
+    let aside = engines_dir.join(format!(".{dir_name}.old"));
+    remove_dir_if_present(&aside)?;
+    let had_old = final_dir.exists();
+    if had_old {
+        std::fs::rename(&final_dir, &aside).map_err(|source| {
+            let _ = std::fs::remove_dir_all(&temporary);
+            path_io("cannot move aside", &final_dir, source)
+        })?;
+    }
+    if let Err(source) = std::fs::rename(&temporary, &final_dir) {
         let _ = std::fs::remove_dir_all(&temporary);
-        path_io("cannot install", &final_dir, source)
-    })?;
+        if had_old {
+            let _ = std::fs::rename(&aside, &final_dir);
+        }
+        return Err(path_io("cannot install", &final_dir, source));
+    }
+    let _ = remove_dir_if_present(&aside);
 
     let record = InstalledEngine {
         build,
@@ -151,7 +166,9 @@ pub(crate) fn install_engine(
         let _ = std::fs::remove_dir_all(&final_dir);
         return Err(error);
     }
-    remove_unused_engines(layout)?;
+    // The new engine is installed and recorded; failing to tidy older ones must not turn
+    // that into a reported failure. They are tried again after the next install.
+    let _ = remove_unused_engines(layout);
     Ok(version)
 }
 

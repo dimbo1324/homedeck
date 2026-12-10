@@ -154,6 +154,26 @@ fn a_traversal_entry_is_refused_and_nothing_lands_outside() {
 }
 
 #[test]
+fn a_name_windows_would_read_differently_is_refused() {
+    for name in [
+        "bin/crispasr.exe:stream",
+        "bin/con",
+        "bin/NUL.txt",
+        "bin/trailing.",
+        "bin/trailing ",
+        "lpt1/x",
+    ] {
+        let (_dir, result) = unpack_members(&[Member::File(name, b"x", 0o644)]);
+        assert!(
+            matches!(result, Err(UpdateError::Extract { .. })),
+            "{name}: {result:?}"
+        );
+    }
+    let (_dir, result) = unpack_members(&[Member::File("bin/console.dll", b"x", 0o644)]);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[test]
 fn a_link_pointing_outside_the_archive_is_refused() {
     for target in ["../../outside", "/etc/passwd", "..", "a/../../b"] {
         let (dir, result) = unpack_members(&[Member::Symlink("lib/escape", target)]);
