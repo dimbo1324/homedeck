@@ -2,7 +2,7 @@
 
 <!-- tier: extended -->
 
-> **Essence.** The crates under `crates/`, the desktop app's seven modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.
+> **Essence.** The crates under `crates/`, the desktop app's eight modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.
 
 Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its size budget
 (owner decision 2026-11-29, Q22). Nothing was dropped.
@@ -30,6 +30,13 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
   (hardware, disks, network, software, developer tools, browsers, settings, data easy to
   lose) with backups, per OS; one result folder and `report.json`. Secrets only in its
   `SECRETS/` folder, never elevates, local commands only.
+- `homedeck-transcribe` — the Transcription module's work (Q68): recordings to Markdown,
+  text, PDF and JSON through the CrispASR engine, ffmpeg and a browser already on the
+  machine; the three-layer model catalog, the tools folder, a parallel runner with
+  progress and cancellation, model comparison, the resource monitor. No network.
+- `homedeck-transcribe-updates` — engine, model and catalog updates on a button: the
+  second crate allowed to reach the network (I1), HTTPS to an allowlist of hosts, SHA-256
+  verified, smoke-tested, with a rollback. Only the front ends depend on it.
 - `homedeck-ai`, `homedeck-ai-api` — stage S13: offline handoff; the API path.
 - `homedeck-engine` — the eight-step pipeline and the single-file export.
 - `homedeck-cli` — headless binary. `xtask` — task runner and quality gate.
@@ -37,9 +44,10 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
 ## Other areas
 
 - `apps/desktop/ui` — React 19 + TypeScript + Vite + Tailwind CSS v4 + zustand frontend
-  (pnpm workspace, vitest). Seven modules under `src/modules/` (order in `registry.ts`):
+  (pnpm workspace, vitest). Eight modules under `src/modules/` (order in `registry.ts`):
   Pack, System, Disk, Environment, Autostart, Inventory (runs the inventory; its questions
-  wait a minute and default to yes, and it opens the result folder), and the Guide.
+  wait a minute and default to yes, and it opens the result folder), Transcription (its own
+  green-and-indigo style with grain in either theme), and the Guide.
 - `apps/desktop/src-tauri` — the Tauri shell (crate/binary `homedeck-desktop`), a
   workspace member calling the domain crates and `homedeck-engine` directly, beside the
   CLI rather than over it (BLUEPRINT §C.2). The webview holds **no filesystem

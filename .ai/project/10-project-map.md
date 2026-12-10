@@ -48,8 +48,9 @@ hub — it links every external document and no internal one.
 
 ## Product guardrails
 
-- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` reaches the
-  network, from the front ends, on an explicit user action (I1).
+- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` and
+  `homedeck-transcribe-updates` reach the network, from the front ends, on an explicit
+  user action (I1, Q68).
 - **The source is immutable.** Export never writes into the source project folder.
 - **Bytes stay.** Byte-based size reporting is preserved everywhere it existed; tokens
   are an addition, never a replacement (owner decision).

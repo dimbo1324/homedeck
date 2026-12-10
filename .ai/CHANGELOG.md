@@ -6,6 +6,18 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-10 — a second network crate, and the Transcription module in the map
+
+**Changed.** `project/10-project-map.md` and `project/12-domain-rules.md` name
+`homedeck-transcribe-updates` beside `homedeck-ai-api` as the crates allowed to reach the
+network, and forbid giving the transcription engine an option that downloads by itself;
+`project/16-repository-map.md` lists `homedeck-transcribe`, `homedeck-transcribe-updates`
+and the eighth desktop module. **Why.** The owner asked for the standalone transcription
+tool to become a module with engine and model updates from the desktop, and chose a
+separate network crate for them (Q68 in `docs/__arch__/open-questions.md`); invariant I1
+and the `network isolation` gate step changed with it. **Decided by** the owner,
+2026-12-10, in conversation. This widens a guardrail, by that explicit decision.
+
 ## 2026-11-30 — commit references follow the published history
 
 **Changed.** The commit that still carried the legacy archive is now referenced by its

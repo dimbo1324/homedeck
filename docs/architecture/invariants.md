@@ -6,9 +6,11 @@
 
 ## I1. Privacy is absolute
 
-All analysis runs locally. No crate reaches the network. The single exception is the
-stage S13 integration, and only on an explicit user action. Adding an HTTP client to any
-other crate is a violation.
+All analysis runs locally. No crate reaches the network. There are two exceptions, each
+only on an explicit user action: the stage S13 integration (`homedeck-ai-api`) and the
+updates of the Transcription module's engine, models and catalog
+(`homedeck-transcribe-updates`, owner decision 2026-12-10, Q68). Adding an HTTP client to
+any other crate is a violation.
 
 **Why.** The product handles other people's source code and secrets. Trusting it rests
 entirely on the data not going anywhere.
@@ -49,6 +51,17 @@ must be one the installation itself produced, and a bundle carrying critical fin
 refused unless the user explicitly overrides. All three run in
 `homedeck_ai_api::plan::SendPlan::check`, *before* the key is read — so a refused send is
 not observed by the credential store, let alone by a provider.
+
+**Owner decision 2026-12-10 (Q68) added the second name** to the permitted list:
+`homedeck-transcribe-updates`, under the same two rules — it may declare a client, and only
+the two front ends may depend on it. Its requests are narrower than the API path's: they
+start only from a button (never at start-up or on opening the module), go over HTTPS to an
+allowlist of hosts (GitHub and Hugging Face and the hosts they redirect downloads to) that
+is checked again on every redirect, and carry no user data — they ask for release and model
+metadata and download files that are verified by SHA-256 before use. The transcription work
+itself (`homedeck-transcribe`) stays offline, and the engine it runs is given only explicit
+local paths, never an option that would let it download a model by itself; a test pins
+that.
 
 The checker subtracts `workspace.exclude` from the member globs, as cargo does. It did not,
 and the first thing the 2026-09-06 exclusion produced was the check reporting the product

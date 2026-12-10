@@ -7,7 +7,8 @@ What homedeck is
   A desktop tool that turns a source-code folder into a clean, safe snapshot
   (an archive, a single text/Markdown file, and reports). It also shows the
   processes, network ports, disk usage, developer tools and startup entries of
-  this computer, and can slow down, pause or end a process when you ask it to.
+  this computer, can slow down, pause or end a process when you ask it to,
+  and transcribes recordings into text.
 
 What it does on this computer
   * Reads only the folders you choose. Analysis happens locally; files are
@@ -37,6 +38,12 @@ What it does on this computer
     BitLocker recovery keys and product keys go only into a separate SECRETS
     folder, and only if you agree to that. It never asks for administrator
     rights and never uses the network.
+  * The "Transcription" module turns recordings you choose into text. It runs
+    programs already on this computer: ffmpeg, the CrispASR speech engine and
+    a web browser (to print the PDF), and keeps the computer from going to
+    sleep while it works (power settings are not changed). It writes the
+    results where you choose (your Desktop by default) and never changes the
+    recordings.
   * Closing the window does not quit homedeck: it keeps running in the system
     tray until you choose Quit there.
   * On Windows it installs for the current user only, without administrator
@@ -50,7 +57,10 @@ What it does on this computer
     does not change system settings (apart from the startup entries you switch
     yourself in "Autostart"), and collects no telemetry.
   * Uses the network only for the optional AI API feature, and only when you
-    explicitly turn it on and send a request.
+    explicitly turn it on and send a request; and in "Transcription", only
+    when you press the button to check for or install updates of its speech
+    engine and models, which then contacts GitHub and Hugging Face. Every
+    downloaded file is verified before it is used.
 
 You can remove homedeck at any time: on Windows with its uninstaller
 (Settings > Apps, or the Start menu), on macOS by moving it to the Trash, on
@@ -69,7 +79,8 @@ are authorised by the owner to install and use this software.
   безопасный снимок (архив, один текстовый/Markdown-файл и отчёты) и
   показывает процессы, сетевые порты, занятое место на диске, инструменты
   разработчика и автозапуск этого компьютера, а по вашей команде может
-  замедлить, приостановить или завершить процесс.
+  замедлить, приостановить или завершить процесс, а также превращает
+  записи речи в текст.
 
 Что программа делает на этом компьютере
   * Читает только выбранные вами папки. Анализ выполняется локально, файлы
@@ -101,6 +112,12 @@ are authorised by the owner to install and use this software.
     Пароли Wi-Fi, ключи восстановления BitLocker и ключи продуктов попадают
     только в отдельную папку SECRETS и только если вы на это согласитесь.
     Права администратора модуль не запрашивает, сетью не пользуется.
+  * Модуль «Транскрибация» превращает выбранные вами записи в текст. Он
+    запускает программы, уже установленные на компьютере: ffmpeg, движок
+    распознавания речи CrispASR и браузер (чтобы напечатать PDF), и не даёт
+    компьютеру уснуть, пока работает (настройки питания не меняются).
+    Результаты сохраняются туда, куда вы укажете (по умолчанию - на рабочий
+    стол), сами записи не изменяются.
   * Закрытие окна не завершает homedeck: программа остаётся в системном
     трее, пока вы не выберете там «Выйти».
   * В Windows устанавливается только для текущего пользователя, без прав
@@ -114,7 +131,10 @@ are authorised by the owner to install and use this software.
     меняет системные настройки (кроме записей автозапуска, которые вы сами
     переключаете в модуле «Автозапуск») и не собирает телеметрию.
   * Использует сеть только для необязательной функции AI API и только после
-    того, как вы явно включите её и отправите запрос.
+    того, как вы явно включите её и отправите запрос, а в «Транскрибации» -
+    только когда вы нажмёте кнопку проверки или установки обновлений движка
+    и моделей распознавания: тогда программа обращается к GitHub и Hugging
+    Face. Каждый скачанный файл проверяется перед использованием.
 
 Удалить homedeck можно в любой момент: в Windows - деинсталлятором
 (Параметры > Приложения или меню «Пуск»), в macOS - переместив программу в

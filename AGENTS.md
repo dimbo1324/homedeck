@@ -373,8 +373,9 @@ hub — it links every external document and no internal one.
 
 ## Product guardrails
 
-- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` reaches the
-  network, from the front ends, on an explicit user action (I1).
+- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` and
+  `homedeck-transcribe-updates` reach the network, from the front ends, on an explicit
+  user action (I1, Q68).
 - **The source is immutable.** Export never writes into the source project folder.
 - **Bytes stay.** Byte-based size reporting is preserved everywhere it existed; tokens
   are an addition, never a replacement (owner decision).
@@ -491,9 +492,11 @@ These sharpen the universal rules for this codebase. Stricter wins.
 
 ## Domain constraints
 
-- **Network access is forbidden** in every workspace crate but `homedeck-ai-api`,
-  which only the two front ends may depend on. `homedeck-system` lists sockets; it never
-  opens one.
+- **Network access is forbidden** in every workspace crate but `homedeck-ai-api` and
+  `homedeck-transcribe-updates` (Q68: engine, model and catalog updates of the
+  Transcription module, on a button, to an allowlist of hosts), which only the two front
+  ends may depend on. `homedeck-system` lists sockets; it never opens one. The
+  transcription engine is never given an option that lets it download by itself.
 - **Process actions go only through `homedeck_system::VerifiedTarget`.** System and
   critical processes, homedeck's own family, other users' and unidentified processes are
   refused; elevation is never requested.
@@ -638,4 +641,4 @@ Lookup material — per-layer commands, the Tauri working-directory trap, the pl
 
 File: `.ai/project/16-repository-map.md`
 
-The crates under `crates/`, the desktop app's seven modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.
+The crates under `crates/`, the desktop app's eight modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.

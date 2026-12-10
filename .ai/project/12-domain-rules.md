@@ -27,9 +27,11 @@ These sharpen the universal rules for this codebase. Stricter wins.
 
 ## Domain constraints
 
-- **Network access is forbidden** in every workspace crate but `homedeck-ai-api`,
-  which only the two front ends may depend on. `homedeck-system` lists sockets; it never
-  opens one.
+- **Network access is forbidden** in every workspace crate but `homedeck-ai-api` and
+  `homedeck-transcribe-updates` (Q68: engine, model and catalog updates of the
+  Transcription module, on a button, to an allowlist of hosts), which only the two front
+  ends may depend on. `homedeck-system` lists sockets; it never opens one. The
+  transcription engine is never given an option that lets it download by itself.
 - **Process actions go only through `homedeck_system::VerifiedTarget`.** System and
   critical processes, homedeck's own family, other users' and unidentified processes are
   refused; elevation is never requested.
