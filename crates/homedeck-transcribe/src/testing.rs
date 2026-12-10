@@ -226,3 +226,50 @@ impl Launcher for FakeLauncher {
         }
     }
 }
+
+/// Answers every command the same way, whatever it is: scripted lines and an outcome, or
+/// an error instead of starting.
+pub(crate) struct ScriptedLauncher {
+    pub(crate) lines: Vec<String>,
+    pub(crate) outcome: Outcome,
+    pub(crate) start_error: bool,
+    pub(crate) commands: Mutex<Vec<String>>,
+}
+
+impl ScriptedLauncher {
+    pub(crate) fn new(lines: &[&str], outcome: Outcome) -> Self {
+        Self {
+            lines: lines.iter().map(|line| line.to_string()).collect(),
+            outcome,
+            start_error: false,
+            commands: Mutex::new(Vec::new()),
+        }
+    }
+
+    pub(crate) fn failing_to_start() -> Self {
+        Self {
+            start_error: true,
+            ..Self::new(&[], Outcome::default())
+        }
+    }
+}
+
+impl Launcher for ScriptedLauncher {
+    fn run(
+        &self,
+        spec: &CommandSpec,
+        _cancel: &CancellationToken,
+        on_start: &mut dyn FnMut(u32),
+        on_line: &mut dyn FnMut(&str),
+    ) -> std::io::Result<Outcome> {
+        self.commands.lock().unwrap().push(spec.display());
+        if self.start_error {
+            return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
+        }
+        on_start(4242);
+        for line in &self.lines {
+            on_line(line);
+        }
+        Ok(self.outcome)
+    }
+}

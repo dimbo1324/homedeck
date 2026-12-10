@@ -176,3 +176,6 @@ mod tests {
         assert_eq!(folders.jobs, [PathBuf::from("/out/a_b")]);
     }
 }
+
+#[cfg(test)]
+mod extra_tests;

@@ -177,3 +177,6 @@ mod tests {
         assert!(!other.exists());
     }
 }
+
+#[cfg(test)]
+mod extra_tests;

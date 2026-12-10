@@ -483,3 +483,6 @@ mod tests {
         assert_eq!(direct_dir.inputs[0].problem, Some(InputProblem::Link));
     }
 }
+
+#[cfg(test)]
+mod extra_tests;

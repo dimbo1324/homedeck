@@ -177,3 +177,6 @@ mod tests {
         assert_eq!(overall.eta_secs, Some(0));
     }
 }
+
+#[cfg(test)]
+mod extra_tests;

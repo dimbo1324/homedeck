@@ -169,3 +169,6 @@ mod tests {
         assert!(found.to_string_lossy().ends_with("msedge.exe"));
     }
 }
+
+#[cfg(test)]
+mod extra_tests;
