@@ -51,6 +51,8 @@ fn app() -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
             single_file::start_single_file_export,
             single_file::cancel_single_file_export,
             transcribe::run::cancel_transcribe_run,
+            transcribe::run::start_transcription,
+            transcribe::transcribe_plan,
         ])
         .build(mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -253,4 +255,136 @@ fn a_transcription_run_is_cancelled_by_its_camel_case_run_id() {
         Value::Null
     );
     assert!(invoke(&window, "cancel_transcribe_run", json!({})).is_err());
+}
+
+fn relative_destination_options() -> Value {
+    let options = homedeck_transcribe::TranscribeOptions {
+        inputs: vec![std::env::temp_dir().join("talk.mp3")],
+        language: "ru".to_string(),
+        destination: Some("relative".into()),
+        ..Default::default()
+    };
+    serde_json::to_value(options).unwrap()
+}
+
+#[test]
+fn a_transcription_with_a_relative_destination_is_refused_before_anything_starts() {
+    let (_app, window) = app();
+    for command in ["start_transcription", "transcribe_plan"] {
+        let error = invoke(
+            &window,
+            command,
+            json!({ "options": relative_destination_options() }),
+        )
+        .unwrap_err();
+        assert_eq!(error["code"], "not_absolute", "{command}: {error}");
+        assert!(error["message"].as_str().unwrap().contains("absolute"));
+        assert_eq!(error.as_object().unwrap().len(), 2);
+    }
+}
+
+#[test]
+fn transcription_commands_reject_arguments_in_the_wrong_shape() {
+    let (_app, window) = app();
+    for command in ["start_transcription", "transcribe_plan"] {
+        assert!(invoke(&window, command, json!({})).is_err(), "{command}");
+        assert!(
+            invoke(&window, command, json!({ "options": "nope" })).is_err(),
+            "{command}"
+        );
+    }
+}
+
+fn manifest_file(relative: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+#[test]
+fn the_frontend_client_calls_only_registered_transcription_commands() {
+    let client = manifest_file("../ui/src/api/client/transcribe.ts");
+    let registered = manifest_file("src/lib.rs");
+    let mut called = Vec::new();
+    for part in client.split("call(\"").skip(1) {
+        let name = part.split('"').next().unwrap();
+        called.push(name.to_string());
+        assert!(
+            registered.contains(&format!("::{name},")),
+            "{name} is called by the frontend but not registered"
+        );
+    }
+    for expected in [
+        "transcribe_load_settings",
+        "transcribe_save_settings",
+        "transcribe_status",
+        "transcribe_discover",
+        "transcribe_plan",
+        "start_transcription",
+        "cancel_transcribe_run",
+        "start_model_comparison",
+        "check_transcribe_updates",
+        "start_transcribe_update",
+        "rollback_transcribe_component",
+        "add_local_transcribe_model",
+        "remove_local_transcribe_model",
+    ] {
+        assert!(called.iter().any(|name| name == expected), "{expected}");
+    }
+}
+
+#[test]
+fn the_transcription_events_carry_the_names_the_frontend_listens_to() {
+    let client = manifest_file("../ui/src/api/client/transcribe.ts");
+    let names = [
+        (transcribe::EVENT, "transcribe:event"),
+        (transcribe::RESOURCES_EVENT, "transcribe:resources"),
+        (transcribe::FINISHED_EVENT, "transcribe:finished"),
+        (transcribe::COMPARE_EVENT, "transcribe:compare"),
+        (
+            transcribe::COMPARE_FINISHED_EVENT,
+            "transcribe:compare-finished",
+        ),
+        (transcribe::UPDATE_EVENT, "transcribe:update"),
+        (
+            transcribe::UPDATE_FINISHED_EVENT,
+            "transcribe:update-finished",
+        ),
+    ];
+    for (constant, expected) in names {
+        assert_eq!(constant, expected);
+        assert!(client.contains(&format!("\"{expected}\"")), "{expected}");
+    }
+}
+
+#[test]
+fn a_transcription_run_reports_through_the_finished_event_with_its_run_id() {
+    use homedeck_desktop::state::{RunRegistry, TranscribeActivity};
+    use std::sync::Arc;
+
+    let (sender, receiver) = channel();
+    let runs = Arc::new(RunRegistry::default());
+    let activity = Arc::new(TranscribeActivity::default());
+    let destination = tempfile::tempdir().unwrap();
+    let run_id = transcribe::spawn_transcription(
+        runs,
+        activity,
+        homedeck_transcribe::TranscribeOptions {
+            language: "ru".to_string(),
+            destination: Some(destination.path().to_path_buf()),
+            ..Default::default()
+        },
+        Default::default(),
+        Duration::from_millis(50),
+        |_| {},
+        |_| {},
+        move |event| sender.send(serde_json::to_value(event).unwrap()).unwrap(),
+    )
+    .unwrap();
+    let payload = receiver.recv_timeout(PATIENCE).unwrap();
+    assert_eq!(payload["run_id"], run_id);
+    assert_eq!(payload["ok"], false);
+    assert_eq!(payload["cancelled"], false);
+    assert_eq!(payload["error_code"], "no_inputs");
+    assert!(payload["error"].is_string());
+    assert!(payload["result"].is_null());
 }

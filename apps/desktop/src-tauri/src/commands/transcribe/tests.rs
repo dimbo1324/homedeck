@@ -304,6 +304,217 @@ fn a_refused_run_ends_once_and_frees_the_module_and_the_registry() {
 }
 
 #[test]
+fn every_invalid_option_ends_the_run_once_with_its_stable_code() {
+    let destination = tempfile::tempdir().unwrap();
+    let valid = TranscribeOptions {
+        inputs: vec![destination.path().join("talk.mp3")],
+        language: "ru".to_string(),
+        destination: Some(destination.path().to_path_buf()),
+        ..TranscribeOptions::default()
+    };
+    type Change = Box<dyn Fn(&mut TranscribeOptions)>;
+    let cases: Vec<(&str, Change)> = vec![
+        ("no_inputs", Box::new(|o| o.inputs.clear())),
+        ("bad_language", Box::new(|o| o.language = "RU".into())),
+        ("bad_language", Box::new(|o| o.language = String::new())),
+        ("bad_parallel", Box::new(|o| o.parallel = 0)),
+        ("bad_parallel", Box::new(|o| o.parallel = 11)),
+        ("no_destination", Box::new(|o| o.destination = None)),
+        (
+            "no_destination",
+            Box::new(|o| o.destination = Some(PathBuf::new())),
+        ),
+        (
+            "destination",
+            Box::new(|o| o.destination = Some(PathBuf::from("relative"))),
+        ),
+        (
+            "hotwords_missing",
+            Box::new(|o| o.hotwords_file = Some(o.inputs[0].with_extension("hot"))),
+        ),
+    ];
+    for (expected, change) in cases {
+        let runs = Arc::new(RunRegistry::default());
+        let activity = Arc::new(TranscribeActivity::default());
+        let mut options = valid.clone();
+        change(&mut options);
+        let (run_id, receiver, _) = spawn(&runs, &activity, options).unwrap();
+        let finished = exactly_one(&receiver);
+        assert_eq!(finished.run_id, run_id);
+        assert!(!finished.ok, "{expected}");
+        assert_eq!(finished.error_code, Some(expected), "{expected}");
+        assert!(!runs.is_running(&run_id));
+        assert_eq!(activity.current(), None);
+    }
+}
+
+#[test]
+fn the_highest_allowed_parallelism_passes_the_option_checks() {
+    let destination = tempfile::tempdir().unwrap();
+    let runs = Arc::new(RunRegistry::default());
+    let activity = Arc::new(TranscribeActivity::default());
+    for parallel in [1, 10] {
+        let options = TranscribeOptions {
+            inputs: vec![destination.path().join("talk.mp3")],
+            language: "ru".to_string(),
+            destination: Some(destination.path().to_path_buf()),
+            parallel,
+            ..TranscribeOptions::default()
+        };
+        let (_, receiver, _) = spawn(&runs, &activity, options).unwrap();
+        let finished = exactly_one(&receiver);
+        assert_ne!(finished.error_code, Some("bad_parallel"), "{parallel}");
+    }
+}
+
+#[test]
+fn a_run_is_refused_while_a_comparison_or_an_update_is_active() {
+    for kind in [
+        TranscribeActivityKind::Comparison,
+        TranscribeActivityKind::Update,
+    ] {
+        let runs = Arc::new(RunRegistry::default());
+        let activity = Arc::new(TranscribeActivity::default());
+        assert!(activity.begin("held", kind));
+        let refused = spawn(&runs, &activity, TranscribeOptions::default()).unwrap_err();
+        assert_eq!(refused.code, Some(code::TRANSCRIBE_BUSY));
+        assert_eq!(activity.current(), Some(kind));
+    }
+}
+
+#[test]
+fn a_comparison_ends_once_with_a_code_and_frees_the_module() {
+    use homedeck_transcribe::CompareOptions;
+    let missing = tempfile::tempdir().unwrap().path().join("gone.mp3");
+    let cases = [
+        ("bad_language", "RU", missing.clone()),
+        ("no_inputs", "ru", missing),
+    ];
+    for (expected, language, input) in cases {
+        let runs = Arc::new(RunRegistry::default());
+        let activity = Arc::new(TranscribeActivity::default());
+        let (sender, receiver) = channel();
+        let run_id = compare::spawn_comparison(
+            Arc::clone(&runs),
+            Arc::clone(&activity),
+            CompareOptions {
+                input,
+                language: language.to_string(),
+                ..CompareOptions::default()
+            },
+            Default::default(),
+            |_| {},
+            move |event| sender.send(event).unwrap(),
+        )
+        .unwrap();
+        let finished = receiver.recv_timeout(PATIENCE).unwrap();
+        assert_eq!(finished.run_id, run_id);
+        assert!(!finished.ok);
+        assert_eq!(finished.error_code, Some(expected));
+        assert!(receiver.recv_timeout(SETTLE).is_err());
+        assert!(!runs.is_running(&run_id));
+        assert_eq!(activity.current(), None);
+    }
+}
+
+#[test]
+fn a_comparison_is_refused_while_the_module_is_busy() {
+    let runs = Arc::new(RunRegistry::default());
+    let activity = Arc::new(TranscribeActivity::default());
+    assert!(activity.begin("held", TranscribeActivityKind::Transcription));
+    let refused = compare::spawn_comparison(
+        runs,
+        Arc::clone(&activity),
+        homedeck_transcribe::CompareOptions::default(),
+        Default::default(),
+        |_| {},
+        |_| panic!("a refused comparison never finishes"),
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, Some(code::TRANSCRIBE_BUSY));
+}
+
+#[test]
+fn a_cancelled_run_reports_cancelled_even_when_the_report_says_otherwise() {
+    let cancel = homedeck_core::CancellationToken::new();
+    cancel.cancel();
+    let done = finish_of("run-1", &cancel, || {
+        Ok(report(
+            None,
+            vec![job(JobStatus::Done, "/out/a/a.md")],
+            false,
+        ))
+    });
+    assert!(done.ok && done.cancelled);
+
+    let by_report = finish_of("run-1", &homedeck_core::CancellationToken::new(), || {
+        Ok(report(None, Vec::new(), true))
+    });
+    assert!(by_report.ok && by_report.cancelled);
+}
+
+#[test]
+fn a_given_tools_folder_wins_over_the_saved_one_and_blank_falls_back() {
+    let saved = TranscribeSettings {
+        tools_dir: Some(PathBuf::from("/saved")),
+        ..TranscribeSettings::default()
+    };
+    assert_eq!(
+        tools_setting(Some("/given".to_string()), &saved),
+        Some(PathBuf::from("/given"))
+    );
+    for blank in ["", "   ", "\t"] {
+        assert_eq!(
+            tools_setting(Some(blank.to_string()), &saved),
+            Some(PathBuf::from("/saved"))
+        );
+    }
+    assert_eq!(tools_setting(None, &saved), Some(PathBuf::from("/saved")));
+    let unset = TranscribeSettings::default();
+    assert_eq!(tools_setting(None, &unset), None);
+    assert_eq!(tools_setting(Some(" ".to_string()), &unset), None);
+}
+
+#[test]
+fn an_empty_destination_is_not_absolute_and_an_absolute_missing_one_passes() {
+    assert_eq!(
+        validate_destination(Some(std::path::Path::new("")))
+            .unwrap_err()
+            .code,
+        Some(code::NOT_ABSOLUTE)
+    );
+    let absolute_missing = std::env::temp_dir().join("homedeck-not-created-yet");
+    assert!(validate_destination(Some(&absolute_missing)).is_ok());
+}
+
+#[test]
+fn a_check_remembered_for_one_folder_replaces_the_previous_one() {
+    use homedeck_transcribe_updates::{CatalogUpdate, ItemState, UpdateCheck};
+    let make = |stamp: &str| UpdateCheck {
+        checked_utc: stamp.to_string(),
+        engines: Vec::new(),
+        files: Vec::new(),
+        catalog: CatalogUpdate {
+            state: ItemState::UpToDate,
+            installed_sha256: None,
+            latest_sha256: None,
+            added_models: Vec::new(),
+            error: None,
+        },
+        news: Vec::new(),
+        news_errors: Vec::new(),
+    };
+    let activity = TranscribeActivity::default();
+    let root = std::path::Path::new("/tools");
+    let first = make("2026-12-10T20:00:00Z");
+    let second = make("2026-12-10T21:00:00Z");
+    activity.remember_check(root, &first);
+    activity.remember_check(root, &second);
+    assert!(!activity.is_last_check(root, &first));
+    assert!(activity.is_last_check(root, &second));
+}
+
+#[test]
 fn a_destination_must_be_absolute() {
     assert_eq!(
         validate_destination(Some(std::path::Path::new("relative")))

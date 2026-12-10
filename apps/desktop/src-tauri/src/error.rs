@@ -644,6 +644,166 @@ mod tests {
     }
 
     #[test]
+    fn each_transcription_error_maps_to_its_own_stable_code() {
+        use homedeck_transcribe::TranscribeError as T;
+        let path = std::path::PathBuf::from("x");
+        let cases: Vec<(T, &str)> = vec![
+            (T::NoInputs, "no_inputs"),
+            (T::BadLanguage("x".into()), "bad_language"),
+            (T::UnknownModel("x".into()), "unknown_model"),
+            (
+                T::ModelNoLanguage {
+                    model: "m".into(),
+                    language: "xx".into(),
+                },
+                "model_no_language",
+            ),
+            (T::NoModelForLanguage("xx".into()), "no_model_for_language"),
+            (
+                T::ModelIncompatible {
+                    model: "m".into(),
+                    reason: "r".into(),
+                },
+                "model_incompatible",
+            ),
+            (T::ModelNotInstalled(path.clone()), "model_not_installed"),
+            (T::EngineMissing(path.clone()), "engine_missing"),
+            (T::FfmpegMissing("ffmpeg"), "ffmpeg_missing"),
+            (T::CompanionMissing(path.clone()), "companion_missing"),
+            (T::NonAsciiTools(path.clone()), "non_ascii_tools"),
+            (T::NoDestination, "no_destination"),
+            (
+                T::Destination {
+                    path: path.clone(),
+                    reason: "r".into(),
+                },
+                "destination",
+            ),
+            (T::BadParallel { got: 0, max: 10 }, "bad_parallel"),
+            (T::HotwordsMissing(path), "hotwords_missing"),
+            (T::Cancelled, "cancelled"),
+            (
+                T::Io {
+                    context: "c".into(),
+                    source: std::io::ErrorKind::Other.into(),
+                },
+                "io",
+            ),
+        ];
+        for (error, expected) in cases {
+            let message = error.to_string();
+            let mapped = CommandError::from(error);
+            assert_eq!(mapped.code, Some(expected));
+            assert!(code::ALL.contains(&expected), "{expected} is not listed");
+            assert!(!message.is_empty());
+            assert!(!mapped.message.is_empty());
+        }
+    }
+
+    #[test]
+    fn each_update_error_maps_to_its_own_stable_code() {
+        use homedeck_transcribe_updates::UpdateError as U;
+        let cases: Vec<(U, &str)> = vec![
+            (U::HostNotAllowed { url: "u".into() }, "host_not_allowed"),
+            (
+                U::Network {
+                    url: "u".into(),
+                    reason: "r".into(),
+                },
+                "network",
+            ),
+            (
+                U::HttpStatus {
+                    url: "u".into(),
+                    status: 404,
+                },
+                "http_status",
+            ),
+            (
+                U::BadMetadata {
+                    source_name: "s".into(),
+                    reason: "r".into(),
+                },
+                "bad_metadata",
+            ),
+            (
+                U::ChecksumMismatch {
+                    item: "i".into(),
+                    expected: "e".into(),
+                    actual: "a".into(),
+                },
+                "checksum_mismatch",
+            ),
+            (U::NoChecksum { item: "i".into() }, "no_checksum"),
+            (
+                U::NoAsset {
+                    asset: "a".into(),
+                    version: "v".into(),
+                },
+                "no_asset",
+            ),
+            (
+                U::Extract {
+                    item: "i".into(),
+                    reason: "r".into(),
+                },
+                "extract_failed",
+            ),
+            (
+                U::SmokeTest {
+                    version: "v".into(),
+                    reason: "r".into(),
+                },
+                "smoke_test_failed",
+            ),
+            (
+                U::NothingToRollBack { item: "i".into() },
+                "nothing_to_roll_back",
+            ),
+            (U::NotInCheck { item: "i".into() }, "not_in_check"),
+            (U::Cancelled, "cancelled"),
+            (
+                U::Io {
+                    context: "c".into(),
+                    source: std::io::ErrorKind::Other.into(),
+                },
+                "io",
+            ),
+        ];
+        for (error, expected) in cases {
+            let mapped = CommandError::from(error);
+            assert_eq!(mapped.code, Some(expected));
+            assert!(code::ALL.contains(&expected), "{expected} is not listed");
+        }
+    }
+
+    #[test]
+    fn the_module_codes_are_constants_the_commands_can_name() {
+        assert_eq!(code::TRANSCRIBE_BUSY, "transcribe_busy");
+        assert_eq!(code::NOT_IN_CHECK, "not_in_check");
+        assert_eq!(code::STOPPED_UNEXPECTEDLY, "stopped_unexpectedly");
+        assert_eq!(code::NOT_ABSOLUTE, "not_absolute");
+        assert_eq!(code::NO_DEFAULT_FOLDER, "no_default_folder");
+        for listed in [
+            code::TRANSCRIBE_BUSY,
+            code::STOPPED_UNEXPECTEDLY,
+            code::NOT_ABSOLUTE,
+        ] {
+            assert!(code::ALL.contains(&listed), "{listed}");
+        }
+    }
+
+    #[test]
+    fn a_transcription_error_message_is_redacted_on_its_way_out() {
+        let error = homedeck_transcribe::TranscribeError::BadLanguage(
+            "API_KEY=sk-super-secret-value-here".into(),
+        );
+        let mapped = CommandError::from(error);
+        assert!(!mapped.message.contains("sk-super-secret-value-here"));
+        assert_eq!(mapped.code, Some("bad_language"));
+    }
+
+    #[test]
     fn an_error_without_a_known_code_stays_uncoded() {
         let error = CommandError::from(homedeck_inventory::InventoryError::UnknownSection(
             "x".into(),

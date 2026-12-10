@@ -235,3 +235,156 @@ pub fn spawn_update(
     });
     Ok(run_id)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use homedeck_transcribe_updates::{CatalogUpdate, ItemState};
+
+    use super::*;
+
+    fn empty_check() -> UpdateCheck {
+        UpdateCheck {
+            checked_utc: "2026-12-10T20:00:00Z".to_string(),
+            engines: Vec::new(),
+            files: Vec::new(),
+            catalog: CatalogUpdate {
+                state: ItemState::UpToDate,
+                installed_sha256: None,
+                latest_sha256: None,
+                added_models: Vec::new(),
+                error: None,
+            },
+            news: Vec::new(),
+            news_errors: Vec::new(),
+        }
+    }
+
+    fn registries() -> (Arc<RunRegistry>, Arc<TranscribeActivity>) {
+        (
+            Arc::new(RunRegistry::default()),
+            Arc::new(TranscribeActivity::default()),
+        )
+    }
+
+    #[test]
+    fn a_short_command_holds_the_module_until_it_is_dropped() {
+        let (runs, activity) = registries();
+        let held = Held::claim(&runs, &activity, TranscribeActivityKind::Update).unwrap();
+        assert_eq!(activity.current(), Some(TranscribeActivityKind::Update));
+        assert!(runs.is_running(&held.run_id));
+        let run_id = held.run_id.clone();
+        drop(held);
+        assert_eq!(activity.current(), None);
+        assert!(!runs.is_running(&run_id));
+        assert!(Held::claim(&runs, &activity, TranscribeActivityKind::Update).is_ok());
+    }
+
+    #[test]
+    fn a_second_claim_is_refused_with_the_busy_code_and_changes_nothing() {
+        let (runs, activity) = registries();
+        let first = Held::claim(&runs, &activity, TranscribeActivityKind::Update).unwrap();
+        let refused = Held::claim(&runs, &activity, TranscribeActivityKind::Update)
+            .err()
+            .unwrap();
+        assert_eq!(refused.code, Some(code::TRANSCRIBE_BUSY));
+        assert_eq!(activity.current(), Some(TranscribeActivityKind::Update));
+        assert!(runs.is_running(&first.run_id));
+        drop(first);
+        assert_eq!(activity.current(), None);
+    }
+
+    #[test]
+    fn a_claim_is_refused_while_a_run_or_a_comparison_is_active() {
+        for kind in [
+            TranscribeActivityKind::Transcription,
+            TranscribeActivityKind::Comparison,
+        ] {
+            let (runs, activity) = registries();
+            assert!(activity.begin("run-held", kind));
+            let refused = Held::claim(&runs, &activity, TranscribeActivityKind::Update)
+                .err()
+                .unwrap();
+            assert_eq!(refused.code, Some(code::TRANSCRIBE_BUSY));
+            assert_eq!(activity.current(), Some(kind));
+        }
+    }
+
+    #[test]
+    fn a_panic_while_holding_releases_the_module() {
+        let (runs, activity) = registries();
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            let _held = Held::claim(&runs, &activity, TranscribeActivityKind::Update).unwrap();
+            panic!("the update failed");
+        }));
+        assert!(outcome.is_err());
+        assert_eq!(activity.current(), None);
+        assert!(Held::claim(&runs, &activity, TranscribeActivityKind::Update).is_ok());
+    }
+
+    #[test]
+    fn an_error_while_holding_releases_the_module() {
+        let (runs, activity) = registries();
+        let attempt = || -> CommandResult<()> {
+            let _held = Held::claim(&runs, &activity, TranscribeActivityKind::Update)?;
+            Err(CommandError::coded(code::NOTHING_TO_ROLL_BACK, "nothing"))
+        };
+        assert_eq!(
+            attempt().unwrap_err().code,
+            Some(code::NOTHING_TO_ROLL_BACK)
+        );
+        assert_eq!(activity.current(), None);
+    }
+
+    #[test]
+    fn an_update_is_refused_while_the_module_is_busy() {
+        let (runs, activity) = registries();
+        assert!(activity.begin("run-held", TranscribeActivityKind::Transcription));
+        let tools = tempfile::tempdir().unwrap();
+        let context =
+            UpdateContext::for_installed_tools(ToolsLayout::new(tools.path().to_path_buf()))
+                .unwrap();
+        let refused = spawn_update(
+            Arc::clone(&runs),
+            Arc::clone(&activity),
+            context,
+            empty_check(),
+            UpdateSelection::default(),
+            |_| {},
+            |_| panic!("a refused update never finishes"),
+        )
+        .unwrap_err();
+        assert_eq!(refused.code, Some(code::TRANSCRIBE_BUSY));
+        assert_eq!(
+            activity.current(),
+            Some(TranscribeActivityKind::Transcription)
+        );
+    }
+
+    #[test]
+    fn an_update_that_selects_nothing_finishes_once_and_frees_the_module() {
+        let (runs, activity) = registries();
+        let tools = tempfile::tempdir().unwrap();
+        let context =
+            UpdateContext::for_installed_tools(ToolsLayout::new(tools.path().to_path_buf()))
+                .unwrap();
+        let (sender, receiver) = channel();
+        let run_id = spawn_update(
+            Arc::clone(&runs),
+            Arc::clone(&activity),
+            context,
+            empty_check(),
+            UpdateSelection::default(),
+            |_| {},
+            move |event| sender.send(event).unwrap(),
+        )
+        .unwrap();
+        let finished = receiver.recv_timeout(Duration::from_secs(60)).unwrap();
+        assert_eq!(finished.run_id, run_id);
+        assert!(receiver.recv_timeout(Duration::from_millis(300)).is_err());
+        assert!(!runs.is_running(&run_id));
+        assert_eq!(activity.current(), None);
+    }
+}
