@@ -19,6 +19,24 @@ fn the_real_workspace_passes_its_own_check() {
     check(&workspace_root()).expect("the workspace must satisfy invariant I1");
 }
 
+/// Both exceptions exist in the real tree under the names the check holds them to, so a
+/// rename of either crate cannot leave the check naming a crate that is gone.
+#[test]
+fn both_named_exceptions_exist_in_the_workspace() {
+    let manifests = workspace_manifests(&workspace_root()).expect("the workspace lists members");
+    let names: Vec<String> = manifests
+        .iter()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .filter_map(|text| package_name(&text))
+        .collect();
+    for client in CLIENT_CRATES {
+        assert!(
+            names.iter().any(|name| name == client),
+            "{client} is not a workspace member: {names:?}"
+        );
+    }
+}
+
 /// The positive half of the bypass tests: the same check that refuses a planted
 /// violation still passes on the real tree, so a tightening that refused everything
 /// could not pass unnoticed.

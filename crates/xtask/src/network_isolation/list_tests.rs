@@ -14,6 +14,23 @@ fn the_network_crate_list_names_each_crate_once() {
     );
 }
 
+/// The exceptions and the crates allowed to reach them are rules too: unique, and
+/// disjoint, so no front end is also a client holder by accident.
+#[test]
+fn the_exception_lists_are_unique_and_disjoint() {
+    let clients: HashSet<&&str> = CLIENT_CRATES.iter().collect();
+    assert_eq!(clients.len(), CLIENT_CRATES.len(), "{CLIENT_CRATES:?}");
+    let dependents: HashSet<&&str> = ALLOWED_CLIENT_DEPENDENTS.iter().collect();
+    assert_eq!(
+        dependents.len(),
+        ALLOWED_CLIENT_DEPENDENTS.len(),
+        "{ALLOWED_CLIENT_DEPENDENTS:?}"
+    );
+    assert!(clients.is_disjoint(&dependents));
+    assert!(CLIENT_CRATES.contains(&"homedeck-ai-api"));
+    assert!(CLIENT_CRATES.contains(&"homedeck-transcribe-updates"));
+}
+
 /// And the list is not empty, so the check above cannot pass vacuously.
 #[test]
 fn the_network_crate_list_is_not_empty() {

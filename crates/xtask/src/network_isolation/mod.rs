@@ -1,5 +1,5 @@
-//! Enforces invariant I1: `homedeck-ai-api` is the only crate allowed to reach the
-//! network, and only the two front ends may depend on it.
+//! Enforces invariant I1: `homedeck-ai-api` and `homedeck-transcribe-updates` are the only
+//! crates allowed to reach the network, and only the two front ends may depend on them.
 //!
 //! The invariant already existed as a written rule. A rule everyone has to remember is
 //! a rule that eventually gets forgotten by whoever adds a dependency in a hurry, and
@@ -14,17 +14,21 @@
 
 use std::path::Path;
 
-/// The crate that holds S13's HTTP client and the OS credential store — invariant I1's
-/// single named exception.
+/// The crates that hold an HTTP client — invariant I1's named exceptions.
 ///
-/// It was outside the workspace entirely between 2026-09-06 and 2026-09-12 (Q41), which
-/// let this check state something stronger than the invariant ever did: no exception at
-/// all. Owner decision 2026-09-12 finished the stage instead of deleting it, so the
-/// exception is back — but it is *named*, and the two rules below are what keep "named"
-/// from decaying into "wherever somebody needed a request".
-const API_CRATE: &str = "homedeck-ai-api";
+/// `homedeck-ai-api` is stage S13's API path, with the OS credential store. It was outside
+/// the workspace entirely between 2026-09-06 and 2026-09-12 (Q41), which let this check
+/// state something stronger than the invariant ever did: no exception at all. Owner
+/// decision 2026-09-12 finished the stage instead of deleting it, so the exception is
+/// back — but it is *named*, and the two rules below are what keep "named" from decaying
+/// into "wherever somebody needed a request".
+///
+/// `homedeck-transcribe-updates` is the second (owner decision 2026-12-10, Q68): the
+/// transcription module's engine, model and catalog updates, on a button, to an allowlist
+/// of hosts. A third name here is an owner decision, not a build fix.
+const CLIENT_CRATES: &[&str] = &["homedeck-ai-api", "homedeck-transcribe-updates"];
 
-/// The crates allowed to depend on [`API_CRATE`].
+/// The crates allowed to depend on any of [`CLIENT_CRATES`].
 ///
 /// The front ends, and nothing else. This is the half of the rule that matters most now
 /// that the transport is back in the product: a client reachable from `homedeck-engine`
@@ -34,7 +38,7 @@ const API_CRATE: &str = "homedeck-ai-api";
 /// promise in a doc comment.
 ///
 /// Adding a name here is an owner decision, not a build fix.
-const ALLOWED_API_DEPENDENTS: &[&str] = &["homedeck-cli", "homedeck-desktop"];
+const ALLOWED_CLIENT_DEPENDENTS: &[&str] = &["homedeck-cli", "homedeck-desktop"];
 
 /// Dependencies that can perform network I/O.
 ///
@@ -73,19 +77,23 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
         };
 
         for dependency in declared_dependencies(&text) {
-            // The exception declares its client openly; that is what being the exception
+            // An exception declares its client openly; that is what being an exception
             // means. Every other crate is held to the rule as it always was.
-            if NETWORK_CRATES.contains(&dependency.as_str()) && package != API_CRATE {
+            if NETWORK_CRATES.contains(&dependency.as_str())
+                && !CLIENT_CRATES.contains(&package.as_str())
+            {
                 offenders.push(format!("{package} depends on {dependency}"));
             }
-            // The second half of the rule: who may reach the exception. A crate that
-            // takes `homedeck-ai-api` inherits a transport without naming any client, so
-            // this is the one shape the denylist above cannot see.
-            if dependency == API_CRATE && !ALLOWED_API_DEPENDENTS.contains(&package.as_str()) {
+            // The second half of the rule: who may reach an exception. A crate that
+            // takes one of them inherits a transport without naming any client, so this
+            // is the one shape the denylist above cannot see.
+            if CLIENT_CRATES.contains(&dependency.as_str())
+                && !ALLOWED_CLIENT_DEPENDENTS.contains(&package.as_str())
+            {
                 offenders.push(format!(
-                    "{package} depends on {API_CRATE}, which carries the HTTP client and \
-                     the credential store — only {} may",
-                    ALLOWED_API_DEPENDENTS.join(" and ")
+                    "{package} depends on {dependency}, which carries an HTTP client — \
+                     only {} may",
+                    ALLOWED_CLIENT_DEPENDENTS.join(" and ")
                 ));
             }
         }
@@ -93,21 +101,24 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
 
     if offenders.is_empty() {
         println!(
-            "network isolation ok: {API_CRATE} is the only crate that may reach the \
-             network, and only {} depend on it (invariant I1).",
-            ALLOWED_API_DEPENDENTS.join(" and ")
+            "network isolation ok: {} are the only crates that may reach the network, \
+             and only {} depend on them (invariant I1).",
+            CLIENT_CRATES.join(" and "),
+            ALLOWED_CLIENT_DEPENDENTS.join(" and ")
         );
         return Ok(());
     }
 
     Err(format!(
         "invariant I1 violated:\n  {}\n\n\
-         All analysis is local. The one exception is {API_CRATE} — stage S13's API path, \
-         exercised only on an explicit user action — and the front ends are the only \
-         crates that may reach it, so no export can carry a request underneath itself. \
-         If a new stage genuinely needs the network, that is an owner decision recorded \
-         in docs/__arch__/open-questions.md, not a dependency added in passing.",
-        offenders.join("\n  ")
+         All analysis is local. The exceptions are {} — stage S13's API path and the \
+         transcription module's updates, each exercised only on an explicit user action — \
+         and the front ends are the only crates that may reach them, so no export can \
+         carry a request underneath itself. If a new stage genuinely needs the network, \
+         that is an owner decision recorded in docs/__arch__/open-questions.md, not a \
+         dependency added in passing.",
+        offenders.join("\n  "),
+        CLIENT_CRATES.join(" and ")
     ))
 }
 

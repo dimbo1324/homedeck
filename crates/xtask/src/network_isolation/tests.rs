@@ -51,6 +51,69 @@ homedeck-ai-api = { workspace = true }
 }
 
 #[test]
+fn a_front_end_may_depend_on_the_updates_crate() {
+    let root = scratch_workspace("front-end-may-depend-on-updates");
+    write_bare_root_manifest(&root);
+    for front_end in ["homedeck-cli", "homedeck-desktop"] {
+        write_crate(
+            &root,
+            front_end,
+            "[dependencies]
+homedeck-transcribe-updates = { workspace = true }
+",
+        );
+    }
+
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_domain_crate_may_not_depend_on_the_updates_crate() {
+    let root = scratch_workspace("transcribe-may-not-depend-on-updates");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-transcribe",
+        "[dependencies]
+homedeck-transcribe-updates = { workspace = true }
+",
+    );
+
+    let error = check(&root).unwrap_err();
+    assert!(
+        error.contains("homedeck-transcribe depends on homedeck-transcribe-updates"),
+        "{error}"
+    );
+    assert!(
+        error.contains("homedeck-cli and homedeck-desktop"),
+        "the message must name who may: {error}"
+    );
+    assert!(error.contains("docs/__arch__/open-questions.md"), "{error}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_updates_crate_itself_may_declare_the_client() {
+    let root = scratch_workspace("updates-declares-client");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-transcribe-updates",
+        "[dependencies]
+ureq = { workspace = true }
+rustls-native-certs = { workspace = true }
+",
+    );
+
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_domain_crate_may_not_depend_on_the_api_crate() {
     // The half of the rule that still refuses. A transport reachable from the engine
     // would sit underneath every export, where no user action gates it — which is
@@ -70,7 +133,7 @@ homedeck-ai-api = { workspace = true }
         error.contains("homedeck-engine depends on homedeck-ai-api"),
         "{error}"
     );
-    assert!(error.contains("credential store"), "{error}");
+    assert!(error.contains("HTTP client"), "{error}");
     assert!(
         error.contains("homedeck-cli and homedeck-desktop"),
         "the message must name who may: {error}"
@@ -210,17 +273,29 @@ fn a_network_client_in_an_ordinary_crate_fails_the_check() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// One crate is exempt and the exemption is not transferable. The previous version
-/// of this test asserted that *no* member was exempt, which was true while the API
-/// path lived outside the workspace; the risk it was guarding against is now this
-/// one — a second crate quietly taking the same liberty because the first one has it.
+/// Two crates are exempt and the exemption is not transferable. The risk is a third
+/// crate quietly taking the same liberty because the others have it.
 #[test]
-fn only_the_api_crate_may_declare_a_client() {
-    let root = scratch_workspace("one-exemption-only");
+fn only_the_named_crates_may_declare_a_client() {
+    let root = scratch_workspace("named-exemptions-only");
     write_bare_root_manifest(&root);
     write_crate(
         &root,
         "homedeck-ai-api",
+        "[dependencies]
+ureq = \"3\"
+",
+    );
+    write_crate(
+        &root,
+        "homedeck-transcribe-updates",
+        "[dependencies]
+ureq = \"3\"
+",
+    );
+    write_crate(
+        &root,
+        "homedeck-transcribe",
         "[dependencies]
 ureq = \"3\"
 ",
@@ -245,6 +320,14 @@ serde = \"1\"
     assert!(
         !error.contains("homedeck-ai-api depends on ureq"),
         "the exception must not be reported as an offender: {error}"
+    );
+    assert!(
+        !error.contains("homedeck-transcribe-updates depends on ureq"),
+        "the exception must not be reported as an offender: {error}"
+    );
+    assert!(
+        error.contains("homedeck-transcribe depends on ureq"),
+        "{error}"
     );
 
     let _ = std::fs::remove_dir_all(&root);
