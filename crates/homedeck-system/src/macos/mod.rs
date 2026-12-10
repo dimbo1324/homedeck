@@ -11,7 +11,7 @@ mod sockinfo;
 
 pub(crate) use actions::{Pinned, is_running, pin};
 pub(crate) use autostart::{autostart, set_autostart_enabled};
-pub(crate) use host::{host, volumes};
+pub(crate) use host::{cpu_ticks, host, volumes};
 pub(crate) use processes::processes;
 pub(crate) use sockets::sockets;
 

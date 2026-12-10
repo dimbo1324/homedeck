@@ -13,7 +13,7 @@ mod window;
 
 pub(crate) use actions::{Pinned, is_running, pin};
 pub(crate) use autostart::{autostart, set_autostart_enabled};
-pub(crate) use host::host;
+pub(crate) use host::{cpu_ticks, host};
 pub(crate) use process::processes;
 pub(crate) use sockets::sockets;
 pub(crate) use volumes::volumes;

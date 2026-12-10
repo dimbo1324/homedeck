@@ -12,7 +12,7 @@ mod live;
 #[cfg(target_os = "linux")]
 pub(crate) use actions::{Pinned, is_running, pin};
 #[cfg(target_os = "linux")]
-pub(crate) use host::{host, volumes};
+pub(crate) use host::{cpu_ticks, host, volumes};
 #[cfg(target_os = "linux")]
 pub(crate) use live::{processes, sockets};
 

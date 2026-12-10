@@ -105,6 +105,13 @@ pub(crate) struct HostInfo {
     pub(crate) available_memory_bytes: Option<u64>,
 }
 
+/// Cumulative processor time as one OS counter reports it, in that counter's own unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CpuTicks {
+    pub(crate) busy: u64,
+    pub(crate) total: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct VolumeInfo {
     pub mount_point: String,
@@ -133,6 +140,8 @@ pub enum SystemError {
     BufferRace { call: &'static str, attempts: u32 },
     #[error("system inspection is not supported on this operating system")]
     Unsupported,
+    #[error("{what} is not available: {reason}")]
+    Unavailable { what: &'static str, reason: String },
 }
 
 pub(crate) const IPV4: u8 = 4;

@@ -1,12 +1,30 @@
 //! Processor count and physical memory.
 #![allow(unsafe_code)]
 
-use windows_sys::Win32::Foundation::FALSE;
+use windows_sys::Win32::Foundation::{FALSE, FILETIME};
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-use windows_sys::Win32::System::Threading::{ALL_PROCESSOR_GROUPS, GetActiveProcessorCount};
+use windows_sys::Win32::System::Threading::{
+    ALL_PROCESSOR_GROUPS, GetActiveProcessorCount, GetSystemTimes,
+};
 
 use super::handle::struct_size;
-use crate::model::HostInfo;
+use crate::hostload::windows_ticks;
+use crate::model::{CpuTicks, HostInfo};
+
+fn as_u64(time: FILETIME) -> u64 {
+    (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
+}
+
+pub(crate) fn cpu_ticks() -> Option<CpuTicks> {
+    let (mut idle, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: the three arguments are valid, writable FILETIMEs.
+    let read = unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } != FALSE;
+    read.then(|| windows_ticks(as_u64(idle), as_u64(kernel), as_u64(user)))
+}
 
 pub(crate) fn host() -> HostInfo {
     // SAFETY: no pointer arguments.

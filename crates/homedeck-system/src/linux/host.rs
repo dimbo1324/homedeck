@@ -8,8 +8,8 @@ use std::path::Path;
 
 use super::live::io_error;
 use super::mounts::{Mount, parse_mounts};
-use super::proc_parse::parse_meminfo;
-use crate::model::{HostInfo, SystemError, VolumeInfo};
+use super::proc_parse::{parse_cpu_ticks, parse_meminfo};
+use crate::model::{CpuTicks, HostInfo, SystemError, VolumeInfo};
 
 const MOUNTS_PATH: &str = "/proc/self/mounts";
 
@@ -27,6 +27,10 @@ pub(super) fn ticks_per_second() -> Option<u64> {
 pub(super) fn effective_uid() -> u32 {
     // SAFETY: takes no arguments and cannot fail.
     unsafe { libc::geteuid() }
+}
+
+pub(crate) fn cpu_ticks() -> Option<CpuTicks> {
+    parse_cpu_ticks(&fs::read_to_string("/proc/stat").ok()?)
 }
 
 pub(crate) fn host() -> HostInfo {

@@ -12,6 +12,7 @@
 mod action;
 mod autostart;
 mod elevation;
+mod hostload;
 mod join;
 mod model;
 mod protection;
@@ -51,6 +52,7 @@ pub use autostart::{
     list_autostart, verify_autostart,
 };
 pub use elevation::is_elevated;
+pub use hostload::{HostCpuSampler, HostMemory, host_memory};
 pub use model::{
     PortInfo, ProcessInfo, Protection, Protocol, SystemError, SystemSnapshot, VolumeInfo,
 };

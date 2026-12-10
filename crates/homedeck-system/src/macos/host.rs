@@ -5,7 +5,8 @@ use std::ffi::{CStr, c_int, c_void};
 use std::io;
 
 use super::{byte_len, c_chars_to_string};
-use crate::model::{HostInfo, SystemError, VolumeInfo};
+use crate::hostload::mach_ticks;
+use crate::model::{CpuTicks, HostInfo, SystemError, VolumeInfo};
 
 const MEMORY_SIZE_NAME: &CStr = c"hw.memsize";
 /// Room for volumes mounted between the count and the fetch.
@@ -67,6 +68,42 @@ fn available_memory() -> Option<u64> {
     }
     let pages = u64::from(statistics.free_count) + u64::from(statistics.inactive_count);
     pages.checked_mul(configured(libc::_SC_PAGESIZE)?)
+}
+
+#[allow(
+    deprecated,
+    reason = "libc points to the mach2 crate, a dependency not worth one call"
+)]
+pub(crate) fn cpu_ticks() -> Option<CpuTicks> {
+    use std::sync::OnceLock;
+
+    static HOST: OnceLock<libc::mach_port_t> = OnceLock::new();
+    // SAFETY: takes no arguments.
+    let host = *HOST.get_or_init(|| unsafe { libc::mach_host_self() });
+    let mut load = libc::host_cpu_load_info {
+        cpu_ticks: [0; libc::CPU_STATE_MAX as usize],
+    };
+    let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
+    // SAFETY: `load` has room for the `count` integers `HOST_CPU_LOAD_INFO` writes, and
+    // `count` is a valid in/out pointer.
+    let status = unsafe {
+        libc::host_statistics(
+            host,
+            libc::HOST_CPU_LOAD_INFO,
+            (&raw mut load).cast(),
+            &mut count,
+        )
+    };
+    if status != libc::KERN_SUCCESS {
+        return None;
+    }
+    let state = |index: c_int| load.cpu_ticks[usize::try_from(index).unwrap_or(0)];
+    Some(mach_ticks([
+        state(libc::CPU_STATE_USER),
+        state(libc::CPU_STATE_SYSTEM),
+        state(libc::CPU_STATE_IDLE),
+        state(libc::CPU_STATE_NICE),
+    ]))
 }
 
 pub(crate) fn host() -> HostInfo {

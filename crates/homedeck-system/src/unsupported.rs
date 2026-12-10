@@ -1,7 +1,7 @@
 use crate::action::{ActionError, PinnedProcess, PriorityLevel, ProcessAction, ProcessIdentity};
 use crate::autostart::{AutostartEntry, AutostartError};
 use crate::join::RawSocket;
-use crate::model::{HostInfo, SystemError, VolumeInfo};
+use crate::model::{CpuTicks, HostInfo, SystemError, VolumeInfo};
 use crate::protection::RawProcess;
 
 pub(crate) fn processes() -> Result<Vec<RawProcess>, SystemError> {
@@ -18,6 +18,10 @@ pub(crate) fn host() -> HostInfo {
         total_memory_bytes: None,
         available_memory_bytes: None,
     }
+}
+
+pub(crate) fn cpu_ticks() -> Option<CpuTicks> {
+    None
 }
 
 pub(crate) fn volumes() -> Result<Vec<VolumeInfo>, SystemError> {

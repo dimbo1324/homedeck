@@ -1,5 +1,7 @@
 //! Parsers for the per-process and machine-wide files of `/proc`.
 
+use crate::model::CpuTicks;
+
 const BYTES_PER_KIB: u64 = 1024;
 const MILLIS_PER_SEC: u64 = 1_000;
 
@@ -138,9 +140,65 @@ pub(crate) fn parse_meminfo(meminfo: &str) -> (Option<u64>, Option<u64>) {
     )
 }
 
+/// The aggregate `cpu` line of `/proc/stat`: user, nice, system, idle, iowait, irq,
+/// softirq and steal, in clock ticks. Guest time is already inside user and nice.
+pub(crate) fn parse_cpu_ticks(stat: &str) -> Option<CpuTicks> {
+    const FIELDS: usize = 8;
+    const IDLE: usize = 3;
+    const IOWAIT: usize = 4;
+    let line = stat
+        .lines()
+        .find(|line| line.split_whitespace().next() == Some("cpu"))?;
+    let mut values = [0u64; FIELDS];
+    let mut count = 0;
+    for (slot, field) in values.iter_mut().zip(line.split_whitespace().skip(1)) {
+        *slot = field.parse().ok()?;
+        count += 1;
+    }
+    if count <= IOWAIT {
+        return None;
+    }
+    let total = values
+        .iter()
+        .fold(0u64, |sum, &value| sum.saturating_add(value));
+    let idle = values[IDLE].saturating_add(values[IOWAIT]);
+    Some(CpuTicks {
+        busy: total.saturating_sub(idle),
+        total,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cpu_line_sums_fields_and_counts_iowait_as_idle() {
+        let stat = "cpu  100 10 50 800 20 5 5 10 0 0\ncpu0 1 2 3 4 5 6 7 8 0 0\nintr 1\n";
+        assert_eq!(
+            parse_cpu_ticks(stat),
+            Some(CpuTicks {
+                busy: 180,
+                total: 1000
+            })
+        );
+    }
+
+    #[test]
+    fn old_kernel_cpu_line_without_steal_still_parses() {
+        assert_eq!(
+            parse_cpu_ticks("cpu 1 2 3 4 5\n"),
+            Some(CpuTicks { busy: 6, total: 15 })
+        );
+    }
+
+    #[test]
+    fn missing_or_malformed_cpu_line_is_none() {
+        assert_eq!(parse_cpu_ticks("cpu0 1 2 3 4 5\n"), None);
+        assert_eq!(parse_cpu_ticks("cpu 1 2 x 4 5\n"), None);
+        assert_eq!(parse_cpu_ticks("cpu 1 2\n"), None);
+        assert_eq!(parse_cpu_ticks(""), None);
+    }
 
     const BASH: &str = "1234 (bash) S 1000 1234 1234 34816 1234 4194304 1 2 3 4 150 50 7 8 20 \
                         -5 3 0 100 1000 200 18446744073709551615";
