@@ -480,3 +480,49 @@ fn the_part_folder_is_created_when_it_is_missing() {
 
     assert!(part.is_file());
 }
+
+struct Endless {
+    served: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl Read for Endless {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        buffer.fill(7);
+        self.served
+            .fetch_add(buffer.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        Ok(buffer.len())
+    }
+}
+
+#[test]
+fn a_server_that_never_stops_sending_is_cut_off_just_past_the_expected_size() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    for (announced, expected) in [(Some(10_000), None), (None, Some(10_000))] {
+        let served = Arc::new(AtomicU64::new(0));
+        let counter = Arc::clone(&served);
+        let fetcher = Scripted::new(move |_| {
+            Ok(Download {
+                status: 200,
+                content_length: announced,
+                range_start: None,
+                reader: Box::new(Endless {
+                    served: Arc::clone(&counter),
+                }),
+            })
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let part = dir.path().join("model.gguf.part");
+
+        let result = fetch(&fetcher, &part, &sha_of(&payload(10_000)), expected);
+
+        assert!(is_mismatch(&result), "{result:?}");
+        assert!(!part.exists());
+        assert!(
+            served.load(Ordering::Relaxed) <= 10_000 + 64 * 1024,
+            "read {} bytes",
+            served.load(Ordering::Relaxed)
+        );
+    }
+}

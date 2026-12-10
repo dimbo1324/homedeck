@@ -154,6 +154,12 @@ fn stream(
         hasher.update(&buffer[..read]);
         done += read as u64;
         received += read as u64;
+        // A server sending more than it announced (or than the check found) is not read to
+        // its end: what was written cannot match the expected hash, so `verify` removes it,
+        // and the disk never holds more than the file and one chunk.
+        if total.is_some_and(|limit| done > limit) {
+            break;
+        }
         if last_report.elapsed() >= PROGRESS_INTERVAL {
             progress(done, total);
             last_report = Instant::now();
