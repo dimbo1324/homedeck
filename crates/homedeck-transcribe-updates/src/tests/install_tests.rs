@@ -609,3 +609,31 @@ fn an_engine_installed_after_a_rollback_keeps_the_version_rolled_back_to() {
     assert!(!engine_dir(&fx, "0.10.0").exists());
     assert!(engine_dir(&fx, "0.9.0").is_dir());
 }
+
+#[test]
+fn a_reinstall_whose_state_cannot_be_written_keeps_the_old_engine() {
+    let state_file: Arc<std::sync::Mutex<Option<std::path::PathBuf>>> = Arc::default();
+    let corrupt = Arc::new(AtomicBool::new(false));
+    let fx = {
+        let state_file = Arc::clone(&state_file);
+        let corrupt = Arc::clone(&corrupt);
+        Fixture::with_smoke(move |path, _| {
+            if corrupt.load(Ordering::SeqCst)
+                && let Some(file) = state_file.lock().unwrap().as_ref()
+            {
+                std::fs::write(file, b"{ not json").unwrap();
+            }
+            let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+            Ok(text.rsplit(' ').next().unwrap_or_default().to_string())
+        })
+    };
+    *state_file.lock().unwrap() = Some(fx.layout().install_state_file());
+    assert!(install_gpu(&fx, &world_with_gpu("0.9.0", "gpu 0.9.0")).items[0].ok);
+
+    corrupt.store(true, Ordering::SeqCst);
+    let report = install_gpu(&fx, &world_with_gpu("0.9.0", "gpu rebuilt 0.9.0"));
+
+    assert!(!report.items[0].ok, "{report:?}");
+    assert_eq!(read_engine(&fx, "0.9.0"), "gpu 0.9.0");
+    assert_eq!(engine_folder_names(&fx), vec!["crispasr-0.9.0-gpu"]);
+}

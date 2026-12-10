@@ -152,7 +152,6 @@ pub(crate) fn install_engine(
         }
         return Err(path_io("cannot install", &final_dir, source));
     }
-    let _ = remove_dir_if_present(&aside);
 
     let record = InstalledEngine {
         build,
@@ -162,10 +161,16 @@ pub(crate) fn install_engine(
         archive_sha256: sha256,
         installed_utc: now_utc(),
     };
+    // The old folder stays aside until the new one is recorded: a state that cannot be
+    // written puts it back, so a reinstall never loses the engine the state still names.
     if let Err(error) = record_installed(layout, record) {
         let _ = std::fs::remove_dir_all(&final_dir);
+        if had_old {
+            let _ = std::fs::rename(&aside, &final_dir);
+        }
         return Err(error);
     }
+    let _ = remove_dir_if_present(&aside);
     // The new engine is installed and recorded; failing to tidy older ones must not turn
     // that into a reported failure. They are tried again after the next install.
     let _ = remove_unused_engines(layout);
