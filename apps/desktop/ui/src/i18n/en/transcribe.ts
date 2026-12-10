@@ -206,6 +206,7 @@ export const transcribeEn = {
   "transcribe.updates.cancelled": "The update was cancelled.",
   "transcribe.updates.news": "New at the sources",
   "transcribe.updates.news.none": "Nothing new was found.",
+  "transcribe.updates.news.unread": "These sources could not be read:",
   "transcribe.updates.copyLink": "Copy link",
   "transcribe.news.model_repository": "Model repository",
   "transcribe.news.engine_release": "Engine release",

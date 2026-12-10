@@ -34,7 +34,7 @@ describe("consent gate", () => {
     resetStores({ consentVersion: 2 });
     render(<App />);
     const dialog = await screen.findByRole("dialog", { name: "Before you start" });
-    expect(CONSENT_VERSION).toBe(3);
+    expect(CONSENT_VERSION).toBe(4);
     expect(dialog).toHaveTextContent(
       /Only when you ask and confirm, it can lower a process's priority, suspend it/,
     );
@@ -48,9 +48,18 @@ describe("consent gate", () => {
     expect(dialog).toHaveTextContent(/former name, codepack/);
   });
 
-  it("does not ask again once version 3 was accepted", async () => {
+  it("asks again everyone who accepted version 3, and names Transcription's network use", async () => {
     installMock();
-    resetStores({ consentVersion: 3, seededFromSettings: true });
+    resetStores({ consentVersion: 3 });
+    render(<App />);
+    const dialog = await screen.findByRole("dialog", { name: "Before you start" });
+    expect(dialog).toHaveTextContent(/Transcription module turns recordings you choose into text/);
+    expect(dialog).toHaveTextContent(/asks GitHub and Hugging Face for a newer speech engine/);
+  });
+
+  it("does not ask again once version 4 was accepted", async () => {
+    installMock();
+    resetStores({ consentVersion: 4, seededFromSettings: true });
     render(<App />);
     expect(await screen.findByTestId("dock-position")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Before you start" })).not.toBeInTheDocument();

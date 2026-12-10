@@ -64,8 +64,10 @@ export const shellEn = {
   "consent.update":
     "The installer removes an earlier installation of this program under its former name, codepack (program files and shortcuts, never your data).",
   "consent.telemetry": "No telemetry, no analytics, no accounts.",
+  "consent.transcribe":
+    "The Transcription module turns recordings you choose into text with programs already on this computer (ffmpeg, the CrispASR speech engine, and a web browser to print the PDF), keeps the computer from going to sleep while it works, and writes the results where you choose. The recordings themselves are never changed.",
   "consent.network":
-    "The network is used only by the optional AI API feature, and only when you explicitly send a question.",
+    "The network is used only by the optional AI API feature, when you explicitly send a question, and by Transcription's update button, which asks GitHub and Hugging Face for a newer speech engine and models and verifies every file it downloads.",
   "consent.accept": "I agree and want to use homedeck",
   "consent.quit": "Quit",
   "consent.quitUnavailable": "This preview runs in a browser — close the tab to quit.",

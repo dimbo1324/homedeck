@@ -228,48 +228,74 @@ function ApplyResult() {
   );
 }
 
+function NewsErrors({ check }: { check: TranscribeUpdateCheck }) {
+  const t = useT();
+  const errors = check.news_errors ?? [];
+  if (errors.length === 0) return null;
+  return (
+    <div className="text-[length:var(--text-xs)] text-warning" data-testid="transcribe-news-errors">
+      <p>{t("transcribe.updates.news.unread")}</p>
+      <ul>
+        {errors.map((error) => (
+          <li key={error} className="selectable break-all">
+            {error}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function News({ check }: { check: TranscribeUpdateCheck }) {
   const t = useT();
   if (check.news.length === 0)
     return (
-      <p className="text-[length:var(--text-sm)] text-fg-3">{t("transcribe.updates.news.none")}</p>
+      <>
+        <p className="text-[length:var(--text-sm)] text-fg-3">
+          {t("transcribe.updates.news.none")}
+        </p>
+        <NewsErrors check={check} />
+      </>
     );
   return (
-    <ul className="flex flex-col" data-testid="transcribe-news">
-      {check.news.map((item) => (
-        <li key={item.url} className="tx-row">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge>{t(`transcribe.news.${item.kind}`)}</Badge>
-              <span className="font-medium">{item.title}</span>
-            </div>
-            <div className="num selectable break-all text-[length:var(--text-xs)] text-fg-3">
-              {item.url}
-            </div>
-            {item.published_utc && (
-              <div className="num text-[length:var(--text-2xs)] text-fg-3">
-                {formatIsoUtc(item.published_utc)}
+    <>
+      <NewsErrors check={check} />
+      <ul className="flex flex-col" data-testid="transcribe-news">
+        {check.news.map((item) => (
+          <li key={item.url} className="tx-row">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{t(`transcribe.news.${item.kind}`)}</Badge>
+                <span className="font-medium">{item.title}</span>
               </div>
-            )}
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() =>
-              void copyText(item.url).then((copied) =>
-                pushToast(
-                  copied ? "success" : "warning",
-                  copied ? "transcribe.copied" : "transcribe.copyFailed",
-                ),
-              )
-            }
-          >
-            <Copy className="size-3" aria-hidden />
-            {t("transcribe.updates.copyLink")}
-          </button>
-        </li>
-      ))}
-    </ul>
+              <div className="num selectable break-all text-[length:var(--text-xs)] text-fg-3">
+                {item.url}
+              </div>
+              {item.published_utc && (
+                <div className="num text-[length:var(--text-2xs)] text-fg-3">
+                  {formatIsoUtc(item.published_utc)}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() =>
+                void copyText(item.url).then((copied) =>
+                  pushToast(
+                    copied ? "success" : "warning",
+                    copied ? "transcribe.copied" : "transcribe.copyFailed",
+                  ),
+                )
+              }
+            >
+              <Copy className="size-3" aria-hidden />
+              {t("transcribe.updates.copyLink")}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

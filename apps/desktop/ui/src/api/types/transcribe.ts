@@ -410,6 +410,8 @@ export interface TranscribeUpdateCheck {
   files: TranscribeFileUpdate[];
   catalog: TranscribeCatalogUpdate;
   news: TranscribeNewsItem[];
+  /** Watched sources that could not be read, as readable reasons. */
+  news_errors?: string[];
 }
 
 export interface TranscribeUpdateSelection {

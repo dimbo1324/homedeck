@@ -23,7 +23,8 @@ describe("consent gate", () => {
 
   it("is shown again for an older accepted version", () => {
     expect(needsConsent(2)).toBe(true);
-    expect(needsConsent(3)).toBe(false);
+    expect(needsConsent(3)).toBe(true);
+    expect(needsConsent(4)).toBe(false);
     expect(needsConsent(CONSENT_VERSION - 1)).toBe(true);
     expect(needsConsent(Number.NaN)).toBe(true);
   });

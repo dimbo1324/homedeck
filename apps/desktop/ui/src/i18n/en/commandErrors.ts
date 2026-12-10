@@ -60,6 +60,8 @@ export const commandErrorsEn = {
   "error.bad_language": "That language code is not valid; use two letters, such as en or ru.",
   "error.unknown_model": "That model is not in the catalog.",
   "error.model_no_language": "The chosen model does not support this language.",
+  "error.model_incompatible":
+    "The installed transcription engine cannot run the chosen model. Update the engine or choose another model.",
   "error.no_model_for_language": "No installed model covers this language.",
   "error.model_not_installed": "The chosen model is not installed.",
   "error.engine_missing": "The recognition engine is not installed.",

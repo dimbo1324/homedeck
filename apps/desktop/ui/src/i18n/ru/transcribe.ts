@@ -209,6 +209,7 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.updates.cancelled": "Обновление отменено.",
   "transcribe.updates.news": "Новое в источниках",
   "transcribe.updates.news.none": "Нового не найдено.",
+  "transcribe.updates.news.unread": "Эти источники прочитать не удалось:",
   "transcribe.updates.copyLink": "Копировать ссылку",
   "transcribe.news.model_repository": "Репозиторий моделей",
   "transcribe.news.engine_release": "Выпуск движка",
