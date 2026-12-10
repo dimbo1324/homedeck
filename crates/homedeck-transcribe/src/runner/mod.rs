@@ -1,5 +1,9 @@
+#[cfg(test)]
+mod extra_tests;
 mod job;
 mod report;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod tests;
 
