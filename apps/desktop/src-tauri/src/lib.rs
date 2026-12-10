@@ -192,6 +192,19 @@ pub fn run() {
             commands::inventory::inventory_plan,
             commands::inventory::start_inventory,
             commands::inventory::cancel_inventory,
+            commands::transcribe::transcribe_load_settings,
+            commands::transcribe::transcribe_save_settings,
+            commands::transcribe::transcribe_status,
+            commands::transcribe::transcribe_discover,
+            commands::transcribe::transcribe_plan,
+            commands::transcribe::run::start_transcription,
+            commands::transcribe::run::cancel_transcribe_run,
+            commands::transcribe::compare::start_model_comparison,
+            commands::transcribe::updates::check_transcribe_updates,
+            commands::transcribe::updates::start_transcribe_update,
+            commands::transcribe::updates::rollback_transcribe_component,
+            commands::transcribe::updates::add_local_transcribe_model,
+            commands::transcribe::updates::remove_local_transcribe_model,
         ])
         .build(tauri::generate_context!())
         .expect("the Tauri context is generated at build time and cannot fail to load")

@@ -26,6 +26,7 @@ pub mod sanitize;
 pub mod settings;
 pub mod single_file;
 pub mod system;
+pub mod transcribe;
 pub mod watch;
 pub mod window;
 

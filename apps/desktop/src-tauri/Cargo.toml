@@ -51,6 +51,11 @@ homedeck-storage.workspace = true
 # OS's own interfaces, and the guarded process actions.
 homedeck-system.workspace = true
 homedeck-tokens.workspace = true
+# Module "Transcription" (Q68): recordings to text, local only.
+homedeck-transcribe.workspace = true
+# Module "Transcription": updates of its engine, models and catalog on a button — the
+# second network exception of invariant I1, permitted to the two front ends only.
+homedeck-transcribe-updates.workspace = true
 homedeck-archive.workspace = true
 # Stage S13's offline handoff: no transport, no credential store.
 homedeck-ai.workspace = true

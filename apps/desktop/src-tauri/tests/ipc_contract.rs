@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use homedeck_core::config::Config;
 use homedeck_desktop::commands::process::{ProcessControl, ResumePolicy};
-use homedeck_desktop::commands::{autostart, disk, process, single_file, system};
+use homedeck_desktop::commands::{autostart, disk, process, single_file, system, transcribe};
 use homedeck_desktop::state::AppState;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
@@ -50,6 +50,7 @@ fn app() -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
             single_file::copy_single_file,
             single_file::start_single_file_export,
             single_file::cancel_single_file_export,
+            transcribe::run::cancel_transcribe_run,
         ])
         .build(mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -238,4 +239,18 @@ fn a_stale_autostart_reference_is_refused_with_a_code() {
         ["changed", "elevated", "unsupported"].contains(&code),
         "{refusal}"
     );
+}
+
+#[test]
+fn a_transcription_run_is_cancelled_by_its_camel_case_run_id() {
+    let (_app, window) = app();
+    assert_eq!(
+        ok(
+            &window,
+            "cancel_transcribe_run",
+            json!({ "runId": "run-404" })
+        ),
+        Value::Null
+    );
+    assert!(invoke(&window, "cancel_transcribe_run", json!({})).is_err());
 }

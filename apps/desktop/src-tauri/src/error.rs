@@ -78,6 +78,35 @@ pub mod code {
     pub const ARCHIVE_ENCRYPTED: &str = "archive_encrypted";
     pub const ARCHIVE_TOO_LARGE: &str = "archive_too_large";
     pub const ZERO_SPLIT_LIMIT: &str = "zero_split_limit";
+    // Module "Transcription": the codes `homedeck-transcribe` and
+    // `homedeck-transcribe-updates` refuse with, verbatim, and the module's own busy refusal.
+    pub const NO_INPUTS: &str = "no_inputs";
+    pub const BAD_LANGUAGE: &str = "bad_language";
+    pub const UNKNOWN_MODEL: &str = "unknown_model";
+    pub const MODEL_NO_LANGUAGE: &str = "model_no_language";
+    pub const MODEL_INCOMPATIBLE: &str = "model_incompatible";
+    pub const NO_MODEL_FOR_LANGUAGE: &str = "no_model_for_language";
+    pub const MODEL_NOT_INSTALLED: &str = "model_not_installed";
+    pub const ENGINE_MISSING: &str = "engine_missing";
+    pub const FFMPEG_MISSING: &str = "ffmpeg_missing";
+    pub const COMPANION_MISSING: &str = "companion_missing";
+    pub const NON_ASCII_TOOLS: &str = "non_ascii_tools";
+    pub const DESTINATION: &str = "destination";
+    pub const BAD_PARALLEL: &str = "bad_parallel";
+    pub const HOTWORDS_MISSING: &str = "hotwords_missing";
+    pub const IO: &str = "io";
+    pub const HOST_NOT_ALLOWED: &str = "host_not_allowed";
+    pub const NETWORK: &str = "network";
+    pub const HTTP_STATUS: &str = "http_status";
+    pub const BAD_METADATA: &str = "bad_metadata";
+    pub const CHECKSUM_MISMATCH: &str = "checksum_mismatch";
+    pub const NO_CHECKSUM: &str = "no_checksum";
+    pub const NO_ASSET: &str = "no_asset";
+    pub const EXTRACT_FAILED: &str = "extract_failed";
+    pub const SMOKE_TEST_FAILED: &str = "smoke_test_failed";
+    pub const NOTHING_TO_ROLL_BACK: &str = "nothing_to_roll_back";
+    pub const NOT_IN_CHECK: &str = "not_in_check";
+    pub const TRANSCRIBE_BUSY: &str = "transcribe_busy";
 
     /// Every code, for the test that pins the list the frontend mirrors.
     pub const ALL: &[&str] = &[
@@ -128,6 +157,33 @@ pub mod code {
         ARCHIVE_ENCRYPTED,
         ARCHIVE_TOO_LARGE,
         ZERO_SPLIT_LIMIT,
+        NO_INPUTS,
+        BAD_LANGUAGE,
+        UNKNOWN_MODEL,
+        MODEL_NO_LANGUAGE,
+        MODEL_INCOMPATIBLE,
+        NO_MODEL_FOR_LANGUAGE,
+        MODEL_NOT_INSTALLED,
+        ENGINE_MISSING,
+        FFMPEG_MISSING,
+        COMPANION_MISSING,
+        NON_ASCII_TOOLS,
+        DESTINATION,
+        BAD_PARALLEL,
+        HOTWORDS_MISSING,
+        IO,
+        HOST_NOT_ALLOWED,
+        NETWORK,
+        HTTP_STATUS,
+        BAD_METADATA,
+        CHECKSUM_MISMATCH,
+        NO_CHECKSUM,
+        NO_ASSET,
+        EXTRACT_FAILED,
+        SMOKE_TEST_FAILED,
+        NOTHING_TO_ROLL_BACK,
+        NOT_IN_CHECK,
+        TRANSCRIBE_BUSY,
     ];
 }
 
@@ -350,6 +406,20 @@ impl From<homedeck_disk::DiskError> for CommandError {
             DiskError::RootIsLink { .. } => Some(code::ROOT_IS_LINK),
         };
         Self::new(error).with_code(code)
+    }
+}
+
+/// The crate's codes are the strings in [`code`] (a test holds the two lists together), so
+/// the frontend translates them like any other.
+impl From<homedeck_transcribe::TranscribeError> for CommandError {
+    fn from(error: homedeck_transcribe::TranscribeError) -> Self {
+        Self::coded(error.code(), &error)
+    }
+}
+
+impl From<homedeck_transcribe_updates::UpdateError> for CommandError {
+    fn from(error: homedeck_transcribe_updates::UpdateError) -> Self {
+        Self::coded(error.code(), &error)
     }
 }
 

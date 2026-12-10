@@ -187,8 +187,48 @@ impl WatchState {
 }
 
 /// Everything a command may reach for, installed once at startup with `app.manage`.
+/// What module "Transcription" is doing. One thing at a time: a run and a comparison
+/// compete for the same engine and memory, and an update replaces files a run would be
+/// reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TranscribeActivityKind {
+    Transcription,
+    Comparison,
+    Update,
+}
+
+#[derive(Default)]
+pub struct TranscribeActivity {
+    current: Mutex<Option<(String, TranscribeActivityKind)>>,
+}
+
+impl TranscribeActivity {
+    /// Claims the module for `run_id`; `false` when something else holds it.
+    pub fn begin(&self, run_id: &str, kind: TranscribeActivityKind) -> bool {
+        let mut current = lock(&self.current);
+        if current.is_some() {
+            return false;
+        }
+        *current = Some((run_id.to_string(), kind));
+        true
+    }
+
+    /// Releases the module if `run_id` holds it.
+    pub fn end(&self, run_id: &str) {
+        let mut current = lock(&self.current);
+        if current.as_ref().is_some_and(|(id, _)| id == run_id) {
+            *current = None;
+        }
+    }
+
+    pub fn current(&self) -> Option<TranscribeActivityKind> {
+        lock(&self.current).as_ref().map(|(_, kind)| *kind)
+    }
+}
+
 #[derive(Default)]
 pub struct AppState {
+    pub transcribe: Arc<TranscribeActivity>,
     pub runs: Arc<RunRegistry>,
     pub watch: Arc<WatchState>,
     pub sampler: Arc<SystemSampler>,
