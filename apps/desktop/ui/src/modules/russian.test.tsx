@@ -63,6 +63,7 @@ const LOADED_MARKER: Record<string, string> = {
   "environment/variables": "variable-row",
   "environment/path": "path-row",
   "autostart/entries": "autostart-row",
+  "transcribe/components": "transcribe-engine",
 };
 
 const WORD = (word: string) => new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u");

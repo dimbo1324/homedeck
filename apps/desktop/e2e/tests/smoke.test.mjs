@@ -18,7 +18,16 @@ import {
   waitForSlide,
 } from "../lib/session.mjs";
 
-const MODULE_IDS = ["pack", "system", "disk", "environment", "autostart", "inventory", "guide"];
+const MODULE_IDS = [
+  "pack",
+  "system",
+  "disk",
+  "environment",
+  "autostart",
+  "inventory",
+  "transcribe",
+  "guide",
+];
 
 let browser;
 
@@ -66,7 +75,7 @@ describe("homedeck window", () => {
     assert.deepEqual(ids, MODULE_IDS);
   });
 
-  check("Alt+1 to Alt+7 switch modules", async () => {
+  check("Alt+1 to Alt+8 switch modules", async () => {
     for (const [index, id] of MODULE_IDS.entries()) {
       await pressAlt(browser, index + 1);
       await waitForModule(browser, id);
@@ -131,6 +140,18 @@ describe("homedeck window", () => {
       async () => /\d/.test(await browser.$('[data-testid="autostart-count"]').getText()),
       { timeout: 20000, timeoutMsg: "the autostart count never rendered" },
     );
+  });
+
+  check("Transcription opens its Files slide with its own palette", async () => {
+    await pressAlt(browser, 7);
+    await waitForModule(browser, "transcribe");
+    await waitForSlide(browser, "01");
+    await browser.$('[data-testid="transcribe-files-slide"]').waitForExist({
+      timeout: 20000,
+      timeoutMsg: "the Transcription files slide never rendered",
+    });
+    const hook = await browser.execute(() => document.documentElement.dataset.module);
+    assert.equal(hook, "transcribe");
   });
 
   check("the theme toggle switches between light and dark", async () => {
