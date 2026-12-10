@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use homedeck_core::{AppPaths, CancellationToken};
+use homedeck_core::AppPaths;
 use homedeck_transcribe::{
     Device, DocumentLanguage, EngineBuild, JobStatus, OutputFormat, SpeakerMode, Stage,
     ToolsLayout, TranscribeEvent, TranscribeOptions, TranscribeReport, TranscribeSettings,
@@ -139,7 +139,7 @@ fn transcribe(args: &TranscribeRunArgs, format: Format) -> Result<Outcome> {
 
     let names: Mutex<BTreeMap<usize, String>> = Mutex::default();
     let total: Mutex<usize> = Mutex::new(0);
-    let cancel = CancellationToken::new();
+    let cancel = super::interrupt::cancelled_by_signals();
     let report =
         homedeck_transcribe::run(&options, &settings.model_preferences, &cancel, &|event| {
             note_event(&event, &names, &total)
@@ -311,7 +311,7 @@ struct UpdatesPayload<'a> {
 
 fn updates(args: &TranscribeUpdatesArgs, format: Format) -> Result<Outcome> {
     let context = context(args.tools.as_deref())?;
-    let cancel = CancellationToken::new();
+    let cancel = super::interrupt::cancelled_by_signals();
     output::note("asking GitHub and Hugging Face…");
     let check = homedeck_transcribe_updates::check(&context, &cancel)?;
     let pending =

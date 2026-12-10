@@ -9,6 +9,7 @@ pub(crate) mod export;
 pub(crate) mod handoff;
 pub(crate) mod history;
 pub(crate) mod init;
+pub(crate) mod interrupt;
 pub(crate) mod inventory;
 pub(crate) mod key;
 pub(crate) mod manpage;

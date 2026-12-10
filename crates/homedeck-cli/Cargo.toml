@@ -50,6 +50,12 @@ git2.workspace = true
 tempfile.workspace = true
 walkdir.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# `homedeck transcribe`: Ctrl-C and SIGTERM cancel the run, so the engine — in a process
+# group of its own — is ended rather than orphaned. The workspace's existing safe wrapper,
+# already used by the desktop shell for the same reason.
+signal-hook.workspace = true
+
 [dev-dependencies]
 # End-to-end tests open the produced bundle to prove a secret never entered it.
 zip.workspace = true
