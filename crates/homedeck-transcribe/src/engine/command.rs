@@ -63,7 +63,9 @@ impl EngineRequest<'_> {
             args.extend(["--hotwords-file".to_string(), text(hotwords)]);
         }
 
-        args.extend(self.engine.args.iter().cloned());
+        if crate::catalog::allowed_engine_args(&self.engine.args) {
+            args.extend(self.engine.args.iter().cloned());
+        }
         args
     }
 
@@ -191,6 +193,16 @@ mod tests {
         let engine = engine(EngineBuild::Cpu, &["--gpu-backend", "cpu"]);
         let args = arguments(&engine, SpeakerMode::Auto { max: 8 }, false);
         assert_eq!(&args[args.len() - 2..], ["--gpu-backend", "cpu"]);
+    }
+
+    #[test]
+    fn extra_arguments_that_are_not_a_known_gpu_backend_never_reach_the_engine() {
+        let engine = engine(EngineBuild::Gpu, &["--auto-download", "--hf-repo", "a/b"]);
+        let args = arguments(&engine, SpeakerMode::Off, false);
+        for forbidden in FORBIDDEN_FLAGS {
+            assert!(!args.iter().any(|arg| arg == forbidden), "{forbidden}");
+        }
+        assert!(!args.iter().any(|arg| arg == "a/b"));
     }
 
     #[test]

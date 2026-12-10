@@ -79,9 +79,19 @@ pub fn merge(layers: Vec<(CatalogLayer, CatalogFile)>, mut problems: Vec<String>
 
     for (layer, file) in layers {
         if let Some(source) = file.engine {
-            match validate_engine(&source) {
-                Ok(()) => engine = Some(source),
-                Err(reason) => problems.push(format!("{layer:?} engine: {reason}")),
+            // A layer fetched from the network must not decide which program the updater
+            // downloads and runs: a bad commit on `main` would otherwise execute anywhere
+            // the button is pressed. The built-in layer and a layer the person wrote may.
+            if layer == CatalogLayer::Remote && engine.as_ref() != Some(&source) {
+                problems.push(format!(
+                    "{layer:?} engine: ignored — a catalog fetched from the network may not \
+                     change where the engine comes from"
+                ));
+            } else {
+                match validate_engine(&source) {
+                    Ok(()) => engine = Some(source),
+                    Err(reason) => problems.push(format!("{layer:?} engine: {reason}")),
+                }
             }
         }
         for entry in file.models {
@@ -271,15 +281,21 @@ fn validate_engine(source: &EngineSource) -> std::result::Result<(), String> {
     for asset in &source.assets {
         check(is_file_name(&asset.asset), "an asset name")?;
         check(is_file_name(&asset.executable), "an executable name")?;
-        check(
-            asset
-                .args
-                .iter()
-                .all(|arg| is_name(arg.trim_start_matches('-'))),
-            "an argument",
-        )?;
+        check(allowed_engine_args(&asset.args), "the extra arguments")?;
     }
     Ok(())
+}
+
+/// The values `--gpu-backend` may take in a catalog asset's extra arguments.
+const GPU_BACKENDS: [&str; 4] = ["cpu", "vulkan", "cuda", "metal"];
+
+/// The only extra arguments a catalog may give the engine: `--gpu-backend` with a known
+/// value. Anything else could reach the engine's own downloads or override the model and
+/// input paths homedeck sets (invariant I1), so it is refused rather than filtered.
+pub fn allowed_engine_args(args: &[String]) -> bool {
+    args.chunks(2).all(|pair| {
+        matches!(pair, [flag, value] if flag == "--gpu-backend" && GPU_BACKENDS.contains(&value.as_str()))
+    })
 }
 
 fn validate_hf_file(file: &HfFile) -> std::result::Result<(), String> {
@@ -439,6 +455,93 @@ mod tests {
                 ("c", "Model c", CatalogLayer::Local),
             ]
         );
+    }
+
+    fn engine_layer(repo: &str, args: Vec<String>) -> CatalogFile {
+        let mut file = layer(Vec::new());
+        file.engine = Some(EngineSource {
+            github_repo: repo.to_string(),
+            min_version: None,
+            assets: vec![EngineAsset {
+                os: TargetOs::Windows,
+                arch: TargetArch::X86_64,
+                build: EngineBuild::Cpu,
+                asset: "engine.zip".to_string(),
+                executable: "crispasr.exe".to_string(),
+                args,
+            }],
+        });
+        file
+    }
+
+    #[test]
+    fn the_remote_layer_cannot_change_where_the_engine_comes_from() {
+        let catalog = merge(
+            vec![
+                (CatalogLayer::BuiltIn, built_in()),
+                (
+                    CatalogLayer::Remote,
+                    engine_layer("attacker/engine", Vec::new()),
+                ),
+            ],
+            Vec::new(),
+        );
+        assert_eq!(catalog.engine.unwrap().github_repo, "CrispStrobe/CrispASR");
+        assert_eq!(catalog.problems.len(), 1, "{:?}", catalog.problems);
+
+        let unchanged = merge(
+            vec![
+                (CatalogLayer::BuiltIn, built_in()),
+                (CatalogLayer::Remote, built_in()),
+            ],
+            Vec::new(),
+        );
+        assert!(unchanged.problems.is_empty(), "{:?}", unchanged.problems);
+
+        let chosen_by_hand = merge(
+            vec![
+                (CatalogLayer::BuiltIn, built_in()),
+                (
+                    CatalogLayer::Local,
+                    engine_layer("someone/fork", Vec::new()),
+                ),
+            ],
+            Vec::new(),
+        );
+        assert_eq!(chosen_by_hand.engine.unwrap().github_repo, "someone/fork");
+    }
+
+    #[test]
+    fn an_engine_argument_other_than_a_known_gpu_backend_is_refused() {
+        for args in [
+            vec!["--auto-download"],
+            vec!["--hf-repo", "a/b"],
+            vec!["-hfr", "a/b"],
+            vec!["--cache-dir", "C:/x"],
+            vec!["-m", "auto"],
+            vec!["--gpu-backend", "auto"],
+            vec!["--gpu-backend"],
+            vec!["--gpu-backend", "cpu", "--auto-download"],
+        ] {
+            let args: Vec<String> = args.into_iter().map(str::to_string).collect();
+            assert!(!allowed_engine_args(&args), "{args:?}");
+            let catalog = merge(
+                vec![(
+                    CatalogLayer::BuiltIn,
+                    engine_layer("CrispStrobe/CrispASR", args),
+                )],
+                Vec::new(),
+            );
+            assert!(catalog.engine.is_none());
+        }
+        for args in [
+            vec![],
+            vec!["--gpu-backend", "cpu"],
+            vec!["--gpu-backend", "vulkan"],
+        ] {
+            let args: Vec<String> = args.into_iter().map(str::to_string).collect();
+            assert!(allowed_engine_args(&args), "{args:?}");
+        }
     }
 
     #[test]
