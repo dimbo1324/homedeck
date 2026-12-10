@@ -66,21 +66,17 @@ pub(crate) fn check_with(
 
     let (engines, release) = check_engines(fetcher, ctx, &catalog, &state, cancel, &mut tally)?;
 
-    let mut state_dirty = false;
+    let mut hashed = Vec::new();
     let files = check_files(
         fetcher,
         ctx,
         &catalog,
         &mut state,
-        &mut state_dirty,
+        &mut hashed,
         cancel,
         &mut tally,
     );
-    if state_dirty {
-        ctx.layout
-            .write_install_state(&state)
-            .map_err(tools_error)?;
-    }
+    record_hashes(ctx, &hashed)?;
     let files = files?;
 
     let catalog_update = check_catalog(fetcher, ctx, &catalog, &state, cancel, &mut tally)?;
@@ -232,7 +228,7 @@ fn check_files(
     ctx: &UpdateContext,
     catalog: &Catalog,
     state: &mut InstallState,
-    state_dirty: &mut bool,
+    hashed: &mut Vec<(String, String, u64)>,
     cancel: &CancellationToken,
     tally: &mut Tally,
 ) -> Result<Vec<FileUpdate>, UpdateError> {
@@ -313,7 +309,7 @@ fn check_files(
                         None => {
                             let sha = sha256_file(&path, cancel)?;
                             record_hash(state, &update.file, &sha, len);
-                            *state_dirty = true;
+                            hashed.push((update.file.clone(), sha.clone(), len));
                             Some(sha)
                         }
                     };
@@ -332,6 +328,24 @@ fn check_files(
         updates.push(update);
     }
     Ok(updates)
+}
+
+/// Saves the hashes this check computed into the install state as it is *now*, not as it
+/// was when the check began: an install or rollback finished meanwhile (from another
+/// process) keeps what it wrote, and a file it recorded since is left to its record.
+fn record_hashes(ctx: &UpdateContext, hashed: &[(String, String, u64)]) -> Result<(), UpdateError> {
+    if hashed.is_empty() {
+        return Ok(());
+    }
+    let mut current = ctx.layout.read_install_state().map_err(tools_error)?;
+    for (file, sha256, len) in hashed {
+        if recorded_sha256(&current, file, *len).is_none() {
+            record_hash(&mut current, file, sha256, *len);
+        }
+    }
+    ctx.layout
+        .write_install_state(&current)
+        .map_err(tools_error)
 }
 
 fn recorded_sha256(state: &InstallState, file: &str, len: u64) -> Option<String> {

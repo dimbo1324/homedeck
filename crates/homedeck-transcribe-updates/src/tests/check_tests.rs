@@ -379,3 +379,54 @@ fn the_check_is_stamped_in_utc_to_the_second() {
     assert_eq!(check.checked_utc.len(), 20);
     assert!(check.checked_utc.ends_with('Z'));
 }
+
+struct InstallsMeanwhile<'a> {
+    inner: &'a FakeFetcher,
+    fx: &'a Fixture,
+    done: std::sync::atomic::AtomicBool,
+}
+
+impl crate::net::Fetcher for InstallsMeanwhile<'_> {
+    fn get_text(&self, url: &str) -> Result<String, UpdateError> {
+        if !self.done.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            let mut state = self.fx.state();
+            state.current.insert(EngineBuild::Gpu, "0.9.0".to_string());
+            state.previous.insert(EngineBuild::Gpu, "0.8.0".to_string());
+            self.fx.layout().write_install_state(&state).unwrap();
+        }
+        self.inner.get_text(url)
+    }
+
+    fn open_download(
+        &self,
+        url: &str,
+        range_from: u64,
+    ) -> Result<crate::net::Download, UpdateError> {
+        self.inner.open_download(url, range_from)
+    }
+}
+
+#[test]
+fn a_check_recording_hashes_keeps_an_install_that_finished_while_it_ran() {
+    let fx = Fixture::new();
+    std::fs::create_dir_all(fx.layout().models_dir()).unwrap();
+    std::fs::write(fx.layout().model_file(VAD_FILE), VAD_BYTES).unwrap();
+    let fetcher = InstallsMeanwhile {
+        inner: &healthy_world("0.9.0"),
+        fx: &fx,
+        done: std::sync::atomic::AtomicBool::new(false),
+    };
+
+    check_with(&fetcher, &fx.ctx, &CancellationToken::new()).unwrap();
+
+    let state = fx.state();
+    assert_eq!(
+        state.current.get(&EngineBuild::Gpu).map(String::as_str),
+        Some("0.9.0")
+    );
+    assert_eq!(
+        state.previous.get(&EngineBuild::Gpu).map(String::as_str),
+        Some("0.8.0")
+    );
+    assert_eq!(state.files.get(VAD_FILE).unwrap().sha256, sha_of(VAD_BYTES));
+}
