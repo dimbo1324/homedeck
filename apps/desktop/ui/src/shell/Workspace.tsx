@@ -122,7 +122,11 @@ export function Workspace() {
       {dropTarget && (
         <div className="fade-in pointer-events-none fixed inset-0 z-[60] grid place-items-center bg-[var(--scrim)] p-8">
           <div className="rounded-[var(--radius-lg)] border-2 border-dashed border-accent bg-surface-1 px-10 py-8 text-[length:var(--text-md)] font-medium">
-            {dropTarget === "sterile" ? t("shell.dropSterile") : t("shell.dropActive")}
+            {dropTarget === "sterile"
+              ? t("shell.dropSterile")
+              : dropTarget === "transcribe"
+                ? t("shell.dropTranscribe")
+                : t("shell.dropActive")}
           </div>
         </div>
       )}

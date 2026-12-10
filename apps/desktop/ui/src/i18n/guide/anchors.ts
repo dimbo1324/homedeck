@@ -23,6 +23,9 @@ export const GUIDE_SECTIONS = [
   { anchor: "environment", level: 1 },
   { anchor: "autostart", level: 1 },
   { anchor: "inventory", level: 1 },
+  { anchor: "transcribe", level: 1 },
+  { anchor: "transcribe-components", level: 2 },
+  { anchor: "transcribe-updates", level: 2 },
   { anchor: "settings", level: 1 },
   { anchor: "privacy", level: 1 },
 ] as const;

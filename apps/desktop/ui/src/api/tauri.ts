@@ -23,6 +23,13 @@ export const tauriTransport: Transport = {
     single(await saveDialog({ defaultPath, filters: [{ name: filterName, extensions }] })),
   pickOpenFile: async ({ filterName, extensions }) =>
     single(await openDialog({ multiple: false, filters: [{ name: filterName, extensions }] })),
+  pickOpenFiles: async ({ filterName, extensions }) => {
+    const selected = await openDialog({
+      multiple: true,
+      filters: [{ name: filterName, extensions }],
+    });
+    return Array.isArray(selected) ? selected : [];
+  },
   openPath: (path) => openPath(path),
   revealPath: (path) => revealItemInDir(path),
   // `over` fires on every mouse move and the UI only needs the overlay edges, so it is

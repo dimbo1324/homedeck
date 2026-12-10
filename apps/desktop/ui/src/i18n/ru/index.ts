@@ -10,6 +10,8 @@ import { helpInventoryRu } from "./helpInventory";
 import { inspectRu } from "./inspect";
 import { inventoryRu } from "./inventory";
 import { inventorySectionsRu } from "./inventorySections";
+import { helpTranscribeRu } from "./helpTranscribe";
+import { transcribeRu } from "./transcribe";
 import { systemActionsRu } from "./systemActions";
 import { packExportRu } from "./packExport";
 import { packReasonsRu } from "./packReasons";
@@ -39,6 +41,8 @@ export const RU_PARTS = [
   inventoryRu,
   inventorySectionsRu,
   helpInventoryRu,
+  transcribeRu,
+  helpTranscribeRu,
 ] as const;
 
 export const ru: Record<TranslationKey, string> = {
@@ -61,4 +65,6 @@ export const ru: Record<TranslationKey, string> = {
   ...inventoryRu,
   ...inventorySectionsRu,
   ...helpInventoryRu,
+  ...transcribeRu,
+  ...helpTranscribeRu,
 };

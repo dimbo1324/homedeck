@@ -25,6 +25,7 @@ export interface Transport {
   pickDirectory(): Promise<string | null>;
   pickSaveFile(options: SaveFileOptions): Promise<string | null>;
   pickOpenFile(options: OpenFileOptions): Promise<string | null>;
+  pickOpenFiles(options: OpenFileOptions): Promise<string[]>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): Promise<void>;
   onDragDrop(handler: (phase: DragDropPhase, paths: string[]) => void): Promise<Unlisten>;

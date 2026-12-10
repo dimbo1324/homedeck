@@ -9,7 +9,7 @@ import {
   type MockHandler,
   type MockHandlers,
 } from "./context";
-import { defaultConfig, MOCK_DESKTOP, MOCK_PROJECT } from "./fixtures";
+import { defaultConfig, MOCK_DESKTOP, MOCK_MEDIA_FILES, MOCK_PROJECT } from "./fixtures";
 import { appHandlers } from "./handlers/app";
 import { diskHandlers } from "./handlers/disk";
 import { inspectHandlers } from "./handlers/inspect";
@@ -17,6 +17,7 @@ import { inventoryHandlers } from "./handlers/inventory";
 import { packHandlers } from "./handlers/pack";
 import { singleFileHandlers } from "./handlers/singleFile";
 import { systemHandlers } from "./handlers/system";
+import { transcribeHandlers } from "./handlers/transcribe";
 
 export type { MockHandler } from "./context";
 
@@ -27,6 +28,7 @@ export interface MockOptions {
   rarTool?: string | null;
   pickDirectory?: () => string | null;
   pickSaveFile?: (defaultPath: string) => string | null;
+  pickOpenFiles?: () => string[];
 }
 
 export interface MockTransport extends Transport {
@@ -64,6 +66,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     ...diskHandlers(context),
     ...inspectHandlers(),
     ...inventoryHandlers(context),
+    ...transcribeHandlers(context),
   };
   const answer = (command: string, args: Args = {}) => {
     const handler = handlers[command];
@@ -98,6 +101,8 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
         ? options.pickSaveFile(defaultPath)
         : `${MOCK_DESKTOP}\\${baseName(defaultPath)}`,
     pickOpenFile: async () => `${MOCK_DESKTOP}\\homedeck-settings.json`,
+    pickOpenFiles: async () =>
+      options.pickOpenFiles ? options.pickOpenFiles() : MOCK_MEDIA_FILES.slice(0, 3),
     openPath: async () => undefined,
     revealPath: async (path) => {
       revealed.push(path);

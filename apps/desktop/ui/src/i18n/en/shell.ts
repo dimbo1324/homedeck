@@ -34,6 +34,7 @@ export const shellEn = {
   "shell.watchOn": "Watching for changes",
   "shell.exporting": "Export in progress",
   "shell.dropActive": "Release to open this folder",
+  "shell.dropTranscribe": "Release to add these to the transcription",
   "shell.dropSterile": "Release to use this folder as the sterile copy's source",
   "shell.locked.project": "Choose a project folder first.",
   "shell.locked.export": "Run an export first.",

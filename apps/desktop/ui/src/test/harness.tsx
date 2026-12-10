@@ -17,6 +17,7 @@ import { resetSterile } from "@/store/pack/sterileRun";
 import { DEFAULT_PREFERENCES, type Preferences, usePreferences } from "@/store/preferences";
 import { resetProcessActions } from "@/store/processActions";
 import { useShell } from "@/store/shell";
+import { resetAllTranscribe } from "@/store/transcribe/busy";
 import { resetSystem } from "@/store/system";
 import { useToasts } from "@/store/toasts";
 import { useZoom } from "@/store/zoom";
@@ -34,6 +35,7 @@ export function resetStores(preferences: Partial<Preferences> = {}): void {
   resetEnvironment();
   resetAutostart();
   resetInventory();
+  resetAllTranscribe();
   usePreferences.setState({
     ...DEFAULT_PREFERENCES,
     slideByModule: {},

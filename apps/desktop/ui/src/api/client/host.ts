@@ -38,6 +38,34 @@ export function pickSettingsSource(): Promise<string | null> {
   return transport().pickOpenFile({ filterName: "Settings", extensions: ["json"] });
 }
 
+export const MEDIA_EXTENSIONS = [
+  "mp3",
+  "wav",
+  "m4a",
+  "flac",
+  "ogg",
+  "opus",
+  "aac",
+  "wma",
+  "mp4",
+  "mkv",
+  "mov",
+  "avi",
+  "webm",
+  "m4v",
+] as const;
+
+export function pickMediaFiles(): Promise<string[]> {
+  return transport().pickOpenFiles({
+    filterName: "Audio and video",
+    extensions: [...MEDIA_EXTENSIONS],
+  });
+}
+
+export function pickHotwordsFile(): Promise<string | null> {
+  return transport().pickOpenFile({ filterName: "Text", extensions: ["txt"] });
+}
+
 /** The webview receives only the dropped path; it still cannot read what is there. */
 export function onWindowDragDrop(
   handler: (phase: DragDropPhase, paths: string[]) => void,

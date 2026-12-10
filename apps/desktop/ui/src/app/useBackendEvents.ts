@@ -11,6 +11,13 @@ import {
   onSanitizeFinished,
   onSingleFileFinished,
   onSingleFileProgress,
+  onTranscribeCompare,
+  onTranscribeCompareFinished,
+  onTranscribeEvent,
+  onTranscribeFinished,
+  onTranscribeResources,
+  onTranscribeUpdate,
+  onTranscribeUpdateFinished,
   onWatchChanged,
   onWatchDegraded,
   onWindowDragDrop,
@@ -29,14 +36,32 @@ import { receiveSingleFileFinished, receiveSingleFileProgress } from "@/store/pa
 import { receiveSanitizeFinished, setSterileSource, useSterile } from "@/store/pack/sterileRun";
 import { usePreferences } from "@/store/preferences";
 import { useShell } from "@/store/shell";
+import { navigate } from "@/store/navigation";
+import {
+  receiveTranscribeCompare,
+  receiveTranscribeCompareFinished,
+} from "@/store/transcribe/compare";
+import {
+  receiveTranscribeEvent,
+  receiveTranscribeFinished,
+  receiveTranscribeResources,
+} from "@/store/transcribe/run";
+import { addPaths, loadTranscribeSetup } from "@/store/transcribe/setup";
+import {
+  receiveTranscribeUpdate,
+  receiveTranscribeUpdateFinished,
+} from "@/store/transcribe/updates";
 import { pushToast } from "@/store/toasts";
 
-/** Whether a drop right now targets the Sterile copy's source rather than opening a
- * project: true only while that slide is on screen. */
-function dropGoesToSterile(): boolean {
+/** Where a drop right now goes: the Sterile copy's source while that slide is on screen,
+ * the transcription list while its module is, otherwise it opens a project. */
+function dropDestination(): "sterile" | "transcribe" | "project" {
   const { activeModule, slideByModule } = usePreferences.getState();
   const { module, slideIndex } = resolveActive(MODULES, activeModule, slideByModule);
-  return module.id === "pack" && module.slides[slideIndex]?.id === "sterile";
+  if (module.id === "transcribe") return "transcribe";
+  return module.id === "pack" && module.slides[slideIndex]?.id === "sterile"
+    ? "sterile"
+    : "project";
 }
 
 function onWatch(paths: string[], truncated: boolean): void {
@@ -71,6 +96,13 @@ export function subscribeBackendEvents(): () => void {
   keep(onDiskFinished(receiveDiskFinished));
   keep(onInventoryProgress(receiveInventoryProgress));
   keep(onInventoryFinished(receiveInventoryFinished));
+  keep(onTranscribeEvent(receiveTranscribeEvent));
+  keep(onTranscribeResources(receiveTranscribeResources));
+  keep(onTranscribeFinished(receiveTranscribeFinished));
+  keep(onTranscribeCompare(receiveTranscribeCompare));
+  keep(onTranscribeCompareFinished(receiveTranscribeCompareFinished));
+  keep(onTranscribeUpdate(receiveTranscribeUpdate));
+  keep(onTranscribeUpdateFinished(receiveTranscribeUpdateFinished));
   keep(onWatchChanged((event) => onWatch(event.changed_paths, event.truncated)));
   keep(
     onWatchDegraded((event) =>
@@ -79,14 +111,22 @@ export function subscribeBackendEvents(): () => void {
   );
   keep(
     onWindowDragDrop((phase, paths) => {
-      const sterile = dropGoesToSterile();
+      const destination = dropDestination();
+      const sterile = destination === "sterile";
       if (phase === "enter") {
         if (!(sterile && useSterile.getState().running)) {
-          useShell.getState().setDropTarget(sterile ? "sterile" : "project");
+          useShell.getState().setDropTarget(destination);
         }
         return;
       }
       useShell.getState().setDropTarget(null);
+      if (destination === "transcribe") {
+        if (phase === "drop" && paths.length > 0) {
+          void loadTranscribeSetup().then(() => addPaths(paths));
+          navigate("transcribe", "files");
+        }
+        return;
+      }
       // One root only: picking one of several dropped paths would be a guess.
       const dropped = phase === "drop" ? paths[0] : undefined;
       if (!dropped) return;

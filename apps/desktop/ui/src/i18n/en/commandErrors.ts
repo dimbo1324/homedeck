@@ -56,4 +56,34 @@ export const commandErrorsEn = {
   "error.archive_too_large":
     "The archive expands past the allowed size, so extraction was stopped.",
   "error.zero_split_limit": "The split limit must be at least one token.",
+  "error.no_inputs": "Choose at least one file or folder first.",
+  "error.bad_language": "That language code is not valid; use two letters, such as en or ru.",
+  "error.unknown_model": "That model is not in the catalog.",
+  "error.model_no_language": "The chosen model does not support this language.",
+  "error.no_model_for_language": "No installed model covers this language.",
+  "error.model_not_installed": "The chosen model is not installed.",
+  "error.engine_missing": "The recognition engine is not installed.",
+  "error.ffmpeg_missing": "ffmpeg is not installed, so audio cannot be extracted.",
+  "error.companion_missing":
+    "A companion model (speech detection or speaker separation) is missing.",
+  "error.non_ascii_tools":
+    "The tools folder path contains non-Latin characters, which the engine cannot open. Choose a folder with a Latin-only path.",
+  "error.destination": "The destination folder cannot be used.",
+  "error.bad_parallel": "The number of parallel jobs must be from 1 to 10.",
+  "error.hotwords_missing": "The hotwords file was not found.",
+  "error.io": "A file operation failed.",
+  "error.host_not_allowed": "The update source is not on the list of allowed sites.",
+  "error.network": "The network request failed. Check the connection and try again.",
+  "error.http_status": "The server answered with an error.",
+  "error.bad_metadata": "The server's answer could not be understood.",
+  "error.checksum_mismatch": "The downloaded file does not match its checksum and was discarded.",
+  "error.no_checksum": "The source gives no checksum, so the download cannot be verified.",
+  "error.no_asset": "The release has no build for this system.",
+  "error.extract_failed":
+    "Extraction failed: the audio could not be taken from the file, or the downloaded archive could not be unpacked.",
+  "error.smoke_test_failed": "The new engine failed its test run and was not installed.",
+  "error.nothing_to_roll_back": "There is no previous version to return to.",
+  "error.not_in_check": "That item was not part of the last update check.",
+  "error.transcribe_busy":
+    "A transcription, comparison or update is already running; wait for it or cancel it.",
 } as const;

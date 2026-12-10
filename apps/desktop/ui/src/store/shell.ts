@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 import type { AppInfo } from "@/api/types";
 
-export type DropTarget = "project" | "sterile" | null;
+export type DropTarget = "project" | "sterile" | "transcribe" | null;
 
 interface ShellState {
   appInfo: AppInfo | null;
