@@ -546,6 +546,49 @@ full). Decided and done the same day, each reviewed before merging:
 - **The legacy archive** left the tree (see that decision).
 - Consent goes to version 3: autostart switching and inventory change what homedeck does.
 
+### 2026-12-10 — A transcription module, and a second crate that may reach the network (Q68)
+
+The owner asked for their standalone transcription tool (Python over the CrispASR engine,
+kept outside this repository) to become a homedeck module, and decided its open points in
+conversation the same day:
+
+- **Network, for updates only.** A separate crate, `homedeck-transcribe-updates`, may
+  reach the network — the second named exception to invariant I1 after
+  `homedeck-ai-api`. Only on a button, never at start-up or on opening the module; only
+  over HTTPS to an allowlist of hosts (GitHub and Hugging Face, and the hosts they
+  redirect downloads to), each redirect checked against it; every file verified by
+  SHA-256 before use; a new engine smoke-tested before it is switched to, and the previous
+  version kept for a rollback. Only the two front ends may depend on it, as with the API
+  crate. Q1 stands: homedeck never checks for updates of **itself**.
+- **The engine never downloads by itself.** CrispASR can fetch models on its own
+  (`--auto-download`, `-m auto`, `--hf-repo`, `auto` values of companion-model options).
+  `homedeck-transcribe` passes explicit local paths only, under a test that the command
+  carries none of those.
+- **A model catalog in three layers**: built in (what was checked at release), remote (a
+  file in this repository, fetched by the same button; a change to it passes the gate
+  like code), local (added by hand in the interface). Data only, no commands; a model is
+  offered only when the installed engine reports its backend (`--list-backends-json`).
+  A model that needs a mechanism homedeck does not know still needs a homedeck release.
+  The best model for a language is a measurement ("Compare models"), and the person's
+  choice outranks the catalog.
+- **Style.** The module keeps its own dark style in either theme: green and indigo taken
+  from the owner's presentation video, with a grain texture.
+- **Platforms.** Written for Windows, macOS and Linux (CrispASR publishes builds for all
+  three); run for real on Windows only, so far.
+- **Tools folder.** The existing one is reused (`HOMEDECK_TRANSCRIBE_TOOLS`, then the
+  tool's own `TRANSCRIBE_TOOLS`, then `~/tools/transcribe`), changeable in the module.
+- **Parallelism.** One to ten files at a time, default one, with a memory forecast and a
+  warning, no hard cap.
+- **Input.** One file, several, or folders searched for MP3, MP4, M4A, WAV and MKV,
+  subfolders included by default. One language per run, overridable per file. A recording
+  longer than a 16 kHz mono WAV can hold (about 37 hours) is refused with the reason; a
+  recording is never cut, which would renumber its speakers.
+- **Output.** The Desktop by default, or a chosen folder: one file gets
+  `<destination>/<name>/`, several get `<destination>/homedeck-transcripts_<UTC time>/<name>/`,
+  each holding the Markdown, text, PDF and JSON and the engine's log.
+- **CLI.** `homedeck transcribe` as well.
+- **`homedeck-system`** gains a keep-awake guard (per OS) and GPU load (Windows).
+
 ---
 
 ## Open questions
