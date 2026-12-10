@@ -350,3 +350,23 @@ fn a_truncated_or_corrupt_tarball_is_refused() {
         );
     }
 }
+
+#[test]
+fn a_cancelled_unpack_stops_before_writing_anything() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("engine.tar.gz");
+    std::fs::write(
+        &archive,
+        tar_gz(&[Member::File("bin/crispasr", b"engine", 0o755)]),
+    )
+    .unwrap();
+    let out = dir.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let cancel = homedeck_core::CancellationToken::new();
+    cancel.cancel();
+
+    let result = crate::unpack::unpack_cancellable("engine:gpu", &archive, &out, &cancel);
+
+    assert!(matches!(result, Err(UpdateError::Cancelled)), "{result:?}");
+    assert_eq!(std::fs::read_dir(&out).unwrap().count(), 0);
+}

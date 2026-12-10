@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use flate2::read::GzDecoder;
 use homedeck_archive::{ExtractLimits, extract_zip_with_limits};
+use homedeck_core::CancellationToken;
 use tar::EntryType;
 
 use crate::UpdateError;
@@ -24,7 +25,23 @@ fn refuse(item: &str, reason: impl Into<String>) -> UpdateError {
 }
 
 /// Unpacks an engine archive into the empty folder `destination`.
+#[cfg(test)]
 pub(crate) fn unpack(item: &str, archive: &Path, destination: &Path) -> Result<(), UpdateError> {
+    unpack_cancellable(item, archive, destination, &CancellationToken::new())
+}
+
+/// [`unpack`], stopping when `cancel` is set: before a `.zip` is opened (its extraction
+/// runs in `homedeck-archive`, bounded by the size limits below) and between the entries
+/// of a `.tar.gz`.
+pub(crate) fn unpack_cancellable(
+    item: &str,
+    archive: &Path,
+    destination: &Path,
+    cancel: &CancellationToken,
+) -> Result<(), UpdateError> {
+    if cancel.is_cancelled() {
+        return Err(UpdateError::Cancelled);
+    }
     let name = archive
         .file_name()
         .map(|name| name.to_string_lossy().to_ascii_lowercase())
@@ -40,7 +57,7 @@ pub(crate) fn unpack(item: &str, archive: &Path, destination: &Path) -> Result<(
             .map(|_| ())
             .map_err(|error| refuse(item, error.to_string()))
     } else if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
-        extract_tar_gz(item, archive, destination)
+        extract_tar_gz(item, archive, destination, cancel)
     } else {
         Err(refuse(
             item,
@@ -134,7 +151,12 @@ impl Budget {
     }
 }
 
-fn extract_tar_gz(item: &str, archive: &Path, destination: &Path) -> Result<(), UpdateError> {
+fn extract_tar_gz(
+    item: &str,
+    archive: &Path,
+    destination: &Path,
+    cancel: &CancellationToken,
+) -> Result<(), UpdateError> {
     let file = std::fs::File::open(archive)
         .map_err(|source| crate::util::path_io("cannot open", archive, source))?;
     let mut tar = tar::Archive::new(GzDecoder::new(file));
@@ -149,6 +171,9 @@ fn extract_tar_gz(item: &str, archive: &Path, destination: &Path) -> Result<(), 
     let mut links: BTreeMap<Vec<String>, Vec<String>> = BTreeMap::new();
 
     for entry in entries {
+        if cancel.is_cancelled() {
+            return Err(UpdateError::Cancelled);
+        }
         let mut entry = entry.map_err(|error| refuse(item, error.to_string()))?;
         budget.entry(item)?;
         let kind = entry.header().entry_type();

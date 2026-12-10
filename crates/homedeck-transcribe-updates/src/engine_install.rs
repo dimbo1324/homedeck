@@ -6,7 +6,7 @@ use homedeck_transcribe::{EngineAsset, EngineBuild, InstalledEngine, ToolsLayout
 use crate::apply::{Env, Progress};
 use crate::download::{DownloadSpec, download_verified};
 use crate::sources::{engine_download_url, tag_of};
-use crate::unpack::{find_executable, make_executable, unpack};
+use crate::unpack::{find_executable, make_executable, unpack_cancellable};
 use crate::util::{
     build_name, compare_versions, engine_item, normalise_sha256, now_utc, path_io, tools_error,
     version_from_tag,
@@ -187,7 +187,7 @@ fn unpack_and_test(
     progress: &Progress<'_>,
 ) -> Result<String, UpdateError> {
     progress.phase(ApplyPhase::Extracting, 0, None);
-    unpack(item, archive, temporary)?;
+    unpack_cancellable(item, archive, temporary, env.cancel)?;
     let executable =
         find_executable(temporary, &definition.executable).ok_or_else(|| UpdateError::Extract {
             item: item.to_string(),
@@ -196,6 +196,9 @@ fn unpack_and_test(
     make_executable(&executable)
         .map_err(|source| path_io("cannot prepare", &executable, source))?;
 
+    if env.cancel.is_cancelled() {
+        return Err(UpdateError::Cancelled);
+    }
     progress.phase(ApplyPhase::SmokeTest, 0, None);
     let reported = (env.ctx.smoke_test)(&executable, &definition.args).map_err(|reason| {
         UpdateError::SmokeTest {
