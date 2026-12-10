@@ -58,7 +58,7 @@ pub(crate) fn parse_probe(text: &str) -> Probe {
     let Some(start) = text.find('{') else {
         return Probe::NotMedia;
     };
-    let Some(end) = text.rfind('}') else {
+    let Some(end) = text.rfind('}').filter(|end| *end > start) else {
         return Probe::NotMedia;
     };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&text[start..=end]) else {
@@ -198,3 +198,4 @@ mod tests {
         assert!(matches!(parse_probe("{ nope }"), Probe::NotMedia));
     }
 }
+
