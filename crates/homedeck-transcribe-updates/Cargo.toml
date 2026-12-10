@@ -9,14 +9,25 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+homedeck-archive.workspace = true
 homedeck-core.workspace = true
 homedeck-transcribe.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# Streamed SHA-256 of downloads and installed files.
+sha2.workspace = true
+# `.tar.gz` engine archives.
+tar.workspace = true
+flate2.workspace = true
+# The two dependencies that make this crate invariant I1's second named exception; the
+# reasoning for both lives in the root manifest.
+ureq.workspace = true
+rustls-native-certs.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

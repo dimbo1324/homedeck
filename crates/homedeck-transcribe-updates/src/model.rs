@@ -88,6 +88,9 @@ pub struct UpdateCheck {
     pub files: Vec<FileUpdate>,
     pub catalog: CatalogUpdate,
     pub news: Vec<NewsItem>,
+    /// Watched sources that could not be read; the rest of the check still stands.
+    #[serde(default)]
+    pub news_errors: Vec<String>,
 }
 
 /// What to install from a check.

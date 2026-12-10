@@ -213,6 +213,14 @@ ureq = { version = "3", default-features = false, features = [
 ] }
 # The OS trust store, read directly. Apache-2.0 OR ISC OR MIT, all already allowed.
 rustls-native-certs = "0.8"
+# 2026-12-10 (homedeck-transcribe-updates, Q68): the Linux and macOS engine builds are
+# published as `.tar.gz`, which neither `zip` nor `sevenz-rust2` reads. `tar` is the
+# reference reader (MIT OR Apache-2.0); `default-features = false` drops `xattr`, since
+# extended attributes are never restored and every entry is written by our own code after
+# its path has been validated. `flate2` is already in the graph through `zip`, with the
+# same `zlib-rs` backend, so it adds no crate.
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 
 # S13: OS-native credential storage, named by BLUEPRINT §D.4. The API key must never
 # reach a settings file, so this is not optional infrastructure.

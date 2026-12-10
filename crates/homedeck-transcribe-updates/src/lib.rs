@@ -7,8 +7,73 @@
 //! engine is smoke-tested before it is switched to, and the version it replaces is kept
 //! for a rollback. Only the two front ends may depend on this crate.
 
+mod allowlist;
+mod apply;
+mod check;
+mod download;
+mod engine_install;
 mod error;
 mod model;
+mod net;
+mod rollback;
+mod sources;
+mod unpack;
+mod util;
+
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
+
+use std::path::Path;
+
+use homedeck_core::CancellationToken;
+use homedeck_transcribe::{EngineBuild, TargetArch, TargetOs, ToolsLayout};
 
 pub use error::{UpdateError, code};
 pub use model::*;
+
+/// Runs a freshly unpacked engine with the asset's arguments.
+pub type SmokeTest = Box<dyn Fn(&Path, &[String]) -> Result<String, String> + Send + Sync>;
+
+/// Everything an update needs to know about this machine and this tools folder.
+pub struct UpdateContext {
+    pub layout: ToolsLayout,
+    pub platform: (TargetOs, TargetArch),
+    /// The version of the engine build in use, however it was installed (the desktop
+    /// wires this to the transcription crate's engine detection).
+    pub installed_engine_version: Box<dyn Fn(EngineBuild) -> Option<String> + Send + Sync>,
+    /// Runs a freshly unpacked engine with the asset's arguments and returns the version it
+    /// reports, or why it failed.
+    pub smoke_test: SmokeTest,
+}
+
+/// Reads what is published and compares it with what is installed. Downloads metadata
+/// only; the one thing it may write is the install state, to remember the SHA-256 of a
+/// model file it had to hash.
+pub fn check(ctx: &UpdateContext, cancel: &CancellationToken) -> Result<UpdateCheck, UpdateError> {
+    check::check_with(&net::UreqFetcher::new(), ctx, cancel)
+}
+
+/// Installs the selected items of `check`, each independently of the others.
+pub fn apply(
+    ctx: &UpdateContext,
+    check: &UpdateCheck,
+    selection: &UpdateSelection,
+    cancel: &CancellationToken,
+    on_event: &(dyn Fn(ApplyEvent) + Sync),
+) -> Result<ApplyReport, UpdateError> {
+    apply::apply_with(
+        &net::UreqFetcher::new(),
+        ctx,
+        check,
+        selection,
+        cancel,
+        on_event,
+    )
+}
+
+/// Puts back the version an update replaced.
+pub fn rollback(ctx: &UpdateContext, target: &RollbackTarget) -> Result<(), UpdateError> {
+    rollback::rollback_with(ctx, target)
+}
