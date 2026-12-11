@@ -4,6 +4,10 @@ use std::path::{Path, PathBuf};
 use homedeck_core::time::UtcDateTime;
 
 const MAX_NAME_CHARS: usize = 100;
+/// Linux and macOS allow 255 bytes per name, and the longest file written beside the
+/// folder's own name is `<name>.transcribe.log`: a name in Chinese or emoji fits the
+/// character limit long before it fits that.
+const MAX_NAME_BYTES: usize = 200;
 const FALLBACK_NAME: &str = "recording";
 const RESERVED: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
@@ -20,7 +24,15 @@ pub(crate) fn sanitise(name: &str) -> String {
             other => other,
         })
         .collect();
-    let truncated: String = replaced.chars().take(MAX_NAME_CHARS).collect();
+    let mut bytes = 0;
+    let truncated: String = replaced
+        .chars()
+        .take(MAX_NAME_CHARS)
+        .take_while(|character| {
+            bytes += character.len_utf8();
+            bytes <= MAX_NAME_BYTES
+        })
+        .collect();
     let trimmed = truncated.trim_matches([' ', '.']).to_string();
     if trimmed.is_empty() {
         return FALLBACK_NAME.to_string();
@@ -126,6 +138,17 @@ mod tests {
     fn long_names_are_cut_on_a_character_boundary() {
         let name = "я".repeat(300);
         assert_eq!(sanitise(&name).chars().count(), MAX_NAME_CHARS);
+    }
+
+    #[test]
+    fn long_names_also_stay_within_the_byte_limit_of_unix_file_systems() {
+        for name in ["я".repeat(150), "語".repeat(90), "🎙".repeat(70)] {
+            let cut = sanitise(&name);
+            assert!(cut.len() <= MAX_NAME_BYTES, "{} bytes", cut.len());
+            assert!(format!("{cut}.transcribe.log").len() <= 255);
+            assert!(name.starts_with(&cut));
+        }
+        assert_eq!(sanitise(&"я".repeat(150)).chars().count(), MAX_NAME_CHARS);
     }
 
     #[test]

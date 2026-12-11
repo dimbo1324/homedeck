@@ -463,7 +463,8 @@ fn a_cyrillic_name_reaches_the_documents_unchanged() {
 
 #[test]
 fn a_very_long_name_is_cut_and_still_written() {
-    let long = "я".repeat(150);
+    // 120 Cyrillic letters are 240 bytes: as long as a name on a Unix file system gets.
+    let long = "я".repeat(120);
     let setup = setup(&[&format!("{long}.mp3")]);
     let (report, _) = run_all(
         &setup,
