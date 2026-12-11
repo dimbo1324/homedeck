@@ -1,0 +1,9 @@
+# Project-scoped Codex defaults for ChatImport.
+# Personal credentials and machine-specific paths belong in ~/.codex/config.toml or
+# .codex/config.local.toml, never in this repository.
+
+model_reasoning_effort = "high"
+
+[agents]
+max_threads = 4
+max_depth = 1
