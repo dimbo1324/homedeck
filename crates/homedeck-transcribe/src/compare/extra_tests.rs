@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use super::*;
 use crate::context::fixtures::{Tools, context, tools};
-use crate::model::Device;
+use crate::model::{Device, SpeechDetection};
 use crate::testing::FakeLauncher;
 
 struct Setup {
@@ -77,6 +77,29 @@ fn the_chosen_track_is_the_one_extracted() {
         .0
         .unwrap();
     assert!(launcher.commands_of("ffmpeg")[0].contains("-map 0:a:2"));
+}
+
+#[test]
+fn a_comparison_hears_the_fragment_the_way_the_run_would() {
+    let setup = setup(&["gigaam"]);
+    let launcher = FakeLauncher::default();
+    let mut chosen = options(&setup);
+    chosen.speech_detection = SpeechDetection::Strict;
+    chosen.clean_audio = true;
+    compare_in(&setup, &launcher, &chosen, &CancellationToken::new())
+        .0
+        .unwrap();
+    assert!(launcher.commands_of("ffmpeg")[0].contains(" -af highpass="));
+    let engines: Vec<String> = launcher
+        .commands_of("")
+        .into_iter()
+        .filter(|command| command.contains("--backend"))
+        .collect();
+    assert_eq!(engines.len(), 1);
+    for command in engines {
+        assert!(command.contains(" -vt 0.65 "), "{command}");
+        assert!(!command.contains("--diarize"), "{command}");
+    }
 }
 
 #[test]

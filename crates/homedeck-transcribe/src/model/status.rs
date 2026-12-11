@@ -134,6 +134,8 @@ pub struct CompareOptions {
     pub models: Vec<String>,
     pub device: super::options::Device,
     pub track: u32,
+    pub speech_detection: super::options::SpeechDetection,
+    pub clean_audio: bool,
     pub tools_dir: Option<std::path::PathBuf>,
 }
 
@@ -147,6 +149,8 @@ impl Default for CompareOptions {
             models: Vec::new(),
             device: super::options::Device::Auto,
             track: 0,
+            speech_detection: super::options::SpeechDetection::Standard,
+            clean_audio: false,
             tools_dir: None,
         }
     }

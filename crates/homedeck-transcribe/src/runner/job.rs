@@ -168,7 +168,14 @@ fn execute(
     let (ffmpeg, _) = context
         .require_tools()
         .map_err(|error| Stop::Failed(error.code(), error.to_string()))?;
-    let extraction = extract_spec(ffmpeg, &job.source, job.plan.track, &wav, None);
+    let extraction = extract_spec(
+        ffmpeg,
+        &job.source,
+        job.plan.track,
+        &wav,
+        None,
+        env.options.clean_audio,
+    );
     let _ = writeln!(log, "{}", extraction.display());
     let extracted = context.launcher.run(
         &extraction,
@@ -213,6 +220,7 @@ fn execute(
         language: &job.plan.language,
         threads: env.threads,
         vad: &env.prepared.vad,
+        speech: env.options.speech_detection,
         speakers: env.options.speakers,
         embedder: env.prepared.embedder.as_deref(),
         hotwords: hotwords.as_deref(),

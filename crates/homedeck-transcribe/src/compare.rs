@@ -80,6 +80,7 @@ pub(crate) fn compare_with(
         options.track,
         &wav,
         Some((options.start_secs, options.fragment_secs)),
+        options.clean_audio,
     );
     let extracted = context
         .launcher
@@ -134,6 +135,7 @@ pub(crate) fn compare_with(
             language: &options.language,
             threads,
             vad: &vad,
+            speech: options.speech_detection,
             speakers: SpeakerMode::Off,
             embedder: None,
             hotwords: None,

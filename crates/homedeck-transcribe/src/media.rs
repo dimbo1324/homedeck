@@ -83,6 +83,12 @@ pub(crate) fn parse_probe(text: &str) -> Probe {
     }
 }
 
+/// Speech clean-up, all filters of a stock ffmpeg build: rumble and hum below 80 Hz cut,
+/// hiss above 7.5 kHz cut, steady background noise reduced, and loudness levelled frame by
+/// frame so quiet dialogue reaches the engine as loud as the rest.
+pub(crate) const CLEAN_AUDIO_FILTER: &str =
+    "highpass=f=80,lowpass=f=7500,afftdn=nf=-25,dynaudnorm=f=250:g=15:p=0.9";
+
 /// Mono, 16 kHz, 16-bit WAV of one audio track: the only shape the engine reads.
 pub(crate) fn extract_spec(
     ffmpeg: &Path,
@@ -90,6 +96,7 @@ pub(crate) fn extract_spec(
     track: u32,
     target: &Path,
     window: Option<(u32, u32)>,
+    clean: bool,
 ) -> CommandSpec {
     let mut args: Vec<String> = ["-nostdin", "-v", "error", "-y"]
         .into_iter()
@@ -109,6 +116,11 @@ pub(crate) fn extract_spec(
         "-map".to_string(),
         format!("0:a:{track}"),
         "-vn".to_string(),
+    ]);
+    if clean {
+        args.extend(["-af".to_string(), CLEAN_AUDIO_FILTER.to_string()]);
+    }
+    args.extend([
         "-ac".to_string(),
         "1".to_string(),
         "-ar".to_string(),
@@ -134,6 +146,7 @@ mod tests {
             1,
             &PathBuf::from("/work/audio.wav"),
             None,
+            false,
         );
         assert_eq!(
             spec.args,
@@ -166,9 +179,47 @@ mod tests {
             0,
             Path::new("/work/a.wav"),
             Some((30, 90)),
+            false,
         );
         assert_eq!(&spec.args[4..8], ["-ss", "30", "-t", "90"]);
         assert_eq!(spec.args[8], "-i");
+    }
+
+    #[test]
+    fn clean_up_filters_the_track_before_it_is_made_mono_and_16_khz() {
+        let spec = extract_spec(
+            Path::new("ffmpeg"),
+            Path::new("/in/a.mkv"),
+            2,
+            Path::new("/work/a.wav"),
+            Some((0, 90)),
+            true,
+        );
+        let filter = spec.args.iter().position(|arg| arg == "-af").unwrap();
+        assert_eq!(spec.args[filter + 1], CLEAN_AUDIO_FILTER);
+        let mono = spec.args.iter().position(|arg| arg == "-ac").unwrap();
+        let input = spec.args.iter().position(|arg| arg == "-i").unwrap();
+        assert!(input < filter && filter < mono);
+        assert_eq!(spec.args.last().unwrap(), "/work/a.wav");
+        assert_eq!(spec.args.iter().filter(|arg| *arg == "-af").count(), 1);
+    }
+
+    #[test]
+    fn without_clean_up_no_filter_is_applied() {
+        let spec = extract_spec(
+            Path::new("ffmpeg"),
+            Path::new("/in/a.mp3"),
+            0,
+            Path::new("/work/a.wav"),
+            None,
+            false,
+        );
+        assert!(
+            !spec
+                .args
+                .iter()
+                .any(|arg| arg == "-af" || arg == "-filter:a")
+        );
     }
 
     #[test]

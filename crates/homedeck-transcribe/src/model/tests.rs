@@ -100,6 +100,8 @@ fn options_use_the_field_names_the_interface_sends() {
             "speakers",
             "track",
             "hotwords_file",
+            "speech_detection",
+            "clean_audio",
             "device",
             "formats",
             "document_language",
@@ -243,6 +245,8 @@ fn settings_use_the_field_names_the_interface_reads() {
             "language",
             "model_preferences",
             "speakers",
+            "speech_detection",
+            "clean_audio",
             "device",
             "formats",
             "recursive",
@@ -683,6 +687,8 @@ fn comparison_types_use_the_interface_field_names() {
             "models",
             "device",
             "track",
+            "speech_detection",
+            "clean_audio",
             "tools_dir"
         ])
     );
@@ -846,4 +852,45 @@ fn an_engine_asset_names_its_platform_in_snake_case() {
     assert!(asset.args.is_empty());
     assert_eq!(written(TargetArch::X86_64), json!("x86_64"));
     assert_eq!(written(TargetOs::Linux), json!("linux"));
+}
+
+#[test]
+fn speech_detection_has_the_names_the_interface_sends() {
+    let levels = [
+        (SpeechDetection::Off, "off"),
+        (SpeechDetection::Sensitive, "sensitive"),
+        (SpeechDetection::Standard, "standard"),
+        (SpeechDetection::Strict, "strict"),
+    ];
+    for (level, name) in levels {
+        assert_eq!(written(level), json!(name));
+        assert_eq!(
+            serde_json::from_value::<SpeechDetection>(json!(name)).unwrap(),
+            level
+        );
+    }
+    assert_eq!(SpeechDetection::default(), SpeechDetection::Standard);
+}
+
+#[test]
+fn settings_saved_before_the_quality_controls_existed_still_load_with_the_old_behaviour() {
+    let saved = json!({
+        "schema_version": 1,
+        "language": "en",
+        "speakers": {"mode": "off"},
+        "parallel": 2
+    });
+    let settings: TranscribeSettings = serde_json::from_value(saved).unwrap();
+    assert_eq!(settings.speech_detection, SpeechDetection::Standard);
+    assert!(!settings.clean_audio);
+    assert_eq!(settings.language, "en");
+    assert_eq!(settings.parallel, 2);
+    let options: TranscribeOptions =
+        serde_json::from_value(json!({"inputs": ["/in/a.mp3"], "language": "ru"})).unwrap();
+    assert_eq!(options.speech_detection, SpeechDetection::Standard);
+    assert!(!options.clean_audio);
+    let compare: CompareOptions =
+        serde_json::from_value(json!({"input": "/in/a.mkv", "language": "ru"})).unwrap();
+    assert_eq!(compare.speech_detection, SpeechDetection::Standard);
+    assert!(!compare.clean_audio);
 }

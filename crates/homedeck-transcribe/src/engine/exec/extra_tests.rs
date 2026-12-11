@@ -78,6 +78,7 @@ fn job<'a>(paths: &'a Paths, device: Device) -> EngineJob<'a> {
         language: "ru",
         threads: 4,
         vad: &paths.vad,
+        speech: SpeechDetection::Standard,
         speakers: SpeakerMode::Off,
         embedder: None,
         hotwords: None,

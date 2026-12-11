@@ -8,7 +8,7 @@ use crate::code;
 use crate::context::fixtures::{Tools, context, tools};
 use crate::model::{
     Device, FileOverride, InputProblem, MAX_DURATION_SECS, MAX_PARALLEL, OutputFormat, OutputKind,
-    SpeakerMode, Stage,
+    SpeakerMode, SpeechDetection, Stage,
 };
 use crate::testing::FakeLauncher;
 
@@ -267,6 +267,70 @@ fn one_at_a_time_is_one_engine_at_a_time() {
     );
     report.unwrap();
     assert_eq!(launcher.max_running.load(Ordering::SeqCst), 1);
+}
+
+fn engine_commands(launcher: &FakeLauncher) -> Vec<String> {
+    launcher
+        .commands_of("")
+        .into_iter()
+        .filter(|command| command.contains("--backend"))
+        .collect()
+}
+
+#[test]
+fn by_default_the_engine_detects_speech_its_own_way_and_the_audio_is_not_filtered() {
+    let setup = setup(&["a.mp3"]);
+    let launcher = launcher();
+    let (report, _) = run_all(
+        &setup,
+        &launcher,
+        &options(&setup),
+        &CancellationToken::new(),
+    );
+    assert_eq!(report.unwrap().jobs[0].status, JobStatus::Done);
+    let engine = engine_commands(&launcher);
+    assert_eq!(engine.len(), 1);
+    assert!(engine[0].contains(" --vad -vm "), "{}", engine[0]);
+    assert!(!engine[0].contains(" -vt "), "{}", engine[0]);
+    let ffmpeg = launcher.commands_of("ffmpeg");
+    assert!(!ffmpeg[0].contains(" -af "), "{}", ffmpeg[0]);
+}
+
+#[test]
+fn the_chosen_detection_and_clean_up_reach_every_recording_of_the_run() {
+    let setup = setup(&["a.mp3", "b.mkv"]);
+    let launcher = launcher();
+    let mut chosen = options(&setup);
+    chosen.speech_detection = SpeechDetection::Sensitive;
+    chosen.clean_audio = true;
+    let (report, _) = run_all(&setup, &launcher, &chosen, &CancellationToken::new());
+    let report = report.unwrap();
+    assert!(report.jobs.iter().all(|job| job.status == JobStatus::Done));
+    let engine = engine_commands(&launcher);
+    assert_eq!(engine.len(), 2);
+    for command in &engine {
+        assert!(command.contains(" -vt 0.35 "), "{command}");
+        assert!(command.contains(" -vp 250 "), "{command}");
+    }
+    let ffmpeg = launcher.commands_of("ffmpeg");
+    assert_eq!(ffmpeg.len(), 2);
+    for command in &ffmpeg {
+        assert!(command.contains(" -af highpass=f=80,"), "{command}");
+    }
+}
+
+#[test]
+fn with_detection_off_the_recording_is_still_transcribed_without_a_vad() {
+    let setup = setup(&["a.mp3"]);
+    let launcher = launcher();
+    let mut chosen = options(&setup);
+    chosen.speech_detection = SpeechDetection::Off;
+    let (report, _) = run_all(&setup, &launcher, &chosen, &CancellationToken::new());
+    assert_eq!(report.unwrap().jobs[0].status, JobStatus::Done);
+    let engine = engine_commands(&launcher);
+    assert_eq!(engine.len(), 1);
+    assert!(!engine[0].contains("--vad"), "{}", engine[0]);
+    assert!(!engine[0].contains(" -vm "), "{}", engine[0]);
 }
 
 #[test]

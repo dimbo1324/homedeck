@@ -64,6 +64,23 @@ impl Default for SpeakerMode {
     }
 }
 
+/// How the engine finds speech before it recognises it (its voice activity detection).
+/// Only what it finds is recognised, so a passage it misses is missing from the text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeechDetection {
+    /// No detection: the whole recording is read in overlapping fixed chunks. Nothing is
+    /// skipped as silence, at the cost of time and of words invented over music or noise.
+    Off,
+    /// Keeps quiet and short speech and pads every passage: for soft or distant voices.
+    Sensitive,
+    /// The engine's own settings.
+    #[default]
+    Standard,
+    /// Passes over weak sound: for noise and music the engine would turn into words.
+    Strict,
+}
+
 /// A different language or audio track for one recording of a run.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -92,6 +109,10 @@ pub struct TranscribeOptions {
     pub track: u32,
     /// Names and terms, one per line, for a model that takes them.
     pub hotwords_file: Option<PathBuf>,
+    pub speech_detection: SpeechDetection,
+    /// Filter the extracted audio for speech (rumble cut, noise reduced, loudness
+    /// levelled) before the engine reads it.
+    pub clean_audio: bool,
     pub device: Device,
     pub formats: BTreeSet<OutputFormat>,
     pub document_language: DocumentLanguage,
@@ -118,6 +139,8 @@ impl Default for TranscribeOptions {
             speakers: SpeakerMode::default(),
             track: 0,
             hotwords_file: None,
+            speech_detection: SpeechDetection::Standard,
+            clean_audio: false,
             device: Device::Auto,
             formats: OutputFormat::ALL.into_iter().collect(),
             document_language: DocumentLanguage::En,
@@ -139,6 +162,8 @@ pub struct TranscribeSettings {
     /// The person's choice of model per language; outranks every catalog layer.
     pub model_preferences: BTreeMap<String, String>,
     pub speakers: SpeakerMode,
+    pub speech_detection: SpeechDetection,
+    pub clean_audio: bool,
     pub device: Device,
     pub formats: BTreeSet<OutputFormat>,
     pub recursive: bool,
@@ -156,6 +181,8 @@ impl Default for TranscribeSettings {
             language: "ru".to_string(),
             model_preferences: BTreeMap::new(),
             speakers: SpeakerMode::default(),
+            speech_detection: SpeechDetection::Standard,
+            clean_audio: false,
             device: Device::Auto,
             formats: OutputFormat::ALL.into_iter().collect(),
             recursive: true,

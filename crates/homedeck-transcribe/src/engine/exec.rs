@@ -8,7 +8,7 @@ use super::ResolvedEngine;
 use super::command::EngineRequest;
 use super::log::{LogEvent, LogParser};
 use crate::code;
-use crate::model::{Device, SpeakerMode, Stage};
+use crate::model::{Device, SpeakerMode, SpeechDetection, Stage};
 use crate::process::{Launcher, Outcome};
 use crate::warning;
 
@@ -35,6 +35,7 @@ pub(crate) struct EngineJob<'a> {
     pub(crate) language: &'a str,
     pub(crate) threads: u32,
     pub(crate) vad: &'a Path,
+    pub(crate) speech: SpeechDetection,
     pub(crate) speakers: SpeakerMode,
     pub(crate) embedder: Option<&'a Path>,
     pub(crate) hotwords: Option<&'a Path>,
@@ -153,6 +154,7 @@ fn attempt(
         language: job.language,
         threads: job.threads,
         vad: job.vad,
+        speech: job.speech,
         speakers: job.speakers,
         embedder: job.embedder,
         hotwords: job.hotwords,

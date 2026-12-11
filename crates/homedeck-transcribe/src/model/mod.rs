@@ -13,7 +13,7 @@ pub use catalog::{
 };
 pub use options::{
     DEFAULT_MAX_SPEAKERS, Device, DocumentLanguage, FileOverride, MAX_PARALLEL, OutputFormat,
-    SETTINGS_SCHEMA_VERSION, SpeakerMode, TranscribeOptions, TranscribeSettings,
+    SETTINGS_SCHEMA_VERSION, SpeakerMode, SpeechDetection, TranscribeOptions, TranscribeSettings,
 };
 pub use run::{
     DiscoveredInput, Discovery, InputProblem, JobPlan, JobResult, JobStatus, LogLevel,

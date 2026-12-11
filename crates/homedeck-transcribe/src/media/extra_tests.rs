@@ -175,6 +175,7 @@ fn a_window_of_zero_still_seeks_and_the_track_picks_the_stream() {
         3,
         Path::new("/w/f.wav"),
         Some((0, 90)),
+        false,
     );
     assert_eq!(&spec.args[4..8], ["-ss", "0", "-t", "90"]);
     assert!(spec.args.windows(2).any(|pair| pair == ["-map", "0:a:3"]));
@@ -189,6 +190,7 @@ fn the_extraction_always_overwrites_never_reads_the_keyboard_and_drops_video() {
         0,
         Path::new("/w/a.wav"),
         None,
+        true,
     );
     for flag in ["-nostdin", "-y", "-vn"] {
         assert!(spec.args.contains(&flag.to_string()), "{flag}");
