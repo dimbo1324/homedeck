@@ -366,6 +366,11 @@ fn without_a_cpu_build_a_gpu_failure_is_final_and_says_so() {
         &|_| {},
     );
     let job = &report.unwrap().jobs[0];
+    if crate::testing::cpu_shares_gpu_executable() {
+        assert_eq!(job.status, JobStatus::Done);
+        assert_eq!(job.warnings, [warning::GPU_FAILED_RETRIED_ON_CPU]);
+        return;
+    }
     assert_eq!(job.status, JobStatus::Failed);
     assert_eq!(job.error_code.as_deref(), Some(code::ENGINE_FAILED));
     assert_eq!(job.warnings, [warning::NO_CPU_BUILD]);

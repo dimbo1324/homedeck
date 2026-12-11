@@ -219,8 +219,13 @@ mod tests {
         let mut context = context(&tools, &launcher);
         let status = status_with(&context, &BTreeMap::new());
         assert!(!status.ready);
-        assert_eq!(status.engines[1].problem.as_deref(), Some("not_installed"));
-        assert_eq!(status.engines[1].executable, None);
+        if crate::testing::cpu_shares_gpu_executable() {
+            assert_eq!(status.engines[1].problem, None);
+            assert!(status.engines[1].executable.is_some());
+        } else {
+            assert_eq!(status.engines[1].problem.as_deref(), Some("not_installed"));
+            assert_eq!(status.engines[1].executable, None);
+        }
         let gigaam = status
             .models
             .iter()

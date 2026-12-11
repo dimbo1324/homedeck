@@ -150,15 +150,13 @@ mod tests {
         let gpu = find_engine(&layout, &catalog, EngineBuild::Gpu).unwrap();
         assert!(gpu.executable.to_string_lossy().contains("crispasr-vulkan"));
         assert!(!gpu.managed);
-        if current_platform()
-            != Some((
-                crate::model::TargetOs::Macos,
-                crate::model::TargetArch::Aarch64,
-            ))
-        {
-            let cpu = find_engine(&layout, &catalog, EngineBuild::Cpu).unwrap();
-            assert!(cpu.executable.to_string_lossy().contains("crispasr-cpu"));
-        }
+        let cpu = find_engine(&layout, &catalog, EngineBuild::Cpu).unwrap();
+        let expected = if crate::testing::cpu_shares_gpu_executable() {
+            "crispasr-vulkan"
+        } else {
+            "crispasr-cpu"
+        };
+        assert!(cpu.executable.to_string_lossy().contains(expected));
     }
 
     #[test]

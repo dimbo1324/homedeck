@@ -24,6 +24,23 @@ pub(crate) const ENGINE_LINES: [&str; 5] = [
     "[00:00:00.000 --> 00:00:02.000]  (speaker 0) Привет.",
 ];
 
+/// Whether this platform's built-in catalog ships one executable for both builds (macOS
+/// on Apple silicon), so a CPU build exists wherever the GPU build does.
+pub(crate) fn cpu_shares_gpu_executable() -> bool {
+    let catalog = crate::catalog::built_in();
+    let (Some(source), Some((os, arch))) =
+        (catalog.engine.as_ref(), crate::catalog::current_platform())
+    else {
+        return false;
+    };
+    let assets = crate::catalog::assets_for(source, os, arch);
+    let of = |build| assets.iter().find(|asset| asset.build == build);
+    matches!(
+        (of(crate::model::EngineBuild::Cpu), of(crate::model::EngineBuild::Gpu)),
+        (Some(cpu), Some(gpu)) if cpu.asset == gpu.asset
+    )
+}
+
 /// Stands in for every program the module starts: it answers ffprobe from a table, writes
 /// the WAV, the engine's result and the PDF, replays scripted engine output, and counts
 /// how many engines run at once.
@@ -98,7 +115,10 @@ impl FakeLauncher {
         on_start: &mut dyn FnMut(u32),
         on_line: &mut dyn FnMut(&str),
     ) -> Outcome {
-        let gpu = spec.program.to_string_lossy().contains("vulkan");
+        // Where the catalog ships one executable for both builds (macOS on Apple silicon)
+        // the CPU build is that executable told `--gpu-backend cpu`.
+        let gpu = spec.program.to_string_lossy().contains("vulkan")
+            && value_after(&spec.args, "--gpu-backend") != Some("cpu");
         on_start(if gpu { 9001 } else { 9002 });
         let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
         self.max_running.fetch_max(now, Ordering::SeqCst);
