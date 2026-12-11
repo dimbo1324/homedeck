@@ -55,7 +55,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
-    css: false,
+    // Stylesheets are not applied in tests; only `?raw` reads of the module look are let
+    // through, so a test can check its palettes as text.
+    css: { include: [/transcribe\.css/] },
     // One isolated worker per file, all at once, starved each other on a machine that was
     // also compiling: tests timed out at the 5 s default in a different file each run.
     // Half the cores and a 20 s ceiling remove the starvation; no expectation changes.

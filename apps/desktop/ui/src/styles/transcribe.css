@@ -1,10 +1,12 @@
-/* The Transcription module's own look, the same in both themes (owner decision Q68): a
-   near-black green ground with mint accents and deep indigo secondary surfaces, taken from
-   the owner's presentation video, and a static SVG noise grain over the backdrop and the
-   cards. Everything is scoped to
-   `data-module="transcribe"`, which `lib/theme.ts` sets only while the module is active, so
-   no other module changes. The base `html` transition animates the page background and
-   text colour when the module is entered or left; component colours switch at once. */
+/* The Transcription module's own look (owner decision Q68): a near-black green ground
+   with mint accents and deep indigo secondary surfaces, taken from the owner's
+   presentation video, and a static SVG noise grain over the backdrop and the cards. The
+   light theme (owner request 2026-12-10) keeps the same two hues on a pale mint ground:
+   darker greens and blues carry the text and accents there, since mint on white cannot
+   be read. Everything is scoped to `data-module="transcribe"`, which `lib/theme.ts` sets
+   only while the module is active, so no other module changes. The base `html`
+   transition animates the page background and text colour when the module is entered or
+   left; component colours switch at once. */
 
 :root[data-module="transcribe"] {
   --tx-mint: #36eea0;
@@ -53,6 +55,46 @@
   --tx-indigo-glow-2: rgb(17 27 69 / 0.7);
   --tx-indigo-head: rgb(20 32 77 / 0.42);
   --tx-eyebrow: #93b4f2;
+  --tx-grain-blend: overlay;
+}
+
+:root[data-module="transcribe"][data-theme="light"] {
+  color-scheme: light;
+  --tx-mint-mid: #5cc497;
+  --tx-mint-dark: #d3e8df;
+  --bg-app: #eef6f2;
+  --bg-glow: rgb(54 238 160 / 0.2);
+  --surface-1: #ffffff;
+  --surface-2: #f1f7f4;
+  --surface-3: #e2eee8;
+  --line: rgb(23 63 49 / 0.14);
+  --line-strong: rgb(23 63 49 / 0.3);
+  --fg: #0f1f1a;
+  --fg-2: #344d46;
+  --fg-3: #566f68;
+  --accent: #0c7a50;
+  --accent-strong: #0a6543;
+  --accent-soft: rgb(12 122 80 / 0.1);
+  --accent-line: rgb(12 122 80 / 0.42);
+  --on-accent: #ffffff;
+  --danger: #c23b3e;
+  --danger-soft: rgb(194 59 62 / 0.1);
+  --warning: #9a6a00;
+  --warning-soft: rgb(196 140 20 / 0.14);
+  --success: #12804f;
+  --success-soft: rgb(18 128 79 / 0.1);
+  --shadow: 0 1px 2px rgb(15 31 26 / 0.06), 0 18px 40px -28px rgb(20 32 77 / 0.35);
+  --scrim: rgb(15 31 26 / 0.35);
+  --tx-link: #2f5cc0;
+  --tx-grain-opacity: 0.04;
+  --tx-grain-blend: multiply;
+  --tx-glow: 0 0 0 1px rgb(12 122 80 / 0.35), 0 0 14px -4px rgb(54 238 160 / 0.7);
+  --tx-indigo-card: linear-gradient(135deg, #e9eefc, #dfe6fa);
+  --tx-indigo-line: rgb(47 92 192 / 0.24);
+  --tx-indigo-glow: rgb(105 158 247 / 0.24);
+  --tx-indigo-glow-2: rgb(105 158 247 / 0.16);
+  --tx-indigo-head: rgb(105 158 247 / 0.12);
+  --tx-eyebrow: #3553a8;
 }
 
 :root[data-module="transcribe"] body::before,
@@ -64,7 +106,7 @@
   border-radius: inherit;
   background-image: var(--tx-grain);
   opacity: var(--tx-grain-opacity);
-  mix-blend-mode: overlay;
+  mix-blend-mode: var(--tx-grain-blend);
   pointer-events: none;
 }
 
