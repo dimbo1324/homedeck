@@ -273,6 +273,16 @@ describe("building the run options", () => {
     documentLanguage: "ru" as const,
   };
 
+  it("sends the remembered speech detection and clean-up with the run", () => {
+    const options = buildOptions({
+      ...input,
+      settings: { ...input.settings, speech_detection: "strict", clean_audio: true },
+    });
+    expect(options.speech_detection).toBe("strict");
+    expect(options.clean_audio).toBe(true);
+    expect(buildOptions(input)).toMatchObject({ speech_detection: "standard", clean_audio: false });
+  });
+
   it("carries settings across and keeps overrides only for inputs that remain", () => {
     const options = buildOptions(input);
     expect(options).toMatchObject({

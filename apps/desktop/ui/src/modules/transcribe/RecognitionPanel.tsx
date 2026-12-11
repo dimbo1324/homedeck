@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import type { TranscribeSpeakerMode } from "@/api/types";
+import type { TranscribeSpeakerMode, TranscribeSpeechDetection } from "@/api/types";
 import { useT } from "@/i18n/useT";
 import { isLanguageCode, languageCodes } from "@/lib/transcribe/languages";
 import { modelChoices, modelTitleFor } from "@/lib/transcribe/options";
@@ -13,7 +13,7 @@ import {
   setTrack,
   useTranscribeSetup,
 } from "@/store/transcribe/setup";
-import { PathField, Segmented } from "@/ui/controls";
+import { PathField, Segmented, Switch } from "@/ui/controls";
 import { Field, Panel } from "@/ui/layout";
 
 import { LanguageSelect, NumberField } from "./fields";
@@ -123,6 +123,43 @@ export function RecognitionPanel() {
           )}
         </div>
       </Field>
+      <Field label={t("transcribe.speech")} help="transcribe.speech">
+        <Segmented<TranscribeSpeechDetection>
+          label={t("transcribe.speech")}
+          value={settings.speech_detection}
+          onChange={(speech_detection) => patchSettings({ speech_detection })}
+          showHint
+          options={[
+            {
+              value: "sensitive",
+              label: t("transcribe.speech.sensitive"),
+              hint: t("transcribe.speech.sensitive.hint"),
+            },
+            {
+              value: "standard",
+              label: t("transcribe.speech.standard"),
+              hint: t("transcribe.speech.standard.hint"),
+            },
+            {
+              value: "strict",
+              label: t("transcribe.speech.strict"),
+              hint: t("transcribe.speech.strict.hint"),
+            },
+            {
+              value: "off",
+              label: t("transcribe.speech.off"),
+              hint: t("transcribe.speech.off.hint"),
+            },
+          ]}
+        />
+      </Field>
+      <Switch
+        label={t("transcribe.cleanAudio")}
+        hint={t("transcribe.cleanAudio.hint")}
+        help="transcribe.cleanAudio"
+        checked={settings.clean_audio}
+        onChange={(clean_audio) => patchSettings({ clean_audio })}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <NumberField
           label={t("transcribe.track")}
@@ -130,6 +167,7 @@ export function RecognitionPanel() {
           min={1}
           max={32}
           onChange={(value) => setTrack(Math.max(0, Math.round(value) - 1))}
+          hint={t("transcribe.track.hint")}
         />
         <Field label={t("transcribe.device")} help="transcribe.device">
           <Segmented

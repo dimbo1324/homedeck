@@ -33,6 +33,14 @@ export const helpTranscribeEn = {
   "help.transcribe.speakers.body":
     "Automatic finds the number of speakers itself, up to the limit you give. Exactly uses the number you know. Off writes the text without labelling speakers, which is faster.",
 
+  "help.transcribe.speech.short": "Which parts of the recording are treated as speech.",
+  "help.transcribe.speech.body":
+    "Before recognising, the engine looks for speech and recognises only what it finds, so a phrase it misses is missing from the text. If phrases drop out, choose Sensitive, or Off to read the whole recording. If music or noise turns into invented words, choose Strict.",
+
+  "help.transcribe.cleanAudio.short": "Prepares the sound for speech before recognition.",
+  "help.transcribe.cleanAudio.body":
+    "ffmpeg filters the audio before the engine hears it: low rumble and high hiss are cut, steady background noise is reduced and quiet passages are made louder. It helps with quiet dialogue and noisy rooms. It does not remove music. The recording itself is never changed.",
+
   "help.transcribe.device.short":
     "The graphics card is tried first, the processor is the fallback.",
   "help.transcribe.device.body":

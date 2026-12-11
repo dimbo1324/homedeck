@@ -150,6 +150,7 @@ export function ComparePanel() {
   return (
     <Panel title={t("transcribe.compare.title")} help="transcribe.compare">
       <p className="text-[length:var(--text-sm)] text-fg-3">{t("transcribe.compare.intro")}</p>
+      <p className="text-[length:var(--text-xs)] text-fg-3">{t("transcribe.compare.filmHint")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("transcribe.compare.recording")} className="sm:col-span-2">
           <div className="flex min-w-0 items-center gap-2">

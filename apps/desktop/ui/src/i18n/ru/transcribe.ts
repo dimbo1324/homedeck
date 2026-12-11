@@ -36,7 +36,25 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.speakers.off": "Выключено",
   "transcribe.speakers.max": "Не больше",
   "transcribe.speakers.count": "Число",
+  "transcribe.speech": "Поиск речи",
+  "transcribe.speech.sensitive": "Чуткий",
+  "transcribe.speech.sensitive.hint":
+    "Сохраняет тихие и короткие фразы и оставляет запас вокруг каждой. Для тихих или далёких голосов и пропавших фраз.",
+  "transcribe.speech.standard": "Обычный",
+  "transcribe.speech.standard.hint":
+    "Собственная настройка движка. Подходит для большинства записей.",
+  "transcribe.speech.strict": "Строгий",
+  "transcribe.speech.strict.hint":
+    "Пропускает слабый звук. Для шума или музыки, из которых получаются выдуманные слова.",
+  "transcribe.speech.off": "Выключен",
+  "transcribe.speech.off.hint":
+    "Читает всю запись, ничего не пропуская. Дольше, и музыка может превратиться в слова.",
+  "transcribe.cleanAudio": "Очистить звук",
+  "transcribe.cleanAudio.hint":
+    "Срезает гул и шипение, убирает ровный шум и поднимает тихие диалоги перед распознаванием.",
   "transcribe.track": "Звуковая дорожка",
+  "transcribe.track.hint":
+    "В фильме часто несколько дорожек: языки, комментарии. Сколько их у файла, видно в списке файлов.",
   "transcribe.device": "Устройство",
   "transcribe.device.auto": "Видеокарта",
   "transcribe.device.cpu": "Только процессор",
@@ -274,6 +292,8 @@ export const transcribeRu: Record<keyof typeof transcribeEn, string> = {
   "transcribe.compare.title": "Сравнить модели",
   "transcribe.compare.intro":
     "Пропускает один и тот же короткий отрезок через несколько моделей, чтобы выбрать лучшую для языка.",
+  "transcribe.compare.filmHint":
+    "Для фильма поставьте начало на диалог, а не на музыку в начале, и выберите дорожку с нужным языком в разделе «Распознавание»: сравнение берёт эту дорожку, поиск речи и очистку звука.",
   "transcribe.compare.recording": "Запись",
   "transcribe.compare.noRecording": "Ничего не выбрано",
   "transcribe.compare.choose": "Выбрать…",

@@ -33,7 +33,24 @@ export const transcribeEn = {
   "transcribe.speakers.off": "Off",
   "transcribe.speakers.max": "At most",
   "transcribe.speakers.count": "Number",
+  "transcribe.speech": "Speech detection",
+  "transcribe.speech.sensitive": "Sensitive",
+  "transcribe.speech.sensitive.hint":
+    "Keeps quiet and short phrases and leaves a margin around each. For soft or distant voices and lost phrases.",
+  "transcribe.speech.standard": "Standard",
+  "transcribe.speech.standard.hint": "The engine's own setting. Right for most recordings.",
+  "transcribe.speech.strict": "Strict",
+  "transcribe.speech.strict.hint":
+    "Ignores weak sound. For noise or music that comes out as invented words.",
+  "transcribe.speech.off": "Off",
+  "transcribe.speech.off.hint":
+    "Reads the whole recording, skipping nothing. Slower, and music may turn into words.",
+  "transcribe.cleanAudio": "Clean up the audio",
+  "transcribe.cleanAudio.hint":
+    "Cuts rumble and hiss, reduces steady noise and raises quiet dialogue before recognition.",
   "transcribe.track": "Audio track",
+  "transcribe.track.hint":
+    "A film often has several tracks: languages, commentary. The file list shows how many each file has.",
   "transcribe.device": "Device",
   "transcribe.device.auto": "Graphics card",
   "transcribe.device.cpu": "Processor only",
@@ -271,6 +288,8 @@ export const transcribeEn = {
   "transcribe.compare.title": "Compare models",
   "transcribe.compare.intro":
     "Runs the same short fragment through several models so you can pick the best for a language.",
+  "transcribe.compare.filmHint":
+    "For a film, set the start to a stretch of dialogue rather than the opening music, and pick the track with the language you need in Recognition: the comparison uses that track, speech detection and clean-up.",
   "transcribe.compare.recording": "Recording",
   "transcribe.compare.noRecording": "Nothing chosen",
   "transcribe.compare.choose": "Choose…",

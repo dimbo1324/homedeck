@@ -38,6 +38,18 @@ pub(crate) enum DocumentLanguageArg {
     Ru,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum SpeechDetectionArg {
+    /// No detection: the whole recording in overlapping chunks, nothing skipped.
+    Off,
+    /// Keeps quiet and short speech: for soft or distant voices.
+    Sensitive,
+    /// The engine's own settings.
+    Standard,
+    /// Passes over weak sound: for noise and music turned into words.
+    Strict,
+}
+
 #[derive(Debug, Args)]
 pub(crate) struct TranscribeRunArgs {
     /// Recordings, or folders to search for them.
@@ -72,6 +84,16 @@ pub(crate) struct TranscribeRunArgs {
     /// Names and terms, one per line, for a model that takes them.
     #[arg(long, value_name = "FILE")]
     pub hotwords: Option<PathBuf>,
+
+    /// How speech is found before it is recognised. Passages it misses are missing from
+    /// the text: try `sensitive` or `off` when phrases drop out.
+    #[arg(long, value_enum, value_name = "LEVEL", default_value = "standard")]
+    pub speech: SpeechDetectionArg,
+
+    /// Clean the audio for speech first: rumble and hiss cut, noise reduced, quiet
+    /// dialogue levelled up.
+    #[arg(long)]
+    pub clean_audio: bool,
 
     /// Use the processor only, never the GPU.
     #[arg(long)]
@@ -144,7 +166,9 @@ pub(crate) struct TranscribeRollbackArgs {
 mod tests {
     use clap::Parser;
     use clap::error::ErrorKind;
-    use homedeck_transcribe::{Device, DocumentLanguage, OutputFormat, SpeakerMode};
+    use homedeck_transcribe::{
+        Device, DocumentLanguage, OutputFormat, SpeakerMode, SpeechDetection,
+    };
 
     use super::*;
     use crate::cli::{Cli, Command};
@@ -408,6 +432,37 @@ mod tests {
         assert_eq!(options.track, 2);
         assert_eq!(options.model.as_deref(), Some("gigaam"));
         assert_eq!(options.hotwords_file, Some(PathBuf::from("terms.txt")));
+    }
+
+    #[test]
+    fn speech_detection_is_standard_and_clean_up_off_unless_asked_for() {
+        let out = std::env::temp_dir().to_string_lossy().into_owned();
+        let args = run_args(&["a.mp3", "-l", "ru", "--out", &out]).unwrap();
+        let options = options_from(&args, &Default::default()).unwrap();
+        assert_eq!(options.speech_detection, SpeechDetection::Standard);
+        assert!(!options.clean_audio);
+        for (name, level) in [
+            ("off", SpeechDetection::Off),
+            ("sensitive", SpeechDetection::Sensitive),
+            ("standard", SpeechDetection::Standard),
+            ("strict", SpeechDetection::Strict),
+        ] {
+            let args = run_args(&[
+                "a.mp3",
+                "-l",
+                "ru",
+                "--out",
+                &out,
+                "--speech",
+                name,
+                "--clean-audio",
+            ])
+            .unwrap();
+            let options = options_from(&args, &Default::default()).unwrap();
+            assert_eq!(options.speech_detection, level, "{name}");
+            assert!(options.clean_audio);
+        }
+        assert!(run_args(&["a.mp3", "-l", "ru", "--speech", "loud"]).is_err());
     }
 
     #[test]

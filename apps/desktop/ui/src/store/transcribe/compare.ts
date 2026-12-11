@@ -126,6 +126,8 @@ export async function startCompare(): Promise<void> {
       models: state.models,
       device: setup.settings.device,
       track: setup.track,
+      speech_detection: setup.settings.speech_detection,
+      clean_audio: setup.settings.clean_audio,
       tools_dir: setup.settings.tools_dir,
     });
     const adopted = channel.adopt(runId);

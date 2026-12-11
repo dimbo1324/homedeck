@@ -20,7 +20,7 @@ use clap::{Args, Parser, Subcommand};
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
 pub(crate) use transcribe::{
-    DocumentLanguageArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
+    DocumentLanguageArg, SpeechDetectionArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
     TranscribeRollbackArgs, TranscribeRunArgs, TranscribeToolsArgs, TranscribeUpdatesArgs,
 };
 pub(crate) use values::{ArchiveFormat, DiffMode, SafeMode};

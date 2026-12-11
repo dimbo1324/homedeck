@@ -101,6 +101,38 @@ describe("Files", () => {
     await waitFor(() => expect(useTranscribeSetup.getState().settings.language).toBe("fr"));
   });
 
+  it("starts on standard speech detection without clean-up and remembers both choices", async () => {
+    await openModule("files");
+    const slide = slideElement("files");
+    const group = within(slide).getByRole("radiogroup", { name: "Speech detection" });
+    expect(within(group).getByRole("radio", { name: "Standard" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(within(slide).getByText(/The engine's own setting/)).toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("radio", { name: "Sensitive" }));
+    await waitFor(() =>
+      expect(useTranscribeSetup.getState().settings.speech_detection).toBe("sensitive"),
+    );
+    expect(within(slide).getByText(/Keeps quiet and short phrases/)).toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("radio", { name: "Off" }));
+    await waitFor(() =>
+      expect(useTranscribeSetup.getState().settings.speech_detection).toBe("off"),
+    );
+
+    const clean = within(slide).getByRole("switch", { name: /^Clean up the audio/ });
+    expect(clean).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(clean);
+    await waitFor(() => expect(useTranscribeSetup.getState().settings.clean_audio).toBe(true));
+    expect(clean).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("explains audio tracks of films beside the track number", async () => {
+    await openModule("files");
+    const slide = slideElement("files");
+    expect(within(slide).getByText(/A film often has several tracks/)).toBeInTheDocument();
+  });
+
   it("lists the models that fit the language, plus Automatic", async () => {
     await openModule("files");
     const slide = slideElement("files");

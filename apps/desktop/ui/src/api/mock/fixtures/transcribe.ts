@@ -27,6 +27,8 @@ export function transcribeSettings(): TranscribeSettings {
     language: "ru",
     model_preferences: {},
     speakers: { mode: "auto", max: 6 },
+    speech_detection: "standard",
+    clean_audio: false,
     device: "auto",
     formats: ["markdown", "text", "pdf", "json"],
     recursive: true,

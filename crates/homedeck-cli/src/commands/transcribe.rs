@@ -11,8 +11,8 @@ use std::sync::Mutex;
 
 use homedeck_core::AppPaths;
 use homedeck_transcribe::{
-    Device, DocumentLanguage, EngineBuild, JobStatus, OutputFormat, SpeakerMode, Stage,
-    ToolsLayout, TranscribeEvent, TranscribeOptions, TranscribeReport, TranscribeSettings,
+    Device, DocumentLanguage, EngineBuild, JobStatus, OutputFormat, SpeakerMode, SpeechDetection,
+    Stage, ToolsLayout, TranscribeEvent, TranscribeOptions, TranscribeReport, TranscribeSettings,
 };
 use homedeck_transcribe_updates::{
     ItemState, RollbackTarget, UpdateCheck, UpdateContext, UpdateSelection,
@@ -20,7 +20,7 @@ use homedeck_transcribe_updates::{
 use serde::Serialize;
 
 use crate::cli::{
-    DocumentLanguageArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
+    DocumentLanguageArg, SpeechDetectionArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
     TranscribeRollbackArgs, TranscribeRunArgs, TranscribeToolsArgs, TranscribeUpdatesArgs,
 };
 use crate::error::{CliError, Result};
@@ -98,6 +98,13 @@ pub(crate) fn options_from(
         speakers,
         track: args.track,
         hotwords_file: args.hotwords.clone(),
+        speech_detection: match args.speech {
+            SpeechDetectionArg::Off => SpeechDetection::Off,
+            SpeechDetectionArg::Sensitive => SpeechDetection::Sensitive,
+            SpeechDetectionArg::Standard => SpeechDetection::Standard,
+            SpeechDetectionArg::Strict => SpeechDetection::Strict,
+        },
+        clean_audio: args.clean_audio,
         device: if args.cpu { Device::Cpu } else { Device::Auto },
         formats,
         document_language: match args.document_language {

@@ -4,6 +4,8 @@
 export type TranscribeOutputFormat = "markdown" | "text" | "pdf" | "json";
 export type TranscribeDocumentLanguage = "en" | "ru";
 export type TranscribeDevice = "auto" | "cpu";
+/** How the engine finds speech before recognising it; `standard` is its own setting. */
+export type TranscribeSpeechDetection = "off" | "sensitive" | "standard" | "strict";
 
 export type TranscribeSpeakerMode =
   { mode: "auto"; max: number } | { mode: "exact"; count: number } | { mode: "off" };
@@ -23,6 +25,8 @@ export interface TranscribeOptions {
   speakers: TranscribeSpeakerMode;
   track: number;
   hotwords_file: string | null;
+  speech_detection: TranscribeSpeechDetection;
+  clean_audio: boolean;
   device: TranscribeDevice;
   formats: TranscribeOutputFormat[];
   document_language: TranscribeDocumentLanguage;
@@ -39,6 +43,8 @@ export interface TranscribeSettings {
   language: string;
   model_preferences: Record<string, string>;
   speakers: TranscribeSpeakerMode;
+  speech_detection: TranscribeSpeechDetection;
+  clean_audio: boolean;
   device: TranscribeDevice;
   formats: TranscribeOutputFormat[];
   recursive: boolean;
@@ -317,6 +323,8 @@ export interface TranscribeCompareOptions {
   models: string[];
   device: TranscribeDevice;
   track: number;
+  speech_detection: TranscribeSpeechDetection;
+  clean_audio: boolean;
   tools_dir: string | null;
 }
 

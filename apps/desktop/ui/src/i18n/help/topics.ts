@@ -44,6 +44,8 @@ export const HELP_ANCHORS = {
   "transcribe.model": "transcribe",
   "transcribe.speakers": "transcribe",
   "transcribe.device": "transcribe",
+  "transcribe.speech": "transcribe",
+  "transcribe.cleanAudio": "transcribe",
   "transcribe.hotwords": "transcribe",
   "transcribe.formats": "transcribe",
   "transcribe.parallel": "transcribe",

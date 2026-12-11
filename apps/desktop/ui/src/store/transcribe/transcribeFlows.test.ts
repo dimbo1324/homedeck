@@ -587,10 +587,16 @@ describe("the comparison flow", () => {
     expect(callsOf(mock, "start_model_comparison")).toHaveLength(0);
   });
 
-  it("toggles models, falls back to the setup language, and sends the setup's device and tools", async () => {
+  it("toggles models, falls back to the setup language, and sends the setup's device, tools, speech detection and clean-up", async () => {
     const mock = installMock();
     await loadTranscribeSetup();
-    patchSettings({ language: "en", device: "cpu", tools_dir: "D:\\t" });
+    patchSettings({
+      language: "en",
+      device: "cpu",
+      tools_dir: "D:\\t",
+      speech_detection: "sensitive",
+      clean_audio: true,
+    });
     patchCompare({ input: "C:\\a.mp3", startSecs: 12, fragmentSecs: 20 });
     toggleCompareModel("whisper-large");
     toggleCompareModel("gigaam-ru");
@@ -604,6 +610,8 @@ describe("the comparison flow", () => {
       models: ["whisper-large"],
       device: "cpu",
       track: 0,
+      speech_detection: "sensitive",
+      clean_audio: true,
       tools_dir: "D:\\t",
     });
     patchCompare({ running: false });
