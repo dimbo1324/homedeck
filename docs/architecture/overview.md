@@ -135,8 +135,10 @@ module is a horizontal workspace of cards:
   (per-recording stages and progress, the whole run's share done and time left, a live log,
   and the machine's load from `transcribe:resources`), Result, and Components (tools folder,
   engine builds, models, check and apply updates, roll back, add a model by hand, compare
-  models per language). It keeps its own dark green-and-indigo palette with a grain texture
-  in either theme (`:root[data-module="transcribe"]`). The module does one thing at a time
+  models per language). It keeps its own green-and-indigo palette with a grain texture, a
+  dark and a light variant (`:root[data-module="transcribe"]`, `[data-theme="light"]`).
+  Recognition offers the speech-detection level and the audio clean-up, which reach the
+  engine (`engine::command`) and ffmpeg (`media::extract_spec`) for runs and comparisons. The module does one thing at a time
   (`TranscribeActivity`): a run, a comparison or an update. A run that ends with something
   transcribed opens its folder through `commands::reveal::after_save`.
 - **The last module, "Guide"** — the product explained in plain words, in English and

@@ -584,6 +584,8 @@ homedeck transcribe rollback engine-gpu
 | `--speakers N` / `--max-speakers N` / `--no-speakers` | Exactly N people; at most N (default 8); do not tell speakers apart |
 | `--track N` | The audio track, from 0 |
 | `--hotwords FILE` | Names and terms, one per line, for a model that takes them (Cohere) |
+| `--speech LEVEL` | How speech is found before recognition: `sensitive` keeps quiet and short phrases, `standard` (default) is the engine's own setting, `strict` ignores weak sound, `off` reads the whole recording. Try `sensitive` or `off` when phrases drop out |
+| `--clean-audio` | Filter the sound for speech first: rumble and hiss cut, steady noise reduced, quiet dialogue raised |
 | `--cpu` | Processor only; by default the GPU build runs and a failure is repeated on the processor |
 | `--out DIR` | Where results go. Default: the Desktop |
 | `-j N` | Recordings at the same time, 1 to 10 |

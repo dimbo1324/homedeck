@@ -712,6 +712,10 @@ Tauri window was not driven with the real engine (checked in the browser preview
 mock backend); macOS and Linux run only in CI; a `.zip` engine archive is unpacked in
 `homedeck-archive` without a cancellation check (bounded by its size limits); a smoke test
 (at most two probes of 20 s) and an update check from the desktop cannot be cancelled.
+Later the same day, on the owner's request: speech detection `off | sensitive | standard |
+strict` and an optional ffmpeg speech clean-up (settings, `--speech`, `--clean-audio`,
+comparisons), hints on film tracks and comparing models, and a light variant of the
+module's look. Run for real on Windows with the installed engine in every detection mode.
 
 ---
 

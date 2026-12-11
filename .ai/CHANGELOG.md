@@ -6,6 +6,13 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-10 — the Transcription module has a light variant
+
+**Changed.** `project/16-repository-map.md` describes the module's style as dark and light
+instead of the same in either theme. **Why.** The owner asked for a light theme for the
+module; the map had to stay true. **Decided by** the owner, 2026-12-10, in conversation.
+A factual correction; no rule changed.
+
 ## 2026-12-10 — a second network crate, and the Transcription module in the map
 
 **Changed.** `project/10-project-map.md` and `project/12-domain-rules.md` name

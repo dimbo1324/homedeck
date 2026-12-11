@@ -571,8 +571,18 @@ conversation the same day:
   A model that needs a mechanism homedeck does not know still needs a homedeck release.
   The best model for a language is a measurement ("Compare models"), and the person's
   choice outranks the catalog.
-- **Style.** The module keeps its own dark style in either theme: green and indigo taken
-  from the owner's presentation video, with a grain texture.
+- **Style.** The module keeps its own style: green and indigo taken from the owner's
+  presentation video, with a grain texture. Dark in both themes at first; the owner asked
+  for a light variant on 2026-12-10, so the light theme now shows the same hues on a pale
+  mint ground with darker greens and blues for text and accents.
+- **Quality controls** (owner request 2026-12-10, after dropped phrases and two-speaker
+  results on real recordings). Speech detection `off | sensitive | standard | strict`,
+  where `standard` gives the engine exactly the arguments it had before, so saved settings
+  and old scripts keep their results; the levels move the installed CrispASR's `-vt`,
+  `-vspd`, `-vsd` and `-vp` (read from its `--help`, 0.8.58). An optional speech clean-up
+  is a stock ffmpeg filter chain (`highpass`, `lowpass`, `afftdn`, `dynaudnorm`) on
+  extraction; it does not separate music from voices. Both are settings, CLI flags and
+  comparison options.
 - **Platforms.** Written for Windows, macOS and Linux (CrispASR publishes builds for all
   three); run for real on Windows only, so far.
 - **Tools folder.** The existing one is reused (`HOMEDECK_TRANSCRIBE_TOOLS`, then the

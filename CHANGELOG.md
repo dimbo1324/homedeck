@@ -31,7 +31,13 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 - Quitting homedeck, or pressing Ctrl-C in `homedeck transcribe` on Linux or macOS, stops
   the engine with the run instead of leaving it working; a run folder left by a crash is
   removed by a later run.
-- The module has its own dark green-and-indigo look with a grain texture.
+- The module has its own green-and-indigo look with a grain texture, dark in the dark
+  theme and light in the light theme.
+- Quality controls against dropped phrases and quiet dialogue: **Speech detection**
+  (Sensitive, Standard, Strict, Off; `--speech` in the CLI) decides what the engine treats
+  as speech, and **Clean up the audio** (`--clean-audio`) filters the sound for speech
+  before recognition. Both are remembered, and model comparisons use them too. Hints
+  explain film audio tracks and how to compare models on a film.
 
 ### Changed
 

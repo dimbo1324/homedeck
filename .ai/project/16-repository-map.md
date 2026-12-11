@@ -47,7 +47,7 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
   (pnpm workspace, vitest). Eight modules under `src/modules/` (order in `registry.ts`):
   Pack, System, Disk, Environment, Autostart, Inventory (runs the inventory; its questions
   wait a minute and default to yes, and it opens the result folder), Transcription (its own
-  green-and-indigo style with grain in either theme), and the Guide.
+  green-and-indigo style with grain, dark and light), and the Guide.
 - `apps/desktop/src-tauri` — the Tauri shell (crate/binary `homedeck-desktop`), a
   workspace member calling the domain crates and `homedeck-engine` directly, beside the
   CLI rather than over it (BLUEPRINT §C.2). The webview holds **no filesystem
