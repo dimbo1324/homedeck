@@ -388,3 +388,63 @@ fn periods_are_resolved_in_the_zone_given_and_unknown_ones_refused() {
     let refused = resolve_period("sometime soon", &zone).expect_err("unknown");
     assert_eq!(refused.code, Some("period_unrecognized"));
 }
+
+#[test]
+fn another_archive_is_indexed_at_once_and_not_after_the_old_one() {
+    use homedeck_chats::writer::{ChunkWriter, FixedClock};
+    use homedeck_chats::{ChatState, MessageRecord, Record};
+    use homedeck_knowledge::index::IndexReader;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let now = UtcSeconds(homedeck_core::time::unix_timestamp_now());
+    let large = dir.path().join("large");
+    let records: Vec<Record> = (1..=30_000)
+        .map(|msg_id| {
+            Record::Message(MessageRecord {
+                chat_id: -42,
+                msg_id,
+                date: now,
+                fetched_at: now,
+                text: "an invented message of a large archive".to_string(),
+                edit_date: None,
+                sender_id: None,
+                sender_name: None,
+                sender_username: None,
+                reply_to_msg_id: None,
+                topic_id: None,
+                grouped_id: None,
+                forwarded: false,
+                service: None,
+                link: None,
+                media: None,
+            })
+        })
+        .collect();
+    ChunkWriter::new(large.join("large_-42"), 50_000_000, FixedClock(now))
+        .append(&ChatState::new(-42, "Large", None, now), &records)
+        .expect("written");
+    let small = dir.path().join("small");
+    demo::write_demo_archive(&small, now).expect("demo");
+
+    let (_, emit) = collector();
+    let host = host();
+    let first = Target {
+        root: large,
+        index: dir.path().join("large.sqlite"),
+    };
+    let second = Target {
+        root: small,
+        index: dir.path().join("small.sqlite"),
+    };
+    host.point_at(first.clone(), emit.clone());
+    wait_for("the first batch", || host.status().indexed > 0);
+    host.point_at(second, emit);
+    ready(&host);
+
+    let left = IndexReader::open(&first.index)
+        .and_then(|reader| reader.status())
+        .expect("the old index");
+    assert!(!left.ready, "the pass over the old archive was ended early");
+    assert!(host.status().indexed < 30_000);
+    assert!(host.stop(Duration::from_secs(5)));
+}

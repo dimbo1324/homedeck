@@ -241,3 +241,22 @@ fn an_empty_folder_and_one_held_by_another_writer_are_handled() {
     ));
     drop(held);
 }
+
+#[cfg(windows)]
+#[test]
+fn a_clearing_that_was_cut_short_is_finished_by_the_next_one() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let (_dir, root) = archive(NOW);
+    let state = iter_chat_folders(&root).expect("folders")[0].join("state.json");
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(state)
+        .expect("held");
+    let later = UtcSeconds(NOW.0 + STALE_AFTER_SECS + 1);
+    assert!(write_demo_archive(&root, later).is_err());
+    drop(held);
+    assert!(ensure_demo_archive(&root, later).expect("made again"));
+    assert_eq!(iter_chat_folders(&root).expect("folders").len(), 3);
+}

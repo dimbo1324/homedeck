@@ -7,6 +7,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -43,6 +44,8 @@ struct Worker {
     handle: JoinHandle<()>,
     cancel: CancellationToken,
     target: Target,
+    /// Goes up with every new target, which ends a pass over the old one.
+    turn: Arc<AtomicU64>,
 }
 
 pub struct KnowledgeHost {
@@ -100,6 +103,7 @@ impl KnowledgeHost {
             }
             *lock(&self.status) = initial_status(&target);
             worker.target = target.clone();
+            worker.turn.fetch_add(1, Ordering::SeqCst);
             if worker.sender.send(Message::Point(target.clone())).is_ok() {
                 return;
             }
@@ -107,6 +111,7 @@ impl KnowledgeHost {
         *lock(&self.status) = initial_status(&target);
         let (sender, receiver) = channel();
         let cancel = CancellationToken::new();
+        let turn = Arc::new(AtomicU64::new(0));
         let thread = Thread {
             receiver,
             cancel: cancel.clone(),
@@ -115,6 +120,7 @@ impl KnowledgeHost {
             interval: self.interval,
             target: Some(target.clone()),
             rebuild: false,
+            turn: Arc::clone(&turn),
         };
         match std::thread::Builder::new()
             .name("knowledge-indexer".to_string())
@@ -126,6 +132,7 @@ impl KnowledgeHost {
                     handle,
                     cancel,
                     target,
+                    turn,
                 });
             }
             Err(_) => {
@@ -194,6 +201,7 @@ struct Thread {
     interval: Duration,
     target: Option<Target>,
     rebuild: bool,
+    turn: Arc<AtomicU64>,
 }
 
 impl Thread {
@@ -233,6 +241,7 @@ impl Thread {
         let Some(target) = self.target.clone() else {
             return;
         };
+        let turn = self.turn.load(Ordering::SeqCst);
         let rebuild = std::mem::take(&mut self.rebuild);
         let opened = if rebuild {
             IndexWriter::create(&target.index, &target.root)
@@ -268,8 +277,16 @@ impl Thread {
         let mut last_sent = Instant::now() - EVENT_GAP;
         let status = Arc::clone(&self.status);
         let emit = Arc::clone(&self.emit);
+        let this_pass = CancellationToken::new();
         let outcome =
-            IndexBuilder::new(&mut writer, &target.root).run_pass(now, &self.cancel, |progress| {
+            IndexBuilder::new(&mut writer, &target.root).run_pass(now, &this_pass, |progress| {
+                let outdated = self.turn.load(Ordering::SeqCst) != turn;
+                if outdated || self.cancel.is_cancelled() {
+                    this_pass.cancel();
+                }
+                if outdated {
+                    return;
+                }
                 let mut next = status_of(progress);
                 if stays_usable && next.state == KnowledgeIndexState::Building {
                     next.state = KnowledgeIndexState::Ready;

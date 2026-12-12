@@ -116,6 +116,8 @@ fn clear(root: &Path) -> Result<()> {
             root.display()
         )));
     }
+    // The marker goes last, so that a clearing cut short is still known for a demo archive.
+    entries.sort_by_key(|path| path.ends_with(MARKER_FILE));
     for path in entries {
         let kind = fs::symlink_metadata(&path)
             .map_err(|error| ChatsError::io("inspect", &path, error))?

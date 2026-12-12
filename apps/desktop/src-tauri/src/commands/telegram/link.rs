@@ -9,7 +9,7 @@
 use crate::error::{CommandError, CommandResult, code};
 
 const PREFIX: &str = "https://t.me/";
-const USERNAME_MIN: usize = 4;
+const USERNAME_MIN: usize = 3;
 const USERNAME_MAX: usize = 32;
 const LONGEST: usize = 128;
 
