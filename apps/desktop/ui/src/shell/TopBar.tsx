@@ -68,7 +68,9 @@ export function TopBar({ modules, activeIndex, onModule }: TopBarProps) {
               <Icon className={cn("size-4", active && "text-accent")} aria-hidden />
               {/* Nine names do not fit beside the controls in a window narrower than 1400 px,
                   so there only the active one keeps its name; the rest keep their icon. */}
-              <span className={cn(!active && "sr-only min-[1400px]:not-sr-only")}>{t(module.titleKey)}</span>
+              <span className={cn(!active && "sr-only min-[1400px]:not-sr-only")}>
+                {t(module.titleKey)}
+              </span>
               <span
                 aria-hidden
                 className={cn(
