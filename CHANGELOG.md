@@ -9,6 +9,17 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 
 ## Unreleased
 
+### Telegram: a new module for a saved archive of chats
+
+- Opens a folder of chats saved by ChatImport and searches it as you type, with filters for
+  the chat, the period, links, media, replies and deleted messages, the matches highlighted,
+  and the messages around any result. **Open in Telegram** goes to the original.
+- **Open the demo** writes three chats of invented messages, so that everything can be tried
+  without an archive, an account or a key.
+- Shows what each chat holds, checks the files without changing them, and exports a chat to
+  JSON, without sender names unless you ask for them.
+- The Guide opens with `F1`; `Alt+1` to `Alt+8` open the other modules.
+
 ### Search in an archive of Telegram chats: `homedeck knowledge`
 
 - `homedeck knowledge search` finds messages in a folder written by ChatImport, on this
