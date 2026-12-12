@@ -161,8 +161,9 @@ describe("homedeck window", () => {
     await pressAlt(browser, 8);
     await waitForModule(browser, "telegram");
     await waitForSlide(browser, "01");
-    await browser.$('[data-testid="telegram-overview"]').waitForExist({ timeout: 20000 });
-    await browser.$("button=Open the demo").click();
+    const openDemo = await browser.$('[data-testid="telegram-overview"] button.btn-primary');
+    await openDemo.waitForClickable({ timeout: 20000, timeoutMsg: "no button opens the demo" });
+    await openDemo.click();
     await waitForRows(browser, "telegram-chat", 3);
 
     await pressDigit(browser, 2);
