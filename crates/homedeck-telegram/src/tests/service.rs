@@ -80,12 +80,21 @@ fn start(
     probe: Arc<dyn ForeignWriterProbe>,
     prepare: impl FnOnce(&ScriptedGateway) + Send + 'static,
 ) -> Result<Running, TelegramError> {
+    start_with_io(IoMode::Inline, settings, probe, prepare)
+}
+
+fn start_with_io(
+    io: IoMode,
+    settings: TelegramSettings,
+    probe: Arc<dyn ForeignWriterProbe>,
+    prepare: impl FnOnce(&ScriptedGateway) + Send + 'static,
+) -> Result<Running, TelegramError> {
     let dir = tempfile::tempdir().expect("a folder");
     let (events_sender, events) = crossbeam_channel::unbounded();
     let (feed, receiver) = mpsc::unbounded_channel();
     let wiring = Wiring {
         limits: Limits::default(),
-        io: IoMode::Inline,
+        io,
         clock: SharedClock::system(),
     };
     let service = TelegramService::start_with(
@@ -228,6 +237,22 @@ fn the_service_collects_a_library_chat_and_reports_it() {
     assert_eq!(status.state, RunState::Running);
     assert_eq!(status.chats[0].last_id, 12);
     assert_eq!(status.chats[0].records, 12);
+    assert_eq!(
+        message_ids(&alpha_folder(&running)),
+        (1..=12).collect::<Vec<_>>()
+    );
+    running.service.stop(Duration::from_secs(5));
+}
+
+#[test]
+fn the_blocking_pool_does_the_file_work_in_production() {
+    let running =
+        start_with_io(IoMode::Pool, settings(), Arc::new(Quiet), |_| {}).expect("started");
+    assert!(
+        wait_for(|| live(&running)),
+        "{:?}",
+        running.service.status()
+    );
     assert_eq!(
         message_ids(&alpha_folder(&running)),
         (1..=12).collect::<Vec<_>>()

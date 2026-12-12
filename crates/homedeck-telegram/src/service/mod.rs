@@ -199,7 +199,8 @@ impl TelegramService {
         if config.settings.telegram.api_id <= 0 {
             return Err(TelegramError::NotConfigured);
         }
-        let session_path = config.session_path.clone();
+        let (session_path, archive_root) =
+            (config.session_path.clone(), config.archive_root.clone());
         let (api_id, api_hash) = (
             i32::try_from(config.settings.telegram.api_id)
                 .map_err(|_| TelegramError::NotConfigured)?,
@@ -210,6 +211,7 @@ impl TelegramService {
         Self::start_with(config, events, Wiring::default(), move |clock| {
             GrammersGateway::new(
                 &session_path,
+                &archive_root,
                 api_id,
                 api_hash,
                 threshold,

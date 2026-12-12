@@ -221,27 +221,20 @@ fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
     }
 }
 
+#[cfg(not(unix))]
+fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
+    Ok(())
+}
+
 impl Restrict for OwnerOnly {
     /// Unix: `0700`. Windows: the folder lives in the user's profile, whose access control
     /// the system already limits to the user; there is no portable call to tighten it.
     fn restrict_dir(&self, path: &Path) -> std::io::Result<()> {
-        #[cfg(unix)]
-        return set_mode(path, 0o700);
-        #[cfg(not(unix))]
-        {
-            let _ = path;
-            Ok(())
-        }
+        set_mode(path, 0o700)
     }
 
     fn restrict_file(&self, path: &Path) -> std::io::Result<()> {
-        #[cfg(unix)]
-        return set_mode(path, 0o600);
-        #[cfg(not(unix))]
-        {
-            let _ = path;
-            Ok(())
-        }
+        set_mode(path, 0o600)
     }
 }
 

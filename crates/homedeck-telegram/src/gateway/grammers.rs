@@ -99,13 +99,14 @@ fn inside<T>(
 impl GrammersGateway {
     pub(crate) fn new(
         session_path: &Path,
+        archive_root: &Path,
         api_id: i32,
         api_hash: Option<SecretString>,
         flood_sleep_threshold: u32,
         include_names: bool,
         clock: SharedClock,
     ) -> ServiceResult<Self> {
-        let session = Arc::new(RusqliteSession::open(session_path, None)?);
+        let session = Arc::new(RusqliteSession::open(session_path, Some(archive_root))?);
         Ok(Self {
             session,
             api_id,
