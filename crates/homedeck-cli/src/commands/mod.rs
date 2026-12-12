@@ -12,6 +12,7 @@ pub(crate) mod init;
 pub(crate) mod interrupt;
 pub(crate) mod inventory;
 pub(crate) mod key;
+pub(crate) mod knowledge;
 pub(crate) mod manpage;
 pub(crate) mod onefile;
 pub(crate) mod preview;

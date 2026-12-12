@@ -1,0 +1,24 @@
+[package]
+name = "homedeck-knowledge"
+description = "Search over the Telegram archive: the index, the query language, periods."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+homedeck-chats.workspace = true
+homedeck-core.workspace = true
+crc32fast.workspace = true
+jiff.workspace = true
+# `fallible_uint`: sizes and counts are unsigned here; a value SQLite cannot hold is an error.
+rusqlite = { workspace = true, features = ["fallible_uint"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

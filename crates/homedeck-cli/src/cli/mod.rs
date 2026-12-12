@@ -6,6 +6,7 @@
 //! how output is rendered, not what a command does, and a user should not have to
 //! remember which subcommands support it.
 
+mod knowledge;
 mod onefile;
 mod scan;
 #[cfg(test)]
@@ -17,6 +18,10 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+pub(crate) use knowledge::{
+    ArchiveArgs, KnowledgeArgs, KnowledgeCommand, KnowledgeContextArgs, KnowledgeSearchArgs,
+    SortArg,
+};
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
 pub(crate) use transcribe::{
@@ -92,6 +97,8 @@ pub(crate) enum Command {
     /// Transcribe recordings (MP3, MP4, M4A, WAV, MKV) into Markdown, text, PDF and JSON
     /// through the CrispASR engine on this machine; keep the engine and models current.
     Transcribe(TranscribeArgs),
+    /// Search the local archive of Telegram chats. Local only.
+    Knowledge(KnowledgeArgs),
     /// Serve the Model Context Protocol over stdin/stdout, so a coding agent can ask
     /// these questions itself. Speaks JSON-RPC on stdout; nothing else may go there.
     Mcp,

@@ -28,6 +28,9 @@ homedeck-inventory.workspace = true
 # exception of invariant I1, which only the two front ends may depend on.
 homedeck-transcribe.workspace = true
 homedeck-transcribe-updates.workspace = true
+# `homedeck knowledge` (Q69): search over the Telegram archive. Local only.
+homedeck-chats.workspace = true
+homedeck-knowledge.workspace = true
 homedeck-sanitize.workspace = true
 homedeck-security.workspace = true
 homedeck-storage.workspace = true

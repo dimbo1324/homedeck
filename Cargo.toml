@@ -90,6 +90,11 @@ sevenz-rust2 = { version = "0.21", default-features = false, features = ["compre
 crc32fast = "1.5"
 # The Telegram archive in ChatImport's format (Q69, D7): records, parts, recovery, library.
 homedeck-chats = { path = "crates/homedeck-chats" }
+# T2 (homedeck-knowledge): search over that archive.
+homedeck-knowledge = { path = "crates/homedeck-knowledge" }
+# T2: "yesterday" needs the user's time zone and its daylight-saving history. The standard
+# library knows neither, and `homedeck_core::time` stays UTC only (Q69, D6).
+jiff = "0.2"
 # Q69 (homedeck-chats): folder names and search keys follow ChatImport's NFC/NFKD folding,
 # and `std` has no normalisation. MIT/Apache-2.0, maintained by the unicode-rs group.
 unicode-normalization = "0.1"

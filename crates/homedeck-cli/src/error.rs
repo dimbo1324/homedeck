@@ -66,6 +66,9 @@ pub(crate) enum CliError {
     Transcribe(#[from] homedeck_transcribe::TranscribeError),
 
     #[error(transparent)]
+    Knowledge(#[from] homedeck_knowledge::KnowledgeError),
+
+    #[error(transparent)]
     TranscribeUpdate(#[from] homedeck_transcribe_updates::UpdateError),
 }
 

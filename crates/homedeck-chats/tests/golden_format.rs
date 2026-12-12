@@ -17,9 +17,14 @@ use homedeck_chats::{Record, UtcSeconds};
 use serde_json::Value;
 use support::{case, fixtures_dir, index, rows};
 
-/// Lines Python's `json` decodes and `serde_json` refuses. Refusing is safe: the line stays in
+/// Lines ChatImport never wrote but would read: a compact date, an escaped lone surrogate, 3000
+/// levels of nesting. Refusing them is safe: the line stays in
 /// its part as opaque bytes and no rewrite loses it.
-const REFUSED_HERE: [&str; 2] = ["decode_lone_surrogate_escape", "decode_deeply_nested_value"];
+const REFUSED_HERE: [&str; 3] = [
+    "decode_date_basic_format",
+    "decode_lone_surrogate_escape",
+    "decode_deeply_nested_value",
+];
 
 fn file(set: &str, role: &Value) -> Vec<u8> {
     let path = fixtures_dir()
