@@ -102,6 +102,23 @@ unicode-normalization = "0.1"
 # keep the person's comments and formatting, which `toml` cannot. The same project as
 # `toml`, and already in the graph through Tauri.
 toml_edit = "0.25"
+# T5 (homedeck-telegram, Q69 D2, D3): the Telegram collector's own crate, the third that
+# may reach the network (invariant I1) and, on its own, never writes to Telegram (I11).
+# Only the two front ends may depend on it (`network isolation` in `cargo xtask gate`).
+homedeck-telegram = { path = "crates/homedeck-telegram" }
+# T5: the MTProto client, pinned to one exact version behind our own `TelegramGateway`
+# trait so that a new version, or another library, touches one module (Q69 D3). MIT OR
+# Apache-2.0. `default-features = false` is binding: its `grammers-session` brings `libsql`
+# by default, and a binary holding both `libsql` and our bundled `rusqlite` does not link
+# on Windows (spike, 2026-12-11); the gate refuses a `libsql` in `Cargo.lock`. Nothing else
+# of grammers is declared: its re-exports (`session`, `sender`, `tl`) are enough.
+grammers-client = { version = "=0.12.0", default-features = false }
+# T5: the async runtime `grammers-client` needs, and the one thread (`current_thread`) the
+# collector runs on, kept inside `homedeck-telegram`; the rest of the workspace stays
+# synchronous. A direct declaration is named in `network isolation`: a runtime with
+# sockets may be declared by a client crate only. `test-util` (paused clock, so no test
+# sleeps for real) is added by that crate as a dev-dependency.
+tokio = { version = "1", default-features = false, features = ["rt", "time", "sync", "macros"] }
 # S9 (homedeck-engine): the orchestrator's analytics step (6) assembles and runs the
 # full report catalog and writes PROJECT_PROFILE.json/REPORT_PLUGINS.json over the
 # already-shipped, reviewed homedeck-reports crate, rather than re-deriving any of it.

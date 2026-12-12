@@ -29,6 +29,32 @@ fn the_exception_lists_are_unique_and_disjoint() {
     assert!(clients.is_disjoint(&dependents));
     assert!(CLIENT_CRATES.contains(&"homedeck-ai-api"));
     assert!(CLIENT_CRATES.contains(&"homedeck-transcribe-updates"));
+    assert!(CLIENT_CRATES.contains(&"homedeck-telegram"));
+}
+
+/// MTProto is raw TCP: the HTTP names do not see it, so the library and the runtime are
+/// named themselves.
+#[test]
+fn the_telegram_library_and_the_runtime_are_listed() {
+    for name in [
+        "grammers-client",
+        "grammers-mtsender",
+        "grammers-mtproto",
+        "tokio",
+    ] {
+        assert!(NETWORK_CRATES.contains(&name), "{name} is missing");
+    }
+}
+
+/// `libsqlite3-sys` is what `rusqlite` bundles and is fine; the libSQL family is not.
+#[test]
+fn only_the_libsql_family_is_forbidden_in_the_lock() {
+    for name in ["libsql", "libsql-sys", "libsql-ffi"] {
+        assert!(is_forbidden_package(name), "{name}");
+    }
+    for name in ["libsqlite3-sys", "rusqlite", "libsqlx", "sql"] {
+        assert!(!is_forbidden_package(name), "{name}");
+    }
 }
 
 /// And the list is not empty, so the check above cannot pass vacuously.

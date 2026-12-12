@@ -604,3 +604,118 @@ fn an_unreadable_member_manifest_fails_the_check_instead_of_passing_it() {
     assert!(check(&root).is_err());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn the_telegram_crate_may_declare_the_library_and_the_runtime() {
+    let root = scratch_workspace("telegram-declares-grammers");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-telegram",
+        "[dependencies]\ngrammers-client = \"=0.12.0\"\ntokio = \"1\"\n",
+    );
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_domain_crate_declaring_the_telegram_library_fails_the_check() {
+    for dependency in [
+        "grammers-client",
+        "grammers-mtsender",
+        "grammers-mtproto",
+        "tokio",
+    ] {
+        let root = scratch_workspace(&format!("domain-declares-{dependency}"));
+        write_bare_root_manifest(&root);
+        write_crate(
+            &root,
+            "homedeck-chats",
+            &format!("[dependencies]\n{dependency} = \"1\"\n"),
+        );
+        let error = check(&root).unwrap_err();
+        assert!(
+            error.contains(&format!("homedeck-chats depends on {dependency}")),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn only_the_front_ends_may_depend_on_the_telegram_crate() {
+    let root = scratch_workspace("front-ends-take-telegram");
+    write_bare_root_manifest(&root);
+    for front_end in ["homedeck-cli", "homedeck-desktop"] {
+        write_crate(
+            &root,
+            front_end,
+            "[dependencies]\nhomedeck-telegram = { workspace = true }\n",
+        );
+    }
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+    let _ = std::fs::remove_dir_all(&root);
+
+    for member in ["homedeck-knowledge", "homedeck-chats", "homedeck-engine"] {
+        let root = scratch_workspace(&format!("{member}-takes-telegram"));
+        write_bare_root_manifest(&root);
+        write_crate(
+            &root,
+            member,
+            "[dependencies]\nhomedeck-telegram = { workspace = true }\n",
+        );
+        let error = check(&root).unwrap_err();
+        assert!(
+            error.contains(&format!("{member} depends on homedeck-telegram")),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn the_telegram_crate_may_not_take_another_client_crate() {
+    let root = scratch_workspace("telegram-takes-ai-api");
+    write_bare_root_manifest(&root);
+    write_crate(
+        &root,
+        "homedeck-telegram",
+        "[dependencies]\nhomedeck-ai-api = { workspace = true }\n",
+    );
+    let error = check(&root).unwrap_err();
+    assert!(
+        error.contains("homedeck-telegram depends on homedeck-ai-api"),
+        "{error}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn write_lock(root: &Path, packages: &[&str]) {
+    let text: String = packages
+        .iter()
+        .map(|name| format!("[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\n\n"))
+        .collect();
+    std::fs::write(root.join("Cargo.lock"), format!("version = 4\n\n{text}")).unwrap();
+}
+
+#[test]
+fn a_lock_holding_libsql_fails_the_check() {
+    let root = scratch_workspace("lock-with-libsql");
+    write_bare_root_manifest(&root);
+    write_crate(&root, "homedeck-core", "[dependencies]\n");
+    write_lock(&root, &["serde", "libsql", "libsqlite3-sys"]);
+    let error = check(&root).unwrap_err();
+    assert!(error.contains("Cargo.lock holds libsql"), "{error}");
+    assert!(!error.contains("libsqlite3-sys"), "{error}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_lock_with_only_the_bundled_sqlite_passes() {
+    let root = scratch_workspace("lock-without-libsql");
+    write_bare_root_manifest(&root);
+    write_crate(&root, "homedeck-core", "[dependencies]\n");
+    write_lock(&root, &["serde", "rusqlite", "libsqlite3-sys"]);
+    assert!(check(&root).is_ok(), "{:?}", check(&root));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1,0 +1,108 @@
+//! The snapshots the facade returns. Plain data: ids, counters and short words.
+
+use homedeck_chats::UtcSeconds;
+use homedeck_chats::state::ChatState;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunState {
+    NotConfigured,
+    NeedLogin,
+    Starting,
+    Running,
+    Paused,
+    Stopping,
+    Stopped,
+    Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackfillKind {
+    Running,
+    Waiting,
+    Paused,
+    DiskStopped,
+    Retrying,
+    Done,
+    NoAccess,
+    Idle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackfillView {
+    pub kind: BackfillKind,
+    /// Message ids are not dense, so this is only approximate.
+    pub progress: Option<f64>,
+    pub month: Option<String>,
+    pub retry_at: Option<UtcSeconds>,
+    pub detail: Option<String>,
+}
+
+impl Default for BackfillView {
+    fn default() -> Self {
+        Self {
+            kind: BackfillKind::Idle,
+            progress: None,
+            month: None,
+            retry_at: None,
+            detail: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatStatus {
+    pub chat_id: i64,
+    pub title: String,
+    pub phase: String,
+    pub last_id: i64,
+    pub records: u64,
+    pub newest_date: Option<UtcSeconds>,
+    pub oldest_date: Option<UtcSeconds>,
+    pub paused: bool,
+    pub error: Option<String>,
+    pub last_contact_at: Option<UtcSeconds>,
+    pub backfill: BackfillView,
+    /// Edits and deletions may be missing from here on: a full buffer lost track of some.
+    pub possible_loss_since: Option<UtcSeconds>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiskView {
+    pub free_bytes: u64,
+    pub low_bytes: u64,
+    pub high_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ServiceStatus {
+    pub state: RunState,
+    pub chats: Vec<ChatStatus>,
+    pub disk: Option<DiskView>,
+    pub flood_waits: Vec<(i64, u32)>,
+    pub warnings: Vec<String>,
+}
+
+impl ServiceStatus {
+    pub fn empty(state: RunState) -> Self {
+        Self {
+            state,
+            chats: Vec::new(),
+            disk: None,
+            flood_waits: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+}
+
+pub(crate) fn backfill_progress(state: &ChatState) -> Option<f64> {
+    let head = state.backfill.head_id;
+    let span = head - state.floor_id;
+    if state.backfill.done {
+        return Some(1.0);
+    }
+    if head == 0 || span <= 0 || state.backfill.oldest_done_id == 0 {
+        return None;
+    }
+    let walked = (head - state.backfill.oldest_done_id) as f64;
+    Some((walked / span as f64).clamp(0.0, 1.0))
+}
