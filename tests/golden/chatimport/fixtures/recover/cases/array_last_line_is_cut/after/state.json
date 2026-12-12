@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "Example Group",
+  "username": "example_group",
+  "phase": "head_backfill",
+  "last_id": 15,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": null,
+  "newest_date": "2026-11-01T15:00:00Z",
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {
+    "2026-10_001": {
+      "records": 5,
+      "first_id": 1,
+      "last_id": 4,
+      "bytes": 1780
+    },
+    "2026-11_001": {
+      "records": 7,
+      "first_id": 10,
+      "last_id": 15,
+      "bytes": 2540
+    }
+  },
+  "updated_at": "2026-12-02T08:30:00Z"
+}

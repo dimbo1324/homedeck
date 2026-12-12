@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "Bancos Uruguay",
+  "username": "bancos_uy",
+  "phase": "live",
+  "last_id": 4823,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": "2026-12-01T04:00:12Z",
+  "newest_date": "2026-11-30T15:04:05Z",
+  "backfill": {
+    "done": false,
+    "head_id": 4823,
+    "oldest_done_id": 3100,
+    "started_at": "2026-11-29T10:00:00Z"
+  },
+  "chunks": {
+    "2026-10_001": {
+      "records": 1200,
+      "first_id": 3100,
+      "last_id": 4300,
+      "bytes": 812345
+    }
+  },
+  "updated_at": "2026-12-01T04:00:13Z"
+}

@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "kind": "delete",
+  "chat_id": -1001000000001,
+  "msg_ids": [
+    3,
+    1,
+    2
+  ],
+  "detected_by": "recheck",
+  "fetched_at": "2026-12-01T04:00:12Z"
+}

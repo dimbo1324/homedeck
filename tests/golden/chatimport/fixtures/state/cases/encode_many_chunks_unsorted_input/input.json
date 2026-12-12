@@ -1,0 +1,165 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "Example Group",
+  "username": "example_group",
+  "phase": "live",
+  "last_id": 99999,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": null,
+  "newest_date": null,
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {
+    "2026-01_002": {
+      "records": 100,
+      "first_id": 1,
+      "last_id": 999,
+      "bytes": 50000
+    },
+    "2026-04_001": {
+      "records": 101,
+      "first_id": 1001,
+      "last_id": 1999,
+      "bytes": 50001
+    },
+    "2026-08_002": {
+      "records": 102,
+      "first_id": 2001,
+      "last_id": 2999,
+      "bytes": 50002
+    },
+    "2026-10_001": {
+      "records": 103,
+      "first_id": 3001,
+      "last_id": 3999,
+      "bytes": 50003
+    },
+    "2026-01_001": {
+      "records": 104,
+      "first_id": 4001,
+      "last_id": 4999,
+      "bytes": 50004
+    },
+    "2026-05_002": {
+      "records": 105,
+      "first_id": 5001,
+      "last_id": 5999,
+      "bytes": 50005
+    },
+    "2026-08_001": {
+      "records": 106,
+      "first_id": 6001,
+      "last_id": 6999,
+      "bytes": 50006
+    },
+    "2026-11_002": {
+      "records": 107,
+      "first_id": 7001,
+      "last_id": 7999,
+      "bytes": 50007
+    },
+    "2026-02_002": {
+      "records": 108,
+      "first_id": 8001,
+      "last_id": 8999,
+      "bytes": 50008
+    },
+    "2026-05_001": {
+      "records": 109,
+      "first_id": 9001,
+      "last_id": 9999,
+      "bytes": 50009
+    },
+    "2026-09_002": {
+      "records": 110,
+      "first_id": 10001,
+      "last_id": 10999,
+      "bytes": 50010
+    },
+    "2026-11_001": {
+      "records": 111,
+      "first_id": 11001,
+      "last_id": 11999,
+      "bytes": 50011
+    },
+    "2026-02_001": {
+      "records": 112,
+      "first_id": 12001,
+      "last_id": 12999,
+      "bytes": 50012
+    },
+    "2026-06_002": {
+      "records": 113,
+      "first_id": 13001,
+      "last_id": 13999,
+      "bytes": 50013
+    },
+    "2026-09_001": {
+      "records": 114,
+      "first_id": 14001,
+      "last_id": 14999,
+      "bytes": 50014
+    },
+    "2026-12_002": {
+      "records": 115,
+      "first_id": 15001,
+      "last_id": 15999,
+      "bytes": 50015
+    },
+    "2026-03_002": {
+      "records": 116,
+      "first_id": 16001,
+      "last_id": 16999,
+      "bytes": 50016
+    },
+    "2026-06_001": {
+      "records": 117,
+      "first_id": 17001,
+      "last_id": 17999,
+      "bytes": 50017
+    },
+    "2026-12_001": {
+      "records": 118,
+      "first_id": 18001,
+      "last_id": 18999,
+      "bytes": 50018
+    },
+    "2026-03_001": {
+      "records": 119,
+      "first_id": 19001,
+      "last_id": 19999,
+      "bytes": 50019
+    },
+    "2026-07_002": {
+      "records": 120,
+      "first_id": 20001,
+      "last_id": 20999,
+      "bytes": 50020
+    },
+    "2026-04_002": {
+      "records": 121,
+      "first_id": 21001,
+      "last_id": 21999,
+      "bytes": 50021
+    },
+    "2026-07_001": {
+      "records": 122,
+      "first_id": 22001,
+      "last_id": 22999,
+      "bytes": 50022
+    },
+    "2026-10_002": {
+      "records": 123,
+      "first_id": 23001,
+      "last_id": 23999,
+      "bytes": 50023
+    }
+  },
+  "updated_at": "2026-12-01T04:00:13Z"
+}

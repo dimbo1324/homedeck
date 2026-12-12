@@ -1,0 +1,35 @@
+{
+  "pct": 50,
+  "records_deleted": 16,
+  "parts_deleted": 3,
+  "bytes_freed": 6409,
+  "chats": [
+    {
+      "chat_id": -1001000000001,
+      "title": "Example Group",
+      "records_total": 25,
+      "records_deleted": 12,
+      "parts_deleted": 2,
+      "bytes_freed": 4809,
+      "oldest_after": "2026-09-03T10:00:00Z"
+    },
+    {
+      "chat_id": -1001000000002,
+      "title": "Other Chat",
+      "records_total": 6,
+      "records_deleted": 3,
+      "parts_deleted": 1,
+      "bytes_freed": 1200,
+      "oldest_after": "2026-09-03T10:00:00Z"
+    },
+    {
+      "chat_id": -1001000000003,
+      "title": "Small Chat",
+      "records_total": 3,
+      "records_deleted": 1,
+      "parts_deleted": 0,
+      "bytes_freed": 400,
+      "oldest_after": "2026-11-03T11:00:00Z"
+    }
+  ]
+}

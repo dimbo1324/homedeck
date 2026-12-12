@@ -1,0 +1,17 @@
+{
+  "deleted_parts": [
+    {
+      "chat_id": -1001000000002,
+      "part": "2026-08_001",
+      "records": 3,
+      "first_id": 1,
+      "last_id": 3,
+      "bytes": 1200
+    }
+  ],
+  "trimmed_records": 3,
+  "freed_bytes": 1200,
+  "per_chat": {
+    "-1001000000002": 3
+  }
+}

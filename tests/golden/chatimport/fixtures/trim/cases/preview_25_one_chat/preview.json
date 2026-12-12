@@ -1,0 +1,17 @@
+{
+  "pct": 25,
+  "records_deleted": 6,
+  "parts_deleted": 0,
+  "bytes_freed": 2400,
+  "chats": [
+    {
+      "chat_id": -1001000000001,
+      "title": "Example Group",
+      "records_total": 25,
+      "records_deleted": 6,
+      "parts_deleted": 0,
+      "bytes_freed": 2400,
+      "oldest_after": "2026-07-03T16:00:00Z"
+    }
+  ]
+}

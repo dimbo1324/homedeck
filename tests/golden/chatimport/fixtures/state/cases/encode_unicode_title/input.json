@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440! \u0401\u0436\u0438\u043a \u0439\u043e\u0434 / \u00bfQu\u00e9 tal? Ma\u00f1ana \u00e1\u00e9\u00ed\u00f3\u00fa\u00fc \u00d1\u00c1 / ok \ud83d\ude00 \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 \ud83c\uddea\ud83c\uddf8 \ud834\udd1e / q\"b\\s\u2028\u2029\u0085\u0001\u007f/",
+  "username": "example_group",
+  "phase": "live",
+  "last_id": 0,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": null,
+  "newest_date": null,
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {},
+  "updated_at": "2026-12-01T04:00:13Z"
+}
