@@ -110,6 +110,11 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn pending_events(&self) -> usize {
+        self.queued.get()
+    }
+
     pub(crate) fn chat_id(&self) -> i64 {
         self.chat.chat_id
     }
@@ -252,6 +257,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
             if self.signals.stopping() {
                 return Ok(());
             }
+            let stepped = phase.is_some();
             let outcome = match phase {
                 None => self.initial_phase().await,
                 Some(current) => self.step(current).await,
@@ -259,8 +265,10 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
             match outcome {
                 Ok(next) => {
                     phase = Some(next);
-                    *self.error.borrow_mut() = None;
-                    self.access_retry.set(RETRY_FIRST);
+                    if stepped {
+                        *self.error.borrow_mut() = None;
+                        self.access_retry.set(RETRY_FIRST);
+                    }
                 }
                 Err(Halt::Stop) => return Ok(()),
                 Err(Halt::Refetch) => {

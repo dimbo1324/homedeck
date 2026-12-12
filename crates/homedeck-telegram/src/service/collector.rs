@@ -396,7 +396,7 @@ impl<G: TelegramGateway + 'static> Collector<G> {
 }
 
 /// Asks chats to recheck at start (when stale) and daily, one chat at a time with pauses.
-async fn run_scheduler<G: TelegramGateway + 'static>(
+pub(crate) async fn run_scheduler<G: TelegramGateway + 'static>(
     env: &Env<G>,
     registry: &Registry<G>,
 ) -> Result<(), Halt> {

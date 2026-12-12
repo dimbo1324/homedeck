@@ -290,5 +290,12 @@ pub fn save(paths: &AppPaths, settings: &TelegramSettings) -> Result<()> {
     let mut text = serde_json::to_string_pretty(&Value::Object(merged))
         .map_err(|error| TelegramError::InvalidSettings(error.to_string()))?;
     text.push('\n');
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(|source| TelegramError::Io {
+            action: "create",
+            path: folder.to_path_buf(),
+            source,
+        })?;
+    }
     atomic_write(&path, text.as_bytes()).map_err(TelegramError::from)
 }

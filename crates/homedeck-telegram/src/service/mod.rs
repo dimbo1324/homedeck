@@ -1,7 +1,7 @@
 //! The blocking facade. One OS thread runs a `current_thread` tokio runtime; the front end
 //! talks to it through channels and never sees a future or a grammers type.
 
-mod collector;
+pub(crate) mod collector;
 mod commands;
 mod runtime;
 
