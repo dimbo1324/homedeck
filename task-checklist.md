@@ -34,6 +34,6 @@ lost edits were forgotten before the write; module names overlapped the controls
 ## Completion
 
 - [+] Reviewed and merged; overview, README, CHANGELOG, ROADMAP, WEEK_PLAN
-- [ ] Full gate green
-- [ ] Merged into `main`, pushed, CI green on three systems
-- [ ] Every branch but `main` deleted
+- [+] Full gate green on Windows, Linux and macOS (CI run 49011242236, `256c8aa`)
+- [+] Merged into `main` and pushed after that run
+- [+] Every branch but `main` deleted
