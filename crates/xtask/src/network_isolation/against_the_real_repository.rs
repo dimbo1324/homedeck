@@ -19,10 +19,10 @@ fn the_real_workspace_passes_its_own_check() {
     check(&workspace_root()).expect("the workspace must satisfy invariant I1");
 }
 
-/// Both exceptions exist in the real tree under the names the check holds them to, so a
+/// Every exception exists in the real tree under the names the check holds them to, so a
 /// rename of either crate cannot leave the check naming a crate that is gone.
 #[test]
-fn both_named_exceptions_exist_in_the_workspace() {
+fn every_named_exception_exists_in_the_workspace() {
     let manifests = workspace_manifests(&workspace_root()).expect("the workspace lists members");
     let names: Vec<String> = manifests
         .iter()
@@ -43,4 +43,13 @@ fn both_named_exceptions_exist_in_the_workspace() {
 #[test]
 fn the_real_workspace_is_clean() {
     check(&workspace_root()).expect("the workspace must satisfy its own isolation rule");
+}
+
+/// The lock of this repository holds no libSQL, which is what keeps one SQLite in the binary.
+#[test]
+fn the_real_lock_holds_no_libsql() {
+    assert_eq!(
+        forbidden_locked_packages(&workspace_root()).expect("the lock parses"),
+        Vec::<String>::new()
+    );
 }

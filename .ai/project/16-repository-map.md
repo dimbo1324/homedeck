@@ -40,6 +40,11 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
 - `homedeck-chats` — the Telegram archive (Q69) in ChatImport's format, byte for byte
   (`docs/architecture/telegram-archive-format.md`): records, parts, state, journal,
   recovery, trim, export, the `chats.toml` library. No network.
+- `homedeck-telegram` — the Telegram collector (Q69): a read-only MTProto client behind
+  its own gateway trait, the session over `rusqlite`, one worker per chat of the library
+  (head, catch-up, live, tail), recheck, flood waits, the disk guard, media off by default,
+  and a blocking `TelegramService` facade on one thread. The third crate allowed to reach
+  the network (I1), never writing to Telegram (I11); only the front ends depend on it.
 - `homedeck-knowledge` — search over that archive: the derived SQLite index, the query
   language, periods. No network.
 - `homedeck-ai`, `homedeck-ai-api` — stage S13: offline handoff; the API path.

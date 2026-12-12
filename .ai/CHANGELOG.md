@@ -6,6 +6,17 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-12 — a third network crate, and Telegram is read-only
+
+**Changed.** `project/10-project-map.md` and `project/12-domain-rules.md` name
+`homedeck-telegram` beside the two other crates allowed to reach the network, say that
+`grammers-*` and `tokio` count as network crates and `libsql` stays out of `Cargo.lock`, and
+add the guardrail that Telegram is read-only (I11); `project/16-repository-map.md` lists the
+crate. **Why.** The collector (Q69, D2) is the third exception to I1 and the first that runs
+in the background; the rules had to name it, and its read-only promise had to be written
+where the next agent reads it. **Decided by** the owner, 2026-12-11, in Q69 (D2 and I11).
+The network-isolation gate was extended in the same change; nothing was loosened.
+
 ## 2026-12-12 — `homedeck-knowledge` in the repository map
 
 **Changed.** `project/16-repository-map.md` lists the new crate. **Why.** The map must name

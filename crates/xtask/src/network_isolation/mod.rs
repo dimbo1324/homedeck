@@ -1,5 +1,6 @@
-//! Enforces invariant I1: `homedeck-ai-api` and `homedeck-transcribe-updates` are the only
-//! crates allowed to reach the network, and only the two front ends may depend on them.
+//! Enforces invariant I1: `homedeck-ai-api`, `homedeck-transcribe-updates` and
+//! `homedeck-telegram` are the only crates allowed to reach the network, and only the two
+//! front ends may depend on them. It also keeps `libsql` out of `Cargo.lock` (see below).
 //!
 //! The invariant already existed as a written rule. A rule everyone has to remember is
 //! a rule that eventually gets forgotten by whoever adds a dependency in a hurry, and
@@ -25,8 +26,18 @@ use std::path::Path;
 ///
 /// `homedeck-transcribe-updates` is the second (owner decision 2026-12-10, Q68): the
 /// transcription module's engine, model and catalog updates, on a button, to an allowlist
-/// of hosts. A third name here is an owner decision, not a build fix.
-const CLIENT_CRATES: &[&str] = &["homedeck-ai-api", "homedeck-transcribe-updates"];
+/// of hosts.
+///
+/// `homedeck-telegram` is the third (owner decision 2026-12-11, Q69 D2): the Telegram
+/// collector, which speaks MTProto over raw TCP — none of the HTTP names below would reveal
+/// it, hence `grammers-*` and `tokio` there — and which, unlike the other two, runs in the
+/// background after a sign-in and never writes to Telegram (invariant I11). A fourth name
+/// here is an owner decision, not a build fix.
+const CLIENT_CRATES: &[&str] = &[
+    "homedeck-ai-api",
+    "homedeck-transcribe-updates",
+    "homedeck-telegram",
+];
 
 /// The crates allowed to depend on any of [`CLIENT_CRATES`].
 ///
@@ -63,7 +74,42 @@ const NETWORK_CRATES: &[&str] = &[
     "axum",
     "warp",
     "tiny_http",
+    // MTProto goes over raw TCP, which none of the HTTP names above would reveal.
+    "grammers-client",
+    "grammers-mtsender",
+    "grammers-mtproto",
+    // An async runtime with sockets: in this workspace only a client crate may declare it.
+    "tokio",
 ];
+
+/// Packages `Cargo.lock` must not hold. `grammers-session`'s default feature brings `libsql`,
+/// and a binary that links both `libsql` and our bundled `rusqlite` does not link on Windows
+/// (spike, 2026-12-11); `grammers-client` is therefore declared with `default-features =
+/// false`, and this is what notices if that is ever undone. `libsqlite3-sys`, the SQLite
+/// `rusqlite` bundles, is a different package and is not matched.
+fn is_forbidden_package(name: &str) -> bool {
+    name == "libsql" || name.starts_with("libsql-")
+}
+
+/// The forbidden packages found in `Cargo.lock`; a tree without one is not an error here.
+fn forbidden_locked_packages(root: &Path) -> Result<Vec<String>, String> {
+    let path = root.join("Cargo.lock");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Ok(Vec::new());
+    };
+    let parsed = text
+        .parse::<toml::Table>()
+        .map_err(|error| format!("could not parse {}: {error}", path.display()))?;
+    Ok(parsed
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|package| package.get("name")?.as_str())
+        .filter(|name| is_forbidden_package(name))
+        .map(str::to_string)
+        .collect())
+}
 
 /// Check every workspace manifest, naming each crate that declares a network client.
 pub(crate) fn check(root: &Path) -> Result<(), String> {
@@ -99,11 +145,18 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
         }
     }
 
+    for package in forbidden_locked_packages(root)? {
+        offenders.push(format!(
+            "Cargo.lock holds {package}: declare grammers-client with default-features = \
+             false, so that there is one SQLite in the binary"
+        ));
+    }
+
     if offenders.is_empty() {
         println!(
             "network isolation ok: {} are the only crates that may reach the network, \
              and only {} depend on them (invariant I1).",
-            CLIENT_CRATES.join(" and "),
+            CLIENT_CRATES.join(", "),
             ALLOWED_CLIENT_DEPENDENTS.join(" and ")
         );
         return Ok(());
@@ -111,14 +164,14 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
 
     Err(format!(
         "invariant I1 violated:\n  {}\n\n\
-         All analysis is local. The exceptions are {} — stage S13's API path and the \
-         transcription module's updates, each exercised only on an explicit user action — \
-         and the front ends are the only crates that may reach them, so no export can \
+         All analysis is local. The exceptions are {} — stage S13's API path, the \
+         transcription module's updates and the Telegram collector, each started only on an \
+         explicit user action — and the front ends are the only crates that may reach them, so no export can \
          carry a request underneath itself. If a new stage genuinely needs the network, \
          that is an owner decision recorded in docs/__arch__/open-questions.md, not a \
          dependency added in passing.",
         offenders.join("\n  "),
-        CLIENT_CRATES.join(" and ")
+        CLIENT_CRATES.join(", ")
     ))
 }
 
