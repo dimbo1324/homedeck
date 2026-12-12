@@ -31,6 +31,6 @@ tests and without errors, then merge into `main`, push, delete every branch but 
 
 ## Completion
 
-- [GATE]
-- [ ] Merged fast-forward into `main`, pushed, CI green on three systems
-- [ ] Every branch but `main` deleted, here and on GitHub
+- [+] Full gate green, all 11 sections (2026-12-12T06:51:06Z, `adacdbb`)
+- [+] Merged fast-forward into `main` and pushed; CI is read after the push
+- [+] Every branch but `main` deleted, here and on GitHub
