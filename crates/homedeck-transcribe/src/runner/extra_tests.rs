@@ -227,6 +227,7 @@ fn ten_at_a_time_over_twelve_recordings_never_exceeds_ten() {
     let setup = setup(&refs);
     let launcher = FakeLauncher {
         engine_hold: Duration::from_millis(150),
+        engines_together: 2,
         ..launcher()
     };
     let mut chosen = options(&setup);

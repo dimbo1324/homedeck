@@ -72,9 +72,8 @@ pub(crate) fn zip_entry_names(zip_path: &Path) -> Vec<String> {
 /// step 6 is the pipeline's last real step before the final "have we been cancelled"
 /// latch that feeds the recorded `export_run.cancelled` flag runs
 /// (`orchestrator.rs`'s `cancelled = cancelled || cancel.is_cancelled();`), with no
-/// further step's own real I/O time in between to absorb the watcher thread's wake-up
-/// latency — cancelling on `StepStarted` instead gives the token time to become visible
-/// during step 6's own (real, multi-report) work.
+/// further event in between to wait for the watcher — cancelling on `StepStarted` instead
+/// puts the rest of step 6's events before that latch.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum CancelTrigger {
     AfterStepFinished(&'static str),
@@ -82,9 +81,13 @@ pub(crate) enum CancelTrigger {
 }
 
 /// Runs [`run_export`] once, cancelling the token the moment the progress channel
-/// reports the event `trigger` names — deterministic because it synchronizes on a real
-/// event instead of a sleep, per this crate's own `copy.rs`/`structure.rs` precedent for
-/// controlled (not timing-raced) cancellation tests.
+/// reports the event `trigger` names.
+///
+/// The channel holds nothing: a send returns only once the watcher has taken the event, and
+/// the watcher takes the next one only after it has cancelled. The pipeline therefore cannot
+/// get past its next event with the token still live. With the product's unbounded channel
+/// the cancellation sometimes landed inside the archiving step instead of before it
+/// (macOS CI, 2026-12-12).
 pub(crate) fn run_export_with_trigger(
     conn: &mut Connection,
     source_root: &Path,
@@ -93,7 +96,7 @@ pub(crate) fn run_export_with_trigger(
     trigger: CancelTrigger,
 ) -> ExportOutcome {
     let cancel = CancellationToken::new();
-    let (tx, rx) = homedeck_core::progress_channel();
+    let (tx, rx) = crossbeam_channel::bounded(0);
 
     std::thread::scope(|scope| {
         let cancel_for_watcher = cancel.clone();

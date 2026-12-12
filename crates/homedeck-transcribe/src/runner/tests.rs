@@ -214,7 +214,7 @@ fn stage_events_name_the_working_process() {
 fn two_at_a_time_over_three_recordings() {
     let setup = setup(&["a.mp3", "b.mp3", "c.mp3"]);
     let launcher = FakeLauncher {
-        engine_hold: Duration::from_millis(120),
+        engines_together: 2,
         ..launcher()
     };
     let mut chosen = options(&setup);

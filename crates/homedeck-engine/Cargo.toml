@@ -32,6 +32,9 @@ libc = { workspace = true }
 windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+# The cancellation tests need a channel without a buffer, which makes the pipeline wait for
+# the test; the product's own channel is unbounded.
+crossbeam-channel = { workspace = true }
 tempfile = { workspace = true }
 serde_json = { workspace = true }
 # Sweeping a produced bundle for a leaked value is the only test shape that scales to

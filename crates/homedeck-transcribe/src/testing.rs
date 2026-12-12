@@ -41,6 +41,9 @@ pub(crate) fn cpu_shares_gpu_executable() -> bool {
     )
 }
 
+/// How long an engine waits for the others before a test is left to fail.
+const TOGETHER_PATIENCE: Duration = Duration::from_secs(30);
+
 /// Stands in for every program the module starts: it answers ffprobe from a table, writes
 /// the WAV, the engine's result and the PDF, replays scripted engine output, and counts
 /// how many engines run at once.
@@ -56,6 +59,9 @@ pub(crate) struct FakeLauncher {
     pub(crate) ffmpeg_exit: i32,
     pub(crate) browser_exit: i32,
     pub(crate) engine_hold: Duration,
+    /// An engine ends only after this many have been running at once, so that a test of
+    /// parallel runs does not depend on how fast the machine starts threads.
+    pub(crate) engines_together: usize,
     pub(crate) running: AtomicUsize,
     pub(crate) max_running: AtomicUsize,
     pub(crate) commands: Mutex<Vec<String>>,
@@ -79,6 +85,7 @@ impl Default for FakeLauncher {
             ffmpeg_exit: 0,
             browser_exit: 0,
             engine_hold: Duration::ZERO,
+            engines_together: 1,
             running: AtomicUsize::new(0),
             max_running: AtomicUsize::new(0),
             commands: Mutex::new(Vec::new()),
@@ -133,7 +140,11 @@ impl FakeLauncher {
         }
         let started = Instant::now();
         let mut cancelled = false;
-        while started.elapsed() < self.engine_hold {
+        let alone = || {
+            self.max_running.load(Ordering::SeqCst) < self.engines_together
+                && started.elapsed() < TOGETHER_PATIENCE
+        };
+        while started.elapsed() < self.engine_hold || alone() {
             if cancel.is_cancelled() {
                 cancelled = true;
                 break;
