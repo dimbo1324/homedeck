@@ -111,8 +111,15 @@ pub fn finish_commit(fs: &impl Fs, folder: &Path, month: &str, count: u16) -> Re
     unlink_file_with(fs, &journal_path(folder, month), true)
 }
 
-fn read_journal(path: &Path) -> Option<(String, u16)> {
-    let value: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+/// `None` is a broken journal. A journal that cannot be read right now is an error instead:
+/// dropping it would also drop the staged parts that hold the only copy of moved records.
+fn read_journal(path: &Path) -> Result<Option<(String, u16)>> {
+    let bytes = fs::read(path).map_err(|error| ChatsError::io("read", path, error))?;
+    Ok(parse_journal(&bytes))
+}
+
+fn parse_journal(bytes: &[u8]) -> Option<(String, u16)> {
+    let value: Value = serde_json::from_slice(bytes).ok()?;
     let data = value.as_object()?;
     let month = lenient_str(data.get("month")?)?;
     let count = u16::try_from(lenient_int(data.get("parts")?)?).ok()?;
@@ -123,7 +130,7 @@ fn read_journal(path: &Path) -> Option<(String, u16)> {
 pub fn replay_month(fs: &impl Fs, folder: &Path, month: &str) -> Result<()> {
     let path = journal_path(folder, month);
     if path.exists()
-        && let Some((month, count)) = read_journal(&path)
+        && let Some((month, count)) = read_journal(&path)?
     {
         finish_commit(fs, folder, &month, count)?;
     }
@@ -158,7 +165,7 @@ fn hidden_names(folder: &Path, suffix: &str) -> Result<Vec<PathBuf>> {
 pub fn replay_commits(fs: &impl Fs, folder: &Path) -> Result<Vec<String>> {
     let mut finished = Vec::new();
     for journal in hidden_names(folder, JOURNAL_SUFFIX)? {
-        match read_journal(&journal) {
+        match read_journal(&journal)? {
             Some((month, count)) => {
                 finish_commit(fs, folder, &month, count)?;
                 finished.push(month);
