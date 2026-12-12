@@ -88,6 +88,15 @@ sevenz-rust2 = { version = "0.21", default-features = false, features = ["compre
 # Reading `.rar` bundles: homedeck-archive verifies the RAR 5 header and member
 # checksums itself. No new crate in the graph (zip and sevenz-rust2 already use it).
 crc32fast = "1.5"
+# The Telegram archive in ChatImport's format (Q69, D7): records, parts, recovery, library.
+homedeck-chats = { path = "crates/homedeck-chats" }
+# Q69 (homedeck-chats): folder names and search keys follow ChatImport's NFC/NFKD folding,
+# and `std` has no normalisation. MIT/Apache-2.0, maintained by the unicode-rs group.
+unicode-normalization = "0.1"
+# Q69 (homedeck-chats): `chats.toml` is written by hand, so an edit made by homedeck must
+# keep the person's comments and formatting, which `toml` cannot. The same project as
+# `toml`, and already in the graph through Tauri.
+toml_edit = "0.25"
 # S9 (homedeck-engine): the orchestrator's analytics step (6) assembles and runs the
 # full report catalog and writes PROJECT_PROFILE.json/REPORT_PLUGINS.json over the
 # already-shipped, reviewed homedeck-reports crate, rather than re-deriving any of it.

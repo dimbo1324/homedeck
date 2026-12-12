@@ -167,6 +167,96 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
+/// The inverse of [`civil_from_days`]: days since the Unix epoch of a civil date.
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let shifted_year = if month <= 2 { year - 1 } else { year };
+    let era = shifted_year.div_euclid(400);
+    let year_of_era = shifted_year.rem_euclid(400);
+    let month_index = i64::from(if month > 2 { month - 3 } else { month + 9 });
+    let day_of_year = (153 * month_index + 2) / 5 + i64::from(day) - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * DAYS_PER_ERA + day_of_era - DAYS_FROM_ERA_ORIGIN_TO_UNIX_EPOCH
+}
+
+/// Reads an ISO 8601 moment that names its offset (`Z`, `+00:00`, `-0300`, `-03`) into whole
+/// Unix seconds. A fraction is dropped, an offset is applied.
+///
+/// `None` for anything else, a moment without an offset included: guessing a zone is how a
+/// timestamp becomes wrong by hours without anyone noticing.
+pub fn parse_iso8601_to_unix_seconds(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    if !bytes.is_ascii() || bytes.len() < 20 {
+        return None;
+    }
+    let number = |from: usize, to: usize| -> Option<u32> {
+        let digits = &bytes[from..to];
+        digits.iter().all(u8::is_ascii_digit).then(|| {
+            digits
+                .iter()
+                .fold(0, |value, digit| value * 10 + u32::from(digit - b'0'))
+        })
+    };
+    let separators_hold = bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && matches!(bytes[10], b'T' | b't' | b' ')
+        && bytes[13] == b':'
+        && bytes[16] == b':';
+    if !separators_hold {
+        return None;
+    }
+    let (year, month, day) = (i64::from(number(0, 4)?), number(5, 7)?, number(8, 10)?);
+    let (hour, minute, second) = (number(11, 13)?, number(14, 16)?, number(17, 19)?);
+    let valid_time = hour < 24 && minute < 60 && second < 60;
+    if !valid_time || month == 0 || month > 12 || day == 0 {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    if civil_from_days(days) != (year, month, day) {
+        return None;
+    }
+
+    let mut offset_start = 19;
+    if matches!(bytes[19], b'.' | b',') {
+        let fraction = bytes[20..].iter().take_while(|byte| byte.is_ascii_digit());
+        let length = fraction.count();
+        if length == 0 {
+            return None;
+        }
+        offset_start = 20 + length;
+    }
+    let offset = parse_utc_offset(&bytes[offset_start..])?;
+    Some(
+        days * SECONDS_PER_DAY
+            + i64::from(hour) * SECONDS_PER_HOUR
+            + i64::from(minute) * SECONDS_PER_MINUTE
+            + i64::from(second)
+            - offset,
+    )
+}
+
+fn parse_utc_offset(bytes: &[u8]) -> Option<i64> {
+    if matches!(bytes, b"Z" | b"z") {
+        return Some(0);
+    }
+    let (sign, rest) = match bytes.split_first()? {
+        (b'+', rest) => (1, rest),
+        (b'-', rest) => (-1, rest),
+        _ => return None,
+    };
+    let digits: Vec<i64> = match rest {
+        [a, b] => vec![a, b],
+        [a, b, c, d] | [a, b, b':', c, d] => vec![a, b, c, d],
+        _ => return None,
+    }
+    .into_iter()
+    .map(|byte| byte.is_ascii_digit().then(|| i64::from(byte - b'0')))
+    .collect::<Option<_>>()?;
+    let hours = digits[0] * 10 + digits[1];
+    let minutes = digits.get(2).map_or(0, |tens| tens * 10 + digits[3]);
+    (hours < 24 && minutes < 60)
+        .then_some(sign * (hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE))
+}
+
 /// Whole-second Unix epoch "now".
 ///
 /// Falls back to `0` rather than panicking if the system clock is set before the Unix
@@ -205,6 +295,61 @@ pub fn now_compact() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn days_from_civil_is_the_inverse_of_civil_from_days() {
+        for days in (-800_000..800_000).step_by(97) {
+            let (year, month, day) = civil_from_days(days);
+            assert_eq!(days_from_civil(year, month, day), days);
+        }
+    }
+
+    #[test]
+    fn a_formatted_moment_parses_back_to_itself() {
+        for seconds in [0, 1_704_112_496, 951_782_400, 4_102_444_799, -86_401] {
+            let text = UtcDateTime::from_unix_seconds(seconds).format_iso8601_utc();
+            assert_eq!(
+                parse_iso8601_to_unix_seconds(&text),
+                Some(seconds),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn offsets_are_applied_and_fractions_dropped() {
+        let expected = parse_iso8601_to_unix_seconds("2026-11-30T15:04:05Z");
+        assert!(expected.is_some());
+        for text in [
+            "2026-11-30T15:04:05+00:00",
+            "2026-11-30 12:04:05-03:00",
+            "2026-11-30T12:04:05.999999-0300",
+            "2026-11-30T12:04:05-03",
+            "2026-11-30T20:34:05+05:30",
+        ] {
+            assert_eq!(parse_iso8601_to_unix_seconds(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_is_not_a_moment_with_an_offset_is_refused() {
+        for text in [
+            "",
+            "2026-11-30",
+            "2026-11-30T15:04:05",
+            "2026-13-01T00:00:00Z",
+            "2026-02-30T00:00:00Z",
+            "2026-11-30T24:00:00Z",
+            "2026-11-30T15:04:05.Z",
+            "2026-11-30T15:04:05+3",
+            "2026-11-30T15:04:05+25:00",
+            "20a6-11-30T15:04:05Z",
+            "2026-11-30T15:04:05Z ",
+            "\u{0662}026-11-30T15:04:05Z",
+        ] {
+            assert_eq!(parse_iso8601_to_unix_seconds(text), None, "{text:?}");
+        }
+    }
 
     #[test]
     fn epoch_decomposes_to_1970_01_01() {
