@@ -212,6 +212,11 @@ impl IndexReader {
         )?;
         let narrow = range_rows <= SHORT_SCAN_ROWS;
         let mut plan = match (&compiled.phrases, narrow) {
+            // The trigram index knows no dates or chats. For a common word it would go through
+            // its matches in the whole archive, so the dates lead instead.
+            (Some(phrases), false) if compiled.has_range() && self.is_common(phrases)? => {
+                Plan::Scan
+            }
             (Some(phrases), false) => Plan::Index(phrases.clone()),
             (None, false) if compiled.has_text => Plan::Window,
             _ => Plan::Scan,
@@ -233,6 +238,18 @@ impl IndexReader {
             searched_only_newest: matches!(plan, Plan::Window).then_some(SHORT_SCAN_ROWS),
             periods: compiled.periods,
         })
+    }
+
+    fn is_common(&self, phrases: &str) -> Result<bool> {
+        let matches = self.count(
+            &Source {
+                from: "fts".to_string(),
+                condition: "fts MATCH ?".to_string(),
+                params: vec![Value::from(phrases.to_string())],
+            },
+            TOTAL_CAP,
+        )?;
+        Ok(matches > TOTAL_CAP)
     }
 
     /// Counts up to `cap + 1`, so that "more than the cap" costs no more than the cap.

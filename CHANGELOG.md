@@ -9,6 +9,17 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 
 ## Unreleased
 
+### Search in an archive of Telegram chats: `homedeck knowledge`
+
+- `homedeck knowledge search` finds messages in a folder written by ChatImport, on this
+  machine only: any part of a word in any language, without regard to case, accents or "е"
+  and "ё". Phrases in quotes, `-word`, `OR`, brackets, and filters such as `chat:`,
+  `period:"last week"`, `has:photo` or `is:reply`.
+- Periods are understood in English, Russian and Spanish, and the answer shows the exact
+  bounds that were used.
+- `homedeck knowledge context` shows a message with its neighbours, and `reindex` builds the
+  index again. The archive itself is never changed.
+
 ### Transcription: a new module and `homedeck transcribe`
 
 - Recordings to text on this machine through the CrispASR speech engine: MP3 and MP4, and

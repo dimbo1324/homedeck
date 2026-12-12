@@ -40,6 +40,8 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
 - `homedeck-chats` — the Telegram archive (Q69) in ChatImport's format, byte for byte
   (`docs/architecture/telegram-archive-format.md`): records, parts, state, journal,
   recovery, trim, export, the `chats.toml` library. No network.
+- `homedeck-knowledge` — search over that archive: the derived SQLite index, the query
+  language, periods. No network.
 - `homedeck-ai`, `homedeck-ai-api` — stage S13: offline handoff; the API path.
 - `homedeck-engine` — the eight-step pipeline and the single-file export.
 - `homedeck-cli` — headless binary. `xtask` — task runner and quality gate.

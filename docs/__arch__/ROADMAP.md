@@ -748,12 +748,27 @@ Read and write a ChatImport archive byte for byte: records, layout, `state.json`
 writes, the month journal, recovery, trimming, integrity, export, `chats.toml`, references.
 Done when every golden test and every crash-point test passes.
 
+**Status.** Done 2026-12-12. `homedeck-chats`: records, parts, `state.json`, the month
+journal, recovery, writer, store, text keys, references, `chats.toml` with edits that keep
+comments, the archive lock, the root and its move, media names, trimming, the integrity check
+with repair, the JSON export. All 229 golden cases are read by Rust tests; every step of a
+rewrite is crashed and recovered. Deliberate differences from ChatImport: a refused append
+changes nothing, a journal or a part that cannot be read now stops the work instead of being
+taken for broken, an export refuses partial data (A1).
+
 ### T2 — Index, search and a read-only Telegram module
 
 `homedeck-knowledge` (FTS5 trigram index, incremental indexer, query language, periods),
 desktop commands, the Telegram module's Overview, Search, Data and Settings slides, the
 demo archive, `homedeck knowledge search|context|reindex`. Goal: p95 under 300 ms on a
 synthetic archive of a million messages.
+
+**Progress, 2026-12-12 (not finished, so no status yet).** The crate and the command line are
+done: the index, the incremental pass, the query language, periods in three languages,
+`homedeck knowledge search|context|reindex`. On a million invented messages: built in 197 s,
+p95 of a search 269 ms. Left: the desktop commands, the module's slides and the demo archive
+(day 3 of `WEEK_PLAN.md`). `topic:` and `lang:` are parsed and answered with "not available
+yet".
 
 ### T5 — The collector
 

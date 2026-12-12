@@ -66,6 +66,13 @@ jobs:
           set -o pipefail
           cargo test -p homedeck-archive --release --test cancellation_mid_file -- --ignored --nocapture 2>&1 | tee cancellation-mid-file.log
 
+      # Search over a million invented messages: the index build, p95 of a query, and a pass
+      # with one new message.
+      - name: cargo test -p homedeck-knowledge --release --test million_messages -- --ignored --nocapture
+        run: |
+          set -o pipefail
+          cargo test -p homedeck-knowledge --release --test million_messages -- --ignored --nocapture 2>&1 | tee million-messages.log
+
       # The TLS handshake, added 2026-09-13. It is not a performance test and it is here
       # only because this is where `#[ignore]`d tests get a schedule — the ones that need
       # something a gate cannot have, in this case a network. It is the test that would
@@ -100,6 +107,10 @@ jobs:
             echo "### cancellation_mid_file — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo '```text'
             grep -E "^test result:|running 1 test" cancellation-mid-file.log || echo "(no summary line found — see the full log below)"
+            echo '```'
+            echo "### million_messages — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo '```text'
+            grep -E "^indexed|^p95|^a pass|^test result:" million-messages.log || echo "(no summary line found — see the full log below)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

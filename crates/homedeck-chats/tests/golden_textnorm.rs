@@ -69,7 +69,7 @@ fn transliterate_matches_chatimport() {
 }
 
 #[test]
-fn search_key_matches_chatimport() {
+fn search_key_matches_chatimport_on_the_golden_strings() {
     let index = support::index("textnorm");
     for row in support::rows(&index, "search_key") {
         assert_eq!(

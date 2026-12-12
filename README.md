@@ -594,6 +594,41 @@ homedeck transcribe rollback engine-gpu
 | `--document-language en\|ru` | The language of the labels inside the documents |
 | `--dry-run` | Show what would be transcribed, where, and with which model |
 
+## Searching an archive of Telegram chats
+
+`homedeck knowledge` searches a folder of chats saved by ChatImport. Everything stays on this
+machine and the archive is only read; the search index is kept apart from it, in homedeck's
+own data folder, and can be deleted at any time.
+
+```bash
+homedeck knowledge search 'bank account -wine' --period "last week"
+homedeck knowledge search '"residence permit" OR visa chat:@example_group has:link'
+homedeck knowledge search bank --archive "D:/archives/ChatImport" --sort oldest --json
+homedeck knowledge context @example_group 4821 --before 5 --after 10
+homedeck knowledge reindex
+```
+
+Without `--archive` the folder `ChatImport` on your Desktop is used. A word matches any part
+of a text, in any language, without regard to case, accents or the dots of "ё".
+
+| In a query | What it means |
+|---|---|
+| `bank account` | Both |
+| `"bank account"` | This exact phrase |
+| `-wine`, `-"red wine"` | Without it |
+| `brou OR santander`, `fee (brou \| santander)` | Either |
+| `chat:@name` | One chat, by title, username, link, folder name or id |
+| `period:7d`, `period:"last week"`, `on:2026-11-30`, `since:2026-11-01 until:2026-11-15` | Dates, in your time zone (`--zone` for another); `until:` is exclusive |
+| `has:link`, `has:media`, `has:photo`, `has:video`, `has:voice`, `has:audio`, `has:document`, `has:sticker` | What it carries |
+| `is:reply`, `is:forward`, `is:edited`, `is:thread-start`, `is:deleted`, `is:service` | What it is; deleted and service messages are hidden unless asked for |
+| `from:555000111` | A sender, by numeric id |
+| `len:>200` | Longer than 200 characters |
+
+Periods are understood in English, Russian and Spanish. "Last week" is Monday to Monday;
+"the past week" and `7d` are the last seven days up to now. The answer names the exact bounds
+it used. A text of one or two letters is looked for in the newest 20,000 messages only, and
+the answer says so.
+
 ## Hand a bundle to a local agent
 
 Claude Code and Codex run on your machine and read your filesystem, so there is nothing to

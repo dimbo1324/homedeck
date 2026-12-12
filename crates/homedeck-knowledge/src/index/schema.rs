@@ -91,7 +91,7 @@ pub fn check_trigram() -> Result<()> {
     probe_tokenizer("trigram")
 }
 
-pub(super) fn probe_tokenizer(tokenizer: &str) -> Result<()> {
+fn probe_tokenizer(tokenizer: &str) -> Result<()> {
     Connection::open_in_memory()?
         .execute_batch(&format!(
             "CREATE VIRTUAL TABLE probe USING fts5(x, tokenize='{tokenizer}')"
@@ -165,4 +165,16 @@ pub(super) fn delete_index(path: &Path) -> Result<()> {
         homedeck_chats::fileio::unlink_file(&PathBuf::from(name), true)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_trigram_tokenizer_is_reported_clearly() {
+        let error = probe_tokenizer("no_such_tokenizer").expect_err("unknown");
+        assert!(matches!(error, KnowledgeError::NoTrigram));
+        assert!(error.to_string().contains("trigram"));
+    }
 }

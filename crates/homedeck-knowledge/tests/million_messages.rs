@@ -52,7 +52,7 @@ impl Dice {
 fn build() -> Archive {
     let archive = Archive::new();
     let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
-    let start = at("2024-12-01T00:00:00Z").0;
+    let start = at("2024-12-12T00:00:00Z").0;
     for chat_id in [BANKS, WINE] {
         let mut state = archive.state(chat_id);
         let writer = archive.writer(chat_id, 20_000_000);
@@ -133,7 +133,7 @@ fn a_million_messages_are_indexed_and_searched_in_bounded_time() {
     let p95 = times[times.len() * 95 / 100];
     eprintln!("p95 {p95:.1?}, slowest {:.1?}", times[times.len() - 1]);
 
-    archive.append_messages(&[message(BANKS, MESSAGES, "2026-12-11T00:00:00Z", "one more")]);
+    archive.append_messages(&[message(BANKS, MESSAGES, "2026-12-11T12:00:00Z", "one more")]);
     let mut writer = IndexWriter::open(&archive.index_path(), &archive.root()).expect("opened");
     let begun = Instant::now();
     pass(&mut writer, &archive.root());

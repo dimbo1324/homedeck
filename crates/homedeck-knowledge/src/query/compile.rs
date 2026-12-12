@@ -24,6 +24,13 @@ pub(crate) struct Compiled {
     pub periods: Vec<String>,
 }
 
+impl Compiled {
+    /// Whether chats or dates narrow the query down.
+    pub(crate) fn has_range(&self) -> bool {
+        !self.range_params.is_empty()
+    }
+}
+
 type SelectChat<'a> = &'a dyn Fn(&str) -> Result<i64, String>;
 
 struct Compiler<'a> {

@@ -5,8 +5,7 @@ request of 2026-12-11. The order of the stages does not change: T1, T2, T5, T3, 
 The details of every part are in the guide, `NEW/HomeDeck-Telegram-Assistant-Guide.md`;
 the sections are named below. The dates assume a start on 2026-12-12 and move with it.
 
-**Already done:** T0 (decisions, golden fixtures, the `grammers` spike) and most of T1
-(records, parts, state, journal, recovery, writer, text keys, chat references).
+**Already done:** T0, and days 1 and 2 (2026-12-12).
 
 | Day | Date | Part | Stage |
 |---|---|---|---|
@@ -22,9 +21,9 @@ the sections are named below. The dates assume a start on 2026-12-12 and move wi
 
 Guide §6.8, §7.8–§7.11, §16.2.
 
-- [ ] `library` (`chats.toml`), `lock`, `root`, `media_files`
-- [ ] `trim`, `integrity`, `export` with the A1 fix
-- [ ] Rust tests over the golden sets `records`, `state`, `layout`, `trim`; tests of `ChatStore`
+- [x] `library` (`chats.toml`), `lock`, `root`, `media_files`
+- [x] `trim`, `integrity`, `export` with the A1 fix
+- [x] Rust tests over the golden sets `records`, `state`, `layout`, `trim`; tests of `ChatStore`
 
 **Done when** every test named in §16.2 exists and passes.
 
@@ -32,10 +31,10 @@ Guide §6.8, §7.8–§7.11, §16.2.
 
 Guide §9.2–§9.5, §13.1, §16.4.
 
-- [ ] `homedeck-knowledge`: schema, incremental indexer, reader
-- [ ] The query language and the periods
-- [ ] `homedeck knowledge search|context|reindex`
-- [ ] A measurement on an invented archive of a million messages
+- [x] `homedeck-knowledge`: schema, incremental indexer, reader
+- [x] The query language and the periods
+- [x] `homedeck knowledge search|context|reindex`
+- [x] A measurement on an invented archive of a million messages
 
 **Done when** search answers in under 300 ms (p95), and the index survives an append, a trim,
 a rewritten month and a deleted folder.
