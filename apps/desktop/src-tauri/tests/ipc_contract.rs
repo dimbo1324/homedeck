@@ -9,13 +9,15 @@ use std::time::Duration;
 
 use homedeck_core::config::Config;
 use homedeck_desktop::commands::process::{ProcessControl, ResumePolicy};
-use homedeck_desktop::commands::{autostart, disk, process, single_file, system, transcribe};
+use homedeck_desktop::commands::{
+    autostart, disk, knowledge, process, single_file, system, telegram, transcribe,
+};
 use homedeck_desktop::state::AppState;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, WebviewWindow, WebviewWindowBuilder};
+use tauri::{App, Listener, Manager, WebviewWindow, WebviewWindowBuilder};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const LOCAL_ORIGIN: &str = if cfg!(any(windows, target_os = "android")) {
@@ -53,6 +55,16 @@ fn app() -> (App<MockRuntime>, WebviewWindow<MockRuntime>) {
             transcribe::run::cancel_transcribe_run,
             transcribe::run::start_transcription,
             transcribe::transcribe_plan,
+            telegram::telegram_archive_status,
+            telegram::telegram_set_archive,
+            telegram::telegram_check,
+            telegram::telegram_export_json,
+            telegram::link::open_telegram_link,
+            knowledge::knowledge_status,
+            knowledge::knowledge_search,
+            knowledge::knowledge_context,
+            knowledge::knowledge_resolve_period,
+            knowledge::knowledge_rebuild_index,
         ])
         .build(mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -387,4 +399,82 @@ fn a_transcription_run_reports_through_the_finished_event_with_its_run_id() {
     assert_eq!(payload["error_code"], "no_inputs");
     assert!(payload["error"].is_string());
     assert!(payload["result"].is_null());
+}
+
+#[test]
+fn every_command_rejects_bad_arguments_before_starting_work() {
+    let (app, window) = app();
+    let refused = |command: &str, args: Value, code: &str| {
+        let error = invoke(&window, command, args.clone()).unwrap_err();
+        assert_eq!(error["code"], code, "{command} {args}: {error}");
+        assert!(error["message"].is_string());
+        assert_eq!(error.as_object().unwrap().len(), 2, "{error}");
+    };
+    let search = |query: &str, limit: u64, offset: u64| json!({ "query": query, "filters": {}, "sort": "newest", "limit": limit, "offset": offset });
+
+    refused("knowledge_search", search("bank", 0, 0), "query_invalid");
+    refused("knowledge_search", search("bank", 101, 0), "query_invalid");
+    refused(
+        "knowledge_search",
+        search("bank", 10, 10_001),
+        "query_invalid",
+    );
+    refused("knowledge_search", search("", 10, 0), "query_invalid");
+    refused(
+        "knowledge_search",
+        search(&"a".repeat(2001), 10, 0),
+        "query_invalid",
+    );
+    refused(
+        "knowledge_search",
+        search("a \"bank", 10, 0),
+        "query_invalid",
+    );
+    refused(
+        "knowledge_search",
+        json!({ "query": "x", "filters": { "chat": "c".repeat(201) }, "sort": "newest", "limit": 5, "offset": 0 }),
+        "query_invalid",
+    );
+    refused(
+        "knowledge_context",
+        json!({ "chatId": -1, "msgId": 1, "before": 101, "after": 0 }),
+        "query_invalid",
+    );
+    refused(
+        "knowledge_resolve_period",
+        json!({ "text": "  " }),
+        "period_unrecognized",
+    );
+    refused(
+        "telegram_set_archive",
+        json!({ "choice": { "kind": "path", "path": " " } }),
+        "no_folder",
+    );
+    refused(
+        "open_telegram_link",
+        json!({ "url": "https://evil.com/a_user/1" }),
+        "bad_telegram_link",
+    );
+    refused(
+        "open_telegram_link",
+        json!({ "url": "javascript:alert(1)" }),
+        "bad_telegram_link",
+    );
+
+    let mistyped = invoke(&window, "knowledge_search", json!({ "query": "x" })).unwrap_err();
+    assert!(
+        mistyped.is_string(),
+        "a missing argument is refused by the IPC layer: {mistyped}"
+    );
+    assert!(
+        !app.state::<AppState>().knowledge.is_running(),
+        "no indexer was started by a refused call"
+    );
+}
+
+#[test]
+fn the_search_event_carries_the_name_the_frontend_listens_to() {
+    assert_eq!(knowledge::INDEX_EVENT, "knowledge:index");
+    let client = manifest_file("../ui/src/api/client/knowledge.ts");
+    assert!(client.contains("\"knowledge:index\""));
 }

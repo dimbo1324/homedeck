@@ -14,6 +14,9 @@ use crate::state::{AppState, TranscribeActivity};
 /// leaving without waiting would orphan a busy engine and its work folder.
 const TRANSCRIBE_STOP_LIMIT: Duration = Duration::from_secs(5);
 
+/// How long an exit waits for the search indexer to finish the transaction it is in.
+pub const INDEXER_STOP_LIMIT: Duration = Duration::from_secs(5);
+
 /// Stops background work and undoes every pause homedeck placed on another process.
 pub fn release(state: &AppState) {
     // A background export holding a half-built staging directory must be told to stop,
@@ -21,6 +24,9 @@ pub fn release(state: &AppState) {
     // pipeline's own cleanup then removes it.
     state.runs.cancel_all();
     state.watch.clear();
+    // The index is a cache, so a pass that does not end in time loses nothing: the next
+    // start goes on from the last committed step.
+    let _stopped = state.knowledge.stop(INDEXER_STOP_LIMIT);
     // Failures are in the activity log; there is no window left to show them in, and a
     // later call tries them again.
     let _still_suspended = state.processes.resume_all_suspended();

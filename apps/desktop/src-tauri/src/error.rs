@@ -107,6 +107,15 @@ pub mod code {
     pub const NOTHING_TO_ROLL_BACK: &str = "nothing_to_roll_back";
     pub const NOT_IN_CHECK: &str = "not_in_check";
     pub const TRANSCRIBE_BUSY: &str = "transcribe_busy";
+    // Module "Telegram" (Q69): the archive, its index and its search.
+    pub const ARCHIVE_LOCKED: &str = "archive_locked";
+    pub const NOT_AN_ARCHIVE: &str = "not_an_archive";
+    pub const UNKNOWN_CHAT: &str = "unknown_chat";
+    pub const TELEGRAM_SETTINGS_UNREADABLE: &str = "telegram_settings_unreadable";
+    pub const INDEX_UNAVAILABLE: &str = "index_unavailable";
+    pub const QUERY_INVALID: &str = "query_invalid";
+    pub const PERIOD_UNRECOGNIZED: &str = "period_unrecognized";
+    pub const BAD_TELEGRAM_LINK: &str = "bad_telegram_link";
 
     /// Every code, for the test that pins the list the frontend mirrors.
     pub const ALL: &[&str] = &[
@@ -184,6 +193,14 @@ pub mod code {
         NOTHING_TO_ROLL_BACK,
         NOT_IN_CHECK,
         TRANSCRIBE_BUSY,
+        ARCHIVE_LOCKED,
+        NOT_AN_ARCHIVE,
+        UNKNOWN_CHAT,
+        TELEGRAM_SETTINGS_UNREADABLE,
+        INDEX_UNAVAILABLE,
+        QUERY_INVALID,
+        PERIOD_UNRECOGNIZED,
+        BAD_TELEGRAM_LINK,
     ];
 }
 
@@ -219,7 +236,7 @@ impl CommandError {
         }
     }
 
-    fn with_code(mut self, code: Option<&'static str>) -> Self {
+    pub(crate) fn with_code(mut self, code: Option<&'static str>) -> Self {
         self.code = code;
         self
     }

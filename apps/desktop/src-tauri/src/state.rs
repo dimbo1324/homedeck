@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use homedeck_core::CancellationToken;
 
+use crate::commands::knowledge::KnowledgeHost;
 use crate::commands::process::ProcessControl;
 use crate::commands::system::sampling::SystemSampler;
 
@@ -255,6 +256,7 @@ pub struct AppState {
     pub watch: Arc<WatchState>,
     pub sampler: Arc<SystemSampler>,
     pub processes: Arc<ProcessControl>,
+    pub knowledge: Arc<KnowledgeHost>,
     /// Set once the tray icon exists: only then may closing the window hide it
     /// ([`crate::tray::close_action`]).
     pub tray_active: AtomicBool,

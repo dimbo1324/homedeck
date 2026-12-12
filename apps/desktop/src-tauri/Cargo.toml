@@ -57,6 +57,9 @@ homedeck-transcribe.workspace = true
 # second network exception of invariant I1, permitted to the two front ends only.
 homedeck-transcribe-updates.workspace = true
 homedeck-archive.workspace = true
+# Module "Telegram" (Q69): the archive on disk and the search over it, local only.
+homedeck-chats.workspace = true
+homedeck-knowledge.workspace = true
 # Stage S13's offline handoff: no transport, no credential store.
 homedeck-ai.workspace = true
 # Stage S13's API path, and the reason this binary is one of exactly two permitted to

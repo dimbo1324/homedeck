@@ -14,7 +14,18 @@ use homedeck_engine::single_file::SingleFilePlanFile;
 use homedeck_system::{PortInfo, ProcessSample};
 use serde::{Deserialize, Serialize};
 
+mod knowledge;
+mod telegram;
 mod transcribe;
+
+pub use knowledge::{
+    KnowledgeContext, KnowledgeContextMessage, KnowledgeFilters, KnowledgeHit, KnowledgeIndexState,
+    KnowledgeIndexStatus, KnowledgePage, KnowledgeResolvedPeriod, KnowledgeSort,
+};
+pub use telegram::{
+    TelegramArchiveChoice, TelegramArchiveStatus, TelegramChatSummary, TelegramCheckIssue,
+    TelegramExportResult,
+};
 
 pub use transcribe::{
     TranscribeCompareEventPayload, TranscribeCompareFinishedEvent, TranscribeEventPayload,
