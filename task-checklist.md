@@ -1,36 +1,33 @@
 # Task Checklist
 
-**Task:** Days 1 and 2 of `docs/__arch__/WEEK_PLAN.md`: the archive finished (T1), the index and
-search (the first half of T2). Owner's instruction of 2026-12-12: both days in one go, with
-tests and without errors, then merge into `main`, push, delete every branch but `main`.
+**Task:** Days 3 and 4 of `docs/__arch__/WEEK_PLAN.md`: the Telegram module on the screen with a
+demo archive (the rest of T2), and the collector's engine (the first half of T5). Owner's
+instruction of 2026-12-12, "the same way as days 1 and 2": tests, the full gate, merge into
+`main`, push, delete every branch but `main`.
 
 **Date:** 2026-12-12
-**Branch:** `feat/archive-and-search`
-**Specification:** `NEW/HomeDeck-Telegram-Assistant-Guide.md` §6-§7, §9.2-§9.5, §13.1, §16.2, §16.4
-**Reference:** `NEW/chatradar-main` (behaviour, never architecture)
+**Branch:** `feat/telegram-module-and-collector`
+**Specification:** `NEW/HomeDeck-Telegram-Assistant-Guide.md` §8, §11, §12.1-§12.3, §16.3, §16.7, §16.8
+**Reference:** `NEW/chatradar-main` and `NEW/grammers-spike` (behaviour, never architecture)
+**Team:** lead (review, merge, documents, gate); alpha (day 3), beta (day 4), each in a worktree
 
-## Day 1 - the archive
+## Day 3 - the module on the screen
 
-- [+] `library` with edits that keep comments, `lock`, `root`, `media_files`
-- [+] `trim`, `integrity`, `export` (A1 fixed)
-- [+] The golden sets `records`, `state`, `layout`, `trim` read by Rust tests; `ChatStore` tested
-- [+] Every test named in §16.2 exists
+- [ ] Archive settings, demo archive, desktop commands, the indexer's thread and its event
+- [ ] Slides: Overview, Search, Data, Settings; translations, mock, contract tests
+- [ ] The Guide on `F1`; its first chapter on Telegram
+- [ ] Seen working in the preview
 
-## Day 2 - search
+## Day 4 - the collector's engine
 
-- [+] Index: schema, incremental indexer, one writer, readers
-- [+] Query language and periods (Russian, English, Spanish)
-- [+] `homedeck knowledge search|context|reindex`
-- [+] A million invented messages, release build, this Windows machine: indexed in 197 s
-      (526 MB), p95 of 42 searches 269 ms, the slowest 894 ms (a common phrase, first run;
-      189 ms in the run before), a pass with one new message 16 ms
-- [-] Comparing ten queries with ChatImport's own search by hand: there is no real archive on
-      this machine
-- [-] `topic:` and `lang:` answer "not available yet": topics are day 7 (T4), languages have no
-      stage yet
+- [ ] Gateway trait, session storage, scripted gateway, the `grammers` implementation
+- [ ] Workers, router, recheck, FloodWait, disk guard, supervisor, service facade
+- [ ] Network isolation, I1, I11 with its allowlist test, rule modules
+- [ ] Every test named in §16.3 that belongs to the engine
 
 ## Completion
 
-- [+] Full gate green, all 11 sections (2026-12-12T06:51:06Z, `adacdbb`)
-- [+] Merged fast-forward into `main` and pushed; CI is read after the push
-- [+] Every branch but `main` deleted, here and on GitHub
+- [ ] Reviewed and merged; overview, README, CHANGELOG, ROADMAP, WEEK_PLAN
+- [ ] Full gate green
+- [ ] Merged into `main`, pushed, CI green on three systems
+- [ ] Every branch but `main` deleted
