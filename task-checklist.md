@@ -16,7 +16,7 @@ merged and pushed after a green gate.
 - [+] Orientation; guide read; owner's answers recorded as Q69
 - [+] `ROADMAP.md` §16 with T0–T7 and the chosen order
 - [+] `NEW/` out of Prettier's way, so the gate and CI can be green again
-- [ ] Golden fixtures (alpha, `test/chatimport-golden-fixtures`)
+- [+] Golden fixtures (alpha, `test/chatimport-golden-fixtures`)
 - [ ] `grammers` spike without an account (beta, report only)
 - [+] "ChatImport reference" in `.ai/project/14-legacy-reference.md`
 - [ ] Spike findings in `open-questions.md`; `**Status.**` under T0

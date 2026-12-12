@@ -7,7 +7,6 @@
 *.ps1 text eol=crlf
 
 # ChatImport golden fixtures are compared byte for byte (CRLF lines, BOMs, a file ending without a
-# newline): no line-ending conversion on any platform. The second path is where they move when
-# `crates/homedeck-chats` exists (stage T1).
+# newline): no line-ending conversion on any platform.
 tests/golden/chatimport/fixtures/** -text
-crates/homedeck-chats/tests/fixtures/chatimport/** -text
+crates/homedeck-chats/tests/fixtures/** -text

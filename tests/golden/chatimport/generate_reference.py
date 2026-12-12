@@ -19,11 +19,9 @@ into a temporary directory outside the repository, because the `NEW/` folder is 
 the tree when the Telegram work ends.
 
 Output goes to `tests/golden/chatimport/fixtures/`: one directory per set, each with an
-`index.json` that describes its own schema. It sits here, not under
-`crates/homedeck-chats/tests/fixtures/chatimport/`, because `crates/*` is the workspace member
-glob and a crate directory without a `Cargo.toml` breaks every cargo command; stage T1 moves
-the directory with `git mv` and changes `DEFAULT_OUT`. The sets are deleted and rewritten on
-every run, and a second run produces byte-identical files: time is frozen
+`index.json` that describes its own schema, beside the other golden references of the
+workspace; `crates/homedeck-chats/tests/` reads it from there. The sets are deleted and
+rewritten on every run, and a second run produces byte-identical files: time is frozen
 (`2026-12-01T04:00:13Z`), no locale or time zone is consulted, every folder is listed sorted,
 and ChatImport's own defaults (its data folder, its clock) are never used - explicit temporary
 paths and a fixed clock are passed everywhere. Nothing touches the network.
