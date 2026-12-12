@@ -18,7 +18,7 @@ merged and pushed after a green gate.
 - [+] `NEW/` out of Prettier's way, so the gate and CI can be green again
 - [ ] Golden fixtures (alpha, `test/chatimport-golden-fixtures`)
 - [ ] `grammers` spike without an account (beta, report only)
-- [ ] "ChatImport reference" in `.ai/project/14-legacy-reference.md`
+- [+] "ChatImport reference" in `.ai/project/14-legacy-reference.md`
 - [ ] Spike findings in `open-questions.md`; `**Status.**` under T0
 
 ## T1

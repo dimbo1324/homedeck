@@ -6,6 +6,14 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-11 — ChatImport as the second behavioural reference
+
+**Changed.** `project/14-legacy-reference.md` says where the ChatImport sources are in git
+history, how to recover them outside the repository, what to look up in which file, and
+which of its defects must not be ported. **Why.** The Telegram and Assistant modules (Q69)
+are ported from it, and the files leave the tree when the work ends. **Decided by** the
+owner's instruction of 2026-12-11. An addition; no rule loosened.
+
 ## 2026-12-10 — the Transcription module has a light variant
 
 **Changed.** `project/16-repository-map.md` describes the module's style as dark and light

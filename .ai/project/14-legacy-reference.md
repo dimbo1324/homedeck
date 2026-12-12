@@ -60,3 +60,34 @@ reproduce its results, never its structure.
   storage becomes SQLite in S5, Windows-specific assumptions are removed.
 - Russian interface strings go through the new localization system. Only strings that
   are part of an artifact format contract are preserved verbatim.
+
+## ChatImport: the second reference (Q69)
+
+The Telegram modules are ported from ChatImport (Python, Telethon). Its tracked files and
+the implementation guide were committed once, in `e2463be:NEW/`, and leave the tree when
+the work is finished. Recover them outside the repository:
+
+```bash
+git archive e2463be NEW | tar -x -C "$TMP"
+```
+
+The same rules apply: **facts, never architecture**, nothing extracted is committed. Its
+documents are partly stale, so the code decides.
+
+| What you need | File under `NEW/chatradar-main/src/chatimport/` |
+|---|---|
+| Record kinds, key order, JSON line rules | `records.py` |
+| Folders, parts, `state.json` | `storage/layout.py`, `storage/state.py` |
+| Writing, month journal, recovery | `storage/writer.py`, `storage/month_commit.py`, `storage/recover.py` |
+| Trimming, integrity, export | `trim.py`, `integrity.py`, `export.py` |
+| Folder names, search folding | `textnorm.py`, `search_fold.py` |
+| `chats.toml` and chat references | `library.py`, `toml_edit.py`, `refs.py` |
+| Worker phases, FloodWait, recheck | `worker*.py`, `flood.py`, `recheck.py` |
+| Telegram calls and the message mapping | `telegram/client.py`, `telegram/mapper.py`, `telegram/resolve.py` |
+| Search index | `search_db.py`, `search_index.py`, `search_reader.py` |
+
+Known defects that must **not** be ported (audit 2026-11-04): a merged export that
+publishes partial data (A1), a first month held in memory (A2), edits and deletions lost on
+a full live buffer (A3), deletions never recorded when a recheck window comes back empty
+(A4), media visible before it is made safe or beyond its size limit (SEC-1, SEC-2), a
+failed permission change on the session ignored (SEC-3).
