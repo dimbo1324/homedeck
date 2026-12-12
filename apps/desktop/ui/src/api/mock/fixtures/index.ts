@@ -5,4 +5,5 @@ export * from "./inspect";
 export * from "./inventory";
 export * from "./pack";
 export * from "./system";
+export * from "./telegram";
 export * from "./transcribe";

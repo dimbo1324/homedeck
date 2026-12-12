@@ -17,6 +17,7 @@ import { inventoryHandlers } from "./handlers/inventory";
 import { packHandlers } from "./handlers/pack";
 import { singleFileHandlers } from "./handlers/singleFile";
 import { systemHandlers } from "./handlers/system";
+import { telegramHandlers } from "./handlers/telegram";
 import { transcribeHandlers } from "./handlers/transcribe";
 
 export type { MockHandler } from "./context";
@@ -67,6 +68,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     ...inspectHandlers(),
     ...inventoryHandlers(context),
     ...transcribeHandlers(context),
+    ...telegramHandlers(context),
   };
   const answer = (command: string, args: Args = {}) => {
     const handler = handlers[command];
