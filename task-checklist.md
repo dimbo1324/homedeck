@@ -25,7 +25,7 @@ merged and pushed after a green gate.
 
 **Stopped on the owner's instruction, 2026-12-11: finish the piece in hand, then stop.**
 What is marked `-` was not begun unless a note says otherwise. All of it is on
-`feat/chats-archive-format`; nothing is merged into `main` or pushed.
+`feat/chats-archive-format`; merged into `main` at the owner's request.
 
 - [+] Skeleton: shared types (`Record`, `ChatState`, `UtcSeconds`, `ChatsError`), ISO 8601
       parsing in `homedeck-core`, dependencies with their reasons
@@ -44,8 +44,10 @@ What is marked `-` was not begun unless a note says otherwise. All of it is on
 
 ## Completion
 
-- [GATE]
-- [-] Merge into `main`, push, CI on three systems: the stage is not finished
+- [-] Full gate: not run to the end on this state. The owner asked for the merge and the
+      push without checks (2026-12-11)
+- [+] Merged into `main` and pushed on that instruction, with T1 unfinished
+- [+] The remaining work cut into seven days: `docs/__arch__/WEEK_PLAN.md`
 - [-] `**Status.**` under T1: only when the stage is done
 
 ## To go on

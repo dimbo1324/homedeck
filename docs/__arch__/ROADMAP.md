@@ -723,7 +723,7 @@ Owner instruction 2026-12-11: move ChatImport (the owner's Python archiver of Te
 groups and channels) into homedeck and put an assistant over the archive. Decisions in
 `open-questions.md` (Q69). Outside the S0-S14 order by that instruction. **The order of
 work is T0, T1, T2, T5, T3, T4, T6**: the collector comes before the assistant, because
-there is no downloaded history yet.
+there is no downloaded history yet. The same work cut into seven days: `WEEK_PLAN.md`.
 
 What holds throughout: the JSONL archive is the only truth about messages and everything
 else (index, statistics, topics) can be deleted and rebuilt; notes and conversations are
