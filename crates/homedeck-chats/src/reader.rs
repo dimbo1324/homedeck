@@ -34,7 +34,7 @@ fn is_python_space(byte: u8) -> bool {
 }
 
 /// Python's `bytes.strip()`: Rust's `trim_ascii` leaves the vertical tab alone.
-fn strip(line: &[u8]) -> &[u8] {
+pub(crate) fn strip(line: &[u8]) -> &[u8] {
     let start = line
         .iter()
         .position(|b| !is_python_space(*b))

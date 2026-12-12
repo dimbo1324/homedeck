@@ -22,7 +22,35 @@ pub trait Fs {
     fn append(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     fn remove_file(&self, path: &Path) -> io::Result<()>;
+    /// Cuts an existing file to `len` bytes and syncs it.
+    fn truncate(&self, path: &Path, len: u64) -> io::Result<()>;
     fn sync_dir(&self, dir: &Path) -> io::Result<()>;
+}
+
+impl<T: Fs + ?Sized> Fs for &T {
+    fn write_new(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        (**self).write_new(path, bytes)
+    }
+
+    fn append(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        (**self).append(path, bytes)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        (**self).rename(from, to)
+    }
+
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        (**self).remove_file(path)
+    }
+
+    fn truncate(&self, path: &Path, len: u64) -> io::Result<()> {
+        (**self).truncate(path, len)
+    }
+
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        (**self).sync_dir(dir)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -49,6 +77,12 @@ impl Fs for RealFs {
         fs::remove_file(path)
     }
 
+    fn truncate(&self, path: &Path, len: u64) -> io::Result<()> {
+        let file = OpenOptions::new().write(true).open(path)?;
+        file.set_len(len)?;
+        file.sync_all()
+    }
+
     #[cfg(unix)]
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         fs::File::open(dir)?.sync_all()
@@ -61,7 +95,7 @@ impl Fs for RealFs {
 }
 
 /// An [`Fs`] that breaks on a chosen call: the writing operations (`write_new`, `append`,
-/// `rename`, `remove_file`) are counted from 1, and the chosen one fails with an injected
+/// `rename`, `remove_file`, `truncate`) are counted from 1, and the chosen one fails with an injected
 /// error. With [`FailingFs::crash_at`] every later call fails too, as if the process had
 /// died there.
 #[derive(Debug)]
@@ -124,6 +158,11 @@ impl<F: Fs> Fs for FailingFs<F> {
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.gate()?;
         self.inner.remove_file(path)
+    }
+
+    fn truncate(&self, path: &Path, len: u64) -> io::Result<()> {
+        self.gate()?;
+        self.inner.truncate(path, len)
     }
 
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
