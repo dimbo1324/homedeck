@@ -26,3 +26,6 @@ crates/*/tests/fixtures/
 # the table alignment and fight the wrap style the project's own rules describe. Prose is
 # reviewed by humans, and a formatter adds nothing there.
 *.md
+
+# Reference material of the Telegram work (Q69), deleted with the last stage.
+NEW/

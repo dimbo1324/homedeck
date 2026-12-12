@@ -1,49 +1,36 @@
 # Task Checklist
 
-**Task:** Transcription quality controls (owner request 2026-12-10): a speech-detection
-(VAD) switch with a sensitivity choice, against dropped passages; an optional audio
-clean-up through ffmpeg before recognition, for quiet dialogue; a hint in the interface
-on choosing the audio track and comparing models for films; a light variant of the
-module's look (asked for mid-task). Then a fresh installer.
+**Task:** Stage T0 of the Telegram and Assistant modules (Q69, `ROADMAP.md` §16):
+decisions, golden fixtures from ChatImport, and the `grammers` spike. The owner is away;
+the work runs without questions and each stage is pushed after a green gate.
 
-**Date:** 2026-12-10
-**Branch:** `feat/transcribe-speech-and-cleanup`
+**Date:** 2026-12-11
+**Branch:** `docs/telegram-assistant-decisions`
+**Specification:** `NEW/HomeDeck-Telegram-Assistant-Guide.md` (read §5–§8, §15, §16 per stage)
+**Reference:** `NEW/chatradar-main` (behaviour, never architecture)
 
 ## Preparation
 
-- [+] Orientation; the installed engine's `--help` read for the real VAD flags (0.8.58:
-      `--vad`, `-vt`, `-vspd`, `-vsd`, `-vp`; without `--vad` it cuts fixed 30 s chunks
-      with a 3 s overlap)
-- [+] Checklist committed before the main work
+- [ ] Orientation; guide read; owner's answers recorded as Q69
+- [ ] `ROADMAP.md` §16 with T0–T7 and the chosen order
+- [ ] `NEW/` out of Prettier's way, so the gate and CI can be green again
+- [ ] Checklist committed before the main work
 
 ## Implementation
 
-- [+] Core: speech detection `off | sensitive | standard | strict`; `standard` passes
-      exactly the arguments of before
-- [+] Core: optional clean-up filter chain on extraction, for runs and comparisons
-- [+] Settings and options carry both, backward compatible with saved settings
-- [+] CLI flags; desktop commands and TypeScript types
-- [+] Interface: the two controls and the hint on tracks and model comparison
-- [+] Light variant of the module's look, checked in the browser preview in both themes
+- [ ] Golden fixture generator in `tests/golden/chatimport/`, run on ChatImport's own code,
+      invented data only; fixtures in `crates/homedeck-chats/tests/fixtures/chatimport/`
+- [ ] `grammers` spike outside the repository, no sign-in and no connection: licences,
+      `libsql`, `Send`, iteration bounds, session storage, FloodWait shape
+- [ ] "ChatImport reference" in `.ai/project/14-legacy-reference.md`
 
 ## Verification
 
-- [+] Tests: engine arguments per level, extraction with and without clean-up, settings
-      round trip and old files, CLI parsing, UI controls
-- [+] Real engine run on Windows in every detection mode, flags confirmed in the logs
-- [+] Full gate green
+- [ ] Fixtures reproduce byte for byte on a second run
+- [ ] Full gate green; CI green on three systems
 
 ## Completion
 
-- [+] Docs: overview, roadmap status, changelog
-- [+] Fast-forward merge into `main`
-- [+] Installer built with `cargo xtask package`
-- [-] Push to `origin/main`: not asked for in this task; left for the owner
-
-## Notes
-
-- Gate 11/11 green on `0debb7c` at 2026-12-11T02:26:58Z.
-- The real run used a synthesised English sample: every mode gave the full text, so how
-  much `sensitive` and the clean-up help on real dropped passages is still to be seen on
-  the owner's recordings.
-- Clean-up does not separate music from voices; ffmpeg's stock filters cannot.
+- [ ] Spike findings in `open-questions.md`, with what only a live account can settle
+- [ ] `**Status.**` line under T0
+- [ ] Fast-forward merge into `main`, pushed

@@ -607,6 +607,73 @@ whose engine section differs from a client's built-in one would have cut every o
 install off from model updates the first time a release changed that section. The engine's
 source and arguments still come only from the built-in or the local layer.
 
+### 2026-12-11 — The Telegram and Assistant modules, and a third crate that may reach the network (Q69)
+
+The owner asked for ChatImport (their Python archiver of Telegram groups and channels) to
+move into homedeck, with an assistant that answers from the archive on top, and accepted
+every recommendation of the implementation guide the same day. The guide itself is in
+Russian and is not a repository document; its decisions are restated here, under the
+guide's own labels.
+
+- **Place in the plan (D1).** Outside the S0–S14 order by the owner's instruction, like
+  Inventory and Transcription: `ROADMAP.md` §16, sub-stages T0–T7. The owner chose the
+  order **T0, T1, T2, T5, T3, T4, T6**: the collector before the assistant, because no
+  ChatImport history exists on disk and the assistant would have nothing to read.
+- **Network (D2).** A new crate, `homedeck-telegram`, is the third named exception to I1,
+  and the first that runs in the background rather than once per button. Its conditions:
+  collection is **off by default** and starts only from a button, after a sign-in; its
+  state is always visible (module, tray) and one click pauses it; it speaks MTProto to
+  Telegram's servers only and holds no HTTP client; only the two front ends may depend on
+  it. The `network isolation` step must learn about `grammers-*` and `tokio`, which the
+  list of HTTP clients does not see.
+- **Telegram is read-only (new invariant I11).** The collector never sends, edits or
+  deletes a message, never joins a chat and never marks anything read. Held by a test over
+  the crate's sources.
+- **Client library (D3).** `grammers`, pinned to an exact version, behind our own
+  `TelegramGateway` trait so that a change of version or library touches one module. TDLib
+  is the fallback if the spike fails.
+- **What a model may see (D4).** `Config::ai_api_enabled` stays the main switch, off by
+  default. Sender names never leave the machine: a model sees `u1`, `u2`, … per
+  conversation. Secrets go through `redact_secrets`; telephone numbers and e-mail
+  addresses are masked (on by default, switchable). Only found fragments are sent, never a
+  whole chat (600 characters per fragment and 20 results per call by default). The
+  interface always names the host and says cloud or local, and keeps a local record of
+  exactly what was sent. The consent goes to version 5.
+- **Archive folder (D5).** ChatImport's layout unchanged, `<Desktop>/ChatImport` by
+  default, an existing ChatImport folder is offered, and a folder inside OneDrive is
+  warned about. The format is a contract (I5): a line that was read is never serialised
+  again.
+- **Time zones (D6).** `jiff` in `homedeck-knowledge` and `homedeck-telegram`; the zone is
+  a setting, the system's by default. Parsing ISO 8601 UTC joins `homedeck_core::time`.
+- **Dependencies (D7).** `grammers-client`, `grammers-session`, a direct `tokio`, `jiff`,
+  `unicode-normalization`, `toml_edit`; each with its reason in the root `Cargo.toml`. The
+  licence list in `deny.toml` is not widened.
+- **Telegram session (D8).** Full access to the account. Our own storage over `rusqlite`
+  (two SQLite copies in one binary are not acceptable), owner-only permissions that fail
+  closed, never logged, exported, packed, collected or copied. `api_hash` lives in the OS
+  credential store, `api_id` in the module's settings.
+- **Command line (D9).** `homedeck telegram run` collects without a window; a lock on the
+  archive keeps it and the desktop apart.
+- **Cyrillic in test data (D10).** An exception to the all-English rule: invented Cyrillic
+  and Spanish text is allowed in `crates/*/tests/fixtures/`; Rust sources write it as
+  `\u{…}` escapes. No real message, name or number, ever.
+- **No automatic AI calls (D11).** No schedules and no background summaries.
+- **Two modules (D12).** "Telegram" (hue 242) and "Assistant" (hue 262). Ten modules do
+  not fit `Alt+1…9`, so the Guide moves to `F1` and stays last on the bar.
+- **The ChatImport repository (D13).** Archived on GitHub by the owner, after T5 and a few
+  weeks of stable work; never deleted.
+
+Added by the owner the same day:
+
+- **A sandbox without keys.** Both modules can be tried in full before any key exists: a
+  demo archive of invented messages and a built-in demo provider that reaches no network.
+  The owner enters real provider keys later, in the interface.
+- **Publishing.** Each stage is merged into `main` and pushed after a fully green gate,
+  without asking again.
+- **The reference material** lives in `NEW/` while the work runs and is deleted when it is
+  finished; afterwards it is in git history (`e2463be:NEW/`). It is in `.prettierignore`
+  until then, since its files are not ours to format.
+
 ---
 
 ## Open questions

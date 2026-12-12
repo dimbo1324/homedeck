@@ -717,6 +717,63 @@ strict` and an optional ffmpeg speech clean-up (settings, `--speech`, `--clean-a
 comparisons), hints on film tracks and comparing models, and a light variant of the
 module's look. Run for real on Windows with the installed engine in every detection mode.
 
+## 16. The Telegram and Assistant modules (2026-12-11)
+
+Owner instruction 2026-12-11: move ChatImport (the owner's Python archiver of Telegram
+groups and channels) into homedeck and put an assistant over the archive. Decisions in
+`open-questions.md` (Q69). Outside the S0-S14 order by that instruction. **The order of
+work is T0, T1, T2, T5, T3, T4, T6**: the collector comes before the assistant, because
+there is no downloaded history yet.
+
+What holds throughout: the JSONL archive is the only truth about messages and everything
+else (index, statistics, topics) can be deleted and rebuilt; notes and conversations are
+the user's data and never share a file with anything derived; one writer at a time;
+Telegram is only read; behaviour is ported, not architecture; every stage is useful alone.
+
+### T0 — Decisions, reference, spike
+
+Decisions recorded; golden fixtures generated from ChatImport with invented data; a
+throwaway spike outside the workspace that answers what can be answered about `grammers`
+without an account (licences, `libsql`, `Send`, iteration bounds, session storage).
+
+### T1 — `homedeck-chats`: the archive format
+
+Read and write a ChatImport archive byte for byte: records, layout, `state.json`, atomic
+writes, the month journal, recovery, trimming, integrity, export, `chats.toml`, references.
+Done when every golden test and every crash-point test passes.
+
+### T2 — Index, search and a read-only Telegram module
+
+`homedeck-knowledge` (FTS5 trigram index, incremental indexer, query language, periods),
+desktop commands, the Telegram module's Overview, Search, Data and Settings slides, the
+demo archive, `homedeck knowledge search|context|reindex`. Goal: p95 under 300 ms on a
+synthetic archive of a million messages.
+
+### T5 — The collector
+
+`homedeck-telegram`: gateway, sign-in, session, workers (head, catch-up, live, tail),
+router, recheck, FloodWait, disk guard, supervisor; `network isolation`, I1 and I11; tray;
+Library slide and the sign-in wizard; `homedeck telegram`. Done when every test on the
+scripted gateway passes; the live check belongs to the owner, who has the account.
+
+### T3 — The assistant
+
+Provider-neutral chat types, Anthropic and OpenAI-compatible providers with tools and
+streaming, the demo provider, the tools over the archive with the privacy pipeline, the
+agent loop, the Assistant module, consent version 5, `homedeck assistant`, MCP tools.
+
+### T4 — The knowledge base
+
+Topics, threads, duplicates, statistics, notes, saved queries, marks and knowledge packs.
+
+### T6 — Media and the move
+
+Media downloads, import of ChatImport's settings, README and CHANGELOG, `NEW/` deleted.
+
+### T7 — Later, each item its own owner decision
+
+Semantic search, a digest on a button, facts with an expiry date, other sources.
+
 ---
 
 *Update §1 and the `**Status.**` lines as work completes. When the plan and the code
