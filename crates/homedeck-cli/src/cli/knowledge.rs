@@ -23,7 +23,7 @@ pub(crate) enum KnowledgeCommand {
 
 #[derive(Debug, Args)]
 pub(crate) struct ArchiveArgs {
-    /// The archive folder. Default: ChatImport on the Desktop.
+    /// The archive folder. Default: the one the application is set to read, else ChatImport on the Desktop.
     #[arg(long, value_name = "DIR")]
     pub archive: Option<PathBuf>,
 }
