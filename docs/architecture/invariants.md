@@ -6,11 +6,12 @@
 
 ## I1. Privacy is absolute
 
-All analysis runs locally. No crate reaches the network. There are two exceptions, each
-only on an explicit user action: the stage S13 integration (`homedeck-ai-api`) and the
+All analysis runs locally. No crate reaches the network. There are three exceptions, each
+started only by an explicit user action: the stage S13 integration (`homedeck-ai-api`), the
 updates of the Transcription module's engine, models and catalog
-(`homedeck-transcribe-updates`, owner decision 2026-12-10, Q68). Adding an HTTP client to
-any other crate is a violation.
+(`homedeck-transcribe-updates`, owner decision 2026-12-10, Q68), and the Telegram collector
+(`homedeck-telegram`, owner decision 2026-12-11, Q69). Adding a network client to any other
+crate is a violation.
 
 **Why.** The product handles other people's source code and secrets. Trusting it rests
 entirely on the data not going anywhere.
@@ -65,6 +66,18 @@ that. Nor does the network decide which program runs: the catalog fetched from t
 repository may add or change models, but its engine section is passed over, so where the
 engine comes from and the arguments it gets (only `--gpu-backend` with a known value) are
 set by the built-in catalog or by the person's own local one.
+
+**Owner decision 2026-12-11 (Q69, D2) added the third name:** `homedeck-telegram`, under
+the same two rules, plus conditions of its own. Collection is off by default and starts
+only from a button, after a sign-in; its state is always visible and one click pauses it; it
+speaks MTProto to Telegram's servers only and holds no HTTP client. MTProto goes over raw
+TCP, which none of the HTTP names the check knew would have revealed, so `grammers-client`,
+`grammers-mtsender`, `grammers-mtproto` and `tokio` are on the list of network crates too:
+only a client crate may declare them. The check also refuses a `libsql` in `Cargo.lock`:
+`grammers-session`'s default feature brings it, and a binary holding both `libsql` and our
+bundled `rusqlite` does not link on Windows, so `grammers-client` is declared with
+`default-features = false` and one SQLite remains. What it may do on the network is
+invariant I11.
 
 The checker subtracts `workspace.exclude` from the member globs, as cargo does. It did not,
 and the first thing the 2026-09-06 exclusion produced was the check reporting the product
@@ -273,3 +286,29 @@ requests elevation, and
 `a_section_that_needs_admin_is_skipped_with_its_reason_when_not_elevated`
 (`crates/homedeck-inventory/src/engine/tests.rs`) pins the skip. The inventory crate
 declares no HTTP client, which the network-isolation gate (I1) reads.
+
+## I11. Telegram is read-only
+
+The collector never sends, edits or deletes a message, never joins a chat, never accepts an
+invitation and never marks anything as read. It reads the chats of the library and nothing
+else, with the account's own session. A message, a name, a telephone number, an invitation
+hash and a secret never reach a log or an error text.
+
+**Why.** The account is the person's, and so are the chats. A collector that could write
+could be made to speak in their name through a bug or through a message crafted to steer
+it; one that cannot, cannot. Reading leaves the unread counters, the "read" marks and the
+online status untouched, which is what a person expects of an archive.
+
+**How it is enforced.** An allowlist, not a list of forbidden names: the test
+`the_crate_never_calls_a_writing_telegram_method` reads every source file of
+`homedeck-telegram` and fails on any raw request (`tl::functions::…`) or client method that
+is not on a short list of reads, with the writing method names spelled out as a second net.
+`the_scanner_refuses_what_it_is_there_to_refuse` shows that the scanner rejects a
+`SendMessage`, a `JoinChannel`, a `client.send_message(…)` and the rest, so a scanner that
+stopped matching fails the build instead of passing everything. `grammers_is_used_only_in_the_gateway_files`
+keeps the library behind the crate's own `TelegramGateway` trait, and
+`only_grammers_client_is_declared_and_without_its_default_features` pins the dependency.
+The session file is owner-only, `-wal` and `-shm` included, and a failure to restrict it is
+an error (`a_failure_to_restrict_permissions_is_an_error_not_a_warning`). Whether Telegram
+shows any trace of a read-only session (an extra entry in *Active sessions* is expected,
+unread counters and "read" marks are not) is checked by the owner with a live account.

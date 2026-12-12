@@ -48,9 +48,11 @@ hub — it links every external document and no internal one.
 
 ## Product guardrails
 
-- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` and
-  `homedeck-transcribe-updates` reach the network, from the front ends, on an explicit
-  user action (I1, Q68).
+- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api`,
+  `homedeck-transcribe-updates` and `homedeck-telegram` reach the network, from the front
+  ends, on an explicit user action (I1, Q68, Q69).
+- **Telegram is read-only.** The collector never sends, edits, deletes, joins or marks as
+  read (I11).
 - **The source is immutable.** Export never writes into the source project folder.
 - **Bytes stay.** Byte-based size reporting is preserved everywhere it existed; tokens
   are an addition, never a replacement (owner decision).

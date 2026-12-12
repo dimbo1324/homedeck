@@ -1,6 +1,7 @@
 mod disk_guard;
 mod fakes;
 mod faults;
+mod harness;
 mod live;
 mod media;
 mod phases;

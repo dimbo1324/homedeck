@@ -373,9 +373,11 @@ hub — it links every external document and no internal one.
 
 ## Product guardrails
 
-- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api` and
-  `homedeck-transcribe-updates` reach the network, from the front ends, on an explicit
-  user action (I1, Q68).
+- **Privacy is absolute.** Analysis is local. Only `homedeck-ai-api`,
+  `homedeck-transcribe-updates` and `homedeck-telegram` reach the network, from the front
+  ends, on an explicit user action (I1, Q68, Q69).
+- **Telegram is read-only.** The collector never sends, edits, deletes, joins or marks as
+  read (I11).
 - **The source is immutable.** Export never writes into the source project folder.
 - **Bytes stay.** Byte-based size reporting is preserved everywhere it existed; tokens
   are an addition, never a replacement (owner decision).
@@ -492,10 +494,15 @@ These sharpen the universal rules for this codebase. Stricter wins.
 
 ## Domain constraints
 
-- **Network access is forbidden** in every workspace crate but `homedeck-ai-api` and
+- **Network access is forbidden** in every workspace crate but `homedeck-ai-api`,
   `homedeck-transcribe-updates` (Q68: engine, model and catalog updates of the
-  Transcription module, on a button, to an allowlist of hosts), which only the two front
-  ends may depend on. `homedeck-system` lists sockets; it never opens one. The
+  Transcription module, on a button, to an allowlist of hosts) and `homedeck-telegram`
+  (Q69: the collector, MTProto only, off until a sign-in), which only the two front ends
+  may depend on. `grammers-*` and `tokio` count as network crates; `libsql` stays out of
+  `Cargo.lock`.
+- **Telegram is read-only (I11).** `homedeck-telegram` builds only the reads of an
+  allowlist (a test over its sources) and never logs or reports a message, a name, a
+  telephone number or an invitation hash. `homedeck-system` lists sockets; it never opens one. The
   transcription engine is never given an option that lets it download by itself.
 - **Process actions go only through `homedeck_system::VerifiedTarget`.** System and
   critical processes, homedeck's own family, other users' and unidentified processes are
