@@ -26,6 +26,7 @@ const MODULE_IDS = [
   "autostart",
   "inventory",
   "transcribe",
+  "telegram",
   "guide",
 ];
 
@@ -75,11 +76,13 @@ describe("homedeck window", () => {
     assert.deepEqual(ids, MODULE_IDS);
   });
 
-  check("Alt+1 to Alt+8 switch modules", async () => {
-    for (const [index, id] of MODULE_IDS.entries()) {
+  check("Alt+1 to Alt+8 switch modules and F1 opens the Guide", async () => {
+    for (const [index, id] of MODULE_IDS.slice(0, -1).entries()) {
       await pressAlt(browser, index + 1);
       await waitForModule(browser, id);
     }
+    await browser.keys(["F1"]);
+    await waitForModule(browser, "guide");
     await pressAlt(browser, 1);
     await waitForModule(browser, "pack");
   });
@@ -152,6 +155,22 @@ describe("homedeck window", () => {
     });
     const hook = await browser.execute(() => document.documentElement.dataset.module);
     assert.equal(hook, "transcribe");
+  });
+
+  check("Telegram opens its demo archive and finds a message in it", async () => {
+    await pressAlt(browser, 8);
+    await waitForModule(browser, "telegram");
+    await waitForSlide(browser, "01");
+    await browser.$('[data-testid="telegram-overview"]').waitForExist({ timeout: 20000 });
+    await browser.$("button=Open the demo").click();
+    await waitForRows(browser, "telegram-chat", 3);
+
+    await pressDigit(browser, 2);
+    await waitForSlide(browser, "02");
+    await browser.$('[data-testid="telegram-search"] input[type="search"]').setValue("trail");
+    await waitForRows(browser, "telegram-result");
+    const text = await browser.$('[data-testid="telegram-result"]').getText();
+    assert.match(text, /trail/i);
   });
 
   check("the theme toggle switches between light and dark", async () => {
