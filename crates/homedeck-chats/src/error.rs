@@ -31,6 +31,12 @@ pub enum ChatsError {
     #[error("{month} needs more than {} parts", crate::layout::MAX_PART_NUMBER)]
     TooManyParts { month: String },
 
+    #[error("cannot recover {}: no record names the chat and no chat id was given", folder.display())]
+    NoChatId { folder: PathBuf },
+
+    #[error("the state of chat {chat_id} is gone")]
+    StateGone { chat_id: i64 },
+
     #[error("the archive {} is in use by another process", root.display())]
     Locked { root: PathBuf },
 }
