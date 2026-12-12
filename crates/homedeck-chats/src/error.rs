@@ -43,6 +43,11 @@ pub enum ChatsError {
     #[error("{0}")]
     InvalidRoot(String),
 
+    /// `telegram.json` exists but is not what this version can read or rewrite. It is never
+    /// replaced: another part of homedeck keeps its own settings in the same file.
+    #[error("{} cannot be used: {reason}", path.display())]
+    SettingsUnreadable { path: PathBuf, reason: String },
+
     #[error("a trim removes 25, 50 or 75 percent, not {pct}")]
     InvalidPercent { pct: u8 },
 

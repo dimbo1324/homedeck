@@ -9,6 +9,7 @@
 //!   bytes, because a re-serialised line could lose fields this version does not know.
 //! - Functions that stamp a time take it as an argument. Nothing here reads the clock.
 
+pub mod archive_settings;
 pub mod error;
 pub mod export;
 pub mod fileio;
