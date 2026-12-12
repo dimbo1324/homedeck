@@ -19,6 +19,9 @@ import { resetProcessActions } from "@/store/processActions";
 import { useShell } from "@/store/shell";
 import { resetAllTranscribe } from "@/store/transcribe/busy";
 import { resetSystem } from "@/store/system";
+import { resetTelegramArchive } from "@/store/telegram/archive";
+import { resetTelegramData } from "@/store/telegram/data";
+import { resetTelegramSearch } from "@/store/telegram/search";
 import { useToasts } from "@/store/toasts";
 import { useZoom } from "@/store/zoom";
 
@@ -36,6 +39,9 @@ export function resetStores(preferences: Partial<Preferences> = {}): void {
   resetAutostart();
   resetInventory();
   resetAllTranscribe();
+  resetTelegramArchive();
+  resetTelegramSearch();
+  resetTelegramData();
   usePreferences.setState({
     ...DEFAULT_PREFERENCES,
     slideByModule: {},

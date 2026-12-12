@@ -88,4 +88,17 @@ export const commandErrorsEn = {
   "error.not_in_check": "That item was not part of the last update check.",
   "error.transcribe_busy":
     "A transcription, comparison or update is already running; wait for it or cancel it.",
+  "error.archive_locked":
+    "Another homedeck process is writing to this archive. Try again when it has finished.",
+  "error.not_an_archive":
+    "This folder does not hold an archive of chats, or it is one of homedeck's own folders.",
+  "error.unknown_chat": "The archive has no such chat.",
+  "error.telegram_settings_unreadable":
+    "The Telegram settings file is damaged, so nothing was changed. Repair or delete the file and try again.",
+  "error.index_unavailable":
+    "The search index is not available yet. Wait for it to be built, or rebuild it on the Data slide.",
+  "error.query_invalid": "The query cannot be understood.",
+  "error.period_unrecognized":
+    "This period is not understood. Try 7d, last week, a month such as 2026-11 or two dates.",
+  "error.bad_telegram_link": "Only a link to a message on t.me can be opened.",
 } as const;

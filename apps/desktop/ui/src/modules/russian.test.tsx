@@ -64,6 +64,9 @@ const LOADED_MARKER: Record<string, string> = {
   "environment/path": "path-row",
   "autostart/entries": "autostart-row",
   "transcribe/components": "transcribe-engine",
+  "telegram/overview": "telegram-overview",
+  "telegram/data": "telegram-data",
+  "telegram/settings": "telegram-settings",
 };
 
 const WORD = (word: string) => new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u");

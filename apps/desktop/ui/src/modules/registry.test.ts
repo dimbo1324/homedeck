@@ -15,6 +15,7 @@ describe("module registry", () => {
       "autostart",
       "inventory",
       "transcribe",
+      "telegram",
       "guide",
     ]);
     expect(MODULES.at(-1)?.id).toBe("guide");
@@ -36,12 +37,14 @@ describe("module registry", () => {
       ["entries"],
       ["start", "questions", "progress", "result"],
       ["files", "console", "result", "components"],
+      ["overview", "search", "data", "settings"],
       ["guide"],
     ]);
   });
 
-  it("fits every module and slide on the 1–9 hotkeys", () => {
-    expect(MODULES.length).toBeLessThanOrEqual(9);
+  it("fits every module but the Guide on Alt+1–9, the Guide on F1, and every slide on 1–9", () => {
+    expect(MODULES.slice(0, -1).length).toBeLessThanOrEqual(9);
+    expect(MODULES.at(-1)?.id).toBe("guide");
     for (const module of MODULES) expect(module.slides.length).toBeLessThanOrEqual(9);
   });
 

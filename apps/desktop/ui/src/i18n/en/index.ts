@@ -11,7 +11,9 @@ import { helpInventoryEn } from "./helpInventory";
 import { inspectEn } from "./inspect";
 import { inventoryEn } from "./inventory";
 import { inventorySectionsEn } from "./inventorySections";
+import { helpTelegramEn } from "./helpTelegram";
 import { helpTranscribeEn } from "./helpTranscribe";
+import { telegramEn } from "./telegram";
 import { transcribeEn } from "./transcribe";
 import { systemActionsEn } from "./systemActions";
 import { packExportEn } from "./packExport";
@@ -44,6 +46,8 @@ export const EN_PARTS = [
   helpInventoryEn,
   transcribeEn,
   helpTranscribeEn,
+  telegramEn,
+  helpTelegramEn,
 ] as const;
 
 export const en = {
@@ -68,6 +72,8 @@ export const en = {
   ...helpInventoryEn,
   ...transcribeEn,
   ...helpTranscribeEn,
+  ...telegramEn,
+  ...helpTelegramEn,
 } as const;
 
 export type TranslationKey = keyof typeof en;

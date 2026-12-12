@@ -26,6 +26,8 @@ export const GUIDE_SECTIONS = [
   { anchor: "transcribe", level: 1 },
   { anchor: "transcribe-components", level: 2 },
   { anchor: "transcribe-updates", level: 2 },
+  { anchor: "telegram", level: 1 },
+  { anchor: "telegram-search", level: 2 },
   { anchor: "settings", level: 1 },
   { anchor: "privacy", level: 1 },
 ] as const;
