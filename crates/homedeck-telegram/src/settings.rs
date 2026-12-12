@@ -200,6 +200,9 @@ impl TelegramSettings {
         if crate::recheck::parse_daily_at(&self.recheck.daily_at).is_none() {
             return bad("recheck.daily_at must be HH:MM");
         }
+        if crate::recheck::zone_of(&self.recheck.timezone).is_none() {
+            return bad("recheck.timezone is not a known time zone");
+        }
         if self.recheck.pause_between_chats_sec < 0.0 {
             return bad("recheck.pause_between_chats_sec must not be negative");
         }

@@ -219,10 +219,34 @@ impl<G: TelegramGateway + 'static> Service<G> {
                     self.publish();
                 }
                 _ = library_tick.tick() => {
-                    if let Some(collector) = &mut self.collector {
-                        collector.check_library().await;
+                    if let Some(grace) = self.library_tick(commands).await {
+                        return grace;
                     }
                 }
+            }
+        }
+    }
+
+    /// Checks the library, but a stop or a command that arrives meanwhile does not wait for
+    /// a flood wait in the middle of resolving a chat: the check is dropped and tried again at
+    /// the next tick.
+    async fn library_tick(
+        &mut self,
+        commands: &mut mpsc::UnboundedReceiver<Envelope>,
+    ) -> Option<Duration> {
+        let collector = self.collector.as_mut()?;
+        let arrived = tokio::select! {
+            () = collector.check_library() => return None,
+            envelope = commands.recv() => envelope,
+        };
+        match arrived {
+            None => Some(STOP_GRACE),
+            Some(Envelope::Stop(grace)) => Some(grace),
+            Some(Envelope::Command(command, reply)) => {
+                let answer = self.handle(command).await;
+                let _ = reply.send(answer);
+                self.publish();
+                None
             }
         }
     }

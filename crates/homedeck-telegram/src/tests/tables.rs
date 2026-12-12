@@ -287,6 +287,10 @@ fn invalid_settings_are_refused_with_the_field_named() {
             "daily_at",
             Box::new(|s| s.recheck.daily_at = "4am".to_string()),
         ),
+        (
+            "time zone",
+            Box::new(|s| s.recheck.timezone = "Mars/Olympus".to_string()),
+        ),
         ("live", Box::new(|s| s.live.flush_every_messages = 0)),
         ("batch_size", Box::new(|s| s.backfill.batch_size = 0)),
         (

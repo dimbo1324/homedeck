@@ -449,3 +449,19 @@ fn the_library_is_reloaded_on_command_and_a_disabled_chat_keeps_its_data() {
     );
     running.service.stop(Duration::from_secs(5));
 }
+
+#[test]
+fn a_stop_does_not_wait_for_a_flood_wait_while_the_library_is_resolved() {
+    let running = start(settings(), Arc::new(Quiet), |gateway| {
+        gateway.fail("list_dialogs", 1, Fault::Flood(3_600));
+    })
+    .expect("started");
+    std::thread::sleep(Duration::from_millis(400));
+    let started = Instant::now();
+    running.service.stop(Duration::from_secs(5));
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "the stop waited {:?}",
+        started.elapsed()
+    );
+}

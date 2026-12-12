@@ -481,8 +481,11 @@ impl TelegramGateway for GrammersGateway {
             (messages, Directory::new(&users, &chats))
         })?;
         let mut by_id: HashMap<i64, MessageRecord> = HashMap::new();
+        // For a basic group `messages.getMessages` is not scoped to the chat: ids are global.
         for record in self.records(chat_id, &messages, &directory) {
-            by_id.insert(record.msg_id, record);
+            if record.chat_id == chat_id {
+                by_id.insert(record.msg_id, record);
+            }
         }
         Ok(ids.iter().map(|id| by_id.remove(id)).collect())
     }

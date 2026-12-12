@@ -45,6 +45,7 @@ pub(super) struct Collector<G> {
     runs: HashMap<i64, AbortHandle>,
     disk_view: Rc<RefCell<Option<DiskView>>>,
     cloud_warning: bool,
+    synced_once: bool,
 }
 
 fn tracked(entry: &ChatEntry, resolved: &ResolvedChat) -> Option<TrackedChat> {
@@ -101,7 +102,7 @@ impl<G: TelegramGateway + 'static> Collector<G> {
             env.io,
             env.notifier.clone(),
         ));
-        let mut collector = Self {
+        let collector = Self {
             env: Rc::clone(&env),
             registry: Rc::clone(&registry),
             archive: Arc::clone(&archive),
@@ -113,12 +114,12 @@ impl<G: TelegramGateway + 'static> Collector<G> {
             runs: HashMap::new(),
             disk_view: Rc::clone(&disk_view),
             cloud_warning,
+            synced_once: false,
         };
         collector.spawn_pump(router);
         collector.spawn_scheduler();
         collector.spawn_disk_guard(disk, Rc::clone(&media_paused));
         collector.spawn_media(media_paused);
-        collector.sync_library().await;
         collector
     }
 
@@ -285,7 +286,15 @@ impl<G: TelegramGateway + 'static> Collector<G> {
     }
 
     /// A tick of the library timer: reload when the file changed, retry what was unresolved.
+    /// The first tick resolves the whole library; later ones apply an edit of the file, or
+    /// retry what could not be resolved. Resolving can sleep through a flood wait, so the
+    /// caller races this against its commands.
     pub(super) async fn check_library(&mut self) {
+        if !self.synced_once {
+            self.sync_library().await;
+            self.synced_once = true;
+            return;
+        }
         let change = self.library.as_mut().and_then(LibraryWatcher::check);
         if let Some(change) = change {
             self.apply_change(change).await;
