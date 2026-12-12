@@ -86,6 +86,23 @@ describe("hotkeys", () => {
     expect(resolveHotkey(key("Digit3", { altKey: true }), context)).toBeNull();
   });
 
+  it("opens the Guide, the last module, with F1, and leaves the digits to the others", () => {
+    const crowded: HotkeyContext = { ...context, moduleCount: 9, digitModules: 8 };
+    expect(resolveHotkey(key("F1"), crowded)).toEqual({ type: "module", index: 8 });
+    expect(resolveHotkey(key("F1"), { ...crowded, editable: true })).toEqual({
+      type: "module",
+      index: 8,
+    });
+    expect(resolveHotkey(key("Digit8", { altKey: true }), crowded)).toEqual({
+      type: "module",
+      index: 7,
+    });
+    expect(resolveHotkey(key("Digit9", { altKey: true }), crowded)).toBeNull();
+    expect(resolveHotkey(key("F1", { altKey: true }), crowded)).toBeNull();
+    expect(resolveHotkey(key("F1", { ctrlKey: true }), crowded)).toBeNull();
+    expect(resolveHotkey(key("F1"), { ...crowded, blocked: true })).toBeNull();
+  });
+
   it("jumps to slides with digits and steps with arrows", () => {
     expect(resolveHotkey(key("Digit4"), context)).toEqual({ type: "slide", index: 3 });
     expect(resolveHotkey({ ...key("ArrowRight"), key: "ArrowRight" }, context)).toEqual({

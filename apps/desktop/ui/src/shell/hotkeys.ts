@@ -14,6 +14,9 @@ export type HotkeyAction =
 export interface HotkeyContext {
   slideCount: number;
   moduleCount: number;
+  /** How many modules from the first Alt+digit reaches. The Guide, always the last module,
+   * has F1 instead, which leaves the digits for the others. Defaults to `moduleCount`. */
+  digitModules?: number;
   mapOpen: boolean;
   focused: boolean;
   /** The event target is a text field or select, which keeps its own keys. */
@@ -42,8 +45,12 @@ export function resolveHotkey(event: HotkeyEvent, context: HotkeyContext): Hotke
   if (context.blocked) return null;
   const digit = digitOf(event.code);
 
+  if (event.code === "F1" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    return context.moduleCount > 0 ? { type: "module", index: context.moduleCount - 1 } : null;
+  }
   if (event.altKey && !event.ctrlKey && !event.metaKey) {
-    if (digit !== null && digit <= context.moduleCount) return { type: "module", index: digit - 1 };
+    const reachable = context.digitModules ?? context.moduleCount;
+    if (digit !== null && digit <= reachable) return { type: "module", index: digit - 1 };
     return null;
   }
   if (context.editable || event.ctrlKey || event.metaKey || event.altKey) return null;

@@ -52,6 +52,7 @@ export function Workspace() {
       const action = resolveHotkey(event, {
         slideCount: count,
         moduleCount: MODULES.length,
+        digitModules: MODULES.length - 1,
         mapOpen,
         focused,
         editable: isEditableTarget(event.target),
