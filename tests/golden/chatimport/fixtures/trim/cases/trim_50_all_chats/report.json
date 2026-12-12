@@ -1,0 +1,35 @@
+{
+  "deleted_parts": [
+    {
+      "chat_id": -1001000000001,
+      "part": "2026-07_001",
+      "records": 7,
+      "first_id": 1,
+      "last_id": 7,
+      "bytes": 2800
+    },
+    {
+      "chat_id": -1001000000001,
+      "part": "2026-08_001",
+      "records": 5,
+      "first_id": 8,
+      "last_id": 12,
+      "bytes": 2009
+    },
+    {
+      "chat_id": -1001000000002,
+      "part": "2026-08_001",
+      "records": 3,
+      "first_id": 1,
+      "last_id": 3,
+      "bytes": 1200
+    }
+  ],
+  "trimmed_records": 16,
+  "freed_bytes": 6409,
+  "per_chat": {
+    "-1001000000003": 1,
+    "-1001000000002": 3,
+    "-1001000000001": 12
+  }
+}

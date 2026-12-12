@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "Example Group",
+  "username": "example_group",
+  "phase": "live",
+  "last_id": 0,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": "2026-12-01T07:00:12+03:00",
+  "newest_date": "2026-11-30T15:04:05.9Z",
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {},
+  "updated_at": "2026-12-01T04:00:13+00:00"
+}

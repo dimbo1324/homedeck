@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "chat_id": -1001000000002,
+  "title": "t",
+  "username": null,
+  "phase": "live",
+  "last_id": 0,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": null,
+  "newest_date": null,
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {},
+  "updated_at": "2026-12-01T04:00:13Z"
+}

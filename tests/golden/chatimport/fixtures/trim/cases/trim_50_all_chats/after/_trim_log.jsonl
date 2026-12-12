@@ -1,0 +1,4 @@
+{"when": "2026-11-01T00:00:00Z", "kind": "manual", "chat_id": -1, "pct": 25, "parts": [], "records": 0, "bytes": 0, "reason": "manual_trim_25"}
+{"when": "2026-12-01T04:00:13Z", "kind": "manual", "chat_id": -1001000000001, "pct": 50, "parts": ["2026-07_001", "2026-08_001"], "records": 12, "bytes": 4809, "reason": "manual_trim_50"}
+{"when": "2026-12-01T04:00:13Z", "kind": "manual", "chat_id": -1001000000002, "pct": 50, "parts": ["2026-08_001"], "records": 3, "bytes": 1200, "reason": "manual_trim_50"}
+{"when": "2026-12-01T04:00:13Z", "kind": "manual", "chat_id": -1001000000003, "pct": 50, "parts": [], "records": 1, "bytes": 400, "reason": "manual_trim_50"}

@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "chat_id": -1001000000002,
+  "title": "Other Chat",
+  "username": "example_group",
+  "phase": "head_backfill",
+  "last_id": 6,
+  "floor_id": 5,
+  "floor_reason": "manual_trim_75",
+  "last_recheck_at": null,
+  "newest_date": "2026-09-03T12:00:00Z",
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {
+    "2026-09_001": {
+      "records": 2,
+      "first_id": 5,
+      "last_id": 6,
+      "bytes": 800
+    }
+  },
+  "updated_at": "2026-12-01T04:00:13Z"
+}

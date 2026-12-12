@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "chat_id": -1001000000001,
+  "title": "example_group_-1001000000001",
+  "username": null,
+  "phase": "recover",
+  "last_id": 0,
+  "floor_id": 0,
+  "floor_reason": null,
+  "last_recheck_at": null,
+  "newest_date": null,
+  "backfill": {
+    "done": false,
+    "head_id": 0,
+    "oldest_done_id": 0,
+    "started_at": null
+  },
+  "chunks": {
+    "2026-11_001": {
+      "records": 2,
+      "first_id": 0,
+      "last_id": 0,
+      "bytes": 296
+    }
+  },
+  "updated_at": "2026-12-02T08:30:00Z"
+}
