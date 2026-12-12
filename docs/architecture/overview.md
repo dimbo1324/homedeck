@@ -4,8 +4,8 @@
 > system changes: a new crate, a new layer, a new operational job. The engineering history
 > is in the git log.
 
-**Last revised:** 2026-12-11 · **Version:** 2.3.1, with the unreleased Transcription module
-and the first two crates of the Telegram and Assistant modules
+**Last revised:** 2026-12-12 · **Version:** 2.3.1, with the unreleased Transcription module
+the read-only Telegram module, and the collector's engine, which no front end starts yet
 (the product was named codepack until 2026-11-29; see the changelog)
 **Platforms:** Windows 10/11, macOS and Linux — the quality gate runs on all three.
 `cargo xtask package` produces an NSIS installer on Windows, `.deb`/`.rpm`/`.AppImage` on
@@ -29,6 +29,7 @@ homedeck-inventory       (→ system, disk, environment, security)
 homedeck-transcribe      (→ system)
 homedeck-chats           (the Telegram archive)
 homedeck-knowledge       (→ chats)
+homedeck-telegram        (→ chats, system; network, Q69; nothing depends on it yet)
    ↑
 homedeck-engine          the eight-step export pipeline, and the single-file export
    ↑                ↑
@@ -67,8 +68,9 @@ about Tauri or the frontend (invariant I8), so the core builds and tests headles
 | `homedeck-transcribe-updates` | Engine, model and catalog updates on a button — the **second** crate allowed to reach the network (I1, Q68). HTTPS to an allowlist of hosts checked on every redirect; resumable downloads verified by SHA-256; a new engine smoke-tested before it is switched to; the previous engine and model kept for a rollback. Only the front ends depend on it. |
 | `homedeck-chats` | The archive of Telegram chats (Q69), in the format of ChatImport byte for byte: records as JSON lines in monthly parts, `state.json`, the journal that makes a rewrite of a month crash-safe, recovery, trimming, the integrity check, the JSON export, the `chats.toml` library, chat references, one writer at a time through an operating-system lock. A line that was read is never serialised again, so unknown fields and kinds survive. The format is described in [telegram-archive-format.md](telegram-archive-format.md) and held by golden files recorded from ChatImport. No network. |
 | `homedeck-knowledge` | Search over that archive (Q69). An SQLite index with FTS5 trigrams, so a hit is a substring in any language whatever the case, accents or "е/ё"; derived, one writer, deleted and rebuilt on any mismatch, in the data directory and never in the archive. An incremental pass compares each part with its mark (bytes read, checksums of both ends) and reads only what is new; a rewritten part makes the whole chat re-read without a gap in the results. One query language (words, phrases, exclusions, `OR`, brackets, filters) compiled to bound parameters, and periods such as "last week" in Russian, English and Spanish resolved to exact bounds in the user's time zone. Sender names never enter the index. No network. |
+| `homedeck-telegram` | The collector's engine (Q69): the **third** crate allowed to reach the network (I1), over MTProto through a pinned `grammers-client`, and only ever a reader of Telegram (I11, an allowlist test over its sources). A `TelegramGateway` trait hides the library; a scripted gateway stands in for it in every test, and the real one has not met Telegram yet. One thread runs a worker per chat: newest month, catch-up, live events, old history; a daily recheck finds edits and deletions, and a message is written down as deleted only after Telegram was asked for it by id. FloodWait and pacing, a disk guard, media off by default, a supervisor that survives a panic of the library. The session is a file of its own, owner-only where the system has such permissions, never inside the archive. `TelegramService` is a blocking facade with a channel of events. |
 | `homedeck-ai` | Stage S13's offline half: a briefing file and a command for a coding agent already on the machine. No transport. |
-| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the two crates allowed to reach the network (I1). |
+| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the three crates allowed to reach the network (I1). |
 | `xtask` | Task runner and quality gate. |
 
 ## The front ends
@@ -146,6 +148,12 @@ module is a horizontal workspace of cards:
   engine (`engine::command`) and ffmpeg (`media::extract_spec`) for runs and comparisons. The module does one thing at a time
   (`TranscribeActivity`): a run, a comparison or an update. A run that ends with something
   transcribed opens its folder through `commands::reveal::after_save`.
+- **Module 8 "Telegram"** — the screen over `homedeck-chats` and `homedeck-knowledge`: Overview
+  (chats, records, dates), Search (debounced, filters, highlighted matches, neighbours of a
+  message, **Open in Telegram** for `t.me` message links only), Data (statistics, read-only
+  check, JSON export, index rebuild) and Settings (the archive folder). `KnowledgeHost` keeps
+  the index current on one thread and reports through `knowledge:index`. A demo archive of
+  invented messages lives in the data directory. Message text is only ever plain text.
 - **The last module, "Guide"** — the product explained in plain words, in English and
   Russian (`i18n/guide/`). Every explanation elsewhere sits behind a help hint (a
   question-mark icon: tooltip on hover or focus, dialog on click, a link to the matching

@@ -193,21 +193,20 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
                 .filter(|(id, known)| !known.deleted && !seen.contains(id))
                 .map(|(id, _)| *id)
                 .collect();
-            let missing = if seen.is_empty() && !known.is_empty() {
-                match self.verify_gone(&candidates).await {
-                    Ok(gone) => gone,
-                    Err(Halt::Stop) => return Err(Halt::Stop),
-                    Err(Halt::Refetch) => return Err(Halt::Refetch),
-                    Err(_) => {
-                        warning = Some("recheck_verification_failed");
-                        self.log(Level::Warning, "the window came back empty and the ids could not be verified; nothing written");
-                        Vec::new()
-                    }
+            // A window may come back short for other reasons than a deletion, so every id that
+            // is not in it is asked for by name before it is written down as deleted.
+            let missing = match self.verify_gone(&candidates).await {
+                Ok(gone) => gone,
+                Err(Halt::Stop) => return Err(Halt::Stop),
+                Err(Halt::Refetch) => return Err(Halt::Refetch),
+                Err(_) => {
+                    warning = Some("recheck_verification_failed");
+                    self.log(
+                        Level::Warning,
+                        "messages missing from the window could not be verified; no deletion written",
+                    );
+                    Vec::new()
                 }
-            } else {
-                let mut sorted = candidates;
-                sorted.sort_unstable();
-                sorted
             };
             if !missing.is_empty() {
                 result.push(Record::Delete(DeleteRecord {
@@ -384,7 +383,6 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
                     _ => {}
                 }
             }
-            self.buffer.borrow_mut().affected.settle(batch);
             self.nap(self.env.pause_between_requests()).await?;
         }
         let _guard = self.lock.lock().await;
@@ -392,6 +390,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
         records.sort_by_key(Record::sort_id);
         let written = self.store.write_live(&state, records).await?;
         self.adopt(written);
+        self.buffer.borrow_mut().affected.settle(&ids);
         Ok(())
     }
 }

@@ -5,7 +5,7 @@ request of 2026-12-11. The order of the stages does not change: T1, T2, T5, T3, 
 The details of every part are in the guide, `NEW/HomeDeck-Telegram-Assistant-Guide.md`;
 the sections are named below. The dates assume a start on 2026-12-12 and move with it.
 
-**Already done:** T0, and days 1 and 2 (2026-12-12).
+**Already done:** T0, and days 1 to 4 (2026-12-12).
 
 | Day | Date | Part | Stage |
 |---|---|---|---|
@@ -43,10 +43,10 @@ a rewritten month and a deleted folder.
 
 Guide §11.3–§11.5, §12.1–§12.3, §16.7, §16.8.
 
-- [ ] Desktop commands and the indexer's thread
-- [ ] Slides: Overview, Search, Data, Settings (the archive folder)
-- [ ] The demo archive of invented messages
-- [ ] The Guide moves to `F1`; its first chapter on Telegram
+- [x] Desktop commands and the indexer's thread
+- [x] Slides: Overview, Search, Data, Settings (the archive folder)
+- [x] The demo archive of invented messages
+- [x] The Guide moves to `F1`; its first chapter on Telegram
 
 **Done when** the module opens the demo archive and searches it, without Telegram and
 without a key.
@@ -55,10 +55,10 @@ without a key.
 
 Guide §8, §11.1, §16.3; the spike's findings after Q69 in `open-questions.md`.
 
-- [ ] `homedeck-telegram`: the gateway, the session storage, a scripted gateway for tests
-- [ ] Workers: newest month, catch-up, live, old history; the router and the recheck
-- [ ] FloodWait, the disk guard, a supervisor that survives a panic of the library
-- [ ] `network isolation`, I1 and the read-only invariant I11 with its allowlist test
+- [x] `homedeck-telegram`: the gateway, the session storage, a scripted gateway for tests
+- [x] Workers: newest month, catch-up, live, old history; the router and the recheck
+- [x] FloodWait, the disk guard, a supervisor that survives a panic of the library
+- [x] `network isolation`, I1 and the read-only invariant I11 with its allowlist test
 
 **Done when** every test on the scripted gateway passes. No test connects to Telegram.
 

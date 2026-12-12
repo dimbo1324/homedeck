@@ -13,21 +13,27 @@ instruction of 2026-12-12, "the same way as days 1 and 2": tests, the full gate,
 
 ## Day 3 - the module on the screen
 
-- [ ] Archive settings, demo archive, desktop commands, the indexer's thread and its event
-- [ ] Slides: Overview, Search, Data, Settings; translations, mock, contract tests
-- [ ] The Guide on `F1`; its first chapter on Telegram
-- [ ] Seen working in the preview
+- [+] Archive settings, demo archive, desktop commands, the indexer's thread and its event
+- [+] Slides: Overview, Search, Data, Settings; translations, mock, contract tests
+- [+] The Guide on `F1`; its first chapter on Telegram
+- [+] Seen working in the preview
 
 ## Day 4 - the collector's engine
 
-- [ ] Gateway trait, session storage, scripted gateway, the `grammers` implementation
-- [ ] Workers, router, recheck, FloodWait, disk guard, supervisor, service facade
-- [ ] Network isolation, I1, I11 with its allowlist test, rule modules
-- [ ] Every test named in §16.3 that belongs to the engine
+- [+] Gateway trait, session storage, scripted gateway, the `grammers` implementation
+- [+] Workers, router, recheck, FloodWait, disk guard, supervisor, service facade
+- [+] Network isolation, I1, I11 with its allowlist test, rule modules
+- [+] Every test named in §16.3 that belongs to the engine
+
+Review findings, fixed: a half-cleared demo archive could never be made again; a new archive
+waited for the old one's indexing; a short history page could mark messages as deleted; ids of
+lost edits were forgotten before the write; module names overlapped the controls.
+
+- [-] The `grammers` gateway has never run: that needs the owner's account (day 5)
 
 ## Completion
 
-- [ ] Reviewed and merged; overview, README, CHANGELOG, ROADMAP, WEEK_PLAN
+- [+] Reviewed and merged; overview, README, CHANGELOG, ROADMAP, WEEK_PLAN
 - [ ] Full gate green
 - [ ] Merged into `main`, pushed, CI green on three systems
 - [ ] Every branch but `main` deleted

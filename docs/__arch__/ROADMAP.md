@@ -763,12 +763,13 @@ desktop commands, the Telegram module's Overview, Search, Data and Settings slid
 demo archive, `homedeck knowledge search|context|reindex`. Goal: p95 under 300 ms on a
 synthetic archive of a million messages.
 
-**Progress, 2026-12-12 (not finished, so no status yet).** The crate and the command line are
-done: the index, the incremental pass, the query language, periods in three languages,
-`homedeck knowledge search|context|reindex`. On a million invented messages: built in 197 s,
-p95 of a search 269 ms. Left: the desktop commands, the module's slides and the demo archive
-(day 3 of `WEEK_PLAN.md`). `topic:` and `lang:` are parsed and answered with "not available
-yet".
+**Status.** Done 2026-12-12. `homedeck-knowledge`: the index, the incremental pass, the query
+language, periods in three languages; `homedeck knowledge search|context|reindex`. On a
+million invented messages: built in 197 s, p95 of a search 269 ms. Desktop: the Telegram
+module (Overview, Search, Data, Settings) in English and Russian, the indexer's thread, the
+demo archive, the Guide on `F1`. `topic:` and `lang:` are parsed and answered with "not
+available yet" (topics: T4). Not done: ten queries compared by hand with ChatImport's own
+search, for lack of a real archive.
 
 ### T5 — The collector
 
@@ -776,6 +777,13 @@ yet".
 router, recheck, FloodWait, disk guard, supervisor; `network isolation`, I1 and I11; tray;
 Library slide and the sign-in wizard; `homedeck telegram`. Done when every test on the
 scripted gateway passes; the live check belongs to the owner, who has the account.
+
+**Progress, 2026-12-12 (not finished, so no status yet).** The engine, `homedeck-telegram`, is
+complete on a scripted gateway: every engine test of the guide's §16.3, the ChatImport
+defects A2, A3, A4 and SEC-1 to SEC-3 not carried over, I1 and I11 enforced. The `grammers`
+gateway is only compiled; it has never met Telegram. Left for day 5: the sign-in wizard, the
+Library slide, the tray, `homedeck telegram`, `api_hash` in the credential store, and the
+owner's live check.
 
 ### T3 — The assistant
 

@@ -6,6 +6,11 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-12 — the Telegram module in the repository map
+
+**Changed.** `project/16-repository-map.md` counts nine desktop modules and names the new one.
+**Why.** The map had to stay true. **Decided by** the owner's Q69. A factual correction.
+
 ## 2026-12-12 — a third network crate, and Telegram is read-only
 
 **Changed.** `project/10-project-map.md` and `project/12-domain-rules.md` name

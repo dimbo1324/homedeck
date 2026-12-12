@@ -99,6 +99,7 @@ struct Inner {
     fail_by_id: bool,
     after_slack: i64,
     blackout: bool,
+    unlisted: Option<i64>,
 }
 
 type Observer = Box<dyn Fn(&Call)>;
@@ -208,6 +209,11 @@ impl ScriptedGateway {
     /// `history_before` answers with nothing, as after a failure that looks like success.
     pub(crate) fn blackout(&self, on: bool) {
         self.inner.borrow_mut().blackout = on;
+    }
+
+    /// `history_before` leaves out one message that the chat still has.
+    pub(crate) fn leave_out_of_history(&self, id: i64) {
+        self.inner.borrow_mut().unlisted = Some(id);
     }
 
     pub(crate) fn by_id_returns_nothing(&self, fail: bool) {
@@ -373,7 +379,9 @@ impl TelegramGateway for ScriptedGateway {
             .values()
             .rev()
             .filter(|record| {
-                record.msg_id > min_id && before_id.is_none_or(|before| record.msg_id < before)
+                record.msg_id > min_id
+                    && before_id.is_none_or(|before| record.msg_id < before)
+                    && inner.unlisted != Some(record.msg_id)
             })
             .take(limit)
             .cloned()

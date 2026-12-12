@@ -162,6 +162,21 @@ fn an_empty_window_writes_nothing_when_verification_fails() {
 }
 
 #[test]
+fn a_message_left_out_of_the_window_is_not_taken_for_deleted() {
+    run(async {
+        let h = harness(|_, _| {});
+        let mut telegram = ten();
+        telegram.retain(|record| record.msg_id != 6);
+        let (worker, folder) = chat_with(&h, &ten(), telegram);
+        h.gateway.leave_out_of_history(8);
+
+        let outcome = compute(&worker, &folder).await;
+        assert_eq!(outcome.records.len(), 1, "{:?}", outcome.records);
+        assert!(matches!(&outcome.records[0], Record::Delete(delete) if delete.msg_ids == [6]));
+    });
+}
+
+#[test]
 fn stale_chats_are_rechecked_at_start() {
     run(async {
         let h = harness(|_, _| {});

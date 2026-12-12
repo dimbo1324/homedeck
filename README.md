@@ -596,6 +596,10 @@ homedeck transcribe rollback engine-gpu
 
 ## Searching an archive of Telegram chats
 
+The **Telegram** module opens a saved archive and searches it as you type; **Open the demo**
+lets you try it on invented messages, with no account and no key. The same search is on the
+command line:
+
 `homedeck knowledge` searches a folder of chats saved by ChatImport. Everything stays on this
 machine and the archive is only read; the search index is kept apart from it, in homedeck's
 own data folder, and can be deleted at any time.
