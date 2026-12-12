@@ -736,6 +736,12 @@ Decisions recorded; golden fixtures generated from ChatImport with invented data
 throwaway spike outside the workspace that answers what can be answered about `grammers`
 without an account (licences, `libsql`, `Send`, iteration bounds, session storage).
 
+**Status.** Done 2026-12-11. Decisions: Q69. Golden fixtures: 229 cases in eight sets
+(records, state, layout, text normalisation, references, writer, trim, recover) under
+`tests/golden/chatimport/`, recorded by running ChatImport's own code on invented data; a
+second run gives the same bytes. The `grammers` spike says go; its findings, the risks and
+the owner's live checklist follow Q69 in `open-questions.md`.
+
 ### T1 — `homedeck-chats`: the archive format
 
 Read and write a ChatImport archive byte for byte: records, layout, `state.json`, atomic

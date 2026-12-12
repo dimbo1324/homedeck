@@ -674,6 +674,70 @@ Added by the owner the same day:
   finished; afterwards it is in git history (`e2463be:NEW/`). It is in `.prettierignore`
   until then, since its files are not ours to format.
 
+#### The `grammers` spike (stage T0, 2026-12-11): go
+
+Done without an account and without a connection to Telegram. "Verified" below means
+compiled or run offline; everything else was read in the library's sources. The compiling
+code (session storage, start-up, gateway, mapper) is in `NEW/grammers-spike/`.
+
+**Decided from it.**
+
+- `grammers-client = "=0.12.0"` with `default-features = false`, and **nothing else of
+  grammers declared**: its re-exports (`session`, `sender`, `tl`) are enough. The default
+  feature of `grammers-session` brings `libsql`, and a binary with both `libsql` and our
+  bundled `rusqlite` does not link on Windows (verified). With the default off there is one
+  SQLite, the version already in `Cargo.lock`. The gate should refuse a lock with `libsql`.
+- `cargo deny` passes with `deny.toml` unchanged (verified on a copy of the whole
+  workspace); three new duplicate-version warnings. 31 packages join the lock. A release
+  binary grows by about 3.7 MB.
+- Our own `Session` over `rusqlite` works (verified: a round trip across reopening). Owner-only
+  permissions must cover the `-wal` and `-shm` files too, and a logout deletes all three.
+- Every client type and future is `Send`, and a `current_thread` runtime is enough
+  (verified). `api_hash` is needed only to request a code, never to resume a session.
+- History, messages by id and downloads use raw requests rather than the library's iterators:
+  one request per page, an exact count, `min_id` as a floor, and our own download loop with a
+  byte limit. The mapper therefore works on raw messages.
+
+**Corrections to the guide.** The flood threshold is configurable, through the sender pool's
+retry policy. Calls take a peer reference, not a peer. A missing id is not `None`: it comes
+back as an empty message, which the gateway must turn into `None`.
+
+**Risks the collector must be built against.**
+
+1. The library panics on some paths (two in the sender, several in sign-in, one in dialogs),
+   and a panic of the pool ends it. So a supervisor rebuilds pool and client, and sign-in and
+   dialog calls are guarded.
+2. Live updates are incomplete and the library does not say so: a gap that is too long
+   delivers nothing, and a full channel drops updates. Catch-up and the recheck stay the
+   source of truth. The update state is saved only when we ask for it.
+3. There is no timeout for a connection or a request, and the library's own download loop can
+   spin on a revoked session. Every call gets our timeout.
+4. A deletion in a basic group or a private chat carries no chat id, only message ids.
+
+The read-only test of I11 is an **allowlist** of request names, not a list of forbidden ones.
+
+**Open until the owner signs in (stage T5, live check).** Nothing below can be learned
+without an account:
+
+1. Sign-in: wrong and expired codes, a wrong second password; the session survives a restart;
+   exactly one new entry in *Active sessions*.
+2. Dialogs: the count against the app; marked ids of a group, a supergroup and a channel;
+   how left, restricted and migrated chats look.
+3. History: whether the bounds of a page are inclusive, the first and the last page, forum
+   topics.
+4. Messages by id: what a deleted id, a service message and a foreign id return.
+5. Updates: new, edited and deleted messages in every kind of chat; hours offline, then a
+   restart.
+6. `FLOOD_WAIT`: the real name and value, at a small scale.
+7. The session revoked from the app: the error's name, and no hot loop.
+8. The network cut: how long until an error, and the reconnection.
+9. A chat that became private, or a ban.
+10. Media: the byte count, a cancel half-way, a file on another data centre.
+11. Read-only in practice: unread counters unchanged, no "read" marks, no online status.
+12. Memory with a long dialog list, and the growth of the session file.
+
+Builds on Linux and macOS were not tried; CI will tell.
+
 ---
 
 ## Open questions

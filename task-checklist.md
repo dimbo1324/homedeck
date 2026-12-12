@@ -17,9 +17,9 @@ merged and pushed after a green gate.
 - [+] `ROADMAP.md` §16 with T0–T7 and the chosen order
 - [+] `NEW/` out of Prettier's way, so the gate and CI can be green again
 - [+] Golden fixtures (alpha, `test/chatimport-golden-fixtures`)
-- [ ] `grammers` spike without an account (beta, report only)
+- [+] `grammers` spike without an account (beta, report only)
 - [+] "ChatImport reference" in `.ai/project/14-legacy-reference.md`
-- [ ] Spike findings in `open-questions.md`; `**Status.**` under T0
+- [+] Spike findings in `open-questions.md`; `**Status.**` under T0
 
 ## T1
 
@@ -31,7 +31,7 @@ merged and pushed after a green gate.
 - [ ] `month_commit`, `recover`, `writer`, `store`
 - [ ] `trim`, `integrity`, `export` (with the A1 fix)
 - [ ] Every test of the guide's §16.2 by name; golden tests against the fixtures
-- [ ] The format described in `docs/architecture/`; overview, map, README link
+- [+] The format described in `docs/architecture/`; overview, map, README link
 
 ## Completion
 
