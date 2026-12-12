@@ -39,6 +39,20 @@ pub enum ChatsError {
 
     #[error("the archive {} is in use by another process", root.display())]
     Locked { root: PathBuf },
+
+    #[error("{0}")]
+    InvalidRoot(String),
+
+    #[error("a trim removes 25, 50 or 75 percent, not {pct}")]
+    InvalidPercent { pct: u8 },
+
+    #[error("no chat {chat_id} to trim")]
+    UnknownChat { chat_id: i64 },
+
+    /// A rewrite of a month was interrupted; until recovery finishes it, the parts may lack
+    /// records.
+    #[error("{} has an unfinished rewrite of a month; repair it first", folder.display())]
+    RewritePending { folder: PathBuf },
 }
 
 impl ChatsError {
