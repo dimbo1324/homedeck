@@ -4,7 +4,8 @@
 > system changes: a new crate, a new layer, a new operational job. The engineering history
 > is in the git log.
 
-**Last revised:** 2026-12-10 · **Version:** 2.3.1, with the unreleased Transcription module
+**Last revised:** 2026-12-11 · **Version:** 2.3.1, with the unreleased Transcription module
+and the first crate of the Telegram and Assistant modules
 (the product was named codepack until 2026-11-29; see the changelog)
 **Platforms:** Windows 10/11, macOS and Linux — the quality gate runs on all three.
 `cargo xtask package` produces an NSIS installer on Windows, `.deb`/`.rpm`/`.AppImage` on
@@ -26,6 +27,7 @@ homedeck-reports  homedeck-archive   homedeck-sanitize
 homedeck-system   homedeck-disk      homedeck-environment (→ homedeck-security)
 homedeck-inventory       (→ system, disk, environment, security)
 homedeck-transcribe      (→ system)
+homedeck-chats           (the Telegram archive; nothing uses it yet)
    ↑
 homedeck-engine          the eight-step export pipeline, and the single-file export
    ↑                ↑
@@ -62,6 +64,7 @@ about Tauri or the frontend (invariant I8), so the core builds and tests headles
 | `homedeck-inventory` | A read-only record of this computer before a reinstall or a move to a new one: ~80 sections (system, hardware, disks and their health, encryption, network, devices and drivers, power, accounts, programs and package lists, developer tools, browsers, language and display settings, certificates, logs, startup, scheduled tasks, user-folder sizes, data that is easy to lose), each collected by local, read-only commands per OS (PowerShell on Windows; `system_profiler`, `diskutil`, `defaults` on macOS; `hostnamectl`, `lsblk`, `ip`, `systemctl`, the package database on Linux) and recorded as `ok`, `partial`, `failed`, `timed_out`, `skipped` (needs administrator rights, never obtained by elevating) or `unavailable` (no equivalent on the OS, never faked). One result folder `homedeck-inventory_<HOST>_<UTC time>` with `README.txt`, `Summary.txt`, `Full_Report.txt`, `Combined_Report.txt`, `report.json`, `sections/`, `backup/`, `diagnostics/` and, only when asked, `SECRETS/`. Each command has a time budget and is killed on cancel; report text is redacted whatever wrote it; Wi-Fi passwords, recovery keys, product keys and credential-bearing files go only into `SECRETS/`. Runs no command that refreshes an index or checks for updates. |
 | `homedeck-transcribe` | The Transcription module's work (Q68): recordings (MP3, MP4, M4A, WAV, MKV) to Markdown, text, printable HTML/PDF and JSON through the CrispASR engine, ffmpeg and a Chromium-based browser already on the machine. The tools folder and its install state; a three-layer model catalog (built in, remote, local), validated entry by entry and offered only when the installed engine lists the backend; input discovery (links not followed); output folders per recording; a runner of one to ten parallel jobs with stages, progress, an ETA, GPU-to-CPU fallback, cancellation that kills the child process, and a keep-awake guard for the run; model comparison on a fragment; a resource monitor. The engine is given explicit local paths only, never an option that downloads. No network. |
 | `homedeck-transcribe-updates` | Engine, model and catalog updates on a button — the **second** crate allowed to reach the network (I1, Q68). HTTPS to an allowlist of hosts checked on every redirect; resumable downloads verified by SHA-256; a new engine smoke-tested before it is switched to; the previous engine and model kept for a rollback. Only the front ends depend on it. |
+| `homedeck-chats` | The archive of Telegram chats (Q69), in the format of ChatImport byte for byte: records as JSON lines in monthly parts, `state.json`, the journal that makes a rewrite of a month crash-safe, recovery, trimming, the integrity check, the JSON export, the `chats.toml` library, chat references, one writer at a time through an operating-system lock. A line that was read is never serialised again, so unknown fields and kinds survive. The format is described in [telegram-archive-format.md](telegram-archive-format.md) and held by golden files recorded from ChatImport. No network; no front end uses it yet. |
 | `homedeck-ai` | Stage S13's offline half: a briefing file and a command for a coding agent already on the machine. No transport. |
 | `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the two crates allowed to reach the network (I1). |
 | `xtask` | Task runner and quality gate. |

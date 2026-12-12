@@ -876,6 +876,7 @@ The full registry, with the reasoning behind each one, is in
 |---|---|
 | [docs/architecture/overview.md](docs/architecture/overview.md) | What is actually built, and how the pieces fit |
 | [docs/architecture/invariants.md](docs/architecture/invariants.md) | What must never break, and why |
+| [docs/architecture/telegram-archive-format.md](docs/architecture/telegram-archive-format.md) | The chat archive on disk, byte for byte |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 
 ## Developing

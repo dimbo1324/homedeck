@@ -6,6 +6,12 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-11 — `homedeck-chats` in the repository map
+
+**Changed.** `project/16-repository-map.md` lists the new crate and points at the format
+description. **Why.** The map must name every crate. **Decided by** the owner's Q69. A
+factual addition; no rule changed.
+
 ## 2026-12-11 — ChatImport as the second behavioural reference
 
 **Changed.** `project/14-legacy-reference.md` says where the ChatImport sources are in git
