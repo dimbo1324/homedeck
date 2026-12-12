@@ -77,7 +77,9 @@ fn message_full() -> MessageRecord {
 
 fn big_text() -> String {
     (0..3000)
-        .map(|i| format!("line {i}: \u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \"q\" \\ / \u{1f600}\n"))
+        .map(|i| {
+            format!("line {i}: \u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \"q\" \\ / \u{1f600}\n")
+        })
         .collect()
 }
 
@@ -114,7 +116,9 @@ fn cases() -> Vec<(&'static str, Record)> {
         ),
         (
             "message_linebreaks",
-            Record::Message(message("a\u{2028}b\u{2029}c\u{85}d\u{2028}\u{2029}\u{85} end")),
+            Record::Message(message(
+                "a\u{2028}b\u{2029}c\u{85}d\u{2028}\u{2029}\u{85} end",
+            )),
         ),
         (
             "message_controls",
@@ -204,7 +208,9 @@ fn every_control_character_is_escaped_like_python_json_dumps() {
 
 #[test]
 fn line_separators_are_escaped_and_other_non_ascii_is_written_raw() {
-    let record = Record::Message(message("\u{2028}\u{2029}\u{85}\u{a0}\u{e9}\u{1f600}\u{7f}/"));
+    let record = Record::Message(message(
+        "\u{2028}\u{2029}\u{85}\u{a0}\u{e9}\u{1f600}\u{7f}/",
+    ));
     let line = String::from_utf8(json_line_bytes(&record)).expect("utf-8");
     assert!(line.contains("\"text\":\"\\u2028\\u2029\\u0085\u{a0}\u{e9}\u{1f600}\u{7f}/\""));
     assert!(!line.contains(['\u{2028}', '\u{2029}', '\u{85}']));
@@ -216,21 +222,51 @@ fn keys_are_written_in_the_documented_order_for_every_kind() {
         (
             "message_full",
             &[
-                "v", "kind", "source", "chat_id", "msg_id", "date", "edit_date", "fetched_at",
-                "sender_id", "sender_name", "sender_username", "text", "reply_to_msg_id",
-                "topic_id", "grouped_id", "forwarded", "service", "link", "media",
+                "v",
+                "kind",
+                "source",
+                "chat_id",
+                "msg_id",
+                "date",
+                "edit_date",
+                "fetched_at",
+                "sender_id",
+                "sender_name",
+                "sender_username",
+                "text",
+                "reply_to_msg_id",
+                "topic_id",
+                "grouped_id",
+                "forwarded",
+                "service",
+                "link",
+                "media",
             ],
         ),
         (
             "edit_full",
             &[
-                "v", "kind", "chat_id", "msg_id", "edit_date", "text", "media", "detected_by",
+                "v",
+                "kind",
+                "chat_id",
+                "msg_id",
+                "edit_date",
+                "text",
+                "media",
+                "detected_by",
                 "fetched_at",
             ],
         ),
         (
             "delete",
-            &["v", "kind", "chat_id", "msg_ids", "detected_by", "fetched_at"],
+            &[
+                "v",
+                "kind",
+                "chat_id",
+                "msg_ids",
+                "detected_by",
+                "fetched_at",
+            ],
         ),
         (
             "media_saved",
@@ -291,13 +327,17 @@ fn a_json_array_line_decodes_to_none() {
 
 #[test]
 fn an_unknown_kind_or_a_missing_required_field_decodes_to_none() {
-    assert_eq!(decode_line(br#"{"v":1,"kind":"reaction","chat_id":1}"#), None);
+    assert_eq!(
+        decode_line(br#"{"v":1,"kind":"reaction","chat_id":1}"#),
+        None
+    );
     assert_eq!(decode_line(br#"{"v":1,"kind":7,"chat_id":1}"#), None);
     let no_date = br#"{"v":1,"kind":"media_saved","chat_id":1,"msg_id":2,"file":"x"}"#;
     assert_eq!(decode_line(no_date), None);
     let bad_date = br#"{"kind":"delete","chat_id":1,"msg_ids":[1],"fetched_at":"yesterday"}"#;
     assert_eq!(decode_line(bad_date), None);
-    let bad_ids = br#"{"kind":"delete","chat_id":1,"msg_ids":"12","fetched_at":"2026-11-30T15:04:09Z"}"#;
+    let bad_ids =
+        br#"{"kind":"delete","chat_id":1,"msg_ids":"12","fetched_at":"2026-11-30T15:04:09Z"}"#;
     assert_eq!(decode_line(bad_ids), None);
 }
 
