@@ -25,7 +25,7 @@ merged and pushed after a green gate.
 
 - [+] Skeleton: shared types (`Record`, `ChatState`, `UtcSeconds`, `ChatsError`), ISO 8601
       parsing in `homedeck-core`, dependencies with their reasons
-- [ ] Foundation (gamma, `feat/chats-foundation`): `fileio`, `record/read|write`, `layout`
+- [+] Foundation (gamma, `feat/chats-foundation`): `fileio`, `record/read|write`, `layout`
       parts and folders, `state` load and save, `reader`
 - [ ] `textnorm`, `slugify`, `refs`, `library`, `lock`, `root`, `media_files`
 - [ ] `month_commit`, `recover`, `writer`, `store`
