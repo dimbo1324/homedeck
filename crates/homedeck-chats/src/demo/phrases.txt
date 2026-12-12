@@ -1,0 +1,108 @@
+[chat]
+id -1001999000001
+title Demo: Hiking club
+senders Alice Demo|Ben Sample|Carla Example|Dan Placeholder
+m Who is coming to the ridge trail on Saturday?
+m The forecast says rain after noon, so we start at seven.
+m I can bring a spare tent and a small stove.
+m Remember water: the spring at the second hut is dry in autumn.
+m Trail report: the bridge is fine, the lower path is muddy.
+m Does anyone have a map of the north loop?
+m We saw two deer near the lake this morning.
+m Let us meet at the car park at 6:30, coffee first.
+m The new boots finally arrived, blisters expected.
+m Sunrise from the top was worth the cold.
+m Bring layers, the wind on the ridge is strong.
+m Anyone selling a used backpack, around forty litres?
+m Thanks for organising the weekend, everything went smoothly.
+m Dinner after the hike, the usual place?
+m The trail closes at dusk, keep an eye on the time.
+m First aid kit check before the next trip, please.
+l Route description and elevation profile: https://example.org/demo/ridge-trail
+l Weather forecast for the weekend: https://example.org/demo/weather
+l Gear checklist we agreed on: https://example.org/demo/gear-list
+l Photos from the lake: https://example.org/demo/lake-photos
+r Yes, count me in, I will bring the stove.
+r Agreed, seven is better than eight.
+r Good point, I will fill extra bottles.
+r It was muddy last week too, wear gaiters.
+r Not this time, but next month for sure.
+e Meet at 7:00 at the car park => Meet at 6:30 at the car park, coffee first
+e The trip is on Sunday => The trip moved to Saturday
+e Bring 2 litres of water => Bring 3 litres of water, it is hot
+c Photo of the summit cairn
+c Photo of the muddy lower path
+c Voice note about the trail conditions
+d Please send me your phone number
+d Wrong group, sorry
+[chat]
+id -1001999000002
+title Demo: Club de ajedrez
+senders Marta Ejemplo|Pablo Muestra|Luc\u{ed}a Demo|Andr\u{e9}s Prueba
+m \u{bf}Qui\u{e9}n juega el torneo del s\u{e1}bado?
+m Yo llevo los tableros y los relojes.
+m La apertura siciliana me est\u{e1} dando problemas.
+m Hoy resolv\u{ed} el problema del d\u{ed}a en diez minutos.
+m Esta semana analizamos finales de torre en el club.
+m \u{bf}Alguien tiene un buen libro de t\u{e1}ctica para principiantes?
+m Perd\u{ed} por tiempo otra vez, tengo que jugar m\u{e1}s r\u{e1}pido.
+m La sala abre a las seis, nos vemos all\u{ed}.
+m Felicidades por la victoria en la final.
+m Ma\u{f1}ana jugamos partidas r\u{e1}pidas despu\u{e9}s del trabajo.
+m Propongo un torneo suizo de cinco rondas.
+m El caf\u{e9} del club est\u{e1} cerrado esta semana.
+m Gracias por organizar la simult\u{e1}nea.
+m La pr\u{f3}xima reuni\u{f3}n es el jueves a las ocho.
+m Subo la partida de ayer para comentarla.
+m \u{bf}Prefieren jugar con control de tiempo de diez minutos?
+l Tabla de resultados del torneo: https://example.org/demo/torneo
+l Curso gratuito de finales: https://example.org/demo/finales
+l Partida de ayer con comentarios: https://example.org/demo/partida
+l Reglamento del torneo: https://example.org/demo/reglamento
+r S\u{ed}, cuenta conmigo para el s\u{e1}bado.
+r Estoy de acuerdo, mejor diez minutos.
+r Yo tambi\u{e9}n, la siciliana es dif\u{ed}cil.
+r Buena idea, lo organizamos el jueves.
+r No puedo esta vez, pero la pr\u{f3}xima s\u{ed}.
+e El torneo es el domingo => El torneo es el s\u{e1}bado a las diez
+e Cinco rondas de quince minutos => Cinco rondas de diez minutos
+e La reuni\u{f3}n es a las siete => La reuni\u{f3}n es a las ocho
+c Foto del tablero al final de la partida
+c Foto de la sala de juego
+c Nota de voz con el resumen del torneo
+d Env\u{ed}ame tu n\u{fa}mero de tel\u{e9}fono
+d Mensaje para otro grupo
+[chat]
+id -1001999000003
+title \u{41a}\u{43d}\u{438}\u{436}\u{43d}\u{44b}\u{439} \u{43a}\u{43b}\u{443}\u{431} (demo)
+senders \u{422}\u{435}\u{441}\u{442} \u{422}\u{435}\u{441}\u{442}\u{43e}\u{432}|\u{414}\u{435}\u{43c}\u{43e} \u{41e}\u{431}\u{440}\u{430}\u{437}\u{446}\u{43e}\u{432}\u{430}|\u{41f}\u{440}\u{438}\u{43c}\u{435}\u{440} \u{41f}\u{440}\u{438}\u{43c}\u{435}\u{440}\u{43e}\u{432}|\u{412}\u{435}\u{440}\u{430} \u{412}\u{44b}\u{434}\u{443}\u{43c}\u{430}\u{43d}\u{43d}\u{430}\u{44f}
+m \u{41a}\u{442}\u{43e} \u{443}\u{436}\u{435} \u{434}\u{43e}\u{447}\u{438}\u{442}\u{430}\u{43b} \u{43a}\u{43d}\u{438}\u{433}\u{443} \u{43c}\u{435}\u{441}\u{44f}\u{446}\u{430}?
+m \u{41d}\u{430} \u{44d}\u{442}\u{43e}\u{439} \u{43d}\u{435}\u{434}\u{435}\u{43b}\u{435} \u{43e}\u{431}\u{441}\u{443}\u{436}\u{434}\u{430}\u{435}\u{43c} \u{43f}\u{435}\u{440}\u{432}\u{44b}\u{435} \u{442}\u{440}\u{438} \u{433}\u{43b}\u{430}\u{432}\u{44b}.
+m \u{41a}\u{43e}\u{43d}\u{446}\u{43e}\u{432}\u{43a}\u{430} \u{43c}\u{43d}\u{435} \u{43f}\u{43e}\u{43a}\u{430}\u{437}\u{430}\u{43b}\u{430}\u{441}\u{44c} \u{441}\u{43b}\u{430}\u{431}\u{43e}\u{439}, \u{43d}\u{43e} \u{43d}\u{430}\u{447}\u{430}\u{43b}\u{43e} \u{43f}\u{43e}\u{43d}\u{440}\u{430}\u{432}\u{438}\u{43b}\u{43e}\u{441}\u{44c}.
+m \u{41f}\u{440}\u{435}\u{434}\u{43b}\u{430}\u{433}\u{430}\u{44e} \u{43d}\u{430}\u{437}\u{432}\u{430}\u{442}\u{44c} \u{441}\u{43b}\u{435}\u{434}\u{443}\u{44e}\u{449}\u{443}\u{44e} \u{43a}\u{43d}\u{438}\u{433}\u{443} \u{434}\u{43e} \u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{44b}.
+m \u{412}\u{441}\u{442}\u{440}\u{435}\u{447}\u{430}\u{435}\u{43c}\u{441}\u{44f} \u{432} \u{431}\u{438}\u{431}\u{43b}\u{438}\u{43e}\u{442}\u{435}\u{43a}\u{435} \u{432} \u{441}\u{435}\u{43c}\u{44c} \u{432}\u{435}\u{447}\u{435}\u{440}\u{430}.
+m \u{41f}\u{435}\u{440}\u{435}\u{432}\u{43e}\u{434} \u{43e}\u{43a}\u{430}\u{437}\u{430}\u{43b}\u{441}\u{44f} \u{43b}\u{443}\u{447}\u{448}\u{435} \u{43e}\u{440}\u{438}\u{433}\u{438}\u{43d}\u{430}\u{43b}\u{430}, \u{43d}\u{435} \u{441}\u{43f}\u{43e}\u{440}\u{44e}.
+m \u{41a}\u{43d}\u{438}\u{433}\u{443} \u{43c}\u{43e}\u{436}\u{43d}\u{43e} \u{432}\u{437}\u{44f}\u{442}\u{44c} \u{432} \u{431}\u{438}\u{431}\u{43b}\u{438}\u{43e}\u{442}\u{435}\u{43a}\u{435} \u{43d}\u{430} \u{434}\u{432}\u{435} \u{43d}\u{435}\u{434}\u{435}\u{43b}\u{438}.
+m \u{421}\u{43f}\u{430}\u{441}\u{438}\u{431}\u{43e} \u{437}\u{430} \u{43f}\u{43e}\u{434}\u{431}\u{43e}\u{440}\u{43a}\u{443}, \u{43f}\u{440}\u{43e}\u{447}\u{438}\u{442}\u{430}\u{44e} \u{432} \u{432}\u{44b}\u{445}\u{43e}\u{434}\u{43d}\u{44b}\u{435}.
+m \u{41a}\u{43e}\u{43d}\u{446}\u{43e}\u{432}\u{43a}\u{430} \u{43d}\u{430}\u{43f}\u{43e}\u{43c}\u{43d}\u{438}\u{43b}\u{430} \u{43c}\u{43d}\u{435} \u{43f}\u{435}\u{440}\u{432}\u{44b}\u{439} \u{440}\u{43e}\u{43c}\u{430}\u{43d} \u{430}\u{432}\u{442}\u{43e}\u{440}\u{430}.
+m \u{41a}\u{442}\u{43e}-\u{43d}\u{438}\u{431}\u{443}\u{434}\u{44c} \u{447}\u{438}\u{442}\u{430}\u{43b} \u{44d}\u{442}\u{43e}\u{433}\u{43e} \u{430}\u{432}\u{442}\u{43e}\u{440}\u{430} \u{432} \u{43e}\u{440}\u{438}\u{433}\u{438}\u{43d}\u{430}\u{43b}\u{435}?
+m \u{41d}\u{43e}\u{432}\u{430}\u{44f} \u{43f}\u{43e}\u{434}\u{431}\u{43e}\u{440}\u{43a}\u{430} \u{43d}\u{430} \u{43e}\u{441}\u{435}\u{43d}\u{44c} \u{433}\u{43e}\u{442}\u{43e}\u{432}\u{430}, \u{441}\u{43c}\u{43e}\u{442}\u{440}\u{438}\u{442}\u{435} \u{43d}\u{438}\u{436}\u{435}.
+m \u{41e}\u{431}\u{441}\u{443}\u{436}\u{434}\u{435}\u{43d}\u{438}\u{435} \u{43f}\u{435}\u{440}\u{435}\u{43d}\u{43e}\u{441}\u{438}\u{43c} \u{43d}\u{430} \u{441}\u{43b}\u{435}\u{434}\u{443}\u{44e}\u{449}\u{443}\u{44e} \u{441}\u{440}\u{435}\u{434}\u{443}.
+m \u{41d}\u{430}\u{43f}\u{43e}\u{43c}\u{438}\u{43d}\u{430}\u{44e}: \u{441}\u{43b}\u{435}\u{434}\u{443}\u{44e}\u{449}\u{430}\u{44f} \u{432}\u{441}\u{442}\u{440}\u{435}\u{447}\u{430} \u{432} \u{447}\u{435}\u{442}\u{432}\u{435}\u{440}\u{433}.
+m \u{41a}\u{43e}\u{444}\u{435} \u{443} \u{431}\u{438}\u{431}\u{43b}\u{438}\u{43e}\u{442}\u{435}\u{43a}\u{438} \u{437}\u{430}\u{43a}\u{440}\u{44b}\u{442} \u{43d}\u{430} \u{440}\u{435}\u{43c}\u{43e}\u{43d}\u{442}.
+m \u{41a}\u{43d}\u{438}\u{433}\u{430} \u{43e}\u{43a}\u{430}\u{437}\u{430}\u{43b}\u{430}\u{441}\u{44c} \u{434}\u{43b}\u{438}\u{43d}\u{43d}\u{435}\u{435}, \u{447}\u{435}\u{43c} \u{44f} \u{43e}\u{436}\u{438}\u{434}\u{430}\u{43b}.
+l \u{421}\u{43f}\u{438}\u{441}\u{43e}\u{43a} \u{447}\u{442}\u{435}\u{43d}\u{438}\u{44f} \u{43d}\u{430} \u{43e}\u{441}\u{435}\u{43d}\u{44c}: https://example.org/demo/spisok
+l \u{41e}\u{431}\u{437}\u{43e}\u{440} \u{43d}\u{43e}\u{432}\u{438}\u{43d}\u{43e}\u{43a}: https://example.org/demo/obzor
+l \u{41e}\u{43d}\u{43b}\u{430}\u{439}\u{43d}-\u{432}\u{441}\u{442}\u{440}\u{435}\u{447}\u{430} \u{441} \u{430}\u{432}\u{442}\u{43e}\u{440}\u{43e}\u{43c}: https://example.org/demo/vstrecha
+r \u{41f}\u{43e}\u{434}\u{434}\u{435}\u{440}\u{436}\u{438}\u{432}\u{430}\u{44e}, \u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{430} \u{43f}\u{43e}\u{434}\u{445}\u{43e}\u{434}\u{438}\u{442}.
+r \u{41c}\u{43d}\u{435} \u{442}\u{43e}\u{436}\u{435} \u{43d}\u{435} \u{43e}\u{447}\u{435}\u{43d}\u{44c} \u{43f}\u{43e}\u{43d}\u{440}\u{430}\u{432}\u{438}\u{43b}\u{430}\u{441}\u{44c} \u{43a}\u{43e}\u{43d}\u{446}\u{43e}\u{432}\u{43a}\u{430}.
+r \u{41e}\u{442}\u{43b}\u{438}\u{447}\u{43d}\u{43e}, \u{442}\u{43e}\u{433}\u{434}\u{430} \u{432} \u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{443}.
+r \u{41d}\u{435} \u{441}\u{43c}\u{43e}\u{433}\u{443}, \u{43d}\u{43e} \u{43f}\u{440}\u{43e}\u{447}\u{438}\u{442}\u{430}\u{44e} \u{43a} \u{441}\u{43b}\u{435}\u{434}\u{443}\u{44e}\u{449}\u{435}\u{439} \u{432}\u{441}\u{442}\u{440}\u{435}\u{447}\u{435}.
+e \u{412}\u{441}\u{442}\u{440}\u{435}\u{447}\u{430} \u{432} \u{432}\u{43e}\u{441}\u{43a}\u{440}\u{435}\u{441}\u{435}\u{43d}\u{44c}\u{435} => \u{412}\u{441}\u{442}\u{440}\u{435}\u{447}\u{430} \u{432} \u{441}\u{443}\u{431}\u{431}\u{43e}\u{442}\u{443} \u{432} \u{43f}\u{44f}\u{442}\u{43d}\u{430}\u{434}\u{446}\u{430}\u{442}\u{44c} \u{447}\u{430}\u{441}\u{43e}\u{432}
+e \u{427}\u{438}\u{442}\u{430}\u{435}\u{43c} \u{434}\u{43e} \u{43f}\u{44f}\u{442}\u{43d}\u{438}\u{446}\u{44b} => \u{427}\u{438}\u{442}\u{430}\u{435}\u{43c} \u{434}\u{43e} \u{432}\u{442}\u{43e}\u{440}\u{43d}\u{438}\u{43a}\u{430}
+e \u{41a}\u{43d}\u{438}\u{433}\u{430} \u{43d}\u{430} \u{43f}\u{43e}\u{43b}\u{43a}\u{435} \u{432} \u{445}\u{43e}\u{43b}\u{43b}\u{435} => \u{41a}\u{43d}\u{438}\u{433}\u{430} \u{43d}\u{430} \u{43f}\u{43e}\u{43b}\u{43a}\u{435} \u{432} \u{447}\u{438}\u{442}\u{430}\u{43b}\u{44c}\u{43d}\u{43e}\u{43c} \u{437}\u{430}\u{43b}\u{435}
+c \u{424}\u{43e}\u{442}\u{43e} \u{43e}\u{431}\u{43b}\u{43e}\u{436}\u{43a}\u{438} \u{43a}\u{43d}\u{438}\u{433}\u{438}
+c \u{424}\u{43e}\u{442}\u{43e} \u{43f}\u{43e}\u{43b}\u{43a}\u{438} \u{441} \u{43a}\u{43d}\u{438}\u{433}\u{430}\u{43c}\u{438}
+c \u{413}\u{43e}\u{43b}\u{43e}\u{441}\u{43e}\u{432}\u{430}\u{44f} \u{437}\u{430}\u{43c}\u{435}\u{442}\u{43a}\u{430} \u{43e} \u{43f}\u{440}\u{43e}\u{447}\u{438}\u{442}\u{430}\u{43d}\u{43d}\u{43e}\u{43c}
+d \u{41e}\u{442}\u{43f}\u{440}\u{430}\u{432}\u{44c}\u{442}\u{435} \u{43c}\u{43d}\u{435} \u{43d}\u{43e}\u{43c}\u{435}\u{440} \u{442}\u{435}\u{43b}\u{435}\u{444}\u{43e}\u{43d}\u{430}
+d \u{41e}\u{448}\u{438}\u{431}\u{43a}\u{430}, \u{43d}\u{435} \u{432} \u{442}\u{43e}\u{442} \u{447}\u{430}\u{442}

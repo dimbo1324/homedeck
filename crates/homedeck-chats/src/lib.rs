@@ -10,6 +10,7 @@
 //! - Functions that stamp a time take it as an argument. Nothing here reads the clock.
 
 pub mod archive_settings;
+pub mod demo;
 pub mod error;
 pub mod export;
 pub mod fileio;
