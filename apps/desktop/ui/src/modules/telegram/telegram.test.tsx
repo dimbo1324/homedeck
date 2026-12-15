@@ -80,8 +80,9 @@ describe("Overview", () => {
     expect(await within(section).findByText("No archive yet")).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Open the demo" })).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Choose a folder…" })).toBeInTheDocument();
+    expect(within(section).getByText("Sign in to Telegram")).toBeInTheDocument();
     const text = section.textContent ?? "";
-    for (const word of ["coming soon", "Sign in", "Collect", "Assistant", "Notes", "Duplicates"]) {
+    for (const word of ["coming soon", "Assistant", "Notes", "Duplicates"]) {
       expect(text.toLowerCase()).not.toContain(word.toLowerCase());
     }
   });
@@ -469,11 +470,14 @@ describe("Settings", () => {
     );
   });
 
-  it("offers the folder and nothing else", async () => {
+  it("offers the folder and the account's keys, and never shows a stored hash", async () => {
     await openModule("settings");
     const section = slideElement("settings");
     expect(within(section).queryByRole("switch")).toBeNull();
-    expect(within(section).queryByText(/sign in|collect/i)).toBeNull();
+    expect(await within(section).findByText("Telegram account")).toBeInTheDocument();
+    const hash = within(section).getByLabelText("api_hash");
+    expect(hash).toHaveAttribute("type", "password");
+    expect(hash).toHaveValue("");
   });
 });
 

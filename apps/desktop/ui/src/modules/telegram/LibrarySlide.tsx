@@ -40,7 +40,7 @@ export function LibrarySlide() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="telegram-library">
-      <Panel title={t("telegram.library.title")} help="telegram.library">
+      <Panel title={t("telegram.library.title")} help="slide.telegram.library">
         <div className="flex flex-col gap-3">
           <p className="text-[length:var(--text-sm)] text-fg-2">{t("telegram.library.text")}</p>
           {failed !== null && library.length === 0 && (
@@ -92,12 +92,13 @@ export function LibrarySlide() {
         </div>
       </Panel>
 
-      <Panel title={t("telegram.library.add")} help="telegram.library">
+      <Panel title={t("telegram.library.add")} help="slide.telegram.library">
         <form className="flex max-w-[52rem] flex-col gap-3" onSubmit={add}>
           <p className="text-[length:var(--text-sm)] text-fg-2">{t("telegram.library.add.text")}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("telegram.library.reference")}>
+            <Field htmlFor="telegram-library-reference" label={t("telegram.library.reference")}>
               <input
+                id="telegram-library-reference"
                 className="input num"
                 placeholder={t("telegram.library.reference.placeholder")}
                 value={reference}
@@ -105,8 +106,9 @@ export function LibrarySlide() {
                 disabled={busy}
               />
             </Field>
-            <Field label={t("telegram.library.name")}>
+            <Field htmlFor="telegram-library-name" label={t("telegram.library.name")}>
               <input
+                id="telegram-library-name"
                 className="input"
                 placeholder={t("telegram.library.name.placeholder")}
                 value={name}

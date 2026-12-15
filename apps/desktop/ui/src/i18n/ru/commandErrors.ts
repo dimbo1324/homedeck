@@ -107,9 +107,9 @@ export const commandErrorsRu: Record<keyof typeof commandErrorsEn, string> = {
   "error.collector_not_running": "Сбор не запущен. Начните его на слайде «Обзор».",
   "error.telegram_disabled": "Сбор выключен в настройках.",
   "error.telegram_not_configured":
-    "api_id и api_hash аккаунта ещё не заданы. Введите их в форме входа или на слайде «Настройки».",
+    "Ключи приложения Telegram ещё не заданы. Введите их в форме входа или на слайде «Настройки».",
   "error.telegram_credentials":
-    "Хранилище учётных данных операционной системы не приняло api_hash. Войдите в систему и попробуйте снова.",
+    "Хранилище учётных данных операционной системы не приняло ключ приложения. Войдите в систему и попробуйте снова.",
   "error.telegram_settings_invalid":
     "Настройки Telegram отклонены как некорректные, поэтому ничего не изменено.",
   "error.telegram_chatimport_running":

@@ -37,7 +37,7 @@ describe("module registry", () => {
       ["entries"],
       ["start", "questions", "progress", "result"],
       ["files", "console", "result", "components"],
-      ["overview", "search", "data", "settings"],
+      ["overview", "library", "search", "data", "settings"],
       ["guide"],
     ]);
   });

@@ -110,20 +110,21 @@ fn menu_labels(language: &str) -> (&'static str, &'static str, &'static str, &'s
     }
 }
 
-/// What the tray says the collector is doing. `state` is the engine's own word.
-fn tooltip(language: &str, state: &str) -> &'static str {
+/// What the tray says the collector is doing. `state` is the engine's own word; `chats` is
+/// how many chats it collects, named only while it collects.
+fn tooltip(language: &str, state: &str, chats: usize) -> String {
     let collecting = state == "running" || state == "starting";
     let paused = state == "paused";
     let needs_sign_in = state == "need_login" || state == "not_configured";
     match (language, collecting, paused, needs_sign_in) {
-        ("ru", true, _, _) => "homedeck — идёт сбор",
-        ("ru", _, true, _) => "homedeck — сбор на паузе",
-        ("ru", _, _, true) => "homedeck — нужен вход",
-        ("ru", _, _, _) => "homedeck — сбор выключен",
-        (_, true, _, _) => "homedeck — collecting",
-        (_, _, true, _) => "homedeck — collection paused",
-        (_, _, _, true) => "homedeck — sign-in needed",
-        (_, _, _, _) => "homedeck — collection off",
+        ("ru", true, _, _) => format!("homedeck — идёт сбор, чатов: {chats}"),
+        ("ru", _, true, _) => "homedeck — сбор на паузе".to_string(),
+        ("ru", _, _, true) => "homedeck — нужен вход в Telegram".to_string(),
+        ("ru", _, _, _) => "homedeck — сбор выключен".to_string(),
+        (_, true, _, _) => format!("homedeck — collecting {chats} chat(s)"),
+        (_, _, true, _) => "homedeck — collection paused".to_string(),
+        (_, _, _, true) => "homedeck — Telegram sign-in needed".to_string(),
+        (_, _, _, _) => "homedeck — collection off".to_string(),
     }
 }
 
@@ -137,22 +138,31 @@ fn send(app: &tauri::AppHandle, command: ServiceCommand) {
         });
 }
 
-/// Keeps the tooltip in step with the collector. Ends when the tray icon is gone.
-fn watch_tooltip(app: tauri::AppHandle, language: String) {
+/// Keeps the tooltip and the two collection items in step with the collector: pause is
+/// offered only while it collects, resume only while it is paused. Ends when the tray icon
+/// is gone.
+fn watch_collector(
+    app: tauri::AppHandle,
+    language: String,
+    pause: MenuItem<tauri::Wry>,
+    resume: MenuItem<tauri::Wry>,
+) {
     let host = app.state::<AppState>().telegram.clone();
     let _ = std::thread::Builder::new()
-        .name("telegram-tooltip".to_string())
+        .name("telegram-tray-state".to_string())
         .spawn(move || {
             let mut last = String::new();
             loop {
-                let state = host.status().state;
-                if state != last {
-                    last = state.clone();
-                    if let Some(tray) = app.tray_by_id("main") {
-                        let _ = tray.set_tooltip(Some(tooltip(&language, &state)));
-                    } else {
+                let status = host.status();
+                let text = tooltip(&language, &status.state, status.chats.len());
+                if text != last {
+                    let Some(tray) = app.tray_by_id("main") else {
                         return;
-                    }
+                    };
+                    let _ = tray.set_tooltip(Some(text.as_str()));
+                    let _ = pause.set_enabled(status.state == "running");
+                    let _ = resume.set_enabled(status.state == "paused");
+                    last = text;
                 }
                 std::thread::sleep(TOOLTIP_EVERY);
             }
@@ -184,8 +194,8 @@ pub(crate) fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .unwrap_or_default();
     let (show_label, pause_label, resume_label, quit_label) = menu_labels(&language);
     let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", pause_label, true, None::<&str>)?;
-    let resume = MenuItem::with_id(app, "resume", resume_label, true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", pause_label, false, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", resume_label, false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &pause, &resume, &quit])?;
 
@@ -193,7 +203,7 @@ pub(crate) fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .icon(app.default_window_icon().cloned().ok_or_else(|| {
             tauri::Error::AssetNotFound("the bundled window icon is missing".to_string())
         })?)
-        .tooltip(tooltip(&language, "stopped"))
+        .tooltip(tooltip(&language, "stopped", 0))
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -207,7 +217,7 @@ pub(crate) fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     app.state::<AppState>()
         .tray_active
         .store(true, Ordering::SeqCst);
-    watch_tooltip(app.clone(), language);
+    watch_collector(app.clone(), language, pause, resume);
     Ok(())
 }
 
@@ -246,13 +256,25 @@ mod tests {
 
     #[test]
     fn the_tooltip_names_what_the_collector_is_doing() {
-        assert_eq!(tooltip("en", "running"), "homedeck — collecting");
-        assert_eq!(tooltip("en", "paused"), "homedeck — collection paused");
-        assert_eq!(tooltip("en", "need_login"), "homedeck — sign-in needed");
-        assert_eq!(tooltip("en", "stopped"), "homedeck — collection off");
-        assert_eq!(tooltip("ru", "running"), "homedeck — идёт сбор");
-        assert_eq!(tooltip("ru", "paused"), "homedeck — сбор на паузе");
-        assert_eq!(tooltip("ru", "not_configured"), "homedeck — нужен вход");
-        assert_eq!(tooltip("ru", "stopped"), "homedeck — сбор выключен");
+        assert_eq!(
+            tooltip("en", "running", 8),
+            "homedeck — collecting 8 chat(s)"
+        );
+        assert_eq!(tooltip("en", "paused", 8), "homedeck — collection paused");
+        assert_eq!(
+            tooltip("en", "need_login", 0),
+            "homedeck — Telegram sign-in needed"
+        );
+        assert_eq!(tooltip("en", "stopped", 0), "homedeck — collection off");
+        assert_eq!(
+            tooltip("ru", "running", 3),
+            "homedeck — идёт сбор, чатов: 3"
+        );
+        assert_eq!(tooltip("ru", "paused", 3), "homedeck — сбор на паузе");
+        assert_eq!(
+            tooltip("ru", "not_configured", 0),
+            "homedeck — нужен вход в Telegram"
+        );
+        assert_eq!(tooltip("ru", "stopped", 0), "homedeck — сбор выключен");
     }
 }

@@ -24,7 +24,9 @@ export function SettingsSlide() {
   const status = useTelegramArchive((state) => state.status);
   const account = useTelegramCollector((state) => state.settings);
   const busy = useTelegramCollector((state) => state.busy);
-  const [apiId, setApiId] = useState("");
+  const [apiIdDraft, setApiId] = useState<string | null>(null);
+  const apiId =
+    apiIdDraft ?? (account !== null && account.api_id > 0 ? String(account.api_id) : "");
   const [apiHash, setApiHash] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -33,10 +35,6 @@ export function SettingsSlide() {
     void loadTelegramArchive();
     void loadCollector();
   }, [active]);
-
-  useEffect(() => {
-    if (account !== null) setApiId(account.api_id > 0 ? String(account.api_id) : "");
-  }, [account]);
 
   const save = () => {
     const id = Number(apiId.trim());
@@ -68,8 +66,13 @@ export function SettingsSlide() {
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("telegram.login.apiId")} hint={t("telegram.login.apiId.hint")}>
+            <Field
+              htmlFor="telegram-settings-api-id"
+              label={t("telegram.login.apiId")}
+              hint={t("telegram.login.apiId.hint")}
+            >
               <input
+                id="telegram-settings-api-id"
                 className="input num"
                 inputMode="numeric"
                 autoComplete="off"
@@ -79,6 +82,7 @@ export function SettingsSlide() {
               />
             </Field>
             <Field
+              htmlFor="telegram-settings-api-hash"
               label={t("telegram.login.apiHash")}
               hint={
                 account?.api_hash_stored
@@ -87,6 +91,7 @@ export function SettingsSlide() {
               }
             >
               <input
+                id="telegram-settings-api-hash"
                 className="input num"
                 type="password"
                 autoComplete="off"

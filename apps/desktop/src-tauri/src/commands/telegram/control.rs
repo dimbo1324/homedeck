@@ -14,7 +14,7 @@ use homedeck_chats::library::{self, LibraryError};
 use homedeck_chats::refs::display_ref;
 use homedeck_core::AppPaths;
 use homedeck_telegram::{
-    CommandReply, LoginReply, SecretString, ServiceCommand, ServiceConfig, TelegramError,
+    CommandReply, LoginReply, RunState, SecretString, ServiceCommand, ServiceConfig, TelegramError,
     TelegramSettings, credential, settings as telegram_settings,
 };
 use tauri::{AppHandle, Runtime, State};
@@ -62,6 +62,17 @@ pub fn settings_view(paths: &AppPaths) -> TelegramSettingsView {
         api_hash_stored,
         credential_store_ok,
         collection_enabled: settings.collector.enabled,
+    }
+}
+
+/// What a stopped collector reports: without the account's keys the module has to offer
+/// the sign-in wizard rather than a Start button that can only fail.
+fn idle_state(paths: &AppPaths) -> RunState {
+    let view = settings_view(paths);
+    if view.api_id <= 0 || !view.api_hash_stored {
+        RunState::NotConfigured
+    } else {
+        RunState::Stopped
     }
 }
 
@@ -197,7 +208,14 @@ fn reference_error(error: LibraryError) -> CommandError {
 pub async fn telegram_collector_status(
     state: State<'_, AppState>,
 ) -> CommandResult<TelegramCollectorStatus> {
-    Ok(state.telegram.status())
+    let host = Arc::clone(&state.telegram);
+    blocking(move || -> CommandResult<TelegramCollectorStatus> {
+        if !host.is_running() {
+            host.set_idle(idle_state(&paths()?));
+        }
+        Ok(host.status())
+    })
+    .await
 }
 
 /// The settings file and whether the account's secret half is stored.
@@ -340,24 +358,33 @@ pub async fn telegram_logout<R: Runtime>(
     let host = Arc::clone(&state.telegram);
     blocking(move || -> CommandResult<TelegramCollectorStatus> {
         let paths = paths()?;
-        let needs_end = host.status().state != "need_login";
-        if needs_end {
-            start_for_login(&app, &host, &paths)?;
-            let ended = host.command(ServiceCommand::Logout);
-            host.stop(STOP_LIMIT);
-            ended?;
+        let session = session_path(&paths);
+        if !host.is_running() && !session.exists() {
+            host.set_idle(idle_state(&paths));
             return Ok(host.status());
         }
-        if host.is_running() {
-            host.stop(STOP_LIMIT);
+        if !host.is_running() {
+            // Without the keys or the network Telegram cannot be told; the local session is
+            // still removed below, which is what signing out on this computer means.
+            let _told_telegram = start_for_login(&app, &host, &paths);
         }
-        // Telegram no longer accepts the session, so ending it here is all that is left.
-        let session =
-            homedeck_telegram::session::RusqliteSession::open(&session_path(&paths), None)
-                .map_err(|error| CommandError::from(TelegramError::from(error)))?;
-        session
+        let ended = match host.wait_ready(STOP_LIMIT) {
+            RunState::Running | RunState::Paused => {
+                host.command(ServiceCommand::Logout).map(|_| ())
+            }
+            _ => Ok(()),
+        };
+        host.stop(STOP_LIMIT);
+        let store = homedeck_telegram::session::RusqliteSession::open(&session, None)
+            .map_err(|error| CommandError::from(TelegramError::from(error)))?;
+        store
             .erase()
             .map_err(|error| CommandError::from(TelegramError::from(error)))?;
+        ended?;
+        host.set_idle(match idle_state(&paths) {
+            RunState::Stopped => RunState::NeedLogin,
+            other => other,
+        });
         Ok(host.status())
     })
     .await
@@ -400,6 +427,7 @@ pub async fn telegram_stop_collection(
             settings.collector.enabled = false;
             telegram_settings::save(&paths, &settings)?;
         }
+        host.set_idle(idle_state(&paths));
         Ok(host.status())
     })
     .await

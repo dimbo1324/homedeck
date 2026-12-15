@@ -36,7 +36,10 @@ describe("command error sentences", () => {
       const text = describeCommandError(ru, { code, message: "English fallback" });
       expect(text, code).not.toContain("English fallback");
       expect(
-        text.replace(/homedeck|JSON|WinRAR|RARLAB|HOMEDECK_RAR|RAR|ZIP|7z/g, ""),
+        text.replace(
+          /homedeck|JSON|WinRAR|RARLAB|HOMEDECK_RAR|RAR|ZIP|7z|Telegram|ChatImport/g,
+          "",
+        ),
         code,
       ).not.toMatch(/[A-Za-z]/);
     }

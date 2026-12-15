@@ -72,7 +72,6 @@ export const HELP_ANCHORS = {
   "telegram.collector": "telegram",
   "telegram.login": "telegram",
   "telegram.apikeys": "telegram",
-  "telegram.library": "telegram",
   "pack.resolution": "pack-project",
   "pack.safeMode": "pack-safety",
   "pack.scan": "pack-safety",

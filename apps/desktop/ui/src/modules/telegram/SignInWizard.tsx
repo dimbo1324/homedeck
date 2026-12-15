@@ -126,8 +126,13 @@ export function SignInWizard({ onDone }: { onDone?: () => void }) {
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("telegram.login.apiId")} hint={t("telegram.login.apiId.hint")}>
+              <Field
+                htmlFor="telegram-login-api-id"
+                label={t("telegram.login.apiId")}
+                hint={t("telegram.login.apiId.hint")}
+              >
                 <input
+                  id="telegram-login-api-id"
                   className="input num"
                   inputMode="numeric"
                   autoComplete="off"
@@ -136,8 +141,13 @@ export function SignInWizard({ onDone }: { onDone?: () => void }) {
                   disabled={busy}
                 />
               </Field>
-              <Field label={t("telegram.login.apiHash")} hint={t("telegram.login.apiHash.hint")}>
+              <Field
+                htmlFor="telegram-login-api-hash"
+                label={t("telegram.login.apiHash")}
+                hint={t("telegram.login.apiHash.hint")}
+              >
                 <input
+                  id="telegram-login-api-hash"
                   className="input num"
                   type="password"
                   autoComplete="off"
@@ -158,8 +168,13 @@ export function SignInWizard({ onDone }: { onDone?: () => void }) {
 
         {step === "phone" && (
           <form className="flex flex-col gap-3" onSubmit={submitPhone}>
-            <Field label={t("telegram.login.phone")} hint={t("telegram.login.phone.hint")}>
+            <Field
+              htmlFor="telegram-login-phone"
+              label={t("telegram.login.phone")}
+              hint={t("telegram.login.phone.hint")}
+            >
               <input
+                id="telegram-login-phone"
                 className="input num"
                 type="tel"
                 autoComplete="tel"
@@ -186,8 +201,13 @@ export function SignInWizard({ onDone }: { onDone?: () => void }) {
 
         {step === "code" && (
           <form className="flex flex-col gap-3" onSubmit={submitCode}>
-            <Field label={t("telegram.login.code")} hint={t("telegram.login.code.hint")}>
+            <Field
+              htmlFor="telegram-login-code"
+              label={t("telegram.login.code")}
+              hint={t("telegram.login.code.hint")}
+            >
               <input
+                id="telegram-login-code"
                 className="input num"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -214,8 +234,13 @@ export function SignInWizard({ onDone }: { onDone?: () => void }) {
 
         {step === "password" && (
           <form className="flex flex-col gap-3" onSubmit={submitPassword}>
-            <Field label={t("telegram.login.password")} hint={t("telegram.login.password.hint")}>
+            <Field
+              htmlFor="telegram-login-password"
+              label={t("telegram.login.password")}
+              hint={t("telegram.login.password.hint")}
+            >
               <input
+                id="telegram-login-password"
                 className="input"
                 type="password"
                 autoComplete="current-password"

@@ -12,12 +12,12 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::unbounded;
 use homedeck_telegram::{
-    CommandReply, Level, LoginStep, ServiceCommand, ServiceConfig, ServiceEvent, ServiceStatus,
-    TelegramService,
+    CommandReply, Level, LoginStep, RunState, ServiceCommand, ServiceConfig, ServiceEvent,
+    ServiceStatus, TelegramService,
 };
 use tauri::{AppHandle, Emitter, Runtime};
 
@@ -42,7 +42,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 #[derive(Default)]
 struct Inner {
-    service: Option<TelegramService>,
+    /// Shared so that a command can run without holding [`TelegramHost::inner`]: a sign-in
+    /// step waits on the network for up to the engine's 30 s, and `is_running`, `status` and
+    /// a stop at exit must not queue behind it.
+    service: Option<Arc<TelegramService>>,
     forwarder: Option<JoinHandle<()>>,
 }
 
@@ -55,9 +58,7 @@ impl Default for TelegramHost {
     fn default() -> Self {
         Self {
             inner: Mutex::new(Inner::default()),
-            status: Arc::new(Mutex::new(ServiceStatus::empty(
-                homedeck_telegram::RunState::Stopped,
-            ))),
+            status: Arc::new(Mutex::new(ServiceStatus::empty(RunState::Stopped))),
         }
     }
 }
@@ -116,18 +117,43 @@ impl TelegramHost {
                 ));
             }
         };
-        inner.service = Some(service);
+        inner.service = Some(Arc::new(service));
         inner.forwarder = Some(forwarder);
         Ok(())
     }
 
-    /// Sends one command to the running service. Blocks up to the engine's own timeout.
+    /// Sends one command to the running service. Blocks up to the engine's own timeout, but
+    /// never while holding the host's lock.
     pub fn command(&self, command: ServiceCommand) -> Result<CommandReply, CommandError> {
-        let inner = lock(&self.inner);
-        let service = inner.service.as_ref().ok_or_else(|| {
+        let service = lock(&self.inner).service.clone().ok_or_else(|| {
             CommandError::coded(code::COLLECTOR_NOT_RUNNING, "the collector is not running")
         })?;
         service.command(command).map_err(CommandError::from)
+    }
+
+    /// Waits until the engine has left `Starting` (connected and asked Telegram whether the
+    /// session is signed in), or `limit` passed. Returns the state it reached.
+    pub fn wait_ready(&self, limit: Duration) -> RunState {
+        let started = Instant::now();
+        loop {
+            let service = lock(&self.inner).service.clone();
+            let Some(service) = service else {
+                return RunState::Stopped;
+            };
+            let state = service.status().state;
+            if state != RunState::Starting || started.elapsed() >= limit {
+                return state;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// What a stopped host reports until the next start, so the module can tell "signed
+    /// out" apart from "collection off".
+    pub fn set_idle(&self, state: RunState) {
+        if !self.is_running() {
+            *lock(&self.status) = ServiceStatus::empty(state);
+        }
     }
 
     /// The latest snapshot; never waits for the service.
@@ -146,13 +172,15 @@ impl TelegramHost {
             let mut inner = lock(&self.inner);
             (inner.service.take(), inner.forwarder.take())
         };
-        if let Some(service) = service {
+        // A command still in flight holds the other reference; when it returns, dropping it
+        // stops the engine, and the forwarder's join below waits for that either way.
+        if let Some(service) = service.and_then(|service| Arc::try_unwrap(service).ok()) {
             service.stop(grace);
         }
         if let Some(forwarder) = forwarder {
             let _ = forwarder.join();
         }
-        *lock(&self.status) = ServiceStatus::empty(homedeck_telegram::RunState::Stopped);
+        *lock(&self.status) = ServiceStatus::empty(RunState::Stopped);
     }
 }
 
