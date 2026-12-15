@@ -124,6 +124,32 @@ pub fn run() {
             if let Err(error) = signals::install(app.handle()) {
                 eprintln!("homedeck: SIGTERM, SIGINT and SIGHUP are not handled: {error}");
             }
+
+            // Resume collection when it was on. Off the thread that shows the window:
+            // starting the engine takes the archive lock and connects to Telegram, and a
+            // slow or failing connection must not delay the first paint.
+            let telegram_host = app.state::<AppState>().telegram.clone();
+            let telegram_app = app.handle().clone();
+            let telegram_start = std::thread::Builder::new()
+                .name("telegram-autostart".to_string())
+                .spawn(move || {
+                    let Ok(paths) = homedeck_core::AppPaths::resolve() else {
+                        return;
+                    };
+                    if !homedeck_telegram::settings::load(&paths).collector.enabled {
+                        return;
+                    }
+                    if let Err(error) = commands::telegram::control::ensure_started(
+                        &telegram_app,
+                        &telegram_host,
+                        &paths,
+                    ) {
+                        eprintln!("homedeck: the Telegram collector was not started: {error}");
+                    }
+                });
+            if let Err(error) = telegram_start {
+                eprintln!("homedeck: collection was not resumed: {error}");
+            }
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -197,6 +223,23 @@ pub fn run() {
             commands::telegram::telegram_check,
             commands::telegram::telegram_export_json,
             commands::telegram::link::open_telegram_link,
+            commands::telegram::control::telegram_collector_status,
+            commands::telegram::control::telegram_load_settings,
+            commands::telegram::control::telegram_set_api_id,
+            commands::telegram::control::telegram_set_api_hash,
+            commands::telegram::control::telegram_clear_api_hash,
+            commands::telegram::control::telegram_login_start,
+            commands::telegram::control::telegram_login_code,
+            commands::telegram::control::telegram_login_password,
+            commands::telegram::control::telegram_logout,
+            commands::telegram::control::telegram_start_collection,
+            commands::telegram::control::telegram_stop_collection,
+            commands::telegram::control::telegram_pause_collection,
+            commands::telegram::control::telegram_resume_collection,
+            commands::telegram::control::telegram_library,
+            commands::telegram::control::telegram_library_add,
+            commands::telegram::control::telegram_library_set_enabled,
+            commands::telegram::control::telegram_library_remove,
             commands::knowledge::knowledge_status,
             commands::knowledge::knowledge_search,
             commands::knowledge::knowledge_context,

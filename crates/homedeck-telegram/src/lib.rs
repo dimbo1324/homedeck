@@ -11,6 +11,7 @@
 //! `grammers` type and no `Future` crosses the facade.
 
 mod clock;
+pub mod credential;
 mod disk_guard;
 mod env;
 pub mod error;

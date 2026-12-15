@@ -1,8 +1,9 @@
-// The Telegram module: the slides that read an archive of chats and search it. Nothing here
-// connects to Telegram.
+// The Telegram module: the collector and the slides that read an archive of chats and
+// search it. Nothing connects to Telegram until a person signs in and starts collection.
 export const telegramEn = {
   "module.telegram": "Telegram",
   "telegram.slide.overview": "Overview",
+  "telegram.slide.library": "Library",
   "telegram.slide.search": "Search",
   "telegram.slide.data": "Data",
   "telegram.slide.settings": "Settings",
@@ -10,6 +11,106 @@ export const telegramEn = {
   "telegram.loading": "Looking at the archive…",
   "telegram.failed": "The archive cannot be read.",
   "telegram.archive.changeFailed": "The archive could not be changed",
+
+  "telegram.collector.title": "Collection",
+  "telegram.collector.state.not_configured": "The account is not set up.",
+  "telegram.collector.state.need_login": "Telegram asks for a sign-in.",
+  "telegram.collector.state.starting": "Starting…",
+  "telegram.collector.state.running": "Collecting.",
+  "telegram.collector.state.paused": "Paused.",
+  "telegram.collector.state.stopping": "Stopping…",
+  "telegram.collector.state.stopped": "Collection is off.",
+  "telegram.collector.state.error": "The collector stopped with an error.",
+  "telegram.collector.start": "Start collection",
+  "telegram.collector.stop": "Stop collection",
+  "telegram.collector.pauseAll": "Pause all",
+  "telegram.collector.resumeAll": "Resume all",
+  "telegram.collector.pause": "Pause",
+  "telegram.collector.resume": "Resume",
+  "telegram.collector.signIn": "Sign in",
+  "telegram.collector.signOut": "Sign out",
+  "telegram.collector.demo":
+    "The demo archive holds invented messages, so nothing can be collected into it. Choose a folder on the Settings slide first.",
+  "telegram.collector.disk": "Free space: {free}. Collection pauses on its own under {low}.",
+  "telegram.collector.lowDisk":
+    "Space is low: {free} free. The oldest messages are being removed to keep collecting.",
+  "telegram.collector.flood": "Telegram asked chat {chat} to wait {seconds} s.",
+  "telegram.collector.chats": "Chats being collected",
+  "telegram.collector.col.chat": "Chat",
+  "telegram.collector.col.status": "Older history",
+  "telegram.collector.col.records": "Records",
+  "telegram.collector.col.newest": "Newest message",
+  "telegram.collector.noChats":
+    "No chat in the library is switched on, so nothing is collected yet.",
+  "telegram.collector.backfill.running": "downloading",
+  "telegram.collector.backfill.waiting": "waiting for its turn",
+  "telegram.collector.backfill.paused": "paused",
+  "telegram.collector.backfill.disk_stopped": "stopped: the disk is full",
+  "telegram.collector.backfill.retrying": "retrying",
+  "telegram.collector.backfill.done": "complete",
+  "telegram.collector.backfill.no_access": "no access",
+  "telegram.collector.backfill.idle": "not started",
+  "telegram.collector.changeFailed": "The collector could not do that",
+
+  "telegram.login.title": "Sign in to Telegram",
+  "telegram.login.text":
+    "homedeck reads the chats you choose and never writes to Telegram: it does not send, edit, delete or join anything.",
+  "telegram.login.keys.text":
+    "Create an application at my.telegram.org to get its api_id and api_hash. They stay yours; the hash goes into the operating system's credential store, not into a settings file.",
+  "telegram.login.apiId": "api_id",
+  "telegram.login.apiId.hint": "The number my.telegram.org shows beside your application.",
+  "telegram.login.apiId.bad": "api_id is a whole number greater than zero.",
+  "telegram.login.apiHash": "api_hash",
+  "telegram.login.apiHash.hint":
+    "The letters and digits from the same page. It is never shown again after saving.",
+  "telegram.login.apiHash.bad": "That does not look like an api_hash. Copy the whole value.",
+  "telegram.login.saveKeys": "Save the keys",
+  "telegram.login.keysStored": "Stored in the credential store.",
+  "telegram.login.forgetKeys": "Forget the stored hash",
+  "telegram.login.storeMissing":
+    "The operating system's credential store cannot be reached, so the hash cannot be kept. Sign in to the system and try again.",
+  "telegram.login.phone": "Phone number",
+  "telegram.login.phone.hint": "With the country code, as Telegram knows it.",
+  "telegram.login.sendCode": "Send the code",
+  "telegram.login.code": "The code Telegram sent",
+  "telegram.login.code.hint": "The digits from Telegram's own message or app.",
+  "telegram.login.submitCode": "Continue",
+  "telegram.login.password": "Two-step verification password",
+  "telegram.login.password.hint": "It is used once and never stored.",
+  "telegram.login.submitPassword": "Sign in",
+  "telegram.login.authorized": "Signed in. The collector delivers the chosen chats from now on.",
+  "telegram.login.done": "Done",
+  "telegram.login.restart": "Start again",
+  "telegram.login.failed": "The sign-in step failed",
+  "telegram.login.problem.wrong_code": "The code is wrong.",
+  "telegram.login.problem.code_expired":
+    "The code has expired. Start again and ask for another one.",
+  "telegram.login.problem.wrong_password": "The password is wrong.",
+  "telegram.login.problem.bad_phone": "Telegram refused this phone number.",
+  "telegram.login.problem.flood_wait": "Telegram asks to wait {seconds} s before the next attempt.",
+  "telegram.login.problem.peer_flood": "Telegram limits this account; try again in a day.",
+  "telegram.login.problem.network": "Telegram cannot be reached. Check the connection.",
+  "telegram.login.problem.other": "The sign-in failed ({code}).",
+
+  "telegram.library.title": "Chats to collect",
+  "telegram.library.text":
+    "One entry per group or channel. A switched-off chat keeps what is already on disk and is not read again.",
+  "telegram.library.empty": "The library is empty.",
+  "telegram.library.unreadable":
+    "The library file cannot be read. Repair or delete it, then add the chats again.",
+  "telegram.library.collect": "Collect",
+  "telegram.library.remove": "Remove",
+  "telegram.library.add": "Add a chat",
+  "telegram.library.add.text":
+    "A link (t.me/…), an @name, a numeric id or the chat's title. An invitation link is shown cut short here, never in full.",
+  "telegram.library.reference": "Reference",
+  "telegram.library.reference.placeholder": "@name, t.me/… or a title",
+  "telegram.library.name": "Name to show",
+  "telegram.library.name.placeholder": "Optional",
+  "telegram.library.addButton": "Add",
+  "telegram.library.changeFailed": "The library could not be changed",
+  "telegram.library.privacy":
+    "A removed chat is only dropped from the list; its messages stay on disk. homedeck reads only the chats in this list.",
 
   "telegram.overview.noArchive": "No archive yet",
   "telegram.overview.noArchive.text":
@@ -149,6 +250,12 @@ export const telegramEn = {
   "telegram.data.index.rebuild": "Rebuild the index",
   "telegram.data.rebuildFailed": "The index could not be rebuilt",
 
+  "telegram.account.title": "Telegram account",
+  "telegram.account.text":
+    "homedeck signs in with your own application keys from my.telegram.org. The hash is kept in the operating system's credential store and never shown again.",
+  "telegram.account.save": "Save the keys",
+  "telegram.account.saveFailed": "The account's keys could not be saved",
+
   "telegram.settings.archive": "Archive folder",
   "telegram.settings.archive.text":
     "The folder that holds the chats. homedeck only reads it: nothing is written into it except a JSON export you ask for.",
@@ -157,5 +264,5 @@ export const telegramEn = {
   "telegram.settings.useDemo": "Use the demo archive",
   "telegram.settings.notChosen": "Not chosen",
   "telegram.settings.privacy":
-    "Nothing here connects to Telegram or to the network, and no key is needed.",
+    "The archive folder itself is only read. homedeck contacts Telegram only when the account signs in or collection starts.",
 } as const;

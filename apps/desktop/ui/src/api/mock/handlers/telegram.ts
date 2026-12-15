@@ -5,6 +5,14 @@ import type {
   KnowledgeSort,
   TelegramArchiveChoice,
   TelegramArchiveStatus,
+  TelegramCollectorChat,
+  TelegramCollectorState,
+  TelegramCollectorStatus,
+  TelegramLibraryAction,
+  TelegramLibraryEntry,
+  TelegramLoginEvent,
+  TelegramLoginStep,
+  TelegramSettingsView,
 } from "../../types";
 import type { MockContext, MockHandlers } from "../context";
 import { mockArchive, type MockMessage, mockMessages } from "../fixtures";
@@ -58,6 +66,68 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
     error_code: null,
   };
   const now = () => Math.floor(Date.now() / 1000);
+
+  // The collector, as the application would see it through the engine: the keys, the
+  // session, the library and what the chats are doing.
+  let apiId = 0;
+  let apiHashStored = false;
+  let collectionEnabled = false;
+  let authorized = false;
+  let collector: TelegramCollectorState = "not_configured";
+  let chats: TelegramCollectorChat[] = [];
+  const library: TelegramLibraryEntry[] = [
+    { index: 0, reference: "@example_group", name: "Example Group", enabled: true },
+    { index: 1, reference: "t.me/+AbCdEf…Gh1234", name: null, enabled: false },
+  ];
+
+  const settings = (): TelegramSettingsView => ({
+    api_id: apiId,
+    api_hash_stored: apiHashStored,
+    credential_store_ok: true,
+    collection_enabled: collectionEnabled,
+  });
+
+  const collectorStatus = (): TelegramCollectorStatus => ({
+    state: collector,
+    chats,
+    disk: null,
+    flood_waits: [],
+    warnings: [],
+  });
+
+  const collectedChats = (): TelegramCollectorChat[] =>
+    library
+      .filter((entry) => entry.enabled)
+      .map((entry, position) => ({
+        chat_id: -1001999000001 - position,
+        title: entry.name ?? entry.reference,
+        phase: "live",
+        last_id: 900 + position,
+        records: 40 - position,
+        newest: now() - 600,
+        oldest: now() - 30 * 86_400,
+        paused: false,
+        error: null,
+        backfill_kind: "done" as const,
+        backfill_progress: null,
+        backfill_month: null,
+      }));
+
+  const renumber = () => library.forEach((entry, position) => (entry.index = position));
+
+  const listing = (): TelegramLibraryEntry[] => library.map((entry) => ({ ...entry }));
+
+  const requireConfigured = () => {
+    if (apiId <= 0 || !apiHashStored) {
+      throw refused("telegram_not_configured", "the account's api_id and api_hash are not set");
+    }
+  };
+
+  const signIn = (step: TelegramLoginStep, problem: string | null = null): TelegramLoginEvent => ({
+    step,
+    problem,
+    wait_seconds: null,
+  });
 
   const build = () => {
     const total = mockMessages(now()).length;
@@ -115,6 +185,93 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
       skipped: 0,
     }),
     open_telegram_link: () => undefined,
+    telegram_collector_status: () => collectorStatus(),
+    telegram_load_settings: () => settings(),
+    telegram_set_api_id: (args) => {
+      apiId = Number(args.apiId);
+      if (!authorized && apiId > 0 && apiHashStored) collector = "need_login";
+      if (!authorized && (apiId <= 0 || !apiHashStored)) collector = "not_configured";
+      return settings();
+    },
+    telegram_set_api_hash: (args) => {
+      if (!String(args.apiHash).trim()) {
+        throw refused("telegram_credentials", "api_hash must not be empty");
+      }
+      apiHashStored = true;
+      if (!authorized) collector = apiId > 0 ? "need_login" : "not_configured";
+      return settings();
+    },
+    telegram_clear_api_hash: () => {
+      apiHashStored = false;
+      if (!authorized) collector = "not_configured";
+      return settings();
+    },
+    telegram_login_start: (args) => {
+      void args.phone;
+      requireConfigured();
+      collector = "need_login";
+      return signIn("need_code");
+    },
+    telegram_login_code: (args) =>
+      String(args.code) === "12345" ? signIn("need_password") : signIn("need_code", "wrong_code"),
+    telegram_login_password: () => {
+      authorized = true;
+      chats = collectionEnabled ? collectedChats() : [];
+      collector = collectionEnabled ? "running" : "stopped";
+      return signIn("authorized");
+    },
+    telegram_logout: () => {
+      authorized = false;
+      chats = [];
+      collector = apiId > 0 && apiHashStored ? "need_login" : "not_configured";
+      return collectorStatus();
+    },
+    telegram_start_collection: () => {
+      requireConfigured();
+      collectionEnabled = true;
+      chats = authorized ? collectedChats() : [];
+      collector = authorized ? "running" : "need_login";
+      return collectorStatus();
+    },
+    telegram_stop_collection: () => {
+      collectionEnabled = false;
+      chats = [];
+      collector = "stopped";
+      return collectorStatus();
+    },
+    telegram_pause_collection: (args) => {
+      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      for (const item of chats) if (chat === null || item.chat_id === chat) item.paused = true;
+      collector = "paused";
+      return collectorStatus();
+    },
+    telegram_resume_collection: (args) => {
+      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      for (const item of chats) if (chat === null || item.chat_id === chat) item.paused = false;
+      collector = "running";
+      return collectorStatus();
+    },
+    telegram_library: () => listing(),
+    telegram_library_add: (args) => {
+      const reference = String(args.reference).trim();
+      if (!reference) throw refused("bad_telegram_link", "the reference must not be empty");
+      const raw = args.name === null || args.name === undefined ? "" : String(args.name).trim();
+      library.push({ index: library.length, reference, name: raw || null, enabled: true });
+      renumber();
+      return listing();
+    },
+    telegram_library_set_enabled: (args) => {
+      const entry = library[Number(args.index)];
+      if (!entry) throw refused("unknown_chat", "the library has no such entry");
+      entry.enabled = (args.action as TelegramLibraryAction) === "enable";
+      return listing();
+    },
+    telegram_library_remove: (args) => {
+      if (!library[Number(args.index)]) throw refused("unknown_chat", "no such entry");
+      library.splice(Number(args.index), 1);
+      renumber();
+      return listing();
+    },
     knowledge_status: () => index,
     knowledge_rebuild_index: () => {
       if (source === "default") {

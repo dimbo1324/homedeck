@@ -8,8 +8,10 @@ import { formatOptionalMoment } from "@/lib/telegram/format";
 import { useSlideActive } from "@/modules/slideContext";
 import { navigate } from "@/store/navigation";
 import { loadTelegramArchive, useTelegramArchive } from "@/store/telegram/archive";
+import { loadCollector } from "@/store/telegram/collector";
 import { Badge, Callout, EmptyState, Panel, Stat, StatRow } from "@/ui/layout";
 
+import { CollectorPanel } from "./CollectorPanel";
 import { ArchiveChoices, IndexBanner } from "./parts";
 
 export function OverviewSlide() {
@@ -21,7 +23,9 @@ export function OverviewSlide() {
   const index = useTelegramArchive((state) => state.index);
 
   useEffect(() => {
-    if (active) void loadTelegramArchive();
+    if (!active) return;
+    void loadTelegramArchive();
+    void loadCollector();
   }, [active]);
 
   if (failed !== null && status === null) {
@@ -49,12 +53,14 @@ export function OverviewSlide() {
           }
           action={<ArchiveChoices />}
         />
+        <CollectorPanel />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4" data-testid="telegram-overview">
+      <CollectorPanel />
       {status.is_demo && <Callout tone="accent">{t("telegram.overview.demoNote")}</Callout>}
       {status.cloud_synced && <Callout tone="warning">{t("telegram.overview.cloud")}</Callout>}
       {status.unreadable_chats > 0 && (

@@ -60,6 +60,11 @@ homedeck-archive.workspace = true
 # Module "Telegram" (Q69): the archive on disk and the search over it, local only.
 homedeck-chats.workspace = true
 homedeck-knowledge.workspace = true
+# Module "Telegram": the collector itself, the third network exception of invariant I1.
+# It reaches Telegram only on the user's own account and only while collection is on.
+homedeck-telegram.workspace = true
+# The collector's facade speaks over a crossbeam channel; this is the receiving end.
+crossbeam-channel.workspace = true
 # Stage S13's offline handoff: no transport, no credential store.
 homedeck-ai.workspace = true
 # Stage S13's API path, and the reason this binary is one of exactly two permitted to

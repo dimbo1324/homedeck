@@ -1,14 +1,24 @@
-//! The system tray: show the window, or quit; and whether closing the window hides it.
+//! The system tray: show the window, pause or resume collection, or quit; and whether
+//! closing the window hides it.
+//!
+//! The collector keeps running while the window is hidden into the tray, so the tray is
+//! also where the person stops it without reopening the window. The tooltip says what the
+//! collector is doing, in the interface language the settings held at startup.
 
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use tauri::Manager;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 
 use homedeck_core::config;
+use homedeck_telegram::ServiceCommand;
 
 use crate::state::AppState;
+
+/// How often the tooltip is offered a fresh collector state.
+const TOOLTIP_EVERY: Duration = Duration::from_secs(3);
 
 /// Brings the already-running instance's window back to the user.
 ///
@@ -82,12 +92,71 @@ pub(crate) fn quit(app: &tauri::AppHandle) {
     app.exit(0);
 }
 
-/// The two menu captions, in the interface language the settings file holds.
-fn menu_labels(language: &str) -> (&'static str, &'static str) {
+/// The four menu captions, in the interface language the settings file holds.
+fn menu_labels(language: &str) -> (&'static str, &'static str, &'static str, &'static str) {
     match language {
-        "ru" => ("Показать homedeck", "Выйти"),
-        _ => ("Show homedeck", "Quit"),
+        "ru" => (
+            "Показать homedeck",
+            "Приостановить сбор",
+            "Продолжить сбор",
+            "Выйти",
+        ),
+        _ => (
+            "Show homedeck",
+            "Pause collection",
+            "Resume collection",
+            "Quit",
+        ),
     }
+}
+
+/// What the tray says the collector is doing. `state` is the engine's own word.
+fn tooltip(language: &str, state: &str) -> &'static str {
+    let collecting = state == "running" || state == "starting";
+    let paused = state == "paused";
+    let needs_sign_in = state == "need_login" || state == "not_configured";
+    match (language, collecting, paused, needs_sign_in) {
+        ("ru", true, _, _) => "homedeck — идёт сбор",
+        ("ru", _, true, _) => "homedeck — сбор на паузе",
+        ("ru", _, _, true) => "homedeck — нужен вход",
+        ("ru", _, _, _) => "homedeck — сбор выключен",
+        (_, true, _, _) => "homedeck — collecting",
+        (_, _, true, _) => "homedeck — collection paused",
+        (_, _, _, true) => "homedeck — sign-in needed",
+        (_, _, _, _) => "homedeck — collection off",
+    }
+}
+
+/// Runs pause or resume off the window's thread: the engine can wait on the network.
+fn send(app: &tauri::AppHandle, command: ServiceCommand) {
+    let host = app.state::<AppState>().telegram.clone();
+    let _ = std::thread::Builder::new()
+        .name("telegram-tray".to_string())
+        .spawn(move || {
+            let _ = host.command(command);
+        });
+}
+
+/// Keeps the tooltip in step with the collector. Ends when the tray icon is gone.
+fn watch_tooltip(app: tauri::AppHandle, language: String) {
+    let host = app.state::<AppState>().telegram.clone();
+    let _ = std::thread::Builder::new()
+        .name("telegram-tooltip".to_string())
+        .spawn(move || {
+            let mut last = String::new();
+            loop {
+                let state = host.status().state;
+                if state != last {
+                    last = state.clone();
+                    if let Some(tray) = app.tray_by_id("main") {
+                        let _ = tray.set_tooltip(Some(tooltip(&language, &state)));
+                    } else {
+                        return;
+                    }
+                }
+                std::thread::sleep(TOOLTIP_EVERY);
+            }
+        });
 }
 
 /// Builds the tray icon and its menu, and records that the window may now hide into it.
@@ -95,7 +164,8 @@ fn menu_labels(language: &str) -> (&'static str, &'static str) {
 /// Deliberately minimal. Legacy's tray offered a "quick export" that ran with whatever
 /// settings happened to be saved — a one-click way to write a bundle without seeing the
 /// preview, from a product whose entire purpose is looking before you share. Showing the
-/// window is the honest version of that shortcut.
+/// window is the honest version of that shortcut; pausing or resuming collection is the
+/// one thing the collector genuinely needs to be reachable without a window.
 ///
 /// Closing the window hides it while this succeeded ([`close_action`]); the tray's
 /// "Show homedeck" (or launching the application again, which the single-instance handler
@@ -112,20 +182,24 @@ pub(crate) fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     let language = homedeck_core::AppPaths::resolve()
         .map(|paths| config::load(&paths).normalized_language().to_string())
         .unwrap_or_default();
-    let (show_label, quit_label) = menu_labels(&language);
+    let (show_label, pause_label, resume_label, quit_label) = menu_labels(&language);
     let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", pause_label, true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", resume_label, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &pause, &resume, &quit])?;
 
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().ok_or_else(|| {
             tauri::Error::AssetNotFound("the bundled window icon is missing".to_string())
         })?)
-        .tooltip("homedeck")
+        .tooltip(tooltip(&language, "stopped"))
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => raise_existing_window(app),
+            "pause" => send(app, ServiceCommand::Pause { chat: None }),
+            "resume" => send(app, ServiceCommand::Resume { chat: None }),
             "quit" => self::quit(app),
             _ => {}
         })
@@ -133,6 +207,7 @@ pub(crate) fn install_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     app.state::<AppState>()
         .tray_active
         .store(true, Ordering::SeqCst);
+    watch_tooltip(app.clone(), language);
     Ok(())
 }
 
@@ -148,8 +223,36 @@ mod tests {
 
     #[test]
     fn the_menu_follows_the_interface_language_and_defaults_to_english() {
-        assert_eq!(menu_labels("ru"), ("Показать homedeck", "Выйти"));
-        assert_eq!(menu_labels("en"), ("Show homedeck", "Quit"));
-        assert_eq!(menu_labels(""), ("Show homedeck", "Quit"));
+        assert_eq!(
+            menu_labels("ru"),
+            (
+                "Показать homedeck",
+                "Приостановить сбор",
+                "Продолжить сбор",
+                "Выйти"
+            )
+        );
+        assert_eq!(
+            menu_labels("en"),
+            (
+                "Show homedeck",
+                "Pause collection",
+                "Resume collection",
+                "Quit"
+            )
+        );
+        assert_eq!(menu_labels(""), menu_labels("en"));
+    }
+
+    #[test]
+    fn the_tooltip_names_what_the_collector_is_doing() {
+        assert_eq!(tooltip("en", "running"), "homedeck — collecting");
+        assert_eq!(tooltip("en", "paused"), "homedeck — collection paused");
+        assert_eq!(tooltip("en", "need_login"), "homedeck — sign-in needed");
+        assert_eq!(tooltip("en", "stopped"), "homedeck — collection off");
+        assert_eq!(tooltip("ru", "running"), "homedeck — идёт сбор");
+        assert_eq!(tooltip("ru", "paused"), "homedeck — сбор на паузе");
+        assert_eq!(tooltip("ru", "not_configured"), "homedeck — нужен вход");
+        assert_eq!(tooltip("ru", "stopped"), "homedeck — сбор выключен");
     }
 }

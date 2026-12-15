@@ -65,3 +65,182 @@ pub struct TelegramExportResult {
     /// Lines that held no record this version knows; they are not in the file.
     pub skipped: u64,
 }
+
+// --- The collector (Q69, stage T5) -------------------------------------------------
+
+/// What the running collector is doing. Mirrors `homedeck_telegram::ServiceStatus` with
+/// plain strings, so the webview needs no knowledge of the engine's enums.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TelegramCollectorStatus {
+    /// `not_configured`, `need_login`, `starting`, `running`, `paused`, `stopping`,
+    /// `stopped` or `error`.
+    pub state: String,
+    pub chats: Vec<TelegramCollectorChat>,
+    pub disk: Option<TelegramDiskView>,
+    pub flood_waits: Vec<TelegramFloodWait>,
+    pub warnings: Vec<String>,
+}
+
+impl TelegramCollectorStatus {
+    pub fn from_service(status: &homedeck_telegram::ServiceStatus) -> Self {
+        use homedeck_telegram::RunState;
+        let state = match status.state {
+            RunState::NotConfigured => "not_configured",
+            RunState::NeedLogin => "need_login",
+            RunState::Starting => "starting",
+            RunState::Running => "running",
+            RunState::Paused => "paused",
+            RunState::Stopping => "stopping",
+            RunState::Stopped => "stopped",
+            RunState::Error => "error",
+        };
+        Self {
+            state: state.to_string(),
+            chats: status
+                .chats
+                .iter()
+                .map(TelegramCollectorChat::from_status)
+                .collect(),
+            disk: status.disk.as_ref().map(|disk| TelegramDiskView {
+                free_bytes: disk.free_bytes,
+                low_bytes: disk.low_bytes,
+                high_bytes: disk.high_bytes,
+            }),
+            flood_waits: status
+                .flood_waits
+                .iter()
+                .map(|(chat_id, seconds)| TelegramFloodWait {
+                    chat_id: *chat_id,
+                    seconds: *seconds,
+                })
+                .collect(),
+            warnings: status.warnings.clone(),
+        }
+    }
+
+    pub fn idle(state: &str) -> Self {
+        Self {
+            state: state.to_string(),
+            chats: Vec::new(),
+            disk: None,
+            flood_waits: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TelegramCollectorChat {
+    pub chat_id: i64,
+    pub title: String,
+    /// The phase the chat's own `state.json` records: `live`, `backfill`, `paused`, ...
+    pub phase: String,
+    pub last_id: i64,
+    pub records: u64,
+    pub newest: Option<i64>,
+    pub oldest: Option<i64>,
+    pub paused: bool,
+    /// A short code, never a message or a name.
+    pub error: Option<String>,
+    /// `running`, `waiting`, `paused`, `disk_stopped`, `retrying`, `done`, `no_access`,
+    /// `idle`.
+    pub backfill_kind: String,
+    pub backfill_progress: Option<f64>,
+    pub backfill_month: Option<String>,
+}
+
+impl TelegramCollectorChat {
+    fn from_status(chat: &homedeck_telegram::ChatStatus) -> Self {
+        use homedeck_telegram::BackfillKind;
+        let backfill_kind = match chat.backfill.kind {
+            BackfillKind::Running => "running",
+            BackfillKind::Waiting => "waiting",
+            BackfillKind::Paused => "paused",
+            BackfillKind::DiskStopped => "disk_stopped",
+            BackfillKind::Retrying => "retrying",
+            BackfillKind::Done => "done",
+            BackfillKind::NoAccess => "no_access",
+            BackfillKind::Idle => "idle",
+        };
+        Self {
+            chat_id: chat.chat_id,
+            title: chat.title.clone(),
+            phase: chat.phase.clone(),
+            last_id: chat.last_id,
+            records: chat.records,
+            newest: chat.newest_date.map(|date| date.0),
+            oldest: chat.oldest_date.map(|date| date.0),
+            paused: chat.paused,
+            error: chat.error.clone(),
+            backfill_kind: backfill_kind.to_string(),
+            backfill_progress: chat.backfill.progress,
+            backfill_month: chat.backfill.month.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramDiskView {
+    pub free_bytes: u64,
+    pub low_bytes: u64,
+    pub high_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramFloodWait {
+    pub chat_id: i64,
+    pub seconds: u32,
+}
+
+/// A `telegram:login` event: which step the sign-in is waiting for, and a short problem
+/// code when the last attempt failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramLoginEvent {
+    /// `need_phone`, `need_code`, `need_password` or `authorized`.
+    pub step: String,
+    pub problem: Option<String>,
+    pub wait_seconds: Option<u32>,
+}
+
+/// A `telegram:log` event. Never carries a message's text, a person's name, a phone
+/// number or an invitation hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramLogEvent {
+    /// `info`, `warning` or `error`.
+    pub level: String,
+    pub component: String,
+    pub chat_id: Option<i64>,
+    pub message: String,
+}
+
+/// What the module needs to know about the account. The rest of `telegram.json` is the
+/// engine's own business until a settings editor exists; the secret half never crosses the
+/// IPC boundary as a value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramSettingsView {
+    /// The account's own `api_id`, `0` when it is not set.
+    pub api_id: i64,
+    pub api_hash_stored: bool,
+    /// Whether the OS credential store could be reached at all.
+    pub credential_store_ok: bool,
+    /// Whether collection starts with the application.
+    pub collection_enabled: bool,
+}
+
+/// One entry of `chats.toml`, with its invitation hash hidden.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramLibraryEntry {
+    /// Position in the file. Editing by position keeps the frontend from ever holding an
+    /// invitation hash, which [`TelegramLibraryEntry::reference`] never contains.
+    pub index: usize,
+    pub reference: String,
+    pub name: Option<String>,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TelegramLibraryAction {
+    Enable,
+    Disable,
+}

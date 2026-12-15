@@ -17,6 +17,9 @@ const TRANSCRIBE_STOP_LIMIT: Duration = Duration::from_secs(5);
 /// How long an exit waits for the search indexer to finish the transaction it is in.
 pub const INDEXER_STOP_LIMIT: Duration = Duration::from_secs(5);
 
+/// How long an exit waits for the collector to flush its buffers and release the archive.
+pub const COLLECTOR_STOP_LIMIT: Duration = Duration::from_secs(5);
+
 /// Stops background work and undoes every pause homedeck placed on another process.
 pub fn release(state: &AppState) {
     // A background export holding a half-built staging directory must be told to stop,
@@ -27,6 +30,9 @@ pub fn release(state: &AppState) {
     // The index is a cache, so a pass that does not end in time loses nothing: the next
     // start goes on from the last committed step.
     let _stopped = state.knowledge.stop(INDEXER_STOP_LIMIT);
+    // The collector must flush its live buffers and release the archive lock before the
+    // process dies; a half-written part would otherwise be all a later run sees.
+    state.telegram.stop(COLLECTOR_STOP_LIMIT);
     // Failures are in the activity log; there is no window left to show them in, and a
     // later call tries them again.
     let _still_suspended = state.processes.resume_all_suspended();

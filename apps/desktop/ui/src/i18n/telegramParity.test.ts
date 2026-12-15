@@ -39,7 +39,7 @@ describe("the Telegram texts exist in both languages", () => {
   });
 
   it("has a help topic pair for each of the module's slides", () => {
-    for (const slide of ["overview", "search", "data", "settings"]) {
+    for (const slide of ["overview", "library", "search", "data", "settings"]) {
       for (const part of ["short", "body"]) {
         const key = `help.slide.telegram.${slide}.${part}`;
         expect(key in helpTelegramEn, key).toBe(true);
@@ -66,7 +66,8 @@ describe("the Telegram texts exist in both languages", () => {
     );
     expect(codes).toContain("archive_locked");
     expect(codes).toContain("query_invalid");
-    expect(codes.length).toBe(8);
+    expect(codes).toContain("collector_running");
+    expect(codes.length).toBe(15);
     const en = commandErrorsEn as Record<string, string>;
     const ru = commandErrorsRu as Record<string, string>;
     for (const code of codes) {

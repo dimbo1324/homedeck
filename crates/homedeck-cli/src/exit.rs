@@ -13,6 +13,10 @@ pub(crate) const FAILURE: i32 = 1;
 pub(crate) const BAD_ARGUMENTS: i32 = 2;
 /// The command completed, and found `critical`-severity secrets.
 pub(crate) const CRITICAL_SECRETS: i32 = 3;
+/// The command needed the Telegram archive and another homedeck process — normally the
+/// window, with its collector on — holds it. Added for the collector's commands; the four
+/// codes above are unchanged, so an existing pipeline keeps working.
+pub(crate) const BUSY: i32 = 4;
 
 /// What a command decided, before it becomes a process exit code.
 ///
@@ -29,6 +33,8 @@ pub(crate) enum Outcome {
     /// (steps 7 and 8 always run) but describes an incomplete run, and a pipeline that
     /// treated this as success would publish it.
     Incomplete,
+    /// The Telegram archive is held by another homedeck process. Nothing was written.
+    Busy,
 }
 
 impl Outcome {
@@ -37,6 +43,7 @@ impl Outcome {
             Self::Success => SUCCESS,
             Self::CriticalSecretsFound => CRITICAL_SECRETS,
             Self::Incomplete => FAILURE,
+            Self::Busy => BUSY,
         }
     }
 }
@@ -66,6 +73,9 @@ mod tests {
             (SUCCESS, FAILURE, BAD_ARGUMENTS, CRITICAL_SECRETS),
             (0, 1, 2, 3)
         );
+        // Added for the collector, and only by addition: nothing above moved.
+        assert_eq!(BUSY, 4);
+        assert_eq!(resolve(&Ok(Outcome::Busy)), BUSY);
     }
 
     #[test]

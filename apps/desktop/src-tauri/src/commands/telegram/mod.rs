@@ -6,6 +6,8 @@
 //! yet.
 
 pub mod archive;
+pub mod control;
+pub mod host;
 pub mod link;
 
 #[cfg(test)]

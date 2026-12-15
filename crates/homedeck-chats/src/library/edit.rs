@@ -93,6 +93,33 @@ pub fn rename(path: &Path, name_or_ref: &str, name: &str) -> LibraryResult<()> {
     })
 }
 
+/// Drops one `[[chat]]` block. Messages already on disk are not touched: this only stops
+/// the collector from watching the chat again.
+pub fn remove_entry(path: &Path, name_or_ref: &str) -> LibraryResult<()> {
+    let text = read_text(path)?;
+    let mut library = parse_library(&text)?;
+    let shown = display_ref(name_or_ref, false);
+    let Some(index) = library.position(name_or_ref) else {
+        return invalid(format!("no library entry matches '{shown}'"));
+    };
+    library.entries.remove(index);
+    let mut document: DocumentMut = text
+        .parse()
+        .map_err(|_| LibraryError(format!("{} is not valid TOML", path.display())))?;
+    let Some(tables) = document
+        .get_mut("chat")
+        .and_then(Item::as_array_of_tables_mut)
+    else {
+        return invalid(format!("cannot locate the [[chat]] block of '{shown}'"));
+    };
+    tables.remove(index);
+    let mut edited = document.to_string();
+    if text.contains("\r\n") {
+        edited = edited.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    save(path, &edited, &library)
+}
+
 fn edit(
     path: &Path,
     name_or_ref: &str,

@@ -116,6 +116,14 @@ pub mod code {
     pub const QUERY_INVALID: &str = "query_invalid";
     pub const PERIOD_UNRECOGNIZED: &str = "period_unrecognized";
     pub const BAD_TELEGRAM_LINK: &str = "bad_telegram_link";
+    // Module "Telegram": the collector itself (Q69, stage T5).
+    pub const COLLECTOR_RUNNING: &str = "collector_running";
+    pub const COLLECTOR_NOT_RUNNING: &str = "collector_not_running";
+    pub const TELEGRAM_DISABLED: &str = "telegram_disabled";
+    pub const TELEGRAM_NOT_CONFIGURED: &str = "telegram_not_configured";
+    pub const TELEGRAM_CREDENTIALS: &str = "telegram_credentials";
+    pub const TELEGRAM_SETTINGS_INVALID: &str = "telegram_settings_invalid";
+    pub const TELEGRAM_CHATIMPORT_RUNNING: &str = "telegram_chatimport_running";
 
     /// Every code, for the test that pins the list the frontend mirrors.
     pub const ALL: &[&str] = &[
@@ -201,6 +209,13 @@ pub mod code {
         QUERY_INVALID,
         PERIOD_UNRECOGNIZED,
         BAD_TELEGRAM_LINK,
+        COLLECTOR_RUNNING,
+        COLLECTOR_NOT_RUNNING,
+        TELEGRAM_DISABLED,
+        TELEGRAM_NOT_CONFIGURED,
+        TELEGRAM_CREDENTIALS,
+        TELEGRAM_SETTINGS_INVALID,
+        TELEGRAM_CHATIMPORT_RUNNING,
     ];
 }
 
@@ -466,6 +481,22 @@ impl From<homedeck_ai::AiError> for CommandError {
             _ => None,
         };
         Self::new(error).with_code(code)
+    }
+}
+
+impl From<homedeck_telegram::TelegramError> for CommandError {
+    fn from(error: homedeck_telegram::TelegramError) -> Self {
+        use homedeck_telegram::TelegramError as T;
+        let mapped = match &error {
+            T::Disabled => Some(code::TELEGRAM_DISABLED),
+            T::NotConfigured => Some(code::TELEGRAM_NOT_CONFIGURED),
+            T::ArchiveBusy => Some(code::ARCHIVE_LOCKED),
+            T::ChatImportRunning => Some(code::TELEGRAM_CHATIMPORT_RUNNING),
+            T::CredentialStore { .. } => Some(code::TELEGRAM_CREDENTIALS),
+            T::InvalidSettings(_) => Some(code::TELEGRAM_SETTINGS_INVALID),
+            _ => None,
+        };
+        Self::new(error).with_code(mapped)
     }
 }
 
@@ -858,5 +889,31 @@ mod tests {
         let io = std::io::Error::other("open failed for PASSWORD=hunter2placeholder");
         let error: CommandError = io.into();
         assert!(!error.message.contains("hunter2placeholder"));
+    }
+
+    #[test]
+    fn collector_refusals_carry_their_codes() {
+        use homedeck_telegram::TelegramError as T;
+        let cases: Vec<(T, &str)> = vec![
+            (T::Disabled, "telegram_disabled"),
+            (T::NotConfigured, "telegram_not_configured"),
+            (T::ArchiveBusy, "archive_locked"),
+            (T::ChatImportRunning, "telegram_chatimport_running"),
+            (
+                T::CredentialStore {
+                    message: "store is locked".to_string(),
+                },
+                "telegram_credentials",
+            ),
+            (
+                T::InvalidSettings("disk.high_watermark_gb must exceed low_watermark_gb".into()),
+                "telegram_settings_invalid",
+            ),
+        ];
+        for (error, expected) in cases {
+            let mapped = CommandError::from(error);
+            assert_eq!(mapped.code, Some(expected));
+            assert!(code::ALL.contains(&expected), "{expected} is not listed");
+        }
     }
 }

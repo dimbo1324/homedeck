@@ -9,6 +9,7 @@
 mod knowledge;
 mod onefile;
 mod scan;
+mod telegram;
 #[cfg(test)]
 mod tests;
 mod transcribe;
@@ -24,6 +25,10 @@ pub(crate) use knowledge::{
 };
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
+pub(crate) use telegram::{
+    TelegramArgs, TelegramCommand, TelegramLibraryAddArgs, TelegramLibraryArgs,
+    TelegramLibraryChatArgs, TelegramLibraryCommand,
+};
 pub(crate) use transcribe::{
     DocumentLanguageArg, SpeechDetectionArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
     TranscribeRollbackArgs, TranscribeRunArgs, TranscribeToolsArgs, TranscribeUpdatesArgs,
@@ -38,7 +43,8 @@ pub(crate) use values::{ArchiveFormat, DiffMode, SafeMode};
     long_about = "Turn a source folder into a clean, safe snapshot: an archive plus \
                   reports fit to hand to an AI assistant and to a human.\n\n\
                   Analysis is entirely local; nothing is ever sent anywhere.\n\n\
-                  Exit codes: 0 success, 1 error, 2 bad arguments, 3 critical secrets found."
+                  Exit codes: 0 success, 1 error, 2 bad arguments, 3 critical secrets found, \
+                  4 the Telegram archive is in use by another homedeck process."
 )]
 pub(crate) struct Cli {
     /// Emit machine-readable JSON on stdout instead of a human report.
@@ -99,6 +105,9 @@ pub(crate) enum Command {
     Transcribe(TranscribeArgs),
     /// Search the local archive of Telegram chats. Local only.
     Knowledge(KnowledgeArgs),
+    /// Sign in to the Telegram account, list its chats, or edit the library to collect.
+    /// Signs in at most when asked; `status` and `library` read only.
+    Telegram(TelegramArgs),
     /// Serve the Model Context Protocol over stdin/stdout, so a coding agent can ask
     /// these questions itself. Speaks JSON-RPC on stdout; nothing else may go there.
     Mcp,

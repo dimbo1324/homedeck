@@ -31,6 +31,13 @@ homedeck-transcribe-updates.workspace = true
 # `homedeck knowledge` (Q69): search over the Telegram archive. Local only.
 homedeck-chats.workspace = true
 homedeck-knowledge.workspace = true
+# `homedeck telegram`: the collector's session commands. The third network exception of
+# invariant I1, and the reason the CLI's allowance already exists; nothing here connects
+# unless a person runs `login`, `logout` or `dialogs`.
+homedeck-telegram.workspace = true
+# The collector's facade reports over a crossbeam channel; the CLI opens one and drops
+# the receiving end.
+crossbeam-channel.workspace = true
 homedeck-sanitize.workspace = true
 homedeck-security.workspace = true
 homedeck-storage.workspace = true

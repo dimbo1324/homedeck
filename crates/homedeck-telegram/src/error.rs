@@ -97,6 +97,8 @@ pub enum TelegramError {
     },
     #[error("the session store failed: {0}")]
     Session(#[from] crate::session::SessionStoreError),
+    #[error("the OS credential store refused the operation: {message}")]
+    CredentialStore { message: String },
     #[error(transparent)]
     Gateway(#[from] GatewayError),
     #[error("the service is not running")]
@@ -145,6 +147,7 @@ impl TelegramError {
             Self::ChatImportRunning => "chatimport_running",
             Self::Archive { .. } => "archive",
             Self::Session(_) => "session",
+            Self::CredentialStore { .. } => "credential_store",
             Self::Gateway(error) => error.code(),
             Self::NotRunning => "not_running",
             Self::Timeout => "timeout",

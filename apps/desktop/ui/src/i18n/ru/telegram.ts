@@ -3,6 +3,7 @@ import type { telegramEn } from "../en/telegram";
 export const telegramRu: Record<keyof typeof telegramEn, string> = {
   "module.telegram": "Telegram",
   "telegram.slide.overview": "Обзор",
+  "telegram.slide.library": "Библиотека",
   "telegram.slide.search": "Поиск",
   "telegram.slide.data": "Данные",
   "telegram.slide.settings": "Настройки",
@@ -10,6 +11,107 @@ export const telegramRu: Record<keyof typeof telegramEn, string> = {
   "telegram.loading": "Смотрю на архив…",
   "telegram.failed": "Архив не удаётся прочитать.",
   "telegram.archive.changeFailed": "Не удалось сменить архив",
+
+  "telegram.collector.title": "Сбор",
+  "telegram.collector.state.not_configured": "Аккаунт не настроен.",
+  "telegram.collector.state.need_login": "Telegram просит войти.",
+  "telegram.collector.state.starting": "Запускаюсь…",
+  "telegram.collector.state.running": "Идёт сбор.",
+  "telegram.collector.state.paused": "Пауза.",
+  "telegram.collector.state.stopping": "Останавливаюсь…",
+  "telegram.collector.state.stopped": "Сбор выключен.",
+  "telegram.collector.state.error": "Сбор остановился с ошибкой.",
+  "telegram.collector.start": "Начать сбор",
+  "telegram.collector.stop": "Остановить сбор",
+  "telegram.collector.pauseAll": "Пауза для всех",
+  "telegram.collector.resumeAll": "Продолжить все",
+  "telegram.collector.pause": "Пауза",
+  "telegram.collector.resume": "Продолжить",
+  "telegram.collector.signIn": "Войти",
+  "telegram.collector.signOut": "Выйти",
+  "telegram.collector.demo":
+    "В демо-архиве выдуманные сообщения, собирать в него нельзя. Сначала выберите папку на слайде «Настройки».",
+  "telegram.collector.disk": "Свободно: {free}. При {low} сбор приостанавливается сам.",
+  "telegram.collector.lowDisk":
+    "Места мало: свободно {free}. Самые старые сообщения удаляются, чтобы сбор продолжался.",
+  "telegram.collector.flood": "Telegram попросил чат {chat} подождать {seconds} с.",
+  "telegram.collector.chats": "Чаты в сборе",
+  "telegram.collector.col.chat": "Чат",
+  "telegram.collector.col.status": "Старая история",
+  "telegram.collector.col.records": "Записей",
+  "telegram.collector.col.newest": "Самое новое сообщение",
+  "telegram.collector.noChats":
+    "Ни один чат в библиотеке не включён, поэтому собирать пока нечего.",
+  "telegram.collector.backfill.running": "скачивается",
+  "telegram.collector.backfill.waiting": "ждёт своей очереди",
+  "telegram.collector.backfill.paused": "на паузе",
+  "telegram.collector.backfill.disk_stopped": "остановлено: диск заполнен",
+  "telegram.collector.backfill.retrying": "повторяю",
+  "telegram.collector.backfill.done": "завершено",
+  "telegram.collector.backfill.no_access": "нет доступа",
+  "telegram.collector.backfill.idle": "не начато",
+  "telegram.collector.changeFailed": "Сбор не смог это сделать",
+
+  "telegram.login.title": "Вход в Telegram",
+  "telegram.login.text":
+    "homedeck читает выбранные чаты и ничего не пишет в Telegram: не отправляет, не правит, не удаляет и не вступает.",
+  "telegram.login.keys.text":
+    "Создайте приложение на my.telegram.org, чтобы получить его api_id и api_hash. Они остаются вашими; хеш хранится в хранилище учётных данных операционной системы, а не в файле настроек.",
+  "telegram.login.apiId": "api_id",
+  "telegram.login.apiId.hint":
+    "Число, которое my.telegram.org показывает рядом с вашим приложением.",
+  "telegram.login.apiId.bad": "api_id — целое число больше нуля.",
+  "telegram.login.apiHash": "api_hash",
+  "telegram.login.apiHash.hint":
+    "Буквы и цифры с той же страницы. После сохранения он больше не показывается.",
+  "telegram.login.apiHash.bad": "Это не похоже на api_hash. Скопируйте значение целиком.",
+  "telegram.login.saveKeys": "Сохранить ключи",
+  "telegram.login.keysStored": "Хранится в хранилище учётных данных.",
+  "telegram.login.forgetKeys": "Забыть сохранённый хеш",
+  "telegram.login.storeMissing":
+    "Хранилище учётных данных операционной системы недоступно, поэтому хеш сохранить нельзя. Войдите в систему и попробуйте снова.",
+  "telegram.login.phone": "Номер телефона",
+  "telegram.login.phone.hint": "С кодом страны, как его знает Telegram.",
+  "telegram.login.sendCode": "Отправить код",
+  "telegram.login.code": "Код из Telegram",
+  "telegram.login.code.hint": "Цифры из сообщения или приложения Telegram.",
+  "telegram.login.submitCode": "Продолжить",
+  "telegram.login.password": "Пароль двухэтапной проверки",
+  "telegram.login.password.hint": "Он используется один раз и не сохраняется.",
+  "telegram.login.submitPassword": "Войти",
+  "telegram.login.authorized": "Вход выполнен. Дальше сбор получает выбранные чаты.",
+  "telegram.login.done": "Готово",
+  "telegram.login.restart": "Начать заново",
+  "telegram.login.failed": "Шаг входа не удался",
+  "telegram.login.problem.wrong_code": "Код неверный.",
+  "telegram.login.problem.code_expired": "Код устарел. Начните заново и запросите другой.",
+  "telegram.login.problem.wrong_password": "Пароль неверный.",
+  "telegram.login.problem.bad_phone": "Telegram отклонил этот номер телефона.",
+  "telegram.login.problem.flood_wait":
+    "Telegram просит подождать {seconds} с до следующей попытки.",
+  "telegram.login.problem.peer_flood": "Telegram ограничил этот аккаунт; попробуйте через день.",
+  "telegram.login.problem.network": "Telegram недоступен. Проверьте соединение.",
+  "telegram.login.problem.other": "Вход не удался ({code}).",
+
+  "telegram.library.title": "Чаты для сбора",
+  "telegram.library.text":
+    "По одной записи на группу или канал. Выключенный чат сохраняет то, что уже на диске, и больше не читается.",
+  "telegram.library.empty": "Библиотека пуста.",
+  "telegram.library.unreadable":
+    "Файл библиотеки не удаётся прочитать. Исправьте или удалите его и добавьте чаты заново.",
+  "telegram.library.collect": "Собирать",
+  "telegram.library.remove": "Убрать",
+  "telegram.library.add": "Добавить чат",
+  "telegram.library.add.text":
+    "Ссылка (t.me/…), @имя, числовой id или название чата. Ссылка-приглашение здесь показывается сокращённо, никогда целиком.",
+  "telegram.library.reference": "Ссылка или имя",
+  "telegram.library.reference.placeholder": "@имя, t.me/… или название",
+  "telegram.library.name": "Показывать как",
+  "telegram.library.name.placeholder": "Не обязательно",
+  "telegram.library.addButton": "Добавить",
+  "telegram.library.changeFailed": "Не удалось изменить библиотеку",
+  "telegram.library.privacy":
+    "Убранный чат исчезает только из списка; его сообщения остаются на диске. homedeck читает только чаты из этого списка.",
 
   "telegram.overview.noArchive": "Архива пока нет",
   "telegram.overview.noArchive.text":
@@ -148,6 +250,12 @@ export const telegramRu: Record<keyof typeof telegramEn, string> = {
   "telegram.data.index.rebuild": "Пересобрать индекс",
   "telegram.data.rebuildFailed": "Не удалось пересобрать индекс",
 
+  "telegram.account.title": "Аккаунт Telegram",
+  "telegram.account.text":
+    "homedeck входит с вашими собственными ключами приложения с my.telegram.org. Хеш хранится в хранилище учётных данных операционной системы и больше не показывается.",
+  "telegram.account.save": "Сохранить ключи",
+  "telegram.account.saveFailed": "Не удалось сохранить ключи аккаунта",
+
   "telegram.settings.archive": "Папка архива",
   "telegram.settings.archive.text":
     "Папка, где лежат чаты. homedeck её только читает: в неё ничего не пишется, кроме выгрузки в JSON, которую вы попросили.",
@@ -156,5 +264,5 @@ export const telegramRu: Record<keyof typeof telegramEn, string> = {
   "telegram.settings.useDemo": "Использовать демо-архив",
   "telegram.settings.notChosen": "Не выбрана",
   "telegram.settings.privacy":
-    "Здесь нет подключения к Telegram и к сети, и никакой ключ не нужен.",
+    "Сама папка архива только читается. homedeck обращается к Telegram, только когда аккаунт входит или начинается сбор.",
 };

@@ -12,7 +12,7 @@ use std::time::SystemTime;
 
 use toml_edit::{Document, Item, Table, TableLike};
 
-pub use edit::{add_entry, rename, set_enabled};
+pub use edit::{add_entry, remove_entry, rename, set_enabled};
 
 use crate::refs::{display_ref, identity_of};
 use crate::textnorm::{fold, trim_python_space};

@@ -16,6 +16,8 @@ grammers-client.workspace = true
 tokio.workspace = true
 crossbeam-channel.workspace = true
 jiff.workspace = true
+# The api_hash lives in the OS credential store and nowhere else (D8).
+keyring.workspace = true
 # Session storage: our own over the SQLite already in the lock (two copies are not acceptable).
 rusqlite.workspace = true
 serde.workspace = true

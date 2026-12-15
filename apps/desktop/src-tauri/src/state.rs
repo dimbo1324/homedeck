@@ -15,6 +15,7 @@ use homedeck_core::CancellationToken;
 use crate::commands::knowledge::KnowledgeHost;
 use crate::commands::process::ProcessControl;
 use crate::commands::system::sampling::SystemSampler;
+use crate::commands::telegram::host::TelegramHost;
 
 /// Locks `mutex`, taking the data back even if a previous holder panicked.
 ///
@@ -257,6 +258,9 @@ pub struct AppState {
     pub sampler: Arc<SystemSampler>,
     pub processes: Arc<ProcessControl>,
     pub knowledge: Arc<KnowledgeHost>,
+    /// The one running Telegram collector (Q69). Collection is off until the settings say
+    /// otherwise and the account is signed in.
+    pub telegram: Arc<TelegramHost>,
     /// Set once the tray icon exists: only then may closing the window hide it
     /// ([`crate::tray::close_action`]).
     pub tray_active: AtomicBool,

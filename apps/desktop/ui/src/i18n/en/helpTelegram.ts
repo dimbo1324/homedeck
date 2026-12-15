@@ -3,7 +3,7 @@
 export const helpTelegramEn = {
   "help.slide.telegram.overview.short": "Which archive is read, and what is in it.",
   "help.slide.telegram.overview.body":
-    "Shows the folder the archive is read from, the chats in it with their number of records and the dates of their oldest and newest messages, and how far the search index has come. With no archive you can open the demo or choose a folder. Nothing here connects to Telegram.",
+    "Shows the folder the archive is read from, the chats in it with their number of records and the dates of their oldest and newest messages, how far the search index has come, and what the collector is doing. With no archive you can open the demo or choose a folder. Telegram is contacted only when collection is on.",
 
   "help.slide.telegram.search.short": "Find messages in the archive.",
   "help.slide.telegram.search.body":
@@ -12,6 +12,22 @@ export const helpTelegramEn = {
   "help.slide.telegram.data.short": "Chats, the check, the JSON export and the index.",
   "help.slide.telegram.data.body":
     "A table of the chats with their size and dates, a read-only check of the archive, an export of one chat as a JSON file, and a button to rebuild the search index. Nothing here changes a message.",
+
+  "help.slide.telegram.library.short": "The chats the collector reads.",
+  "help.slide.telegram.library.body":
+    "Every group or channel the collector reads appears here with a switch. A switched-off chat is not read again and keeps what is already on disk; a removed one leaves the list only. Adding needs a link, an @name, a numeric id or the exact title, and an invitation link is shown cut short.",
+
+  "help.telegram.collector.short": "What collection is doing right now.",
+  "help.telegram.collector.body":
+    "Shows whether the collector runs, the chats it reads with their older-history progress, the free space on the archive's disk, and any wait Telegram asked for. Collection starts only when Start collection is pressed, and only then survives a restart of the application.",
+
+  "help.telegram.login.short": "Signing in with your own application keys.",
+  "help.telegram.login.body":
+    "homedeck asks for the phone number, the code Telegram sends and, when the account has one, the two-step password. The code and the password are used once and never stored. Telegram is only read: nothing is sent, edited, deleted or joined.",
+
+  "help.telegram.apikeys.short": "Your own api_id and api_hash from my.telegram.org.",
+  "help.telegram.apikeys.body":
+    "homedeck embeds no keys of its own. api_id is an ordinary number in the settings; api_hash goes into the operating system's credential store and is never shown again. Create an application at my.telegram.org to get both.",
 
   "help.slide.telegram.settings.short": "Where the archive is.",
   "help.slide.telegram.settings.body":

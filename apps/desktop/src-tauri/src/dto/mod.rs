@@ -24,7 +24,9 @@ pub use knowledge::{
 };
 pub use telegram::{
     TelegramArchiveChoice, TelegramArchiveStatus, TelegramChatSummary, TelegramCheckIssue,
-    TelegramExportResult,
+    TelegramCollectorChat, TelegramCollectorStatus, TelegramDiskView, TelegramExportResult,
+    TelegramFloodWait, TelegramLibraryAction, TelegramLibraryEntry, TelegramLogEvent,
+    TelegramLoginEvent, TelegramSettingsView,
 };
 
 pub use transcribe::{

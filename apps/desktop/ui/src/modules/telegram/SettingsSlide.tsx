@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useT } from "@/i18n/useT";
 import { useSlideActive } from "@/modules/slideContext";
@@ -8,19 +8,112 @@ import {
   loadTelegramArchive,
   useTelegramArchive,
 } from "@/store/telegram/archive";
+import {
+  clearApiHash,
+  loadCollector,
+  saveApiHash,
+  saveApiId,
+  useTelegramCollector,
+} from "@/store/telegram/collector";
 import { PathField } from "@/ui/controls";
-import { Callout, Panel } from "@/ui/layout";
+import { Callout, Field, Panel } from "@/ui/layout";
 
 export function SettingsSlide() {
   const t = useT();
   const active = useSlideActive();
   const status = useTelegramArchive((state) => state.status);
+  const account = useTelegramCollector((state) => state.settings);
+  const busy = useTelegramCollector((state) => state.busy);
+  const [apiId, setApiId] = useState("");
+  const [apiHash, setApiHash] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+
   useEffect(() => {
-    if (active) void loadTelegramArchive();
+    if (!active) return;
+    void loadTelegramArchive();
+    void loadCollector();
   }, [active]);
+
+  useEffect(() => {
+    if (account !== null) setApiId(account.api_id > 0 ? String(account.api_id) : "");
+  }, [account]);
+
+  const save = () => {
+    const id = Number(apiId.trim());
+    if (!Number.isInteger(id) || id <= 0) {
+      setProblem(t("telegram.login.apiId.bad"));
+      return;
+    }
+    setProblem(null);
+    void (async () => {
+      await saveApiId(id);
+      if (apiHash.trim()) {
+        await saveApiHash(apiHash.trim());
+        setApiHash("");
+      }
+    })();
+  };
 
   return (
     <div className="flex flex-col gap-4" data-testid="telegram-settings">
+      <Panel title={t("telegram.account.title")} help="telegram.apikeys">
+        <div className="flex max-w-[52rem] flex-col gap-3">
+          <p className="text-[length:var(--text-sm)] text-fg-2">{t("telegram.account.text")}</p>
+          {account?.credential_store_ok === false && (
+            <Callout tone="warning">{t("telegram.login.storeMissing")}</Callout>
+          )}
+          {problem !== null && (
+            <p className="text-[length:var(--text-sm)] text-danger" role="alert">
+              {problem}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("telegram.login.apiId")} hint={t("telegram.login.apiId.hint")}>
+              <input
+                className="input num"
+                inputMode="numeric"
+                autoComplete="off"
+                value={apiId}
+                onChange={(event) => setApiId(event.target.value)}
+                disabled={busy}
+              />
+            </Field>
+            <Field
+              label={t("telegram.login.apiHash")}
+              hint={
+                account?.api_hash_stored
+                  ? t("telegram.login.keysStored")
+                  : t("telegram.login.apiHash.hint")
+              }
+            >
+              <input
+                className="input num"
+                type="password"
+                autoComplete="off"
+                value={apiHash}
+                onChange={(event) => setApiHash(event.target.value)}
+                disabled={busy}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+              {account?.api_hash_stored ? t("telegram.account.save") : t("telegram.login.saveKeys")}
+            </button>
+            {account?.api_hash_stored === true && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy}
+                onClick={() => void clearApiHash()}
+              >
+                {t("telegram.login.forgetKeys")}
+              </button>
+            )}
+          </div>
+        </div>
+      </Panel>
+
       <Panel title={t("telegram.settings.archive")} subtitle={t("telegram.settings.archive.text")}>
         <div className="flex flex-col gap-3">
           <PathField

@@ -101,4 +101,15 @@ export const commandErrorsEn = {
   "error.period_unrecognized":
     "This period is not understood. Try 7d, last week, a month such as 2026-11 or two dates.",
   "error.bad_telegram_link": "Only a link to a message on t.me can be opened.",
+  "error.collector_running": "Collection is already running.",
+  "error.collector_not_running": "Collection is not running. Start it on the Overview slide.",
+  "error.telegram_disabled": "Collection is switched off in the settings.",
+  "error.telegram_not_configured":
+    "The account's api_id and api_hash are not set yet. Enter them in the sign-in form or on the Settings slide.",
+  "error.telegram_credentials":
+    "The operating system's credential store refused the api_hash. Sign in to the system and try again.",
+  "error.telegram_settings_invalid":
+    "The Telegram settings were refused as invalid, so nothing was changed.",
+  "error.telegram_chatimport_running":
+    "ChatImport is running. Close it before collecting into the same archive.",
 } as const;

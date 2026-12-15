@@ -5,7 +5,7 @@ use std::fs;
 
 use homedeck_chats::ChatsError;
 use homedeck_chats::library::{
-    LibraryWatcher, add_entry, load_library, parse_library, rename, set_enabled,
+    LibraryWatcher, add_entry, load_library, parse_library, remove_entry, rename, set_enabled,
 };
 use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::media_files::{
@@ -99,6 +99,26 @@ fn library_edit_keeps_comments_and_formatting() {
         assert_eq!(first.name.as_deref(), Some("Banks \"and\" more"));
         assert!(!first.enabled);
         assert_eq!(library.find("banks \"AND\" more"), Some(first));
+    }
+}
+
+#[test]
+fn removing_an_entry_drops_its_block_and_keeps_the_rest_of_the_file() {
+    for newline in ["\n", "\r\n"] {
+        let home = tempfile::tempdir().expect("home");
+        let path = home.path().join("chats.toml");
+        fs::write(&path, HAND_WRITTEN.replace('\n', newline)).expect("write");
+        remove_entry(&path, "@example_group").expect("removed");
+        let text = fs::read_to_string(&path)
+            .expect("read")
+            .replace("\r\n", "\n");
+        assert!(!text.contains("@example_group"), "{text}");
+        assert!(text.contains("t.me/+AbCdEfGh123"), "{text}");
+        assert!(text.contains("# a private one"), "{text}");
+        assert!(text.contains("# the end"), "{text}");
+        let library = load_library(&path).expect("valid");
+        assert_eq!(library.entries.len(), 1);
+        assert!(remove_entry(&path, "@example_group").is_err());
     }
 }
 

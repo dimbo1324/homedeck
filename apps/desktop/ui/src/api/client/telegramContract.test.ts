@@ -5,6 +5,7 @@ import { setTransport, type Transport } from "@/api/transport";
 import * as client from "./telegram";
 
 import dtoRs from "../../../../src-tauri/src/dto/telegram.rs?raw";
+import controlRs from "../../../../src-tauri/src/commands/telegram/control.rs?raw";
 import linkRs from "../../../../src-tauri/src/commands/telegram/link.rs?raw";
 import modRs from "../../../../src-tauri/src/commands/telegram/mod.rs?raw";
 import libRs from "../../../../src-tauri/src/lib.rs?raw";
@@ -46,7 +47,7 @@ function rustCommands(): Map<string, string[]> {
   const commands = new Map<string, string[]>();
   const pattern =
     /#\[tauri::command\]\s*pub\s+(?:async\s+)?fn\s+(\w+)(?:<[^>]*>)?\(([\s\S]*?)\)\s*->/g;
-  for (const source of [modRs, linkRs]) {
+  for (const source of [modRs, linkRs, controlRs]) {
     for (const match of source.matchAll(pattern)) {
       const params = [
         ...(match[2] ?? "").matchAll(/(?:^|,)\s*(?:mut\s+)?(\w+):\s*([^,\n]+(?:<[^>]*>)?)/g),
@@ -77,6 +78,31 @@ const CALLS: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = 
     { url: "https://t.me/example_user/1" },
     () => client.openTelegramLink("https://t.me/example_user/1"),
   ],
+  ["telegram_collector_status", {}, () => client.telegramCollectorStatus()],
+  ["telegram_load_settings", {}, () => client.telegramLoadSettings()],
+  ["telegram_set_api_id", { apiId: 12345 }, () => client.telegramSetApiId(12345)],
+  ["telegram_set_api_hash", { apiHash: "0123" }, () => client.telegramSetApiHash("0123")],
+  ["telegram_clear_api_hash", {}, () => client.telegramClearApiHash()],
+  ["telegram_login_start", { phone: "+100" }, () => client.telegramLoginStart("+100")],
+  ["telegram_login_code", { code: "12345" }, () => client.telegramLoginCode("12345")],
+  ["telegram_login_password", { password: "x" }, () => client.telegramLoginPassword("x")],
+  ["telegram_logout", {}, () => client.telegramLogout()],
+  ["telegram_start_collection", {}, () => client.telegramStartCollection()],
+  ["telegram_stop_collection", {}, () => client.telegramStopCollection()],
+  ["telegram_pause_collection", { chat: -5 }, () => client.telegramPauseCollection(-5)],
+  ["telegram_resume_collection", { chat: null }, () => client.telegramResumeCollection(null)],
+  ["telegram_library", {}, () => client.telegramLibrary()],
+  [
+    "telegram_library_add",
+    { reference: "@example", name: null },
+    () => client.telegramLibraryAdd("@example", null),
+  ],
+  [
+    "telegram_library_set_enabled",
+    { index: 0, action: "disable" },
+    () => client.telegramLibrarySetEnabled(0, "disable"),
+  ],
+  ["telegram_library_remove", { index: 0 }, () => client.telegramLibraryRemove(0)],
 ];
 
 describe("the Telegram archive client against the Tauri commands", () => {
