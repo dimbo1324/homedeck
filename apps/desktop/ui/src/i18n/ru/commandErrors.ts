@@ -114,4 +114,17 @@ export const commandErrorsRu: Record<keyof typeof commandErrorsEn, string> = {
     "Настройки Telegram отклонены как некорректные, поэтому ничего не изменено.",
   "error.telegram_chatimport_running":
     "Запущен ChatImport. Закройте его, прежде чем собирать в тот же архив.",
+  "error.assistant_busy": "Ответ уже готовится. Дождитесь его или остановите.",
+  "error.assistant_no_profile": "Такого профиля нет. Выберите профиль в «Моделях».",
+  "error.assistant_bad_profile":
+    "Этот профиль нельзя использовать: адрес должен начинаться с https (или с http для сервера на этом компьютере).",
+  "error.assistant_too_long": "Диалог слишком длинный для модели. Начните новый.",
+  "error.assistant_timeout": "Ответ шёл слишком долго и был остановлен.",
+  "error.assistant_no_conversation": "Такого диалога нет.",
+  "error.assistant_key_rejected": "Провайдер не принял ключ. Проверьте его в «Моделях».",
+  "error.assistant_model_not_found":
+    "Провайдер не знает эту модель. Загрузите его список в «Моделях» и выберите снова.",
+  "error.assistant_rate_limited": "Провайдер ограничивает число запросов. Попробуйте чуть позже.",
+  "error.assistant_unreachable": "Провайдер недоступен. Проверьте адрес и сеть.",
+  "error.assistant_invalid": "Запрос отклонён: в нём что-то недопустимо.",
 };

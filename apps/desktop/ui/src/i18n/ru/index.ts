@@ -1,4 +1,5 @@
 import type { TranslationKey } from "../en";
+import { assistantRu } from "./assistant";
 import { commandErrorsRu } from "./commandErrors";
 import { diskRu } from "./disk";
 import { guideUiRu } from "./guideUi";
@@ -47,6 +48,7 @@ export const RU_PARTS = [
   helpTranscribeRu,
   telegramRu,
   helpTelegramRu,
+  assistantRu,
 ] as const;
 
 export const ru: Record<TranslationKey, string> = {
@@ -73,4 +75,5 @@ export const ru: Record<TranslationKey, string> = {
   ...helpTranscribeRu,
   ...telegramRu,
   ...helpTelegramRu,
+  ...assistantRu,
 };

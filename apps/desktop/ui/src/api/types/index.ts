@@ -2,6 +2,7 @@
 // Field names and casing match the Rust side exactly (snake_case), with no renaming layer.
 
 export type * from "./ai";
+export type * from "./assistant";
 export type * from "./autostart";
 export type * from "./config";
 export type * from "./disk";

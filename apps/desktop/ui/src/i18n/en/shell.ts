@@ -66,8 +66,10 @@ export const shellEn = {
   "consent.telemetry": "No telemetry, no analytics, no accounts.",
   "consent.transcribe":
     "The Transcription module turns recordings you choose into text with programs already on this computer (ffmpeg, the CrispASR speech engine, and a web browser to print the PDF), keeps the computer from going to sleep while it works, and writes the results where you choose. The recordings themselves are never changed.",
+  "consent.assistant":
+    "The Assistant module answers questions about a Telegram archive. With sending to a model switched on and a cloud profile chosen, the fragments of your chats that its searches find — without the names of senders, with secrets, phone numbers and e-mail addresses masked — are sent to the provider you chose, and every request is recorded where you can read it. The demo profile and a model on this computer send nothing anywhere.",
   "consent.network":
-    "The network is used only by the optional AI API feature, when you explicitly send a question, and by Transcription's update button, which asks GitHub and Hugging Face for a newer speech engine and models and verifies every file it downloads.",
+    "The network is used only by the optional AI API feature and the Assistant, when you explicitly send a question and have switched sending to a model on, and by Transcription's update button, which asks GitHub and Hugging Face for a newer speech engine and models and verifies every file it downloads.",
   "consent.accept": "I agree and want to use homedeck",
   "consent.quit": "Quit",
   "consent.quitUnavailable": "This preview runs in a browser — close the tab to quit.",

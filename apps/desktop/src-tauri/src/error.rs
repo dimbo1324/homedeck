@@ -107,6 +107,18 @@ pub mod code {
     pub const NOTHING_TO_ROLL_BACK: &str = "nothing_to_roll_back";
     pub const NOT_IN_CHECK: &str = "not_in_check";
     pub const TRANSCRIBE_BUSY: &str = "transcribe_busy";
+    // Module "Assistant" (Q69, stage T3).
+    pub const ASSISTANT_BUSY: &str = "assistant_busy";
+    pub const ASSISTANT_NO_PROFILE: &str = "assistant_no_profile";
+    pub const ASSISTANT_BAD_PROFILE: &str = "assistant_bad_profile";
+    pub const ASSISTANT_TOO_LONG: &str = "assistant_too_long";
+    pub const ASSISTANT_TIMEOUT: &str = "assistant_timeout";
+    pub const ASSISTANT_NO_CONVERSATION: &str = "assistant_no_conversation";
+    pub const ASSISTANT_KEY_REJECTED: &str = "assistant_key_rejected";
+    pub const ASSISTANT_MODEL_NOT_FOUND: &str = "assistant_model_not_found";
+    pub const ASSISTANT_RATE_LIMITED: &str = "assistant_rate_limited";
+    pub const ASSISTANT_UNREACHABLE: &str = "assistant_unreachable";
+    pub const ASSISTANT_INVALID: &str = "assistant_invalid";
     // Module "Telegram" (Q69): the archive, its index and its search.
     pub const ARCHIVE_LOCKED: &str = "archive_locked";
     pub const NOT_AN_ARCHIVE: &str = "not_an_archive";
@@ -216,6 +228,17 @@ pub mod code {
         TELEGRAM_CREDENTIALS,
         TELEGRAM_SETTINGS_INVALID,
         TELEGRAM_CHATIMPORT_RUNNING,
+        ASSISTANT_BUSY,
+        ASSISTANT_NO_PROFILE,
+        ASSISTANT_BAD_PROFILE,
+        ASSISTANT_TOO_LONG,
+        ASSISTANT_TIMEOUT,
+        ASSISTANT_NO_CONVERSATION,
+        ASSISTANT_KEY_REJECTED,
+        ASSISTANT_MODEL_NOT_FOUND,
+        ASSISTANT_RATE_LIMITED,
+        ASSISTANT_UNREACHABLE,
+        ASSISTANT_INVALID,
     ];
 }
 

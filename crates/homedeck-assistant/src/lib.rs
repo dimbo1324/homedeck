@@ -20,7 +20,7 @@ pub mod settings;
 pub mod store;
 pub mod validate;
 
-pub use agent::{Answer, Environment, Event, Question, ToolStep, answer};
+pub use agent::{Answer, Environment, Event, Question, ToolStep, answer, replay_step};
 pub use citations::Citation;
 pub use demo::{DEMO_MODEL, DemoProvider};
 pub use error::{AssistantError, Result};

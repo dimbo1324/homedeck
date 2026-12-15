@@ -67,6 +67,9 @@ homedeck-telegram.workspace = true
 crossbeam-channel.workspace = true
 # Stage S13's offline handoff: no transport, no credential store.
 homedeck-ai.workspace = true
+# T3: the assistant's loop, its conversations and its sent log. Offline; the provider that
+# reaches a network is `homedeck-ai-api`, below.
+homedeck-assistant.workspace = true
 # Stage S13's API path, and the reason this binary is one of exactly two permitted to
 # link a transport (invariant I1, enforced by `network isolation` in `cargo xtask gate`).
 # Nothing reaches the network unless the user switches the integration on and asks a

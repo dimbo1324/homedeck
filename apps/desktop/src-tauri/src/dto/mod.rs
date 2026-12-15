@@ -14,10 +14,16 @@ use homedeck_engine::single_file::SingleFilePlanFile;
 use homedeck_system::{PortInfo, ProcessSample};
 use serde::{Deserialize, Serialize};
 
+mod assistant;
 mod knowledge;
 mod telegram;
 mod transcribe;
 
+pub use assistant::{
+    AssistantCitationView, AssistantConversationView, AssistantEventKind, AssistantEventPayload,
+    AssistantFinishedEvent, AssistantProfileView, AssistantStatus, AssistantTurnRole,
+    AssistantTurnView,
+};
 pub use knowledge::{
     KnowledgeContext, KnowledgeContextMessage, KnowledgeFilters, KnowledgeHit, KnowledgeIndexState,
     KnowledgeIndexStatus, KnowledgePage, KnowledgeResolvedPeriod, KnowledgeSort,

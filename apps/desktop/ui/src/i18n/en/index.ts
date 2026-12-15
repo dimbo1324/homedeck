@@ -1,5 +1,6 @@
 // English strings, one file per area. Every `ru/` file is typed against its English twin,
 // so a key missing or extra there fails the type check rather than falling back at runtime.
+import { assistantEn } from "./assistant";
 import { commandErrorsEn } from "./commandErrors";
 import { diskEn } from "./disk";
 import { guideUiEn } from "./guideUi";
@@ -48,6 +49,7 @@ export const EN_PARTS = [
   helpTranscribeEn,
   telegramEn,
   helpTelegramEn,
+  assistantEn,
 ] as const;
 
 export const en = {
@@ -74,6 +76,7 @@ export const en = {
   ...helpTranscribeEn,
   ...telegramEn,
   ...helpTelegramEn,
+  ...assistantEn,
 } as const;
 
 export type TranslationKey = keyof typeof en;

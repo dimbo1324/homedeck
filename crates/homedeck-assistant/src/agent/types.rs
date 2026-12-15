@@ -92,12 +92,32 @@ pub(crate) fn describe(name: &str, arguments: &serde_json::Value) -> String {
     }
 }
 
+/// A step of an answer as the stored turns show it again later.
+pub fn replay_step(
+    name: &str,
+    arguments: &serde_json::Value,
+    content: &str,
+    is_error: bool,
+) -> ToolStep {
+    ToolStep {
+        name: name.to_string(),
+        arguments: arguments.clone(),
+        summary: describe(name, arguments),
+        outcome: first_facts(content),
+        is_error,
+        hits: content.matches("\n[c:").count() + usize::from(content.starts_with("[c:")),
+    }
+}
+
 pub(crate) fn outcome_of(output: &ToolOutput) -> String {
-    let line = output
-        .text
+    first_facts(&output.text)
+}
+
+fn first_facts(text: &str) -> String {
+    let line = text
         .lines()
         .find(|line| line.starts_with("total:") || line.starts_with("chats:"))
-        .or_else(|| output.text.lines().next())
+        .or_else(|| text.lines().next())
         .unwrap_or("");
     line.chars().take(120).collect()
 }

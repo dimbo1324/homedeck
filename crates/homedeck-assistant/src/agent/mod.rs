@@ -24,7 +24,7 @@ use crate::store::{StoredTurn, TurnRole, TurnStatus};
 use calls::CallRunner;
 use history::messages_of;
 use types::add;
-pub use types::{Answer, Environment, Event, Question, ToolStep};
+pub use types::{Answer, Environment, Event, Question, ToolStep, replay_step};
 
 const MAX_QUESTION_CHARS: usize = 8000;
 const TITLE_WORDS: usize = 8;

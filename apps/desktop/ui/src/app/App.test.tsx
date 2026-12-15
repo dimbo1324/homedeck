@@ -34,7 +34,7 @@ describe("consent gate", () => {
     resetStores({ consentVersion: 2 });
     render(<App />);
     const dialog = await screen.findByRole("dialog", { name: "Before you start" });
-    expect(CONSENT_VERSION).toBe(4);
+    expect(CONSENT_VERSION).toBe(5);
     expect(dialog).toHaveTextContent(
       /Only when you ask and confirm, it can lower a process's priority, suspend it/,
     );
@@ -57,9 +57,20 @@ describe("consent gate", () => {
     expect(dialog).toHaveTextContent(/asks GitHub and Hugging Face for a newer speech engine/);
   });
 
-  it("does not ask again once version 4 was accepted", async () => {
+  it("asks again everyone who accepted version 4, and says what the Assistant sends", async () => {
     installMock();
-    resetStores({ consentVersion: 4, seededFromSettings: true });
+    resetStores({ consentVersion: 4 });
+    render(<App />);
+    const dialog = await screen.findByRole("dialog", { name: "Before you start" });
+    expect(CONSENT_VERSION).toBe(5);
+    expect(dialog).toHaveTextContent(/Assistant module answers questions about a Telegram archive/);
+    expect(dialog).toHaveTextContent(/without the names of senders, with secrets, phone numbers/);
+    expect(dialog).toHaveTextContent(/send nothing anywhere/);
+  });
+
+  it("does not ask again once version 5 was accepted", async () => {
+    installMock();
+    resetStores({ consentVersion: 5, seededFromSettings: true });
     render(<App />);
     expect(await screen.findByTestId("dock-position")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Before you start" })).not.toBeInTheDocument();

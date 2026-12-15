@@ -2064,6 +2064,7 @@ dependencies = [
  "homedeck-ai",
  "homedeck-ai-api",
  "homedeck-archive",
+ "homedeck-assistant",
  "homedeck-chats",
  "homedeck-core",
  "homedeck-disk",

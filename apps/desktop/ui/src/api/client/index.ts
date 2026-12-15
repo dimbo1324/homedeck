@@ -3,6 +3,7 @@
 // The webview holds no filesystem permission: every file operation is a command here.
 export * from "./ai";
 export * from "./app";
+export * from "./assistant";
 export * from "./autostart";
 export type { Unlisten } from "./core";
 export * from "./disk";

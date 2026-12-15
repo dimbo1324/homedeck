@@ -14,6 +14,9 @@ use crate::state::{AppState, TranscribeActivity};
 /// leaving without waiting would orphan a busy engine and its work folder.
 const TRANSCRIBE_STOP_LIMIT: Duration = Duration::from_secs(5);
 
+/// How long an exit waits for a cancelled answer of the assistant to stop.
+pub const ASSISTANT_STOP_LIMIT: Duration = Duration::from_secs(3);
+
 /// How long an exit waits for the search indexer to finish the transaction it is in.
 pub const INDEXER_STOP_LIMIT: Duration = Duration::from_secs(5);
 
@@ -27,6 +30,8 @@ pub fn release(state: &AppState) {
     // pipeline's own cleanup then removes it.
     state.runs.cancel_all();
     state.watch.clear();
+    // Cancelled just above with every run; the answer's thread saves what it has and ends.
+    wait_until(|| !state.assistant.is_busy(), ASSISTANT_STOP_LIMIT);
     // The index is a cache, so a pass that does not end in time loses nothing: the next
     // start goes on from the last committed step.
     let _stopped = state.knowledge.stop(INDEXER_STOP_LIMIT);
@@ -39,6 +44,20 @@ pub fn release(state: &AppState) {
     // Past the limit the exit goes ahead regardless; a run folder left behind is swept by
     // a later run.
     let _stopped = wait_until_idle(&state.transcribe, TRANSCRIBE_STOP_LIMIT);
+}
+
+/// Polls `done` until it holds or `limit` passes; `true` when it held.
+fn wait_until(done: impl Fn() -> bool, limit: Duration) -> bool {
+    let until = Instant::now() + limit;
+    loop {
+        if done() {
+            return true;
+        }
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
 }
 
 /// `true` once nothing holds the Transcription module, `false` if `limit` passed first.

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   AudioLines,
+  Bot,
   ClipboardList,
   EyeOff,
   FolderSearch,
@@ -30,6 +31,7 @@ const POINTS: { icon: LucideIcon; key: TranslationKey }[] = [
   { icon: Power, key: "consent.autostart" },
   { icon: ClipboardList, key: "consent.inventory" },
   { icon: AudioLines, key: "consent.transcribe" },
+  { icon: Bot, key: "consent.assistant" },
   { icon: PanelBottom, key: "consent.tray" },
   { icon: PackageX, key: "consent.update" },
   { icon: EyeOff, key: "consent.telemetry" },

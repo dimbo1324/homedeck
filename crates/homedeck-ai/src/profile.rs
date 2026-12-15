@@ -8,6 +8,7 @@ pub const DEMO_PROFILE_ID: &str = "demo";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderKind {
+    #[serde(rename = "openai_compatible")]
     OpenAiCompatible,
     Anthropic,
     /// Answers from the tools alone, on this computer: no key, no network.
@@ -264,5 +265,21 @@ mod tests {
     fn the_default_claude_models_are_the_documented_ones() {
         let claude = presets().into_iter().find(|p| p.id == "claude").unwrap();
         assert!(ANTHROPIC_MODELS.contains(&claude.model.as_str()));
+    }
+
+    #[test]
+    fn a_profile_is_written_and_read_in_the_documented_shape() {
+        let text = r#"{ "id": "nvidia", "kind": "openai_compatible", "display_name": "NVIDIA",
+            "base_url": "https://integrate.api.nvidia.com/v1", "model": "",
+            "key_required": true, "supports_tools": "auto", "context_tokens": 128000,
+            "max_output_tokens": 4000, "max_tokens_field": "max_tokens", "extra_headers": [] }"#;
+        let profile: ProviderProfile = serde_json::from_str(text).unwrap();
+        assert_eq!(profile.kind, ProviderKind::OpenAiCompatible);
+        assert!(profile.is_cloud());
+        let again = serde_json::to_value(&profile).unwrap();
+        assert_eq!(again["kind"], "openai_compatible");
+        assert_eq!(again["max_tokens_field"], "max_tokens");
+        let claude = presets().into_iter().find(|p| p.id == "claude").unwrap();
+        assert_eq!(serde_json::to_value(&claude).unwrap()["kind"], "anthropic");
     }
 }

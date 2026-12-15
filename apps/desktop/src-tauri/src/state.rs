@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use homedeck_core::CancellationToken;
 
+use crate::commands::assistant::AssistantActivity;
 use crate::commands::knowledge::KnowledgeHost;
 use crate::commands::process::ProcessControl;
 use crate::commands::system::sampling::SystemSampler;
@@ -261,6 +262,8 @@ pub struct AppState {
     /// The one running Telegram collector (Q69). Collection is off until the settings say
     /// otherwise and the account is signed in.
     pub telegram: Arc<TelegramHost>,
+    /// The assistant's one answer in progress, if any.
+    pub assistant: Arc<AssistantActivity>,
     /// Set once the tray icon exists: only then may closing the window hide it
     /// ([`crate::tray::close_action`]).
     pub tray_active: AtomicBool,

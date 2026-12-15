@@ -12,6 +12,7 @@
 
 pub mod ai;
 pub mod app_info;
+pub mod assistant;
 pub mod autostart;
 pub mod destinations;
 pub mod disk;

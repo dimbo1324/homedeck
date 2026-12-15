@@ -112,4 +112,17 @@ export const commandErrorsEn = {
     "The Telegram settings were refused as invalid, so nothing was changed.",
   "error.telegram_chatimport_running":
     "ChatImport is running. Close it before collecting into the same archive.",
+  "error.assistant_busy": "An answer is already being made. Wait for it or stop it.",
+  "error.assistant_no_profile": "There is no such profile. Choose one in Models.",
+  "error.assistant_bad_profile":
+    "This profile cannot be used: its address must be https, or http for a server on this computer.",
+  "error.assistant_too_long": "The conversation is too long for the model. Start a new one.",
+  "error.assistant_timeout": "The answer took too long and was stopped.",
+  "error.assistant_no_conversation": "There is no such conversation.",
+  "error.assistant_key_rejected": "The provider did not accept the key. Check it in Models.",
+  "error.assistant_model_not_found":
+    "The provider does not know this model. Load its list in Models and choose again.",
+  "error.assistant_rate_limited": "The provider is limiting requests. Try again in a little while.",
+  "error.assistant_unreachable": "The provider cannot be reached. Check the address and the network.",
+  "error.assistant_invalid": "That request was refused: something in it is not valid.",
 } as const;
