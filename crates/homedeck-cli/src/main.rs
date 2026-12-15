@@ -75,6 +75,7 @@ fn main() -> std::process::ExitCode {
         Command::Settings(args) => commands::settings_file::run(&args, format),
         Command::Inventory(args) => commands::inventory::run(&args, format),
         Command::Knowledge(args) => commands::knowledge::run(&args, format),
+        Command::Assistant(args) => commands::assistant::run(&args, format),
         Command::Telegram(args) => commands::telegram::run(&args, format),
         Command::Transcribe(args) => commands::transcribe::run(&args, format),
         Command::Mcp => mcp::run(),

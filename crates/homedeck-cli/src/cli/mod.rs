@@ -6,6 +6,7 @@
 //! how output is rendered, not what a command does, and a user should not have to
 //! remember which subcommands support it.
 
+mod assistant;
 mod knowledge;
 mod onefile;
 mod scan;
@@ -19,6 +20,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+pub(crate) use assistant::{AssistantArgs, AssistantAskArgs, AssistantCommand};
 pub(crate) use knowledge::{
     ArchiveArgs, KnowledgeArgs, KnowledgeCommand, KnowledgeContextArgs, KnowledgeSearchArgs,
     SortArg,
@@ -105,6 +107,10 @@ pub(crate) enum Command {
     Transcribe(TranscribeArgs),
     /// Search the local archive of Telegram chats. Local only.
     Knowledge(KnowledgeArgs),
+    /// Ask a model about the Telegram archive, through the search tools. The `demo` profile
+    /// needs no key and no network; a cloud profile sends found fragments, names left out and
+    /// secrets masked, and only with the integration switched on.
+    Assistant(AssistantArgs),
     /// Sign in to the Telegram account, list its chats, or edit the library to collect.
     /// Signs in at most when asked; `status` and `library` read only.
     Telegram(TelegramArgs),
@@ -206,6 +212,11 @@ pub(crate) struct KeyArgs {
     /// Which provider the key belongs to. Falls back to the configured one.
     #[arg(long, value_name = "ID", global = true)]
     pub provider: Option<String>,
+
+    /// An assistant profile (see `homedeck assistant profiles`) instead of a provider: the
+    /// key of a profile has an entry of its own.
+    #[arg(long, value_name = "ID", global = true, conflicts_with = "provider")]
+    pub profile: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]

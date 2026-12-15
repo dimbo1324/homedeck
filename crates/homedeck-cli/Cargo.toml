@@ -52,6 +52,8 @@ homedeck-ai.workspace = true
 # `cargo xtask gate`). Nothing here reaches the network unless a user runs `homedeck
 # ask` on a bundle with the integration switched on.
 homedeck-ai-api.workspace = true
+# `homedeck assistant`: the agent loop over the archive. Offline; the provider is handed in.
+homedeck-assistant.workspace = true
 # `scan --staged` reads staged blob content out of the index. Same read-only, no-network
 # feature set the rest of the workspace already pins.
 git2.workspace = true

@@ -1,6 +1,7 @@
 //! One module per command, plus the setup they share.
 
 pub(crate) mod ask;
+pub(crate) mod assistant;
 pub(crate) mod bundle;
 pub(crate) mod completions;
 pub(crate) mod doctor;

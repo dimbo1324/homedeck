@@ -43,7 +43,10 @@ pub(crate) struct KeyReport {
 }
 
 pub(crate) fn run(args: &KeyArgs, format: Format) -> Result<Outcome> {
-    let provider = resolve_provider(args.provider.as_deref())?;
+    let provider = match args.profile.as_deref() {
+        Some(profile) => resolve_profile(profile)?,
+        None => resolve_provider(args.provider.as_deref())?,
+    };
 
     let report = match &args.command {
         KeyCommand::Set => set(&provider)?,
@@ -98,6 +101,22 @@ fn resolve_provider(flag: Option<&str>) -> Result<String> {
         )));
     }
     Ok(id)
+}
+
+/// The credential-store account of an assistant profile. The id is checked as a profile id is
+/// everywhere, so that nothing but a profile's own entry can be reached this way.
+fn resolve_profile(id: &str) -> Result<String> {
+    let valid = !id.is_empty()
+        && id.chars().count() <= 40
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !valid {
+        return Err(CliError::message(
+            "a profile id is letters, digits, '-' and '_' (see `homedeck assistant profiles`)",
+        ));
+    }
+    Ok(homedeck_ai_api::keys::profile_account(id))
 }
 
 fn set(provider: &str) -> Result<KeyReport> {

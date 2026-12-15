@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use crate::{Sandbox, json, stderr, stdout};
 
-fn archive(sandbox: &Sandbox) -> PathBuf {
+pub(crate) fn archive(sandbox: &Sandbox) -> PathBuf {
     let root = sandbox.out.path().join("archive");
     let folder = root.join("banks_-1001000000001");
     std::fs::create_dir_all(&folder).unwrap();

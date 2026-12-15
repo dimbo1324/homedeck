@@ -16,6 +16,16 @@ pub use conversations::{
 
 pub const SCHEMA_VERSION: i64 = 1;
 
+/// `<data_dir>/assistant/conversations.sqlite`.
+pub fn conversations_path(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("assistant").join("conversations.sqlite")
+}
+
+/// `<data_dir>/assistant/sent/`, the folder of the sent log.
+pub fn sent_log_dir(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("assistant").join("sent")
+}
+
 const SCHEMA: &str = "
 CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
 CREATE TABLE conversations (

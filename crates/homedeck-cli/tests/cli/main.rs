@@ -9,6 +9,7 @@
 //! would read and write the developer's real settings, profiles and export history, and
 //! `history` would report their actual projects.
 
+mod assistant;
 mod baseline;
 mod basics;
 mod export;

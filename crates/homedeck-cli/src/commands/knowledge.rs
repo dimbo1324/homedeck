@@ -36,12 +36,12 @@ pub(crate) fn run(args: &KnowledgeArgs, format: Format) -> Result<Outcome> {
 }
 
 #[derive(Debug)]
-struct Location {
-    root: PathBuf,
-    index: PathBuf,
+pub(crate) struct Location {
+    pub root: PathBuf,
+    pub index: PathBuf,
 }
 
-fn locate(args: &ArchiveArgs) -> Result<Location> {
+pub(crate) fn locate(args: &ArchiveArgs) -> Result<Location> {
     let paths = AppPaths::resolve()?;
     locate_in(
         args.archive.as_deref(),
@@ -121,7 +121,7 @@ fn index(writer: &mut IndexWriter, root: &Path) -> Result<Option<Progress>> {
     Ok(last)
 }
 
-fn updated_reader(location: &Location) -> Result<IndexReader> {
+pub(crate) fn updated_reader(location: &Location) -> Result<IndexReader> {
     match IndexWriter::open(&location.index, &location.root) {
         Ok(mut writer) => {
             if let Some(progress) = index(&mut writer, &location.root)?
