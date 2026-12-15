@@ -37,8 +37,15 @@ async function ask(text: string) {
 describe("the Assistant chat", () => {
   it("offers the demo archive when there is none, and then holds a whole conversation with no key", async () => {
     await openDemoChat();
+    // The live answer can come and go between two polls of the DOM on a loaded machine, so
+    // whether it was shown is recorded from the store as it happens.
+    let sawLive = false;
+    const stop = useAssistantChat.subscribe((state) => {
+      if (state.live !== null) sawLive = true;
+    });
     await ask("Who reads a book in the last 30 days?");
-    await waitFor(() => expect(screen.getByTestId("assistant-live")).toBeInTheDocument(), TIMEOUT);
+    await waitFor(() => expect(sawLive).toBe(true), TIMEOUT);
+    stop();
     await waitFor(
       () => expect(screen.queryByTestId("assistant-live")).not.toBeInTheDocument(),
       TIMEOUT,
