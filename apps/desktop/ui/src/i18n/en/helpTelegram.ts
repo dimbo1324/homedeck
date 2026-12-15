@@ -60,8 +60,4 @@ export const helpTelegramEn = {
   "help.telegram.floor.short": "Older messages can be missing on purpose.",
   "help.telegram.floor.body":
     "When the oldest messages of a chat were cut, the archive remembers why: trimmed by hand, stopped because the disk was full, or files deleted by hand. Messages older than that point are not collected again.",
-
-  "help.telegram.library.short": "The chats the collector reads, one switch each.",
-  "help.telegram.library.body":
-    "A chat that is switched off is not read again and keeps what is already on disk. A chat that is removed only leaves this list. A chat is added by a link, an @name, a numeric id or its exact title; an invitation link is shown cut short.",
 } as const;
