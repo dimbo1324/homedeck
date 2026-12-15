@@ -26,8 +26,20 @@
 //! Nothing here starts on its own. [`handoff::prepare`] writes one Markdown file when a
 //! user asks for it.
 
+pub mod chat;
 pub mod error;
 pub mod handoff;
+pub mod profile;
+pub mod tools;
 
+pub use chat::{
+    Block, ChatMessage, ChatProvider, ChatRequest, ChatResponse, Delta, Role, StopReason, Usage,
+};
 pub use error::{AiError, Refusal};
 pub use handoff::{AGENTS, Handoff, LocalAgent};
+pub use profile::{
+    DEMO_PROFILE_ID, MaxTokensField, ProfileError, ProviderKind, ProviderProfile, ToolSupport,
+};
+pub use tools::{
+    Aliases, PeriodPolicy, PrivacyPolicy, SourceRef, ToolBox, ToolContext, ToolOutput, ToolSpec,
+};

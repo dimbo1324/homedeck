@@ -36,7 +36,7 @@ const ENDPOINT: &str = "https://api.anthropic.com/v1/messages";
 /// handshake then fails with the transport error the caller already handles. There is
 /// nothing better to do: refusing to build a request because the OS cert store is
 /// unreadable would be a worse message for the same outcome.
-fn platform_roots() -> RootCerts {
+pub(crate) fn platform_roots() -> RootCerts {
     let loaded = rustls_native_certs::load_native_certs();
     let certs: Vec<Certificate<'static>> = loaded
         .certs

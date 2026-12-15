@@ -42,6 +42,27 @@ pub enum AiError {
 
     #[error("{provider} returned a response this client could not parse")]
     Malformed { provider: String },
+
+    #[error("{provider} is limiting requests; retry in {retry_after_secs} s")]
+    RateLimited {
+        provider: String,
+        retry_after_secs: u64,
+    },
+
+    #[error("{provider} says the conversation is too long for the model")]
+    ContextTooLong { provider: String },
+
+    #[error("{provider} does not know the model {model:?}")]
+    ModelNotFound { provider: String, model: String },
+
+    #[error("stopped by the user")]
+    Cancelled,
+
+    #[error("the model of {provider} cannot call tools")]
+    ToolsUnsupported { provider: String },
+
+    #[error("the address of the provider is not allowed: {reason}")]
+    BadEndpoint { reason: String },
 }
 
 /// Why a send was refused. These are the guards that run *before* anything leaves the

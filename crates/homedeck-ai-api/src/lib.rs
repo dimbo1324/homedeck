@@ -31,6 +31,7 @@
 //! *before* the key is read, so a refused send is not even observed by the credential
 //! store, let alone by a provider.
 
+pub mod chat;
 pub mod keys;
 pub mod plan;
 pub mod provider;
@@ -38,6 +39,7 @@ pub mod providers;
 
 use std::path::Path;
 
+pub use chat::{list_models, provider_for};
 pub use homedeck_ai::{AiError, Refusal};
 pub use plan::SendPlan;
 pub use provider::{AiAnswer, AiProvider, AiRequest, ModelInfo};

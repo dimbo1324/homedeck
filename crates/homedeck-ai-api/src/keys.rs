@@ -153,6 +153,33 @@ fn clear_key_in(service: &str, legacy_service: &str, provider: &str) -> Result<(
     Ok(())
 }
 
+/// The credential-store account of a chat profile. The account `anthropic` is Pack's and is
+/// never touched by a profile.
+pub fn profile_account(profile_id: &str) -> String {
+    format!("ai-profile:{profile_id}")
+}
+
+pub fn store_profile_key(profile_id: &str, key: &str) -> Result<(), AiError> {
+    store_key(&profile_account(profile_id), key)
+}
+
+pub fn load_profile_key(profile_id: &str) -> Result<String, AiError> {
+    load_key(&profile_account(profile_id)).map_err(|error| match error {
+        AiError::NoKey { .. } => AiError::NoKey {
+            provider: profile_id.to_string(),
+        },
+        other => other,
+    })
+}
+
+pub fn has_profile_key(profile_id: &str) -> bool {
+    has_key(&profile_account(profile_id))
+}
+
+pub fn clear_profile_key(profile_id: &str) -> Result<(), AiError> {
+    clear_key(&profile_account(profile_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,5 +367,11 @@ mod tests {
             load_key_in(&new_service, &old_service, &provider),
             Err(AiError::NoKey { .. })
         ));
+    }
+    #[test]
+    fn each_profile_has_its_own_key_entry() {
+        assert_eq!(profile_account("nvidia"), "ai-profile:nvidia");
+        assert_ne!(profile_account("nvidia"), profile_account("groq"));
+        assert_ne!(profile_account("anthropic"), "anthropic");
     }
 }

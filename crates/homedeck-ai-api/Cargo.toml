@@ -15,6 +15,7 @@ description = "Stage S13's API path: the HTTP client and the OS credential store
 
 [dependencies]
 homedeck-ai = { workspace = true }
+homedeck-core = { workspace = true }
 # Only the API path estimates a request's size.
 homedeck-tokens = { workspace = true }
 serde = { workspace = true }
@@ -28,11 +29,6 @@ keyring = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-# For one test only: that this crate's provider list and `Config`'s valid-value set name
-# the same providers. The crate itself needs nothing from core — `ask` takes every
-# decision as an argument — so this stays a dev-dependency rather than becoming a real
-# one for the sake of a guard.
-homedeck-core = { workspace = true }
 
 [lints]
 workspace = true
