@@ -1975,6 +1975,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "homedeck-assistant"
+version = "2.3.1"
+dependencies = [
+ "homedeck-ai",
+ "homedeck-chats",
+ "homedeck-core",
+ "homedeck-knowledge",
+ "homedeck-tokens",
+ "jiff",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "homedeck-chats"
 version = "2.3.1"
 dependencies = [

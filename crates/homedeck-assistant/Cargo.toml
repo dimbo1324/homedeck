@@ -1,0 +1,31 @@
+[package]
+name = "homedeck-assistant"
+description = "The assistant over the Telegram archive: the agent loop, conversations, citations. Offline: a provider and tools come from outside."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Types, the two traits and profiles. The provider that reaches a network is implemented in
+# `homedeck-ai-api` and handed in by a front end; this crate never depends on it (I1).
+homedeck-ai.workspace = true
+homedeck-core.workspace = true
+homedeck-tokens.workspace = true
+jiff.workspace = true
+regex.workspace = true
+rusqlite = { workspace = true, features = ["fallible_uint"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Only the tests wire a real toolbox over an invented archive; the crate itself knows neither.
+homedeck-chats.workspace = true
+homedeck-knowledge.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

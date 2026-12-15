@@ -184,6 +184,8 @@ notify = { version = "8", default-features = false, features = ["macos_fsevent"]
 # S13, the offline half: the handoff to a coding agent already on this machine. No
 # transport, no credential store, nothing to switch off.
 homedeck-ai = { path = "crates/homedeck-ai" }
+# T3 (homedeck-assistant): the agent loop over the archive; offline, a provider comes from outside.
+homedeck-assistant = { path = "crates/homedeck-assistant" }
 # S13, the API half, and **the only crate in this workspace permitted to reach the
 # network** — invariant I1's single named exception, exercised only on an explicit user
 # action. `cargo xtask gate`'s `network isolation` step fails if any other crate declares
