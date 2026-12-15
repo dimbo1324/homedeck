@@ -27,6 +27,7 @@ const MODULE_IDS = [
   "inventory",
   "transcribe",
   "telegram",
+  "assistant",
   "guide",
 ];
 
@@ -76,7 +77,7 @@ describe("homedeck window", () => {
     assert.deepEqual(ids, MODULE_IDS);
   });
 
-  check("Alt+1 to Alt+8 switch modules and F1 opens the Guide", async () => {
+  check("Alt+1 to Alt+9 switch modules and F1 opens the Guide", async () => {
     for (const [index, id] of MODULE_IDS.slice(0, -1).entries()) {
       await pressAlt(browser, index + 1);
       await waitForModule(browser, id);
@@ -166,8 +167,8 @@ describe("homedeck window", () => {
     await openDemo.click();
     await waitForRows(browser, "telegram-chat", 3);
 
-    await pressDigit(browser, 2);
-    await waitForSlide(browser, "02");
+    await pressDigit(browser, 3);
+    await waitForSlide(browser, "03");
     await browser.$('[data-testid="telegram-search"] input[type="search"]').setValue("trail");
     await waitForRows(browser, "telegram-result");
     const text = await browser.$('[data-testid="telegram-result"]').getText();
