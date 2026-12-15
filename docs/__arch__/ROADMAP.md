@@ -785,6 +785,18 @@ gateway is only compiled; it has never met Telegram. Left for day 5: the sign-in
 Library slide, the tray, `homedeck telegram`, `api_hash` in the credential store, and the
 owner's live check.
 
+**Progress, 2026-12-15 (day 5; no status until the owner's live check).** In the application:
+`api_hash` in the OS credential store (`homedeck_telegram::credential`), `TelegramHost` and
+the desktop commands (settings, sign-in by phone, code and password, sign-out that works
+offline, start/stop, pause/resume per chat or all, the library), the sign-in wizard, the
+Library slide, the collector on the Overview, the account's keys on Settings, pause/resume
+and the state in the tray, start at launch when collection is on, stop on exit and on
+signals. `homedeck telegram status|login|logout|dialogs|library` with exit code 4 while the
+window holds the archive. Not done: `homedeck telegram run|recheck|trim|backfill|check|export-json`
+(the guide's §13.1; `run` needs a graceful Ctrl-C on Windows, which the CLI has no handler
+for), the dialog picker and per-entry resolution status on the Library slide, and the
+owner's live check.
+
 ### T3 — The assistant
 
 Provider-neutral chat types, Anthropic and OpenAI-compatible providers with tools and

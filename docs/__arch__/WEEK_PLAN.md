@@ -5,7 +5,8 @@ request of 2026-12-11. The order of the stages does not change: T1, T2, T5, T3, 
 The details of every part are in the guide, `NEW/HomeDeck-Telegram-Assistant-Guide.md`;
 the sections are named below. The dates assume a start on 2026-12-12 and move with it.
 
-**Already done:** T0, and days 1 to 4 (2026-12-12).
+**Already done:** T0, and days 1 to 4 (2026-12-12); day 5 apart from the owner's live check
+(2026-12-15). The dates in the table below are the original plan, not when work happened.
 
 | Day | Date | Part | Stage |
 |---|---|---|---|
@@ -66,8 +67,9 @@ Guide §8, §11.1, §16.3; the spike's findings after Q69 in `open-questions.md`
 
 Guide §8.4, §8.12, §8.13, §11.6–§11.8, §12.3, §13.1.
 
-- [ ] The sign-in wizard, the Library slide, pause and state in the tray
-- [ ] `homedeck telegram`
+- [x] The sign-in wizard, the Library slide, pause and state in the tray
+- [x] `homedeck telegram` (`status`, `login`, `logout`, `dialogs`, `library`; `run` and the
+      maintenance commands are not done, see `ROADMAP.md` T5)
 - [ ] **Owner:** sign in and go through the live checklist in `open-questions.md`
 
 **Done when** the owner's chat is collected, the program was restarted without a new code,

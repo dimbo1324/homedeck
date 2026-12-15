@@ -20,6 +20,17 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
   JSON, without sender names unless you ask for them.
 - The Guide opens with `F1`; `Alt+1` to `Alt+8` open the other modules.
 
+### Telegram: collecting chats into the archive
+
+- Sign in with your own `api_id` and `api_hash` from my.telegram.org; the hash is kept in the
+  operating system's credential store, the code and a two-step password are never stored.
+- The **Library** slide chooses the groups and channels to collect; the Overview starts,
+  stops and pauses collection, per chat or all, and shows free disk space and flood waits.
+- Collection keeps running in the tray, which can pause and resume it, and resumes at the
+  next launch until it is stopped. Telegram is only read.
+- `homedeck telegram status|login|logout|dialogs|library`; exit code **4** when the window
+  holds the archive.
+
 ### Search in an archive of Telegram chats: `homedeck knowledge`
 
 - `homedeck knowledge search` finds messages in a folder written by ChatImport, on this

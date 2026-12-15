@@ -633,6 +633,32 @@ Periods are understood in English, Russian and Spanish. "Last week" is Monday to
 it used. A text of one or two letters is looked for in the newest 20,000 messages only, and
 the answer says so.
 
+## Collecting Telegram chats
+
+The same module also collects the groups and channels you choose into that archive. It signs
+in with **your own** application keys from [my.telegram.org](https://my.telegram.org):
+`api_id` is kept in the settings, `api_hash` in the operating system's credential store
+(Windows Credential Manager, macOS Keychain, the Secret Service on Linux) and never shown
+again. The code Telegram sends and a two-step password are used once and never stored.
+
+homedeck only **reads** Telegram: it never sends, edits, deletes, joins or marks anything as
+read, and it reads only the chats on the **Library** slide. Collection starts with **Start
+collection** on the Overview slide, keeps running while the window is hidden in the tray
+(where it can be paused), and resumes on the next launch until you stop it. The demo
+archive is never collected into: choose a folder on the Settings slide first.
+
+```bash
+homedeck telegram status                     # keys, session, archive and library; reads only
+homedeck telegram login                      # phone, code and password from stdin
+homedeck telegram dialogs --json             # the account's groups and channels
+homedeck telegram library add @example_group --name "Example"
+homedeck telegram library disable @example_group
+homedeck telegram logout
+```
+
+A command that needs the session refuses with exit code 4 while the homedeck window holds
+the archive: two programs must never use one Telegram session at once.
+
 ## Hand a bundle to a local agent
 
 Claude Code and Codex run on your machine and read your filesystem, so there is nothing to
