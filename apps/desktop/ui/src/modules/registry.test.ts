@@ -16,6 +16,7 @@ describe("module registry", () => {
       "inventory",
       "transcribe",
       "telegram",
+      "assistant",
       "guide",
     ]);
     expect(MODULES.at(-1)?.id).toBe("guide");
@@ -38,6 +39,7 @@ describe("module registry", () => {
       ["start", "questions", "progress", "result"],
       ["files", "console", "result", "components"],
       ["overview", "library", "search", "data", "settings"],
+      ["chat", "models"],
       ["guide"],
     ]);
   });

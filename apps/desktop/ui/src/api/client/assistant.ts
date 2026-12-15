@@ -15,6 +15,8 @@ export const assistantStatus = (): Promise<AssistantStatus> => call("assistant_s
 export const assistantLoadSettings = (): Promise<AssistantSettings> =>
   call("assistant_load_settings");
 
+export const assistantPresets = (): Promise<ProviderProfile[]> => call("assistant_presets");
+
 export const assistantSaveSettings = (settings: AssistantSettings): Promise<AssistantSettings> =>
   call("assistant_save_settings", { settings });
 
@@ -47,16 +49,15 @@ export const assistantSend = (
 export const assistantCancel = (runId: string): Promise<void> =>
   call("assistant_cancel", { runId });
 
-export const assistantConversations = (search: string | null): Promise<AssistantConversationInfo[]> =>
-  call("assistant_conversations", { search });
+export const assistantConversations = (
+  search: string | null,
+): Promise<AssistantConversationInfo[]> => call("assistant_conversations", { search });
 
 export const assistantConversation = (conversationId: string): Promise<AssistantConversation> =>
   call("assistant_conversation", { conversationId });
 
-export const assistantRenameConversation = (
-  conversationId: string,
-  title: string,
-): Promise<void> => call("assistant_rename_conversation", { conversationId, title });
+export const assistantRenameConversation = (conversationId: string, title: string): Promise<void> =>
+  call("assistant_rename_conversation", { conversationId, title });
 
 export const assistantDeleteConversation = (conversationId: string): Promise<void> =>
   call("assistant_delete_conversation", { conversationId });

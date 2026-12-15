@@ -40,7 +40,7 @@ describe("an answer's text", () => {
   it("closes a code block that never ends and keeps hostile markup as text", () => {
     const blocks = parseAnswer("```\n<script>alert(1)</script>");
     expect(blocks).toEqual([{ kind: "code", text: "<script>alert(1)</script>" }]);
-    const html = parseAnswer('<img src=x onerror=alert(1)> [x](javascript:alert(1))');
+    const html = parseAnswer("<img src=x onerror=alert(1)> [x](javascript:alert(1))");
     expect(html).toHaveLength(1);
     expect(JSON.stringify(html)).toContain("<img src=x onerror=alert(1)>");
   });

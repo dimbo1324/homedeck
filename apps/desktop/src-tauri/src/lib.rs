@@ -247,6 +247,7 @@ pub fn run() {
             commands::knowledge::knowledge_rebuild_index,
             commands::assistant::assistant_status,
             commands::assistant::assistant_load_settings,
+            commands::assistant::assistant_presets,
             commands::assistant::assistant_save_settings,
             commands::assistant::assistant_save_profile,
             commands::assistant::assistant_select_profile,

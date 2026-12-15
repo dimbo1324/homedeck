@@ -1,3 +1,4 @@
+import { assistantModule } from "./assistant/descriptor";
 import { autostartModule } from "./autostart/descriptor";
 import { diskModule } from "./disk/descriptor";
 import { environmentModule } from "./environment/descriptor";
@@ -20,6 +21,7 @@ export const MODULES: ReadonlyArray<ModuleDescriptor> = [
   inventoryModule,
   transcribeModule,
   telegramModule,
+  assistantModule,
   guideModule,
 ];
 

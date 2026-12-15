@@ -117,7 +117,7 @@ export const commandErrorsRu: Record<keyof typeof commandErrorsEn, string> = {
   "error.assistant_busy": "Ответ уже готовится. Дождитесь его или остановите.",
   "error.assistant_no_profile": "Такого профиля нет. Выберите профиль в «Моделях».",
   "error.assistant_bad_profile":
-    "Этот профиль нельзя использовать: адрес должен начинаться с https (или с http для сервера на этом компьютере).",
+    "Этот профиль нельзя использовать: адрес должен быть защищённым; незащищённый допустим только для сервера на этом компьютере.",
   "error.assistant_too_long": "Диалог слишком длинный для модели. Начните новый.",
   "error.assistant_timeout": "Ответ шёл слишком долго и был остановлен.",
   "error.assistant_no_conversation": "Такого диалога нет.",

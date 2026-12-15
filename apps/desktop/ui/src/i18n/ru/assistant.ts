@@ -13,7 +13,8 @@ export const assistantRu: Record<keyof typeof assistantEn, string> = {
   "assistant.conversations.none": "Диалогов пока нет.",
   "assistant.conversations.new": "Новый диалог",
   "assistant.conversations.delete": "Удалить этот диалог",
-  "assistant.conversations.deleteConfirm": "Удалить «{title}» вместе с записью о том, что было отправлено?",
+  "assistant.conversations.deleteConfirm":
+    "Удалить «{title}» вместе с записью о том, что было отправлено?",
   "assistant.conversations.deleted": "Диалог удалён",
 
   "assistant.chat.you": "Вы",
@@ -63,7 +64,6 @@ export const assistantRu: Record<keyof typeof assistantEn, string> = {
   "assistant.source.loading": "Ищу сообщение…",
   "assistant.source.missing": "Этого сообщения нет в архиве.",
   "assistant.source.close": "Закрыть источник",
-  "assistant.source.open": "Открыть в Telegram",
   "assistant.source.message": "Сообщение {id}",
   "assistant.source.here": "это",
 
@@ -71,7 +71,8 @@ export const assistantRu: Record<keyof typeof assistantEn, string> = {
   "assistant.sent.title": "Что было отправлено провайдеру",
   "assistant.sent.lede":
     "Каждый запрос этого диалога — в том виде, в каком он ушёл с компьютера, без ключа. Имена отправителей заменены псевдонимами вроде u1, секреты и номера телефонов замаскированы, а внутри только найденные поиском фрагменты.",
-  "assistant.sent.none": "Ничего не отправлялось: диалог шёл на этом компьютере или запись выключена.",
+  "assistant.sent.none":
+    "Ничего не отправлялось: диалог шёл на этом компьютере или запись выключена.",
   "assistant.sent.request": "Запрос {n} · {model}",
   "assistant.sent.system": "Инструкции",
   "assistant.sent.messages": "Разговор",
@@ -115,7 +116,8 @@ export const assistantRu: Record<keyof typeof assistantEn, string> = {
   "assistant.models.kind.anthropic": "Anthropic",
   "assistant.models.kind.demo": "Демо",
   "assistant.models.field.address": "Адрес",
-  "assistant.models.field.address.hint": "Только https; http разрешён для сервера на этом компьютере.",
+  "assistant.models.field.address.hint":
+    "Только https; http разрешён для сервера на этом компьютере.",
   "assistant.models.field.model": "Модель",
   "assistant.models.field.model.hint": "Так, как её пишет провайдер.",
   "assistant.models.loadModels": "Загрузить список",
@@ -163,9 +165,11 @@ export const assistantRu: Record<keyof typeof assistantEn, string> = {
   "assistant.models.sent.clear": "Очистить запись",
   "assistant.models.sent.cleared": "Запись очищена",
   "assistant.models.saveSettings": "Сохранить настройки",
-  "assistant.models.toolsRefused": "Эта модель не умеет вызывать инструменты; теперь профиль сначала ищет сам и даёт ей ответить.",
+  "assistant.models.toolsRefused":
+    "Эта модель не умеет вызывать инструменты; теперь профиль сначала ищет сам и даёт ей ответить.",
 
-  "help.slide.assistant.chat.short": "Спрашивайте про свои чаты; каждый ответ показывает, где искали.",
+  "help.slide.assistant.chat.short":
+    "Спрашивайте про свои чаты; каждый ответ показывает, где искали.",
   "help.slide.assistant.chat.body":
     "Задайте вопрос — ассистент поищет в архиве своими инструментами, ответит и сошлётся на сообщения, которыми воспользовался. Под ответом «Как я искал» перечисляет шаги. Сообщение, на которое он сослался, считается подтверждённым источником, только если его вернул поиск в этом диалоге. «Что было отправлено» показывает каждый запрос, ушедший с этого компьютера.",
   "help.slide.assistant.models.short": "Куда идут вопросы и что можно отправлять.",

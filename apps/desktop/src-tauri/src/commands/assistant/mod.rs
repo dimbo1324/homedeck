@@ -83,6 +83,12 @@ pub fn assistant_load_settings() -> CommandResult<AssistantSettings> {
     data::load_settings(&Places::resolve()?)
 }
 
+/// The built-in starting profiles, for adding one that was deleted.
+#[tauri::command]
+pub fn assistant_presets() -> Vec<ProviderProfile> {
+    homedeck_ai::profile::presets()
+}
+
 #[tauri::command]
 pub fn assistant_save_settings(settings: AssistantSettings) -> CommandResult<AssistantSettings> {
     data::save_settings(&Places::resolve()?, settings)

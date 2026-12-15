@@ -42,7 +42,11 @@ export interface AssistantSettings {
   active_profile: string;
   profiles: ProviderProfile[];
   period: { policy: PeriodPolicy; default: string; week_start: string; time_zone: string };
-  privacy: { mask_phones_and_emails: boolean; max_snippet_chars: number; max_results_per_call: number };
+  privacy: {
+    mask_phones_and_emails: boolean;
+    max_snippet_chars: number;
+    max_results_per_call: number;
+  };
   limits: {
     max_rounds: number;
     max_calls_per_round: number;

@@ -123,6 +123,7 @@ export const commandErrorsEn = {
   "error.assistant_model_not_found":
     "The provider does not know this model. Load its list in Models and choose again.",
   "error.assistant_rate_limited": "The provider is limiting requests. Try again in a little while.",
-  "error.assistant_unreachable": "The provider cannot be reached. Check the address and the network.",
+  "error.assistant_unreachable":
+    "The provider cannot be reached. Check the address and the network.",
   "error.assistant_invalid": "That request was refused: something in it is not valid.",
 } as const;

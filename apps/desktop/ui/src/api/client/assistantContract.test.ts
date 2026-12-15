@@ -100,6 +100,7 @@ const ID = "0123456789abcdef0123456789abcdef";
 const CALLS: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = [
   ["assistant_status", {}, () => client.assistantStatus()],
   ["assistant_load_settings", {}, () => client.assistantLoadSettings()],
+  ["assistant_presets", {}, () => client.assistantPresets()],
   [
     "assistant_save_settings",
     { settings: SETTINGS },

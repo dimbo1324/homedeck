@@ -11,7 +11,8 @@ export const assistantEn = {
   "assistant.conversations.none": "No conversations yet.",
   "assistant.conversations.new": "New conversation",
   "assistant.conversations.delete": "Delete this conversation",
-  "assistant.conversations.deleteConfirm": "Delete “{title}”, with the record of what was sent for it?",
+  "assistant.conversations.deleteConfirm":
+    "Delete “{title}”, with the record of what was sent for it?",
   "assistant.conversations.deleted": "Conversation deleted",
 
   "assistant.chat.you": "You",
@@ -61,7 +62,6 @@ export const assistantEn = {
   "assistant.source.loading": "Looking for the message…",
   "assistant.source.missing": "This message is not in the archive.",
   "assistant.source.close": "Close the source",
-  "assistant.source.open": "Open in Telegram",
   "assistant.source.message": "Message {id}",
   "assistant.source.here": "this one",
 
@@ -69,7 +69,8 @@ export const assistantEn = {
   "assistant.sent.title": "What was sent to the provider",
   "assistant.sent.lede":
     "Every request of this conversation, as it left this computer, without the key. Sender names are replaced by aliases such as u1, secrets and phone numbers are masked, and only the fragments the search found are in it.",
-  "assistant.sent.none": "Nothing was sent: this conversation ran on this computer, or the record is switched off.",
+  "assistant.sent.none":
+    "Nothing was sent: this conversation ran on this computer, or the record is switched off.",
   "assistant.sent.request": "Request {n} · {model}",
   "assistant.sent.system": "Instructions",
   "assistant.sent.messages": "Conversation",
@@ -113,7 +114,8 @@ export const assistantEn = {
   "assistant.models.kind.anthropic": "Anthropic",
   "assistant.models.kind.demo": "Demo",
   "assistant.models.field.address": "Address",
-  "assistant.models.field.address.hint": "https only; http is allowed for a server on this computer.",
+  "assistant.models.field.address.hint":
+    "https only; http is allowed for a server on this computer.",
   "assistant.models.field.model": "Model",
   "assistant.models.field.model.hint": "As the provider spells it.",
   "assistant.models.loadModels": "Load the list",
@@ -161,7 +163,8 @@ export const assistantEn = {
   "assistant.models.sent.clear": "Clear the record",
   "assistant.models.sent.cleared": "The record was cleared",
   "assistant.models.saveSettings": "Save settings",
-  "assistant.models.toolsRefused": "This model cannot call tools; the profile now searches first and lets it answer.",
+  "assistant.models.toolsRefused":
+    "This model cannot call tools; the profile now searches first and lets it answer.",
 
   "help.slide.assistant.chat.short": "Ask about your chats; every answer shows where it looked.",
   "help.slide.assistant.chat.body":

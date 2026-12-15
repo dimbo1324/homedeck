@@ -4,6 +4,8 @@ import { createMockTransport, type MockOptions, type MockTransport } from "@/api
 import { setTransport } from "@/api/transport";
 import { App } from "@/app/App";
 import { CONSENT_VERSION } from "@/lib/consent";
+import { resetAssistantChat } from "@/store/assistant/chat";
+import { resetAssistantModels } from "@/store/assistant/models";
 import { resetAutostart } from "@/store/autostart";
 import { resetDisk } from "@/store/disk";
 import { resetEnvironment } from "@/store/environment";
@@ -42,6 +44,8 @@ export function resetStores(preferences: Partial<Preferences> = {}): void {
   resetTelegramArchive();
   resetTelegramSearch();
   resetTelegramData();
+  resetAssistantChat();
+  resetAssistantModels();
   usePreferences.setState({
     ...DEFAULT_PREFERENCES,
     slideByModule: {},
