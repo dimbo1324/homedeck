@@ -1,0 +1,159 @@
+//! What a model may call over the archive (guide §9.12): the sources, a period turned into
+//! dates by code, a search, and a message with its neighbours.
+//!
+//! Everything a call returns goes through [`privacy`] and carries the citation marker of each
+//! message, so that the interface can tell a quotation the tools really returned from one the
+//! model made up. A model cannot write, delete or send anything from here: the tools only read
+//! the index.
+
+mod context_tool;
+mod format;
+pub mod privacy;
+mod search_tool;
+pub mod specs;
+
+use std::path::PathBuf;
+
+use homedeck_ai::tools::{ToolBox, ToolContext, ToolOutput, ToolSpec};
+use homedeck_chats::UtcSeconds;
+use serde_json::{Value, json};
+
+use crate::error::KnowledgeError;
+use crate::index::IndexReader;
+use crate::period::{self, PeriodContext};
+
+pub struct KnowledgeToolBox {
+    index: PathBuf,
+}
+
+impl KnowledgeToolBox {
+    pub fn new(index: impl Into<PathBuf>) -> Self {
+        Self {
+            index: index.into(),
+        }
+    }
+
+    pub(crate) fn reader(&self) -> Result<IndexReader, ToolOutput> {
+        IndexReader::open(&self.index).map_err(|error| match error {
+            KnowledgeError::NoIndex => {
+                ToolOutput::error("the archive has no search index yet; it is being built")
+            }
+            _ => ToolOutput::error("the search index cannot be read right now"),
+        })
+    }
+
+    fn list_sources(&self) -> ToolOutput {
+        let reader = match self.reader() {
+            Ok(reader) => reader,
+            Err(output) => return output,
+        };
+        let Ok(mut chats) = reader.chats() else {
+            return ToolOutput::error("the list of chats cannot be read right now");
+        };
+        chats.sort_by(|a, b| b.messages.cmp(&a.messages).then(a.title.cmp(&b.title)));
+        let mut text = format!("chats: {}\n", chats.len());
+        let mut items = Vec::new();
+        for chat in &chats {
+            let title = privacy::label(&chat.title);
+            text.push_str(&format!(
+                "- {title} · id {} · {} messages\n",
+                chat.chat_id, chat.messages
+            ));
+            items.push(
+                json!({ "chat_id": chat.chat_id, "title": title, "messages": chat.messages }),
+            );
+        }
+        ToolOutput {
+            text,
+            structured: Some(json!({ "chats": items })),
+            is_error: false,
+            citations: Vec::new(),
+        }
+    }
+
+    fn resolve_period(arguments: &Value, context: &ToolContext) -> ToolOutput {
+        let Some(text) = arguments["text"]
+            .as_str()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+        else {
+            return ToolOutput::error("text is required");
+        };
+        match period::resolve(text, &period_context(context)) {
+            Some(resolved) => ToolOutput {
+                text: format!(
+                    "period: {} ({})\nread as: {}",
+                    resolved.label, resolved.time_zone, resolved.source
+                ),
+                structured: Some(json!({
+                    "since": resolved.since.0,
+                    "until": resolved.until.0,
+                    "label": resolved.label,
+                    "time_zone": resolved.time_zone,
+                })),
+                is_error: false,
+                citations: Vec::new(),
+            },
+            None => ToolOutput::error(
+                "that period was not understood; ask the user for dates, or use a form such as \
+                 '7d', 'last week' or '2026-11'",
+            ),
+        }
+    }
+}
+
+impl ToolBox for KnowledgeToolBox {
+    fn specs(&self) -> Vec<ToolSpec> {
+        specs::specs()
+    }
+
+    fn call(&self, name: &str, arguments: &Value, context: &mut ToolContext) -> ToolOutput {
+        match name {
+            specs::LIST_SOURCES => self.list_sources(),
+            specs::RESOLVE_PERIOD => Self::resolve_period(arguments, context),
+            specs::SEARCH_MESSAGES => self.search_messages(arguments, context),
+            specs::GET_CONTEXT => self.get_context(arguments, context),
+            other => ToolOutput::error(format!("unknown tool {other:?}")),
+        }
+    }
+
+    fn sources_summary(&self) -> String {
+        let Ok(reader) = self.reader() else {
+            return "no archive is searchable yet".to_string();
+        };
+        let Ok(chats) = reader.chats() else {
+            return "no archive is searchable yet".to_string();
+        };
+        if chats.is_empty() {
+            return "the archive holds no chats".to_string();
+        }
+        let total: u64 = chats.iter().map(|chat| chat.messages).sum();
+        let titles: Vec<String> = chats
+            .iter()
+            .take(8)
+            .map(|chat| privacy::label(&chat.title))
+            .collect();
+        let more = chats.len().saturating_sub(8);
+        format!(
+            "{} chats, {total} messages: {}{}",
+            chats.len(),
+            titles.join("; "),
+            if more > 0 {
+                format!("; and {more} more")
+            } else {
+                String::new()
+            }
+        )
+    }
+}
+
+/// The calendar the user lives in: their zone, or this computer's.
+pub(crate) fn period_context(context: &ToolContext) -> PeriodContext {
+    let now = UtcSeconds(context.now_unix);
+    if context.time_zone.trim().is_empty() {
+        PeriodContext::in_system_zone(now)
+    } else {
+        PeriodContext::in_zone(now, context.time_zone.trim())
+            .unwrap_or_else(|| PeriodContext::in_system_zone(now))
+    }
+}

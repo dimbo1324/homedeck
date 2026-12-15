@@ -2,11 +2,15 @@
 //! query language for the window, the command line and a model, and periods such as "last
 //! week" turned into exact bounds by code. No network, no model.
 //!
+//! [`tools`] is what a model may call over the archive: the same reads, with names left out and
+//! secrets masked.
+//!
 //! The index is a cache. Deleting it loses nothing: the next pass builds it again.
 
 pub mod error;
 pub mod index;
 pub mod period;
 pub mod query;
+pub mod tools;
 
 pub use error::{KnowledgeError, Result};

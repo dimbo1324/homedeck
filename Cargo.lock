@@ -2159,10 +2159,15 @@ name = "homedeck-knowledge"
 version = "2.3.1"
 dependencies = [
  "crc32fast",
+ "homedeck-ai",
  "homedeck-chats",
  "homedeck-core",
+ "homedeck-security",
+ "homedeck-tokens",
  "jiff",
+ "regex",
  "rusqlite",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]
