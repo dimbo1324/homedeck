@@ -6,6 +6,15 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-15 — `homedeck-assistant` in the repository map
+
+**Changed.** `project/16-repository-map.md` lists the new crate, says what stage T3 added to
+`homedeck-ai` and `homedeck-ai-api`, and counts ten desktop modules. **Why.** The map must name
+every crate and say where the network is reached: the assistant is offline, a provider comes in
+through a trait, and the three crates allowed to reach the network are still three. **Decided
+by** the owner's Q69. A factual addition; no rule changed and the network-isolation gate was not
+loosened.
+
 ## 2026-12-12 — the Telegram module in the repository map
 
 **Changed.** `project/16-repository-map.md` counts nine desktop modules and names the new one.

@@ -30,6 +30,7 @@ Everything runs **locally**. Nothing is uploaded, ever.
 - [The System module and process control](#the-system-module-and-process-control)
 - [System inventory](#system-inventory)
 - [Transcription](#transcription)
+- [Asking a model about your chats](#asking-a-model-about-your-chats)
 - [Hand a bundle to a local agent](#hand-a-bundle-to-a-local-agent)
 - [Ask a model directly](#ask-a-model-directly)
 - [Let an agent ask for itself (MCP)](#let-an-agent-ask-for-itself-mcp)
@@ -658,6 +659,38 @@ homedeck telegram logout
 
 A command that needs the session refuses with exit code 4 while the homedeck window holds
 the archive: two programs must never use one Telegram session at once.
+
+## Asking a model about your chats
+
+The **Assistant** module answers questions about the archive in a conversation. The model finds
+facts only through search tools that run on this computer, answers, and cites the messages it
+used; "How I searched" under an answer lists every step. A cited message is a confirmed source
+only if a search of that conversation really returned it, and anything else is shown as
+unconfirmed.
+
+- **Try it with no key and no network:** the **Demo** profile answers on this computer. Open the
+  demo archive in the Telegram module (or from the Assistant's own prompt) and ask about "the last
+  30 days".
+- **A real model:** in **Models**, pick a profile (Ollama or LM Studio on this computer, or NVIDIA,
+  OpenRouter, OpenCode Zen, Groq, OpenAI or Anthropic), paste the key (it goes straight into the
+  system's credential store and is never shown again), load the provider's list of models, and
+  switch on **Allow sending to a model**. A subscription to a chat service is not an API key: the
+  API is paid separately.
+- **What leaves this computer:** the question, the conversation and the fragments the searches
+  found. Names of senders never do (they are `u1`, `u2`…), secrets, phone numbers and e-mail
+  addresses are masked, and every request is kept where you can read it under **What was sent**.
+  Nothing is sent while the switch is off, and the Demo profile and a model on this computer send
+  nothing anywhere.
+- An answer is plain text with a little formatting; an address in it is never a link.
+
+The same from a terminal:
+
+```bash
+homedeck assistant profiles
+homedeck assistant ask "What was said about rent?" --period "last month"   # the active profile
+homedeck assistant ask "Anything about visas?" --profile demo --archive ./ChatImport --json
+homedeck key --profile groq set          # the key of one profile, from stdin
+```
 
 ## Hand a bundle to a local agent
 

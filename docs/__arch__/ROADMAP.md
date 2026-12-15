@@ -803,6 +803,22 @@ Provider-neutral chat types, Anthropic and OpenAI-compatible providers with tool
 streaming, the demo provider, the tools over the archive with the privacy pipeline, the
 agent loop, the Assistant module, consent version 5, `homedeck assistant`, MCP tools.
 
+**Progress, 2026-12-15 (not finished, so no status yet).** Built and tested on fakes and on a
+loopback test server: the neutral chat types and the two traits (`homedeck-ai`); the OpenAI-
+compatible and Anthropic chat providers with tools and streaming, the SSE parser, a transport
+with the host policy, retries and cancellation between lines, and a credential entry per
+profile (`homedeck-ai-api`); `homedeck-knowledge::tools` with `list_sources`, `resolve_period`,
+`search_messages` and `get_context` behind the privacy pipeline; the offline crate
+`homedeck-assistant` (loop, conversations, sent log, compaction, citations, no-tools mode, the
+demo provider); `homedeck assistant ask|profiles`, `homedeck key --profile`; the desktop
+commands and events; the Assistant module (Chat and Models), the safe renderer and consent
+version 5. The guide's tests for §16.5 and §16.6 pass, and so does the privacy test over a fixture
+archive with names, telephone numbers, an e-mail address and a secret. Not done: the owner's live
+check of one cloud and one local profile (no real provider was ever called); the MCP tools
+(day 7); the tools `get_thread`, `message_stats`, `search_notes` and `save_note_draft`, the
+Knowledge slide and "Save to knowledge", which belong to T4; the names of `u3 (Ana)` shown on
+screen. Deliberate differences from the guide are listed in the report of the day.
+
 ### T4 — The knowledge base
 
 Topics, threads, duplicates, statistics, notes, saved queries, marks and knowledge packs.

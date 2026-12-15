@@ -79,13 +79,15 @@ and nothing was marked as read.
 
 Guide §10, §12.4, §12.6, §12.8, §16.5, §16.6.
 
-- [ ] Provider-neutral types; Anthropic and OpenAI-compatible providers with streaming
-- [ ] The demo provider that needs neither a key nor a network
-- [ ] Tools over the archive with masking, the agent loop, checked quotations
-- [ ] The Assistant module, the consent, the record of what was sent
+- [x] Provider-neutral types; Anthropic and OpenAI-compatible providers with streaming
+- [x] The demo provider that needs neither a key nor a network
+- [x] Tools over the archive with masking, the agent loop, checked quotations
+- [x] The Assistant module, the consent, the record of what was sent
 - [ ] **Owner, when ready:** enter a provider key in the interface
 
-**Done when** a whole conversation over the demo archive works without a key.
+**Done when** a whole conversation over the demo archive works without a key. *(Met on the demo
+provider, 2026-12-15; the owner's live check of one cloud and one local profile is the open
+box.)*
 
 ## Day 7 — Knowledge base, media, the move, the end
 

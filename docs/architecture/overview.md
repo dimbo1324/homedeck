@@ -4,7 +4,7 @@
 > system changes: a new crate, a new layer, a new operational job. The engineering history
 > is in the git log.
 
-**Last revised:** 2026-12-12 · **Version:** 2.3.1, with the unreleased Transcription module
+**Last revised:** 2026-12-15 · **Version:** 2.3.1, with the unreleased Transcription module
 the Telegram module (search over an archive, and the collector with its sign-in, library and
 tray control)
 (the product was named codepack until 2026-11-29; see the changelog)
@@ -31,6 +31,7 @@ homedeck-transcribe      (→ system)
 homedeck-chats           (the Telegram archive)
 homedeck-knowledge       (→ chats)
 homedeck-telegram        (→ chats, system; network, Q69; only the two front ends depend on it)
+homedeck-assistant       (→ ai, tokens; offline: the provider and the toolbox come from a front end)
    ↑
 homedeck-engine          the eight-step export pipeline, and the single-file export
    ↑                ↑
@@ -69,16 +70,17 @@ about Tauri or the frontend (invariant I8), so the core builds and tests headles
 | `homedeck-transcribe-updates` | Engine, model and catalog updates on a button — the **second** crate allowed to reach the network (I1, Q68). HTTPS to an allowlist of hosts checked on every redirect; resumable downloads verified by SHA-256; a new engine smoke-tested before it is switched to; the previous engine and model kept for a rollback. Only the front ends depend on it. |
 | `homedeck-chats` | The archive of Telegram chats (Q69), in the format of ChatImport byte for byte: records as JSON lines in monthly parts, `state.json`, the journal that makes a rewrite of a month crash-safe, recovery, trimming, the integrity check, the JSON export, the `chats.toml` library, chat references, one writer at a time through an operating-system lock. A line that was read is never serialised again, so unknown fields and kinds survive. The format is described in [telegram-archive-format.md](telegram-archive-format.md) and held by golden files recorded from ChatImport. No network. |
 | `homedeck-knowledge` | Search over that archive (Q69). An SQLite index with FTS5 trigrams, so a hit is a substring in any language whatever the case, accents or "е/ё"; derived, one writer, deleted and rebuilt on any mismatch, in the data directory and never in the archive. An incremental pass compares each part with its mark (bytes read, checksums of both ends) and reads only what is new; a rewritten part makes the whole chat re-read without a gap in the results. One query language (words, phrases, exclusions, `OR`, brackets, filters) compiled to bound parameters, and periods such as "last week" in Russian, English and Spanish resolved to exact bounds in the user's time zone. Sender names never enter the index. No network. |
+| `homedeck-assistant` | The assistant over the Telegram archive (Q69, T3): the agent loop (rounds, calls per round, a token budget, a time limit, cancellation between and inside requests), conversations in `conversations.sqlite` (turns, per-conversation sender aliases, citations), the **sent log** (every request body, without the key, one file per request, kept for a time and a size), history compaction, the check of every `[c:chat:message]` marker against what the tools returned in that conversation, a no-tools mode for models that cannot call tools, the demo provider (no key, no network), and `assistant.json`. It depends on no network crate: a `ChatProvider` and a `ToolBox` are handed in. |
 | `homedeck-telegram` | The collector's engine (Q69): the **third** crate allowed to reach the network (I1), over MTProto through a pinned `grammers-client`, and only ever a reader of Telegram (I11, an allowlist test over its sources). A `TelegramGateway` trait hides the library; a scripted gateway stands in for it in every test, and the real one has not met Telegram yet (the owner's live check, Q69). `credential` keeps `api_hash` in the OS credential store and nowhere else. One thread runs a worker per chat: newest month, catch-up, live events, old history; a daily recheck finds edits and deletions, and a message is written down as deleted only after Telegram was asked for it by id. FloodWait and pacing, a disk guard, media off by default, a supervisor that survives a panic of the library. The session is a file of its own, owner-only where the system has such permissions, never inside the archive. `TelegramService` is a blocking facade with a channel of events. |
-| `homedeck-ai` | Stage S13's offline half: a briefing file and a command for a coding agent already on the machine. No transport. |
-| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the three crates allowed to reach the network (I1). |
+| `homedeck-ai` | Stage S13's offline half: a briefing file and a command for a coding agent already on the machine. No transport. Stage T3 adds the provider-neutral chat types (`Block`, `ChatRequest`, `ChatResponse`), the blocking `ChatProvider` and `ToolBox` traits, and provider profiles with their presets as plain data; still no network. |
+| `homedeck-ai-api` | Stage S13's API path: `ask`, the OS credential store, the Anthropic client behind the `AiProvider` trait, TLS through `rustls` with roots from the OS store. One of the three crates allowed to reach the network (I1). Stage T3 adds `chat/`: an OpenAI-compatible provider (NVIDIA, OpenRouter, OpenCode Zen, Groq, OpenAI, Ollama, LM Studio) and an Anthropic one, both with tools and streaming, over one transport (https only, http for this computer; no redirects; timeouts of 15 s to connect and 120 s to the first byte; two retries before the first byte, one wait for `Retry-After`; the stream is read line by line so a cancellation closes the connection), a Server-Sent Events parser, and one credential entry per profile (`ai-profile:<id>`). |
 | `xtask` | Task runner and quality gate. |
 
 ## The front ends
 
 **`homedeck-cli`** — the `homedeck` binary: `export`, `preview`, `scan`, `verify`,
 `explain`, `onefile` (`--tree`, `--split-tokens`, `--changed`, `--include`, `--exclude`, `--dry-run`), `sanitize`, `handoff`, `ask`, `key set|status|clear`, `init --hook`,
-`settings export|import`, `history` (`--compare BASE TARGET`), `inventory` (`--out`, `--no-secrets`, `--yes`, `--sections`; two questions that wait 60 s and default to yes, progress on stderr, no file manager opened), `transcribe run|status|updates|rollback` (`updates` is the only subcommand that reaches the network; `--apply` installs), `knowledge search|context|reindex` (the Telegram archive), `telegram status|login|logout|dialogs|library` (the collector's account and library; exit code 4 while the window holds the archive), `doctor`, `completions`, and `mcp`. Published
+`settings export|import`, `history` (`--compare BASE TARGET`), `inventory` (`--out`, `--no-secrets`, `--yes`, `--sections`; two questions that wait 60 s and default to yes, progress on stderr, no file manager opened), `transcribe run|status|updates|rollback` (`updates` is the only subcommand that reaches the network; `--apply` installs), `knowledge search|context|reindex` (the Telegram archive), `assistant ask|profiles` (a question about it; the `demo` profile needs no key and no network, any other needs the AI switch on and, for a cloud one, `key --profile <id> set`), `telegram status|login|logout|dialogs|library` (the collector's account and library; exit code 4 while the window holds the archive), `doctor`, `completions`, and `mcp`. Published
 contracts, each in its own module with its own tests:
 
 - **Exit codes** `0` success, `1` error, `2` bad arguments, `3` critical secrets found. A
@@ -166,7 +168,9 @@ module is a horizontal workspace of cards:
   question-mark icon: tooltip on hover or focus, dialog on click, a link to the matching
   Guide section); the hint topics are in `i18n/help/topics.ts`.
 
-`Alt`+`1`…`8` switch modules in the order of the top bar; the Guide stays last.
+- **Module 9 "Assistant"** — a conversation with a model over the archive, in two slides. Chat: a list of conversations, streamed answers, "How I searched" (every tool call and what it found), citation chips that are buttons only for a message a search of that conversation returned (anything else is text with a warning), buttons for a period when the assistant asks for one, a period fixed above the box that the model cannot change, a one-time notice before the first question to a cloud profile, and "What was sent" (the sent log). Models: profiles for the demo, Ollama and LM Studio, NVIDIA, OpenRouter, OpenCode Zen, Groq, OpenAI and Anthropic, with the key kept in the credential store and never shown, the privacy, period and limit settings, and the switch `ai_api_enabled`. An answer is drawn from a parsed tree (paragraphs, lists, emphasis, code, citation chips): no HTML is inserted and an address is never a link. `commands/assistant/` runs one answer at a time on its own thread and reports through `assistant:event` and `assistant:finished`.
+
+`Alt`+`1`…`9` switch modules in the order of the top bar; the Guide stays last.
 
 **The tray** (`tray.rs`) holds "Show homedeck" and "Quit", with labels in the interface
 language chosen at startup. Closing the window hides it only while the tray icon exists

@@ -9,6 +9,20 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 
 ## Unreleased
 
+### The Assistant: ask a model about your chats
+
+- A new module, **Assistant**, answers questions about the Telegram archive in a conversation.
+  It searches with tools that run on this computer, cites the messages it used, shows how it
+  searched, and marks a source it cannot confirm. The **Demo** profile needs no key and no
+  network.
+- Profiles for Ollama and LM Studio (on this computer), NVIDIA, OpenRouter, OpenCode Zen, Groq,
+  OpenAI and Anthropic; the key goes into the system's credential store and is never shown.
+- Names of senders are never sent, secrets, phone numbers and e-mail addresses are masked, and
+  every request is kept under **What was sent**. Nothing leaves until **Allow sending to a model**
+  is on.
+- The consent screen has a new paragraph and asks again (version 5).
+- `homedeck assistant ask|profiles` and `homedeck key --profile <id>`.
+
 ### Telegram: a new module for a saved archive of chats
 
 - Opens a folder of chats saved by ChatImport and searches it as you type, with filters for

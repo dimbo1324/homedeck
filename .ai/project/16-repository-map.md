@@ -2,7 +2,7 @@
 
 <!-- tier: extended -->
 
-> **Essence.** The crates under `crates/`, the desktop app's nine modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.
+> **Essence.** The crates under `crates/`, the desktop app's ten modules, and the tooling areas — read it before placing code or adding a dependency, since the layering and the network rule are decided here.
 
 Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its size budget
 (owner decision 2026-11-29, Q22). Nothing was dropped.
@@ -47,18 +47,26 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
   the network (I1), never writing to Telegram (I11); only the front ends depend on it.
 - `homedeck-knowledge` — search over that archive: the derived SQLite index, the query
   language, periods. No network.
-- `homedeck-ai`, `homedeck-ai-api` — stage S13: offline handoff; the API path.
+- `homedeck-ai`, `homedeck-ai-api` — stage S13: offline handoff; the API path. Stage T3 adds the
+  provider-neutral chat types and the `ChatProvider` and `ToolBox` traits to the first (no
+  network), and the OpenAI-compatible and Anthropic chat providers with tools and streaming
+  to the second (the only place that reaches a model's server).
+- `homedeck-assistant` — the assistant over the Telegram archive (Q69, T3): the agent loop,
+  conversations in `conversations.sqlite`, the sent log, citation checking, the demo provider.
+  Offline: a provider and a toolbox are handed in by a front end; it depends on no network
+  crate and the gate keeps it that way.
 - `homedeck-engine` — the eight-step pipeline and the single-file export.
 - `homedeck-cli` — headless binary. `xtask` — task runner and quality gate.
 
 ## Other areas
 
 - `apps/desktop/ui` — React 19 + TypeScript + Vite + Tailwind CSS v4 + zustand frontend
-  (pnpm workspace, vitest). Nine modules under `src/modules/` (order in `registry.ts`):
+  (pnpm workspace, vitest). Ten modules under `src/modules/` (order in `registry.ts`):
   Pack, System, Disk, Environment, Autostart, Inventory (runs the inventory; its questions
   wait a minute and default to yes, and it opens the result folder), Transcription (its own
   green-and-indigo style with grain, dark and light), Telegram (search in a saved archive,
-  with a demo), and the Guide (`F1`).
+  with a demo), Assistant (a conversation over that archive; Chat and Models), and the Guide
+  (`F1`).
 - `apps/desktop/src-tauri` — the Tauri shell (crate/binary `homedeck-desktop`), a
   workspace member calling the domain crates and `homedeck-engine` directly, beside the
   CLI rather than over it (BLUEPRINT §C.2). The webview holds **no filesystem
