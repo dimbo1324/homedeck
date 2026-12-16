@@ -68,5 +68,6 @@ one Sonnet subagent at effort high, every hand-back reviewed by the lead).
 
 ## Completion
 
-- [ ] Fast-forward merge into `main`, push to `origin/main`
-- [ ] Final report (Russian)
+- [+] Fast-forward merge into `main` (`3c7abc2..fcd887c`), push to `origin/main`; the full
+      gate was green on `fcd887c` (2026-12-16T08:40:23Z, 600.9 s)
+- [+] Final report (Russian)
