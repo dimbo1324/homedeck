@@ -17,8 +17,8 @@ use rusqlite::Connection;
 
 pub use labels::{Label, LabelRow};
 pub use notes::{
-    MAX_BODY_CHARS, MAX_NOTE_LIMIT, MAX_SOURCES, MAX_TAGS, MAX_TITLE_CHARS, Note, NoteHit,
-    NoteOrigin, NoteSearch, NoteSource, NoteWrite,
+    LIVE_PACK, MAX_BODY_CHARS, MAX_NOTE_LIMIT, MAX_SOURCES, MAX_TAGS, MAX_TITLE_CHARS, Note,
+    NoteHit, NoteOrigin, NoteSearch, NoteSource, NoteWrite,
 };
 pub use saved::SavedQuery;
 

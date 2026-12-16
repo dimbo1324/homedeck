@@ -14,7 +14,7 @@ fn word() -> u64 {
     hasher.finish()
 }
 
-pub fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     let (high, low) = (word(), word());
     format!(
         "{:08x}-{:04x}-4{:03x}-{:04x}-{:012x}",
@@ -27,7 +27,7 @@ pub fn new_id() -> String {
 }
 
 /// Whether `text` has the shape [`new_id`] produces.
-pub fn is_id(text: &str) -> bool {
+pub(crate) fn is_id(text: &str) -> bool {
     let parts: Vec<&str> = text.split('-').collect();
     let lengths = [8, 4, 4, 4, 12];
     parts.len() == lengths.len()

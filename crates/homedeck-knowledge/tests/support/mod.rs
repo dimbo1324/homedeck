@@ -16,6 +16,8 @@ use homedeck_knowledge::index::{
 };
 use homedeck_knowledge::period::PeriodContext;
 
+pub(crate) mod zipmaker;
+
 pub(crate) const BANKS: i64 = -1_001_000_000_001;
 pub(crate) const WINE: i64 = -1_001_000_000_002;
 pub(crate) const THIRD: i64 = -1_001_000_000_003;

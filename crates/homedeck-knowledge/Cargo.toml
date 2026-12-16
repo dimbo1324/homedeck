@@ -13,12 +13,16 @@ homedeck-chats.workspace = true
 homedeck-core.workspace = true
 # The tools a model may call over the archive, and the privacy applied to what they return.
 homedeck-ai.workspace = true
+# Packs are exported and imported through the archive crate's safe extraction.
+homedeck-archive.workspace = true
 homedeck-security.workspace = true
 homedeck-tokens.workspace = true
 crc32fast.workspace = true
 jiff.workspace = true
 regex.workspace = true
 serde_json.workspace = true
+# SHA-256 of every file of a knowledge pack.
+sha2.workspace = true
 # `fallible_uint`: sizes and counts are unsigned here; a value SQLite cannot hold is an error.
 rusqlite = { workspace = true, features = ["fallible_uint"] }
 thiserror.workspace = true

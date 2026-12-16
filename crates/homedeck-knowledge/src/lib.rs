@@ -12,6 +12,7 @@ pub mod error;
 mod hash;
 mod ids;
 pub mod index;
+pub mod packs;
 pub mod period;
 pub mod query;
 pub mod stats;
