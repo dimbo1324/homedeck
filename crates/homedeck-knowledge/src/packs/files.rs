@@ -5,12 +5,14 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use homedeck_chats::fileio::IO_BLOCK_BYTES;
 use sha2::{Digest, Sha256};
 
 use super::{CHECKSUMS_FILE, PacksError, Result};
 
 /// A pack is a handful of folders; anything deeper is not one.
 const MAX_DEPTH: usize = 6;
+const SHA256_HEX_CHARS: usize = 64;
 const MAX_FILES: usize = 200_000;
 const MAX_CHECKSUMS_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -72,7 +74,7 @@ fn walk(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<PackFile>) -> Re
 pub(super) fn sha256_of(path: &Path) -> Result<String> {
     let mut file = File::open(path).map_err(|source| PacksError::io("read", path, source))?;
     let mut hasher = Sha256::new();
-    let mut block = vec![0_u8; 64 * 1024];
+    let mut block = vec![0_u8; IO_BLOCK_BYTES];
     loop {
         let read = file
             .read(&mut block)
@@ -124,7 +126,8 @@ pub(super) fn read_checksums(dir: &Path) -> Result<BTreeMap<String, String>> {
             && rel
                 .split('/')
                 .all(|part| !part.is_empty() && part != "." && part != "..");
-        let clean_hash = hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit());
+        let clean_hash =
+            hash.len() == SHA256_HEX_CHARS && hash.bytes().all(|b| b.is_ascii_hexdigit());
         if !clean_path || !clean_hash {
             return Err(PacksError::Unsafe(
                 "a malformed line in checksums.sha256".to_string(),

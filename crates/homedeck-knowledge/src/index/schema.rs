@@ -6,11 +6,11 @@
 //! any damage throws it away.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use crate::error::{KnowledgeError, Result};
+use crate::sqlite::configure;
 
 pub const SCHEMA_VERSION: i64 = 2;
 
@@ -108,11 +108,6 @@ fn probe_tokenizer(tokenizer: &str) -> Result<()> {
             "CREATE VIRTUAL TABLE probe USING fts5(x, tokenize='{tokenizer}')"
         ))
         .map_err(|_| KnowledgeError::NoTrigram)
-}
-
-fn configure(conn: &Connection) -> rusqlite::Result<()> {
-    conn.busy_timeout(Duration::from_secs(5))?;
-    conn.pragma_update(None, "foreign_keys", true)
 }
 
 fn version(conn: &Connection) -> rusqlite::Result<i64> {

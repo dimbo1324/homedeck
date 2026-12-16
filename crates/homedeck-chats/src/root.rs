@@ -8,7 +8,7 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
-use crate::fileio::create_dir;
+use crate::fileio::{IO_BLOCK_BYTES, create_dir};
 use crate::layout::{LOCK_FILE, STATE_FILE, iter_chat_folders};
 use crate::lock::ArchiveLock;
 
@@ -267,7 +267,7 @@ fn checksum(path: &Path) -> Result<(u64, u32)> {
     let failed = |error| ChatsError::io("read", path, error);
     let mut file = File::open(path).map_err(failed)?;
     let mut hasher = crc32fast::Hasher::new();
-    let mut buffer = vec![0; 64 * 1024];
+    let mut buffer = vec![0; IO_BLOCK_BYTES];
     let mut size = 0;
     loop {
         let read = file.read(&mut buffer).map_err(failed)?;

@@ -278,6 +278,9 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     atomic_write_with(&RealFs, path, bytes)
 }
 
+/// The block read when a file is hashed or copied.
+pub const IO_BLOCK_BYTES: usize = 64 * 1024;
+
 /// `create_dir_all`, with the folder named in the error.
 pub fn create_dir(folder: &Path) -> Result<()> {
     fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))
