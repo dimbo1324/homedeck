@@ -30,6 +30,7 @@ use crate::recheck::{STARTUP_STALE_AFTER, seconds_until_next, zone_of};
 use crate::registry::Registry;
 use crate::resolution::{ResolveStatus, ResolvedChat, Resolver};
 use crate::router::Router;
+use crate::settings::pause_of;
 use crate::status::{
     ChatStatus, DiskView, LOOKUP_FAILED, LibraryResolution, RunState, ServiceStatus,
 };
@@ -466,7 +467,7 @@ pub(crate) async fn request_pass<G: TelegramGateway + 'static>(
     workers: Vec<Rc<ChatWorker<G>>>,
     days: u32,
 ) {
-    let pause = Duration::from_secs_f64(env.settings.recheck.pause_between_chats_sec.max(0.0));
+    let pause = pause_of(env.settings.recheck.pause_between_chats_sec);
     for (index, worker) in workers.into_iter().enumerate() {
         if index > 0 {
             tokio::time::sleep(pause).await;
