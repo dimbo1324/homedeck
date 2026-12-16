@@ -6,6 +6,18 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-16 — the knowledge base in the maps; invariant I12 as a guardrail
+
+**Changed.** `project/16-repository-map.md` says what stage T4 put in `homedeck-knowledge`
+(discussions, topics, notes, packs), what `homedeck-chats` and `homedeck-telegram` gained (the
+chat selector, "dig deeper", the ChatImport import, console interrupts), and that the Assistant
+module has a Knowledge slide. `project/10-project-map.md` lists the new invariant I12 among the
+product guardrails. **Why.** The map must name what each crate owns, and a guardrail that the
+code enforces belongs where every assistant reads the rules. **Decided by** the owner's Q69 and
+the guide's rule that `save_note_draft` saves nothing; recorded during the owner's instruction
+of 2026-12-15 to finish the Telegram and Assistant modules. A factual addition; nothing was
+loosened.
+
 ## 2026-12-15 — `homedeck-assistant` in the repository map
 
 **Changed.** `project/16-repository-map.md` lists the new crate, says what stage T3 added to

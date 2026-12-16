@@ -2,11 +2,12 @@
 
 The remaining work of `ROADMAP.md` §16 cut into seven parts, one per day, at the owner's
 request of 2026-12-11. The order of the stages does not change: T1, T2, T5, T3, T4, T6.
-The details of every part are in the guide, `NEW/HomeDeck-Telegram-Assistant-Guide.md`;
+The details of every part are in the guide, `NEW/HomeDeck-Telegram-Assistant-Guide.md` (deleted
+from the tree on 2026-12-16; `git archive e2463be NEW` recovers it);
 the sections are named below. The dates assume a start on 2026-12-12 and move with it.
 
-**Already done:** T0, and days 1 to 4 (2026-12-12); day 5 apart from the owner's live check
-(2026-12-15). The dates in the table below are the original plan, not when work happened.
+**Already done:** T0, and days 1 to 4 (2026-12-12); days 5 and 6 apart from the owner's live
+checks (2026-12-15); day 7 (2026-12-16) apart from the owner's move from ChatImport. The dates in the table below are the original plan, not when work happened.
 
 | Day | Date | Part | Stage |
 |---|---|---|---|
@@ -93,11 +94,12 @@ box.)*
 
 Guide §9.6–§9.11, §8.10, §14, §19.3.
 
-- [ ] Topics, threads, duplicates, statistics, notes, saved queries, marks, packs
-- [ ] Media downloads, off by default
-- [ ] Import of ChatImport's settings; MCP tools
-- [ ] README, CHANGELOG, overview; the installer
-- [ ] `NEW/` and its `.prettierignore` line deleted
+- [x] Topics, threads, duplicates, statistics, notes, saved queries, marks, packs
+- [x] Media downloads, off by default
+- [x] Import of ChatImport's settings; MCP tools
+- [x] README, CHANGELOG, overview (the installer is built by `cargo xtask package` as before)
+- [x] `NEW/` and its `.prettierignore` line deleted
+- [ ] **Owner:** the move of §14.5 of the guide, and the live checks of days 5 and 6
 
 **Done when** the installed application does everything above.
 

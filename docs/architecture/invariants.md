@@ -230,6 +230,15 @@ elevated (`an_elevated_homedeck_refuses_every_action_before_touching_anything` i
 action). Paths are compared with `Path::components`, never by splitting on a separator — a
 backslash is a path separator on Windows only, and that difference had already hidden one
 traversal defect for months (Q21).
+A knowledge pack brought in from elsewhere is the same kind of untrusted archive
+(`crates/homedeck-knowledge/src/packs/import.rs`): its ZIP directory is read first and a link
+or special member refuses the file before anything is extracted (`homedeck-archive` would
+write a link member as a plain file), extraction goes through the same `safe_join` with size,
+count and depth limits into a scratch folder, only `pack.toml`, `checksums.sha256`, the parts
+and `state.json` of chat folders and Markdown notes may be in it, and every checksum must match
+before the folder is moved into place; verification hashes only the files a no-follow walk
+found, never a path named inside the checksum file (`import_refuses_links`,
+`import_refuses_entries_outside_the_pack`, `import_enforces_size_and_count_limits`).
 
 ## I8. The core does not depend on the interface
 
@@ -312,3 +321,21 @@ The session file is owner-only, `-wal` and `-shm` included, and a failure to res
 an error (`a_failure_to_restrict_permissions_is_an_error_not_a_warning`). Whether Telegram
 shows any trace of a read-only session (an extra entry in *Active sessions* is expected,
 unread counters and "read" marks are not) is checked by the owner with a live account.
+
+## I12. A note is written only by the person
+
+The user's notes (`knowledge.sqlite`) are written only by an action the person took: the
+note editor's Save, or `homedeck knowledge notes create`. The assistant can propose a note and
+nothing more, and an outside agent over MCP cannot even propose one.
+
+**Why.** A note is what the person decided to keep, and the assistant reads the archive,
+which is text written by strangers. A message crafted to steer the model must not be able to
+plant a "fact" that later answers will quote back as the person's own knowledge.
+
+**How it is enforced.** The tool `save_note_draft` never opens the notes database: it checks
+the draft and returns it (`save_note_draft_saves_nothing`,
+`save_note_draft_refuses_what_a_note_may_not_be` in `crates/homedeck-knowledge/tests/tools.rs`).
+`homedeck mcp` does not offer it (`every_offered_tool_reads_only_and_drafts_are_never_offered`
+in `crates/homedeck-cli/src/mcp/telegram.rs`). In the window a draft from an answer opens the
+editor, and only its Save calls `knowledge_save_note` (`opens a draft with the answer and its
+confirmed sources, saved only on Save` in `apps/desktop/ui/src/modules/assistant/knowledge.test.tsx`).

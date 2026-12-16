@@ -738,6 +738,37 @@ without an account:
 
 Builds on Linux and macOS were not tried; CI will tell.
 
+### 2026-12-16 — Finishing the Telegram and Assistant modules (Q69, owner instruction of 2026-12-15)
+
+The owner asked for the rest of §16 to be finished in one autonomous run — collection,
+processing, any model through an API, "everything the guide describes" — then an audit of the
+Telegram code (dead code, duplicated logic, magic values), the full gate, a fast-forward merge
+into `main` and a push, every other branch and worktree deleted. GitHub CI is out of free
+minutes, so the local gate is the check of record for this merge. Decisions taken on the way,
+where the guide left room:
+
+- **Dig deeper reopens from the floor**, as ChatImport's `lower_floor` does
+  (`max(oldest_done_id, floor_id)`): the earlier Rust version kept `oldest_done_id` and so never
+  fetched again what a trim had removed. A chat that never walked its tail starts below its
+  oldest stored message.
+- **"Hide duplicates" is on by default in `search_messages`**, as Appendix C says; the
+  Telegram search slide keeps showing every copy.
+- **Packs live in `<archive>/_packs/<id>`** (the `_` keeps them out of every chat walk and
+  they move with the archive); a mounted pack can live anywhere the registry points; a pack id
+  is a UUID or a short slug and is the only thing ever turned into a path.
+- **Note search folds in code** (`search_key`) rather than through `notes_fts`: trigrams do not
+  fold accents or "ё", and notes are few. The FTS table is kept in step for later.
+- **`save_note_draft` saves nothing and is not offered over MCP** — recorded as invariant I12.
+- **The CLI's upkeep (`trim`, `backfill --deeper`, `check --repair`, `export-json`) works
+  without connecting**, under the archive lock; the window does the same through the running
+  collector when there is one.
+- **The import of ChatImport's settings never stores `api_hash` in a file and never reads its
+  session**; an existing homedeck library is kept rather than replaced.
+- `NEW/` is deleted as planned; the guide and ChatImport's sources stay in git history
+  (`git archive e2463be NEW`, see `.ai/project/14-legacy-reference.md`).
+
+Still the owner's: the live checks above and §16.12 of the guide, and the move of §14.5.
+
 ---
 
 ## Open questions

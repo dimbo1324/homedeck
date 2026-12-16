@@ -797,6 +797,15 @@ window holds the archive. Not done: `homedeck telegram run|recheck|trim|backfill
 for), the dialog picker and per-entry resolution status on the Library slide, and the
 owner's live check.
 
+**Progress, 2026-12-16 (the rest in code; no status until the owner's live check).**
+`homedeck telegram run [--once] [--chat]` with a graceful Ctrl-C on every OS (`interrupt`),
+`recheck`, `trim` (a preview until `--yes`), `backfill --deeper`, `check [--repair]`,
+`export-json` and `import-chatimport`; the archive's upkeep in the window (trim, dig deeper,
+recheck, repair), the dialog picker and each library entry's lookup on the Library slide. Dig
+deeper now reopens from the floor, as ChatImport does, so a trimmed range is fetched again (it
+used to skip it). A recheck answers at once instead of outwaiting the command's timeout. Left:
+the owner's live check (the twelve points after Q69).
+
 ### T3 — The assistant
 
 Provider-neutral chat types, Anthropic and OpenAI-compatible providers with tools and
@@ -819,13 +828,42 @@ check of one cloud and one local profile (no real provider was ever called); the
 Knowledge slide and "Save to knowledge", which belong to T4; the names of `u3 (Ana)` shown on
 screen. Deliberate differences from the guide are listed in the report of the day.
 
+**Progress, 2026-12-16 (no status until the owner's live check).** The MCP tools
+(`telegram_list_sources`, `telegram_resolve_period`, `telegram_search`, `telegram_context`,
+`telegram_thread`, `telegram_stats`, `knowledge_search_notes`; `save_note_draft` is never
+offered), the T4 tools (`get_thread`, `message_stats`, `search_notes`, `save_note_draft`), the
+Knowledge slide and **Save to knowledge**, and pseudonyms shown as `u3 (Ana)` on the screen
+only. Left: the owner's live check of one cloud and one local profile (§16.12 of the guide).
+
 ### T4 — The knowledge base
 
 Topics, threads, duplicates, statistics, notes, saved queries, marks and knowledge packs.
 
+**Status.** Done 2026-12-16. `homedeck-knowledge`: discussions (`threads.rs`, union-find over
+replies, forum topics and a sender's run within three minutes, incremental and recomputed),
+duplicate fingerprints (`dupes.rs`, FNV-1a, "hide duplicates" on by default in the tools as
+Appendix C says), statistics (`stats.rs`), topics (`topics/`, `topics.toml` edited keeping
+comments, `topic_hits` recomputed on a new hash), `userdata/` (`knowledge.sqlite`: notes with
+sources and validity, saved queries, labels; forward-only migrations), `packs/` (create, move
+out with the floor raised to `packed`, export and import through `homedeck-archive` with a ZIP
+link scan and every checksum checked, verify, the mount registry, merge back) and
+`SearchSources`/`toolbox_over_everything` so every search and the assistant see the mounted
+packs and the notes. `homedeck knowledge notes|packs`, the window's commands, the Knowledge
+slide, packs on the Data slide. Invariant I12 (a note is written only by the person). Not done:
+notes are not written into a pack as `notes/*.md` (import accepts them), packs are indexed
+without topics (a `topic:` query skips them and says so), labels have no screen yet.
+
 ### T6 — Media and the move
 
 Media downloads, import of ChatImport's settings, README and CHANGELOG, `NEW/` deleted.
+
+**Progress, 2026-12-16 (no status until the owner has moved).** Media downloads were in the
+engine since T5 (SEC-1, SEC-2 fixed); the Settings slide now chooses them. The import of
+ChatImport's settings (`homedeck_telegram::import`, the Settings slide and `homedeck telegram
+import-chatimport`), each with a preview; the move and the way back in the README; CHANGELOG;
+`NEW/` deleted (it stays in git history: `git archive e2463be NEW`). Left for the owner: the
+switch-over of §14.5, the check of the way back on a copy (§14.6), and archiving the
+ChatImport repository after two to four weeks (§14.7).
 
 ### T7 — Later, each item its own owner decision
 

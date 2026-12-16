@@ -70,7 +70,7 @@ in the status bar; `Ctrl` `0` hands it back to the monitor. Whatever you choose 
 remembered, and a different monitor is measured afresh rather than inheriting a scale that
 suited the old one.
 
-**Command line** — the `homedeck` binary. Sixteen commands plus the MCP server, a stable
+**Command line** — the `homedeck` binary. Twenty-one commands plus the MCP server, a stable
 exit-code contract, and `--json` on everything.
 
 **MCP server** — `homedeck mcp`, for a coding agent rather than a person. Same engine,
@@ -281,11 +281,15 @@ success, because "it was excluded, here is why" is the explanation working.
 | `history` | Previous runs. `history --compare BASE TARGET` lists the files added, removed and modified between two successful exports of the same project, by the `#` numbers the list shows |
 | `inventory` | A read-only record of this computer before a reinstall: hardware, software, settings and the data that is easy to lose. See [System inventory](#system-inventory) |
 | `transcribe run\|status\|updates\|rollback` | Recordings to Markdown, text, PDF and JSON on this machine; `updates` is the one subcommand that uses the network. See [Transcription](#transcription) |
+| `knowledge search\|context\|reindex\|notes\|packs` | Search a saved archive of Telegram chats, your notes and knowledge packs; local only. See [Searching an archive of Telegram chats](#searching-an-archive-of-telegram-chats) |
+| `telegram status\|login\|logout\|dialogs\|library\|run\|recheck\|trim\|backfill\|check\|export-json\|import-chatimport` | The Telegram collector and the archive's upkeep. See [Collecting Telegram chats](#collecting-telegram-chats) |
+| `assistant ask\|profiles` | Ask a model about the archive through local search tools. See [Asking a model about your chats](#asking-a-model-about-your-chats) |
 | `doctor` | Environment diagnostics |
 | `completions <shell>` | A shell completion script |
 
 **Exit codes are a contract** you can build a pipeline on: `0` success, `1` error,
-`2` bad arguments, `3` critical secrets found. A real failure always outranks "secrets
+`2` bad arguments, `3` critical secrets found, `4` the Telegram archive is held by the
+homedeck window. A real failure always outranks "secrets
 found" — a run that broke never reports `3`, because that would tell your pipeline the
 scan result can be trusted when it cannot.
 
@@ -430,6 +434,8 @@ the bar; the Guide is always last. Paths are shown plainly, without Windows' `\\
 | **Autostart** | The programs that start with the system or at login, by the mechanism each operating system uses. Command lines are redacted. Your own entries can be switched off and on (undoable, nothing is deleted, only for your own user); system-wide entries are listed but left alone, and nothing can be changed while homedeck runs as administrator. |
 | **Inventory** | Runs the [system inventory](#system-inventory): the questions wait a minute and default to yes, and the result folder opens when it is done. |
 | **Transcription** | Recordings to text: one file, several, or whole folders, one to ten at a time, with a live console of stages, progress and machine load, and the engine and models kept current from the screen. In its own green-and-indigo style. See [Transcription](#transcription). |
+| **Telegram** | A saved archive of Telegram chats: search with a demo archive, the collector (sign-in, the library of chats, the tray), the archive's upkeep and knowledge packs, media, and the move from ChatImport. See [Collecting Telegram chats](#collecting-telegram-chats). |
+| **Assistant** | Questions about the archive in a conversation, with cited sources (Chat), your notes, saved searches, topics and packs (Knowledge), and the providers (Models). See [Asking a model about your chats](#asking-a-model-about-your-chats). |
 | **Guide** | Every part of homedeck explained in plain words, in English and Russian. The help hints link into it. |
 
 **Help hints.** A question-mark icon beside a setting, a column or a result shows a short
@@ -625,7 +631,8 @@ of a text, in any language, without regard to case, accents or the dots of "ё".
 | `chat:@name` | One chat, by title, username, link, folder name or id |
 | `period:7d`, `period:"last week"`, `on:2026-11-30`, `since:2026-11-01 until:2026-11-15` | Dates, in your time zone (`--zone` for another); `until:` is exclusive |
 | `has:link`, `has:media`, `has:photo`, `has:video`, `has:voice`, `has:audio`, `has:document`, `has:sticker` | What it carries |
-| `is:reply`, `is:forward`, `is:edited`, `is:thread-start`, `is:deleted`, `is:service` | What it is; deleted and service messages are hidden unless asked for |
+| `is:reply`, `is:forward`, `is:edited`, `is:thread-start`, `is:deleted`, `is:service` | What it is; deleted and service messages are hidden unless asked for. A thread is a message with its replies, a forum topic, or one sender's run of messages a few minutes apart |
+| `topic:banks` | A topic of your own `topics.toml` (below) |
 | `from:555000111` | A sender, by numeric id |
 | `len:>200` | Longer than 200 characters |
 
@@ -633,6 +640,40 @@ Periods are understood in English, Russian and Spanish. "Last week" is Monday to
 "the past week" and `7d` are the last seven days up to now. The answer names the exact bounds
 it used. A text of one or two letters is looked for in the newest 20,000 messages only, and
 the answer says so.
+
+### Notes, topics and knowledge packs
+
+What you decide to keep goes into **notes**: a title, a Markdown text, tags, the messages it
+rests on and how long it holds. Write one on the Assistant's **Knowledge** slide, or press
+**Save to knowledge** under an answer: the assistant only ever drafts a note, and nothing is
+saved until you press Save. The assistant searches the notes too and marks one whose time has
+passed as outdated. Notes live in `knowledge.sqlite` in homedeck's data folder and are never
+deleted on their own.
+
+**Topics** are lists of words, phrases and words to leave out, in `topics.toml` in homedeck's
+settings folder (`knowledge/topics.toml`); every message is matched against them, the Knowledge
+slide counts them, and `topic:<id>` searches one.
+
+A **knowledge pack** keeps whole months of some chats apart from the live archive, with a
+checksum of every file, in the archive's `_packs` folder. Create one as a copy, or **move
+months out** of the archive (the collector will not fetch them again), export it to a `.zip`
+or `.7z` to carry away, import it on another computer (it is checked as an untrusted file:
+no links, no paths outside the pack, size and count limits, every checksum), switch it on so
+the search and the assistant see it, or merge it back into the archive. The Data slide of the
+Telegram module does all of it.
+
+```bash
+homedeck knowledge notes create --title "Bank X" --text "Opens an account without a residence card" --tag banks
+homedeck knowledge notes search "account" --current-only
+homedeck knowledge packs create --title "Banks 2024" --since 2024-01 --until 2024-12
+homedeck knowledge packs move-out --title "Before 2024" --before 2024-01          # a preview
+homedeck knowledge packs move-out --title "Before 2024" --before 2024-01 --yes
+homedeck knowledge packs export <id> --out D:/packs/banks-2024.zip
+homedeck knowledge packs import D:/packs/banks-2024.zip --mount
+homedeck knowledge packs verify <id>
+```
+
+Every command that deletes shows what it would do until it is given `--yes`.
 
 ## Collecting Telegram chats
 
@@ -648,17 +689,52 @@ collection** on the Overview slide, keeps running while the window is hidden in 
 (where it can be paused), and resumes on the next launch until you stop it. The demo
 archive is never collected into: choose a folder on the Settings slide first.
 
+The **Library** slide can also list the account's own groups and channels to add one with a
+click, and shows what the last lookup of each entry found. The **Data** slide trims the oldest
+history (always shown first), **digs deeper** for older history (a trimmed part included),
+starts a recheck against Telegram and repairs the archive's state files. **Media** downloads
+are off by default; the Settings slide chooses the kinds and the largest file, and a file is
+hidden until it is complete and gets a neutral extension.
+
 ```bash
 homedeck telegram status                     # keys, session, archive and library; reads only
 homedeck telegram login                      # phone, code and password from stdin
 homedeck telegram dialogs --json             # the account's groups and channels
 homedeck telegram library add @example_group --name "Example"
 homedeck telegram library disable @example_group
+homedeck telegram run                        # collect in this console until Ctrl-C
+homedeck telegram run --once --chat @example_group   # catch one chat up, then stop
+homedeck telegram recheck --days 3           # compare the recent days with Telegram
+homedeck telegram trim 25                    # a preview; add --yes to delete
+homedeck telegram backfill --deeper          # the next run fetches older history again
+homedeck telegram check --repair
+homedeck telegram export-json --chat @example_group --out chat.json
 homedeck telegram logout
 ```
 
 A command that needs the session refuses with exit code 4 while the homedeck window holds
-the archive: two programs must never use one Telegram session at once.
+the archive: two programs must never use one Telegram session at once. `run` stops on Ctrl-C
+after writing what it holds; a second Ctrl-C ends it at once.
+
+### Moving from ChatImport
+
+homedeck reads and writes ChatImport's archive format byte for byte, so the archive is used
+where it is, and going back to ChatImport stays possible.
+
+1. Note how many records each chat has (`chatimport chats list`) and run `chatimport check`.
+2. Quit ChatImport from its tray and switch off its autostart entry (the Autostart module can
+   do that).
+3. **Telegram → Settings → Move from ChatImport → Show what would be imported**, then
+   **Import**; or `homedeck telegram import-chatimport` (a preview) and `--yes`. The settings,
+   the library and the archive folder are taken over, `api_hash` goes into the system's
+   credential store, and ChatImport's session file is never read.
+4. Sign in here, then end ChatImport's session in Telegram (Settings → Devices) and delete its
+   session file: it is full access to the account.
+5. Start collection and compare: no chat lost records, `homedeck telegram check` is clean,
+   new messages arrive.
+
+To go back, stop collection here and start ChatImport again; it continues from the files
+homedeck wrote.
 
 ## Asking a model about your chats
 
@@ -772,7 +848,7 @@ or, for any client that reads a JSON config:
 }
 ```
 
-Four tools:
+The project tools:
 
 | Tool | What the agent gets |
 |---|---|
@@ -780,6 +856,22 @@ Four tools:
 | `homedeck_scan` | Secrets in the working tree, in the staged changes, or anywhere in the git history |
 | `homedeck_explain` | Why one specific file is in or out — the question a bundle alone cannot answer |
 | `homedeck_export` | The full pipeline. The only tool that writes anything, and it says so |
+
+And the Telegram archive's, read only, over the archive the application is set to and the
+packs switched on, with the assistant's own privacy (senders as `u1`, `u2`…, secrets, phone
+numbers and e-mail addresses masked, a citation marker on every message):
+
+| Tool | What the agent gets |
+|---|---|
+| `telegram_list_sources` | The chats and topics that can be searched |
+| `telegram_resolve_period` | A period in words turned into exact dates |
+| `telegram_search` | A search with the query language above |
+| `telegram_context` | A message with its neighbours |
+| `telegram_thread` | A whole discussion, in order |
+| `telegram_stats` | Counts by day, week, chat, topic or discussion |
+| `knowledge_search_notes` | Your notes, an outdated one marked as such |
+
+An outside agent cannot propose a note: it has no screen on which you would confirm it.
 
 It is **stdio, not HTTP**: no port, no network client in the binary, nothing to expose.
 The tools call the same code the commands call, so an agent and a person cannot get

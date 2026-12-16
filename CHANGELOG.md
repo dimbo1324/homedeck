@@ -9,6 +9,45 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 
 ## Unreleased
 
+### Knowledge: notes, topics and knowledge packs
+
+- **Notes**: a title, a Markdown text, tags, the messages it cites and how long it holds, on the
+  Assistant's new **Knowledge** slide. **Save to knowledge** under an answer drafts one; nothing
+  is saved until you press Save. The assistant searches notes too and marks an outdated one.
+- **Topics** from your own `topics.toml`: counted on the Knowledge slide, searched with
+  `topic:<id>`.
+- **Knowledge packs**: whole months of some chats kept apart from the live archive, created as a
+  copy or moved out of it, exported to `.zip` or `.7z`, imported as an untrusted file (links,
+  paths outside the pack, sizes and every checksum are checked first), verified, switched on for
+  the search and the assistant, or merged back. On the Telegram module's Data slide and with
+  `homedeck knowledge packs …`.
+- The search groups replies, forum topics and a sender's quick run of messages into
+  discussions (`is:thread-start`), recognises the same advertisement posted in several chats,
+  and counts messages by day, week, chat, topic or discussion for the assistant.
+- `homedeck knowledge notes …` and `homedeck knowledge packs …`.
+
+### Telegram: the collector from the command line, upkeep, media, and the move from ChatImport
+
+- `homedeck telegram run` collects in a console (Ctrl-C stops it after writing what it holds;
+  `--once` catches up and stops; `--chat` collects one chat), and `recheck`, `trim` (a preview
+  until `--yes`), `backfill --deeper`, `check --repair` and `export-json` do the archive's
+  upkeep.
+- The Data slide trims the oldest history (always shown first), digs deeper, starts a recheck
+  and repairs; the Library slide adds a chat from the account's own list and shows what the
+  last lookup of each entry found.
+- Media downloads, off by default, with the kinds and the largest file on the Settings slide.
+- **Move from ChatImport** (Settings, or `homedeck telegram import-chatimport`): its settings,
+  library and archive folder, shown first and taken over on confirmation; its session is never
+  read.
+- Digging deeper after a trim now fetches the trimmed history again, as ChatImport did.
+- The Assistant shows the name behind a pseudonym as `u3 (Ana)` on your screen only; the
+  provider never received it.
+- `homedeck mcp` gains read-only tools over the archive: `telegram_list_sources`,
+  `telegram_resolve_period`, `telegram_search`, `telegram_context`, `telegram_thread`,
+  `telegram_stats` and `knowledge_search_notes`.
+- Fixed: `homedeck telegram dialogs --json` and `library --json` failed to print; `logout
+  --json` reported a signed-in account that never was.
+
 ### The Assistant: ask a model about your chats
 
 - A new module, **Assistant**, answers questions about the Telegram archive in a conversation.

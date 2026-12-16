@@ -378,6 +378,8 @@ hub — it links every external document and no internal one.
   ends, on an explicit user action (I1, Q68, Q69).
 - **Telegram is read-only.** The collector never sends, edits, deletes, joins or marks as
   read (I11).
+- **A note is written only by the person.** The assistant proposes, never saves; an outside
+  agent over MCP cannot even propose (I12).
 - **The source is immutable.** Export never writes into the source project folder.
 - **Bytes stay.** Byte-based size reporting is preserved everywhere it existed; tokens
   are an addition, never a replacement (owner decision).
