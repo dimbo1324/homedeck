@@ -197,7 +197,7 @@ impl KnowledgeToolBox {
         for at in kept {
             text.push_str(&lines[at].0);
             items.push(lines[at].1.clone());
-            citations.extend(lines[at].2.clone());
+            citations.extend(lines[at].2);
         }
         if left_out > 0 {
             text.push_str(&format!("{left_out} more rows not shown\n"));
