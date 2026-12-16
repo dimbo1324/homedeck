@@ -156,3 +156,67 @@ fn the_chatimport_import_shows_a_preview_and_writes_nothing() {
     let status = sandbox.run(&["telegram", "status", "--json"]);
     assert_eq!(json(&status)["api_id"], serde_json::Value::Null);
 }
+
+/// Points the application at an invented archive the way a person moving from ChatImport
+/// would: `import-chatimport --yes` with a `root_dir` (no `api_hash`, so the system's
+/// credential store is never touched).
+fn archive_set_through_the_import(sandbox: &Sandbox) {
+    let base = sandbox.out.path().join("desktop");
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::rename(archive(sandbox), base.join("ChatImport")).unwrap();
+    let source = sandbox.out.path().join("chatimport-config");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(
+        source.join("config.toml"),
+        format!("[output]\nroot_dir = {:?}\n", base.display().to_string()),
+    )
+    .unwrap();
+    let source_text = source.display().to_string();
+    let imported = sandbox.run(&[
+        "telegram",
+        "import-chatimport",
+        "--config-dir",
+        &source_text,
+        "--yes",
+        "--json",
+    ]);
+    assert_eq!(imported.status.code(), Some(0), "{}", stderr(&imported));
+    assert!(json(&imported)["archive_root"].is_string());
+}
+
+#[test]
+fn an_agent_searches_the_archive_through_mcp_without_sender_names() {
+    let sandbox = Sandbox::new();
+    archive_set_through_the_import(&sandbox);
+    let (responses, _stderr, code) = crate::mcp_session(
+        &sandbox,
+        &[
+            crate::rpc(1, "initialize", serde_json::json!({})),
+            crate::rpc(
+                2,
+                "tools/call",
+                serde_json::json!({"name": "telegram_list_sources", "arguments": {}}),
+            ),
+            crate::rpc(
+                3,
+                "tools/call",
+                serde_json::json!({
+                    "name": "telegram_search",
+                    "arguments": {"query": "bank", "period": "2026-11"}
+                }),
+            ),
+        ],
+    );
+    assert_eq!(code, 0);
+    let sources = &responses[1]["result"];
+    assert_eq!(sources["isError"], false, "{sources:#}");
+    assert!(sources.to_string().contains("Banks"), "{sources:#}");
+    let found = &responses[2]["result"];
+    assert_eq!(found["isError"], false, "{found:#}");
+    let text = found.to_string();
+    assert!(text.contains("[c:-1001000000001:"), "{text}");
+    assert!(
+        !text.contains("Ana Example"),
+        "no sender name reaches an agent"
+    );
+}

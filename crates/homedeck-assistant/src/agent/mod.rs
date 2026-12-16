@@ -68,16 +68,11 @@ pub fn answer(
     let turns = store.turns(&conversation)?;
     let user_seq = turns.last().map_or(0, |turn| turn.seq);
     let settings = env.settings;
-    let context = ToolContext {
-        now_unix: question.now_unix,
-        time_zone: settings.period.time_zone.clone(),
-        period_policy: settings.period.policy,
-        default_period: settings.period.default.clone(),
-        pinned_period: question.pinned_period.map(str::to_string),
-        privacy: settings.privacy,
-        aliases: store.aliases(&conversation)?,
-        output_tokens: settings.limits.tool_output_tokens,
-    };
+    let context = settings.tool_context(
+        question.now_unix,
+        question.pinned_period.map(str::to_string),
+        store.aliases(&conversation)?,
+    );
     let moment = Moment {
         now_unix: question.now_unix,
         time_zone: &settings.period.time_zone,

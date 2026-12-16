@@ -93,7 +93,7 @@ fn every_response_carries_the_id_it_was_asked_with() {
 }
 
 #[test]
-fn tools_list_offers_the_four_tools() {
+fn tools_list_offers_the_project_tools_then_the_archive_tools() {
     let responses = drive("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}\n");
     let names: Vec<&str> = responses[0]["result"]["tools"]
         .as_array()
@@ -102,13 +102,29 @@ fn tools_list_offers_the_four_tools() {
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
     assert_eq!(
-        names,
+        names[..4],
         [
             "homedeck_preview",
             "homedeck_scan",
             "homedeck_explain",
             "homedeck_export"
         ]
+    );
+    assert_eq!(
+        names[4..10],
+        [
+            "telegram_list_sources",
+            "telegram_resolve_period",
+            "telegram_search",
+            "telegram_context",
+            "telegram_thread",
+            "telegram_stats"
+        ]
+    );
+    assert!(
+        names[10..]
+            .iter()
+            .all(|name| name.starts_with("knowledge_"))
     );
 }
 

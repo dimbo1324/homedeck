@@ -43,7 +43,7 @@ pub(crate) struct ToolOutcome {
 }
 
 impl ToolOutcome {
-    fn error(message: impl Into<String>) -> Self {
+    pub(super) fn error(message: impl Into<String>) -> Self {
         Self {
             text: message.into(),
             structured: None,
@@ -65,8 +65,15 @@ impl ToolOutcome {
     }
 }
 
-/// The catalogue, exactly as `tools/list` returns it.
+/// The catalogue, exactly as `tools/list` returns it: the project tools, then the
+/// Telegram archive's.
 pub(crate) fn catalogue() -> Vec<Value> {
+    let mut tools = project_tools();
+    tools.extend(super::telegram::catalogue());
+    tools
+}
+
+fn project_tools() -> Vec<Value> {
     vec![
         json!({
             "name": "homedeck_preview",
@@ -235,6 +242,9 @@ pub(crate) fn call_with_cancel(
         "homedeck_scan" => scan(arguments, cancel),
         "homedeck_explain" => explain(arguments),
         "homedeck_export" => export(arguments, cancel),
+        other if let Some(tool) = super::telegram::toolbox_name(other) => {
+            super::telegram::call(tool, arguments)
+        }
         other => ToolOutcome::error(format!(
             "unknown tool {other:?}. Available: {}",
             catalogue()

@@ -42,6 +42,7 @@ mod dispatch;
 mod incoming;
 mod protocol;
 mod resources;
+mod telegram;
 mod tools;
 
 #[cfg(test)]

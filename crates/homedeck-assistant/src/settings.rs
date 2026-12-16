@@ -104,6 +104,26 @@ pub fn path(settings_dir: &Path) -> PathBuf {
 }
 
 impl AssistantSettings {
+    /// What the tools over the archive work with for one question: these settings' period,
+    /// privacy and limits, the moment, and the pseudonyms the conversation already has.
+    pub fn tool_context(
+        &self,
+        now_unix: i64,
+        pinned_period: Option<String>,
+        aliases: homedeck_ai::tools::Aliases,
+    ) -> homedeck_ai::tools::ToolContext {
+        homedeck_ai::tools::ToolContext {
+            now_unix,
+            time_zone: self.period.time_zone.clone(),
+            period_policy: self.period.policy,
+            default_period: self.period.default.clone(),
+            pinned_period,
+            privacy: self.privacy,
+            aliases,
+            output_tokens: self.limits.tool_output_tokens,
+        }
+    }
+
     pub fn profile(&self, id: &str) -> Option<&ProviderProfile> {
         self.profiles.iter().find(|profile| profile.id == id)
     }
