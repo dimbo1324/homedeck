@@ -1,10 +1,11 @@
 use homedeck_ai::tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use super::KnowledgeToolBox;
 use super::format::{Line, Rendered, render, tokens};
+use super::{KnowledgeToolBox, count_argument};
 
-const MAX_AROUND: u64 = 10;
+const MAX_AROUND: u32 = 10;
+const DEFAULT_AROUND: u32 = 3;
 
 /// `c:<chat_id>:<msg_id>`, with or without the brackets of a marker.
 pub(super) fn parse_ref(text: &str) -> Option<(i64, i64)> {
@@ -20,8 +21,8 @@ impl KnowledgeToolBox {
         let Some((chat_id, msg_id)) = arguments["ref"].as_str().and_then(parse_ref) else {
             return ToolOutput::error("ref must look like c:<chat_id>:<msg_id>");
         };
-        let before = arguments["before"].as_u64().unwrap_or(3).min(MAX_AROUND) as u32;
-        let after = arguments["after"].as_u64().unwrap_or(3).min(MAX_AROUND) as u32;
+        let before = count_argument(arguments, "before", DEFAULT_AROUND, 0, MAX_AROUND);
+        let after = count_argument(arguments, "after", DEFAULT_AROUND, 0, MAX_AROUND);
         let sources = match self.sources() {
             Ok(sources) => sources,
             Err(output) => return output,

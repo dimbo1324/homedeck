@@ -1,27 +1,21 @@
 use homedeck_ai::tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use super::KnowledgeToolBox;
 use super::context_tool::parse_ref;
 use super::format::{Line, Rendered, render, tokens};
+use super::{KnowledgeToolBox, count_argument};
 use crate::index::MAX_LIMIT;
 
-const DEFAULT_THREAD_LIMIT: u64 = 50;
+const DEFAULT_THREAD_LIMIT: u32 = 50;
 
 impl KnowledgeToolBox {
     pub(super) fn get_thread(&self, arguments: &Value, context: &mut ToolContext) -> ToolOutput {
         let Some((chat_id, msg_id)) = arguments["ref"].as_str().and_then(parse_ref) else {
             return ToolOutput::error("ref must look like c:<chat_id>:<msg_id>");
         };
-        let limit = arguments["limit"]
-            .as_u64()
-            .unwrap_or(DEFAULT_THREAD_LIMIT)
-            .clamp(1, u64::from(MAX_LIMIT))
-            .min(u64::from(context.privacy.max_results_per_call).max(1)) as u32;
-        let offset = arguments["offset"]
-            .as_u64()
-            .unwrap_or(0)
-            .min(u64::from(u32::MAX)) as u32;
+        let limit = count_argument(arguments, "limit", DEFAULT_THREAD_LIMIT, 1, MAX_LIMIT)
+            .min(context.privacy.max_results_per_call.max(1));
+        let offset = count_argument(arguments, "offset", 0, 0, u32::MAX);
         let sources = match self.sources() {
             Ok(sources) => sources,
             Err(output) => return output,

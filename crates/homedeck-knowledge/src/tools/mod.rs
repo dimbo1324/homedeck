@@ -210,6 +210,20 @@ impl ToolBox for KnowledgeToolBox {
     }
 }
 
+/// A count the model gave, kept within `min..=max`; `default` when it gave none.
+pub(crate) fn count_argument(
+    arguments: &Value,
+    key: &str,
+    default: u32,
+    min: u32,
+    max: u32,
+) -> u32 {
+    arguments[key]
+        .as_u64()
+        .map_or(default, |count| u32::try_from(count).unwrap_or(u32::MAX))
+        .clamp(min, max)
+}
+
 /// The calendar the user lives in: their zone, or this computer's.
 pub(crate) fn period_context(context: &ToolContext) -> PeriodContext {
     let now = UtcSeconds(context.now_unix);
