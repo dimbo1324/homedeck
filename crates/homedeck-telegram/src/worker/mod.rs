@@ -284,7 +284,9 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
                     self.cancel_tail().await;
                     let watch = &self.env.settings.watch;
                     let wait = Duration::from_secs(
-                        watch.check_every_seconds * u64::from(watch.confirm_checks),
+                        watch
+                            .check_every_seconds
+                            .saturating_mul(u64::from(watch.confirm_checks)),
                     );
                     self.nap(wait).await?;
                     phase = None;

@@ -252,7 +252,7 @@ impl TelegramSettings {
     }
 
     pub fn max_chunk_bytes(&self) -> u64 {
-        self.output.max_chunk_mb * MIB
+        self.output.max_chunk_mb.saturating_mul(MIB)
     }
 }
 

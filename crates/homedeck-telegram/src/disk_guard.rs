@@ -96,11 +96,11 @@ impl<G: TelegramGateway + 'static, D: DiskUsage> DiskGuard<G, D> {
     }
 
     fn low(&self) -> u64 {
-        self.env.settings.disk.low_watermark_gb * GIB
+        self.env.settings.disk.low_watermark_gb.saturating_mul(GIB)
     }
 
     fn high(&self) -> u64 {
-        self.env.settings.disk.high_watermark_gb * GIB
+        self.env.settings.disk.high_watermark_gb.saturating_mul(GIB)
     }
 
     pub(crate) async fn run(&self) {
@@ -111,7 +111,11 @@ impl<G: TelegramGateway + 'static, D: DiskUsage> DiskGuard<G, D> {
                     .log(Level::Error, "disk", None, "the disk guard's check failed");
             }
             tokio::time::sleep(Duration::from_secs(
-                self.env.settings.disk.check_every_minutes * SECONDS_PER_MINUTE,
+                self.env
+                    .settings
+                    .disk
+                    .check_every_minutes
+                    .saturating_mul(SECONDS_PER_MINUTE),
             ))
             .await;
         }
