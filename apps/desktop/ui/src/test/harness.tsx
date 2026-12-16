@@ -17,6 +17,7 @@ import { resetSingleFilePlan } from "@/store/pack/singleFilePlan";
 import { resetSingleFile } from "@/store/pack/singleFileRun";
 import { resetSterile } from "@/store/pack/sterileRun";
 import { DEFAULT_PREFERENCES, type Preferences, usePreferences } from "@/store/preferences";
+import { resetKnowledge } from "@/store/knowledge";
 import { resetProcessActions } from "@/store/processActions";
 import { useShell } from "@/store/shell";
 import { resetAllTranscribe } from "@/store/transcribe/busy";
@@ -48,6 +49,7 @@ export function resetStores(preferences: Partial<Preferences> = {}): void {
   resetTelegramCollector();
   resetTelegramData();
   resetTelegramUpkeep();
+  resetKnowledge();
   resetAssistantChat();
   resetAssistantModels();
   usePreferences.setState({

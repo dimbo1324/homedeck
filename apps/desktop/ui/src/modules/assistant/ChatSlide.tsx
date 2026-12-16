@@ -1,7 +1,17 @@
-import { Bot, Cloud, Home, MessagesSquare, Plus, Send, Square, Trash2 } from "lucide-react";
+import {
+  BookmarkPlus,
+  Bot,
+  Cloud,
+  Home,
+  MessagesSquare,
+  Plus,
+  Send,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import type { AssistantProfileView, AssistantTurn } from "@/api/types";
+import type { AssistantProfileView, AssistantTurn, KnowledgeNoteInput } from "@/api/types";
 import { useT } from "@/i18n/useT";
 import { describeCommandError } from "@/lib/commandErrors";
 import { cn } from "@/lib/cn";
@@ -19,6 +29,7 @@ import {
   stopAnswer,
   useAssistantChat,
 } from "@/store/assistant/chat";
+import { draftFromAnswer, EMPTY_NOTE } from "@/store/knowledge";
 import { navigate } from "@/store/navigation";
 import {
   chooseTelegramArchive,
@@ -29,6 +40,7 @@ import { Badge, Callout, EmptyState } from "@/ui/layout";
 import { HelpHint } from "@/ui/HelpHint";
 
 import { AnswerView, type SourceKey, Steps } from "./AnswerView";
+import { OpenNoteEditor } from "./NoteEditor";
 import { SentLogDialog } from "./SentLogDialog";
 import { SourcePanel } from "./SourcePanel";
 
@@ -64,11 +76,36 @@ function Where({ profile }: { profile: AssistantProfileView }) {
   );
 }
 
+/** The title a note drafted from an answer gets: the question it answered, cut short. */
+const DRAFT_TITLE_CHARS = 80;
+
+function draftOf(
+  turn: AssistantTurn,
+  question: string,
+  conversationId: string,
+): KnowledgeNoteInput {
+  const title = question.trim().replace(/\s+/g, " ");
+  return {
+    ...EMPTY_NOTE,
+    title: title.length > DRAFT_TITLE_CHARS ? `${title.slice(0, DRAFT_TITLE_CHARS - 1)}…` : title,
+    body: turn.text,
+    sources: turn.citations
+      .filter((citation) => citation.verified)
+      .map((citation) => ({ chat_id: citation.chat_id, msg_id: citation.msg_id })),
+    conversation_id: conversationId,
+  };
+}
+
 function Turn({
   turn,
+  question,
+  conversationId,
   onOpenSource,
 }: {
   turn: AssistantTurn;
+  /** The user's question this answer follows. */
+  question: string;
+  conversationId: string;
   onOpenSource(source: SourceKey): void;
 }) {
   const t = useT();
@@ -87,6 +124,18 @@ function Turn({
       <AnswerView text={turn.text} citations={turn.citations} onOpenSource={onOpenSource} />
       {turn.cancelled && (
         <p className="text-[length:var(--text-xs)] text-fg-3">{t("assistant.chat.stopped")}</p>
+      )}
+      {!turn.cancelled && turn.text.trim() !== "" && (
+        <div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => draftFromAnswer(draftOf(turn, question, conversationId))}
+          >
+            <BookmarkPlus className="size-3.5" aria-hidden />
+            {t("assistant.chat.saveToKnowledge")}
+          </button>
+        </div>
       )}
       {(turn.input_tokens !== null || turn.output_tokens !== null) && (
         <p className="num text-[length:var(--text-xs)] text-fg-3">
@@ -316,8 +365,14 @@ export function ChatSlide() {
                   {t("assistant.chat.empty")}
                 </p>
               )}
-              {current?.turns.map((turn) => (
-                <Turn key={turn.seq} turn={turn} onOpenSource={setSource} />
+              {current?.turns.map((turn, at) => (
+                <Turn
+                  key={turn.seq}
+                  turn={turn}
+                  question={current.turns[at - 1]?.text ?? ""}
+                  conversationId={current.id}
+                  onOpenSource={setSource}
+                />
               ))}
               {live && (
                 <>
@@ -466,6 +521,7 @@ export function ChatSlide() {
       {sentOpen && current && (
         <SentLogDialog conversationId={current.id} onClose={() => setSentOpen(false)} />
       )}
+      {active && <OpenNoteEditor />}
     </div>
   );
 }

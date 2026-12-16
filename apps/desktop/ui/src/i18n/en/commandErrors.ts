@@ -112,6 +112,11 @@ export const commandErrorsEn = {
     "The Telegram settings were refused as invalid, so nothing was changed.",
   "error.telegram_chatimport_running":
     "ChatImport is running. Close it before collecting into the same archive.",
+  "error.knowledge_invalid": "This is not valid. Check the fields and try again.",
+  "error.pack_refused":
+    "This pack is refused: it is damaged, does not match its checksums, or holds something a pack must not.",
+  "error.pack_exists": "A pack with this id is already there.",
+  "error.no_such_pack": "There is no such pack.",
   "error.assistant_busy": "An answer is already being made. Wait for it or stop it.",
   "error.assistant_no_profile": "There is no such profile. Choose one in Models.",
   "error.assistant_bad_profile":

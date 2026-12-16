@@ -114,6 +114,11 @@ export const commandErrorsRu: Record<keyof typeof commandErrorsEn, string> = {
     "Настройки Telegram отклонены как некорректные, поэтому ничего не изменено.",
   "error.telegram_chatimport_running":
     "Запущен ChatImport. Закройте его, прежде чем собирать в тот же архив.",
+  "error.knowledge_invalid": "Это недопустимо. Проверьте поля и попробуйте снова.",
+  "error.pack_refused":
+    "Пакет отклонён: он повреждён, не совпадает с контрольными суммами или содержит то, чего в пакете быть не должно.",
+  "error.pack_exists": "Пакет с таким идентификатором уже есть.",
+  "error.no_such_pack": "Такого пакета нет.",
   "error.assistant_busy": "Ответ уже готовится. Дождитесь его или остановите.",
   "error.assistant_no_profile": "Такого профиля нет. Выберите профиль в «Моделях».",
   "error.assistant_bad_profile":

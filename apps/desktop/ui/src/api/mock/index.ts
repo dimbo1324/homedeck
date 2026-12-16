@@ -15,6 +15,7 @@ import { assistantHandlers } from "./handlers/assistant";
 import { diskHandlers } from "./handlers/disk";
 import { inspectHandlers } from "./handlers/inspect";
 import { inventoryHandlers } from "./handlers/inventory";
+import { knowledgeHandlers } from "./handlers/knowledge";
 import { packHandlers } from "./handlers/pack";
 import { singleFileHandlers } from "./handlers/singleFile";
 import { systemHandlers } from "./handlers/system";
@@ -68,6 +69,7 @@ export function createMockTransport(options: MockOptions = {}): MockTransport {
     ...diskHandlers(context),
     ...inspectHandlers(),
     ...inventoryHandlers(context),
+    ...knowledgeHandlers(),
     ...transcribeHandlers(context),
     ...telegramHandlers(context),
     ...assistantHandlers(context),

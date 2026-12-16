@@ -5,6 +5,8 @@ import { setTransport, type Transport } from "@/api/transport";
 import * as client from "./knowledge";
 
 import modRs from "../../../../src-tauri/src/commands/knowledge/mod.rs?raw";
+import packsRs from "../../../../src-tauri/src/commands/knowledge/packs.rs?raw";
+import userdataRs from "../../../../src-tauri/src/commands/knowledge/userdata.rs?raw";
 import libRs from "../../../../src-tauri/src/lib.rs?raw";
 
 interface Recorded {
@@ -48,7 +50,9 @@ function rustCommands(): Map<string, string[]> {
   const commands = new Map<string, string[]>();
   const pattern =
     /#\[tauri::command\]\s*pub\s+(?:async\s+)?fn\s+(\w+)(?:<[^>]*>)?\(([\s\S]*?)\)\s*->/g;
-  for (const match of modRs.matchAll(pattern)) {
+  for (const match of [modRs, userdataRs, packsRs].flatMap((source) => [
+    ...source.matchAll(pattern),
+  ])) {
     const params = [
       ...(match[2] ?? "").matchAll(/(?:^|,)\s*(?:mut\s+)?(\w+):\s*([^,\n]+(?:<[^>]*>)?)/g),
     ]
@@ -92,6 +96,65 @@ const CALLS: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = 
     () => client.knowledgeResolvePeriod("last week"),
   ],
   ["knowledge_rebuild_index", {}, () => client.knowledgeRebuildIndex()],
+  ["knowledge_notes", { query: null }, () => client.knowledgeNotes(null)],
+  [
+    "knowledge_save_note",
+    {
+      note: {
+        id: null,
+        title: "t",
+        body: "b",
+        tags: [],
+        valid_from: null,
+        valid_to: null,
+        sources: [],
+        conversation_id: null,
+        from_assistant: false,
+      },
+    },
+    () =>
+      client.knowledgeSaveNote({
+        id: null,
+        title: "t",
+        body: "b",
+        tags: [],
+        valid_from: null,
+        valid_to: null,
+        sources: [],
+        conversation_id: null,
+        from_assistant: false,
+      }),
+  ],
+  ["knowledge_delete_note", { id: "n" }, () => client.knowledgeDeleteNote("n")],
+  ["knowledge_saved_queries", {}, () => client.knowledgeSavedQueries()],
+  [
+    "knowledge_save_query",
+    { title: "t", query: "bank", filters: {} },
+    () => client.knowledgeSaveQuery("t", "bank", {}),
+  ],
+  ["knowledge_delete_query", { id: "q" }, () => client.knowledgeDeleteQuery("q")],
+  ["knowledge_topics", {}, () => client.knowledgeTopics()],
+  ["knowledge_packs", {}, () => client.knowledgePacks()],
+  [
+    "knowledge_pack_create",
+    { selection: { title: "t", chats: [], since_month: null, until_month: null } },
+    () =>
+      client.knowledgePackCreate({ title: "t", chats: [], since_month: null, until_month: null }),
+  ],
+  [
+    "knowledge_pack_move_out",
+    { title: "t", chats: [-1], beforeMonth: "2026-01" },
+    () => client.knowledgePackMoveOut("t", [-1], "2026-01"),
+  ],
+  ["knowledge_pack_merge_back", { id: "p" }, () => client.knowledgePackMergeBack("p")],
+  [
+    "knowledge_pack_export",
+    { id: "p", path: "/x.zip" },
+    () => client.knowledgePackExport("p", "/x.zip"),
+  ],
+  ["knowledge_pack_import", { path: "/x.zip" }, () => client.knowledgePackImport("/x.zip")],
+  ["knowledge_pack_verify", { id: "p" }, () => client.knowledgePackVerify("p")],
+  ["knowledge_pack_mount", { id: "p", mounted: true }, () => client.knowledgePackMount("p", true)],
 ];
 
 describe("the search client against the Tauri commands", () => {

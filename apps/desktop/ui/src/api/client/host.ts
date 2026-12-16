@@ -26,6 +26,20 @@ export function pickSingleFileDestination(
   });
 }
 
+/** Where a knowledge pack is written: one `.zip` (or `.7z`) file. */
+export function pickPackDestination(defaultPath: string): Promise<string | null> {
+  return transport().pickSaveFile({
+    defaultPath,
+    filterName: "Knowledge pack",
+    extensions: ["zip", "7z"],
+  });
+}
+
+/** A pack file to bring in. It is checked as an untrusted archive before anything is kept. */
+export function pickPackSource(): Promise<string | null> {
+  return transport().pickOpenFile({ filterName: "Knowledge pack", extensions: ["zip", "7z"] });
+}
+
 export function pickSettingsDestination(): Promise<string | null> {
   return transport().pickSaveFile({
     defaultPath: "homedeck-settings.json",

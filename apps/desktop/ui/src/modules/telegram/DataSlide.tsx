@@ -11,12 +11,14 @@ import {
   rebuildTelegramIndex,
   useTelegramArchive,
 } from "@/store/telegram/archive";
+import { loadPacks } from "@/store/knowledge";
 import { loadCollector } from "@/store/telegram/collector";
 import { runTelegramCheck, runTelegramExport, useTelegramData } from "@/store/telegram/data";
 import { Switch } from "@/ui/controls";
 import { Badge, Callout, Panel, type Tone } from "@/ui/layout";
 
 import { IndexBanner } from "./parts";
+import { PacksPanel } from "./PacksPanel";
 import { UpkeepPanel } from "./UpkeepPanel";
 
 const SEVERITY_TONE: Record<string, Tone> = {
@@ -202,10 +204,12 @@ export function DataSlide() {
   const t = useT();
   const active = useSlideActive();
   const index = useTelegramArchive((state) => state.index);
+  const isDemo = useTelegramArchive((state) => state.status?.is_demo !== false);
   useEffect(() => {
     if (!active) return;
     void loadTelegramArchive();
     void loadCollector();
+    void loadPacks();
   }, [active]);
 
   return (
@@ -213,6 +217,7 @@ export function DataSlide() {
       <ChatsPanel />
       <CheckPanel />
       <UpkeepPanel />
+      {isDemo ? null : <PacksPanel />}
       <ExportPanel />
       <Panel
         title={t("telegram.data.index")}

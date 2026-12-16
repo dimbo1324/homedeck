@@ -67,7 +67,8 @@ describe("the Telegram texts exist in both languages", () => {
     expect(codes).toContain("archive_locked");
     expect(codes).toContain("query_invalid");
     expect(codes).toContain("collector_running");
-    expect(codes.length).toBe(15);
+    expect(codes).toContain("pack_refused");
+    expect(codes.length).toBe(19);
     const en = commandErrorsEn as Record<string, string>;
     const ru = commandErrorsRu as Record<string, string>;
     for (const code of codes) {

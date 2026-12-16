@@ -39,7 +39,7 @@ describe("module registry", () => {
       ["start", "questions", "progress", "result"],
       ["files", "console", "result", "components"],
       ["overview", "library", "search", "data", "settings"],
-      ["chat", "models"],
+      ["chat", "knowledge", "models"],
       ["guide"],
     ]);
   });

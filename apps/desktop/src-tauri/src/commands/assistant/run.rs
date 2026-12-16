@@ -11,7 +11,7 @@ use homedeck_assistant::{
     Answer, AssistantError, DemoProvider, Environment, Event, Question, answer, settings,
 };
 use homedeck_core::CancellationToken;
-use homedeck_knowledge::tools::KnowledgeToolBox;
+use homedeck_knowledge::packs::toolbox_over_everything;
 
 use super::AssistantActivity;
 use super::data::{invalid, open_store, sent_log};
@@ -98,10 +98,18 @@ fn make_answer(
     let active = places
         .active()
         .map_err(|error| AssistantError::Invalid(error.message))?;
-    let toolbox = KnowledgeToolBox::new(&active.index);
+    let now = homedeck_core::time::unix_timestamp_now();
+    let toolbox = toolbox_over_everything(
+        &active.index,
+        &places.settings_dir,
+        &places.data_dir,
+        homedeck_chats::UtcSeconds(now),
+        cancel,
+    )
+    .map_err(|error| AssistantError::Invalid(error.to_string()))?
+    .toolbox;
     let store = open_store(places).map_err(|error| AssistantError::Invalid(error.message))?;
     let sent = sent_log(places);
-    let now = homedeck_core::time::unix_timestamp_now();
     let _ = sent.prune(
         current.sent_log.retention_days,
         current.sent_log.max_megabytes.saturating_mul(1_048_576),
