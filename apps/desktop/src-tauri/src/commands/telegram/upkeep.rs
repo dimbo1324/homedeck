@@ -15,7 +15,7 @@ use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::refs::{RefKind, parse_ref};
 use homedeck_chats::state::lower_floor;
 use homedeck_chats::textnorm::{casefold, fold};
-use homedeck_chats::trim::{Trimmer, preview_percent};
+use homedeck_chats::trim::{ALLOWED_PERCENTS, Trimmer, preview_percent};
 use homedeck_telegram::import::{ImportPlan, apply_import, default_source_dir, plan_import};
 use homedeck_telegram::settings::MEDIA_TYPES;
 use homedeck_telegram::{
@@ -32,9 +32,6 @@ use crate::dto::{
 };
 use crate::error::{CommandError, CommandResult, code};
 use crate::state::AppState;
-
-/// The shares of the oldest history a trim may remove (the engine refuses any other).
-const TRIM_SHARES: [u8; 3] = [25, 50, 75];
 
 fn not_running() -> CommandError {
     CommandError::coded(
@@ -138,7 +135,7 @@ pub async fn telegram_backfill_deeper(
 }
 
 fn checked_share(percent: u8) -> CommandResult<u8> {
-    if TRIM_SHARES.contains(&percent) {
+    if ALLOWED_PERCENTS.contains(&percent) {
         Ok(percent)
     } else {
         Err(CommandError::coded(
@@ -396,7 +393,7 @@ mod tests {
 
     #[test]
     fn only_the_three_shares_are_accepted_for_a_trim() {
-        for share in TRIM_SHARES {
+        for share in ALLOWED_PERCENTS {
             assert_eq!(checked_share(share).expect("allowed"), share);
         }
         for share in [0, 10, 100] {
