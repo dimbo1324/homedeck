@@ -17,6 +17,7 @@ pub use reader::{
     SHORT_SCAN_ROWS, SearchHit, SearchOptions, SearchPage, SearchRequest, Sort, TOTAL_CAP,
     chat_matches,
 };
+pub(crate) use reader::{Plan, Source, source};
 pub use schema::{SCHEMA_VERSION, check_trigram};
 pub use topic_hits::TopicRefresh;
 pub use writer::IndexWriter;

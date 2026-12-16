@@ -12,10 +12,10 @@ use homedeck_chats::textnorm::{casefold, fold};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
+use super::discussions::TopicInfo;
 use super::schema::open_for_reading;
 use crate::error::{KnowledgeError, Result};
 use crate::period::PeriodContext;
-use super::discussions::TopicInfo;
 use crate::query::{Compiled, Query, QueryError, Resolvers, compile};
 
 pub const MAX_LIMIT: u32 = 100;
@@ -518,7 +518,10 @@ fn folder_slug(chat: &ChatChoice) -> Option<&str> {
 }
 
 /// A chat by its id, `@username`, `t.me` link, title or folder name.
-pub(super) fn select_chat(chats: &[ChatChoice], selector: &str) -> std::result::Result<i64, String> {
+pub(super) fn select_chat(
+    chats: &[ChatChoice],
+    selector: &str,
+) -> std::result::Result<i64, String> {
     let parsed = parse_ref(selector);
     let folded = fold(selector);
     let username = selector_username(&parsed, selector);
@@ -558,7 +561,8 @@ fn matches_parsed(
         || fold(&chat.title) == folded
         || fold(&chat.folder) == folded
         || folder_slug(chat).is_some_and(|slug| fold(slug) == folded)
-        || (chat.username.is_some() && chat.username.as_deref().map(casefold).as_deref() == username)
+        || (chat.username.is_some()
+            && chat.username.as_deref().map(casefold).as_deref() == username)
 }
 
 /// A topic of the index by its id, whatever the case.

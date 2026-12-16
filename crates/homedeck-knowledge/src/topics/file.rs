@@ -148,6 +148,12 @@ impl TopicsFile {
     }
 
     pub fn save(&self) -> Result<(), TopicsError> {
+        if let Some(folder) = self.path.parent() {
+            std::fs::create_dir_all(folder).map_err(|source| TopicsError::Create {
+                path: folder.to_path_buf(),
+                source,
+            })?;
+        }
         Ok(homedeck_chats::fileio::atomic_write(
             &self.path,
             self.doc.to_string().as_bytes(),

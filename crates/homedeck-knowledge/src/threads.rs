@@ -124,9 +124,11 @@ pub(crate) fn attach(tx: &Transaction<'_>, chat_id: i64, new_ids: &[i64]) -> rus
 }
 
 fn thread_of(tx: &Transaction<'_>, chat_id: i64, msg_id: i64) -> rusqlite::Result<Option<i64>> {
-    tx.prepare_cached("SELECT COALESCE(thread_id, msg_id) FROM messages WHERE chat_id = ?1 AND msg_id = ?2")?
-        .query_row([chat_id, msg_id], |row| row.get(0))
-        .optional()
+    tx.prepare_cached(
+        "SELECT COALESCE(thread_id, msg_id) FROM messages WHERE chat_id = ?1 AND msg_id = ?2",
+    )?
+    .query_row([chat_id, msg_id], |row| row.get(0))
+    .optional()
 }
 
 fn attach_one(tx: &Transaction<'_>, chat_id: i64, msg_id: i64) -> rusqlite::Result<()> {
@@ -203,8 +205,10 @@ fn attach_one(tx: &Transaction<'_>, chat_id: i64, msg_id: i64) -> rusqlite::Resu
     roots.sort_unstable();
     roots.dedup();
     for old in roots.into_iter().filter(|old| *old != root) {
-        tx.prepare_cached("UPDATE messages SET thread_id = ?3 WHERE chat_id = ?1 AND thread_id = ?2")?
-            .execute([chat_id, old, root])?;
+        tx.prepare_cached(
+            "UPDATE messages SET thread_id = ?3 WHERE chat_id = ?1 AND thread_id = ?2",
+        )?
+        .execute([chat_id, old, root])?;
     }
     tx.prepare_cached("UPDATE messages SET thread_id = ?3 WHERE chat_id = ?1 AND msg_id = ?2")?
         .execute([chat_id, msg_id, root])?;

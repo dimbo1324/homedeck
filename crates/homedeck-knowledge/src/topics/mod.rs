@@ -29,6 +29,13 @@ pub enum TopicsError {
         source: std::io::Error,
     },
 
+    #[error("cannot create {}: {source}", path.display())]
+    Create {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
     #[error("topics.toml is not valid: {0}")]
     Parse(String),
 

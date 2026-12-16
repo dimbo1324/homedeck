@@ -32,9 +32,9 @@ pub enum TopicRefresh {
 }
 
 fn chats_of(writer: &IndexWriter) -> Result<Vec<ChatChoice>> {
-    let mut statement = writer.conn.prepare(
-        "SELECT chat_id, title, username, folder FROM chats ORDER BY chat_id",
-    )?;
+    let mut statement = writer
+        .conn
+        .prepare("SELECT chat_id, title, username, folder FROM chats ORDER BY chat_id")?;
     let rows = statement.query_map([], |row| {
         Ok(ChatChoice {
             chat_id: row.get(0)?,
@@ -92,10 +92,8 @@ impl IndexWriter {
             tx.execute("DELETE FROM topic_hits", [])?;
             tx.commit()?;
         }
-        let by_chat: HashMap<i64, ChatChoice> = chats
-            .into_iter()
-            .map(|chat| (chat.chat_id, chat))
-            .collect();
+        let by_chat: HashMap<i64, ChatChoice> =
+            chats.into_iter().map(|chat| (chat.chat_id, chat)).collect();
         let mut after = 0_i64;
         loop {
             if cancel.is_cancelled() {

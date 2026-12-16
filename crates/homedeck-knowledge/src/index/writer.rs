@@ -491,9 +491,9 @@ impl Batch<'_> {
         self.tx
             .prepare_cached("DELETE FROM topic_hits WHERE message_id = ?1")?
             .execute([id])?;
-        let mut insert = self
-            .tx
-            .prepare_cached("INSERT OR IGNORE INTO topic_hits (message_id, topic) VALUES (?1, ?2)")?;
+        let mut insert = self.tx.prepare_cached(
+            "INSERT OR IGNORE INTO topic_hits (message_id, topic) VALUES (?1, ?2)",
+        )?;
         for topic in topics.matching(self.chat.as_ref(), folded, text_len) {
             insert.execute(params![id, topic])?;
         }
