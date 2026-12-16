@@ -278,13 +278,18 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     atomic_write_with(&RealFs, path, bytes)
 }
 
+/// `create_dir_all`, with the folder named in the error.
+pub fn create_dir(folder: &Path) -> Result<()> {
+    fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))
+}
+
 /// Appends and syncs before returning; the file is closed again right away.
 pub fn append_line_with(fs: &impl Fs, path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(folder) = path
         .parent()
         .filter(|folder| !folder.as_os_str().is_empty())
     {
-        fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
+        create_dir(folder)?;
     }
     fs.append(path, bytes)
         .map_err(|error| ChatsError::io("append to", path, error))

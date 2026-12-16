@@ -136,6 +136,14 @@ pub(crate) fn chats_kind(error: &ChatsError) -> &'static str {
 }
 
 impl TelegramError {
+    pub(crate) fn io(action: &'static str, path: &std::path::Path, source: std::io::Error) -> Self {
+        Self::Io {
+            action,
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             Self::Disabled => "disabled",

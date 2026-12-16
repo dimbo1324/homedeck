@@ -8,6 +8,7 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
+use crate::fileio::create_dir;
 use crate::layout::{LOCK_FILE, STATE_FILE, iter_chat_folders};
 use crate::lock::ArchiveLock;
 
@@ -150,7 +151,7 @@ pub fn validate_new_root(
             if move_data { "" } else { " and holds no chats" }
         ));
     }
-    fs::create_dir_all(&target).map_err(|error| ChatsError::io("create", &target, error))?;
+    create_dir(&target)?;
     let probe = target.join(format!(".homedeck-probe-{}", std::process::id()));
     fs::write(&probe, b"").map_err(|error| ChatsError::io("write to", &target, error))?;
     fs::remove_file(&probe).map_err(|error| ChatsError::io("clean", &target, error))
@@ -246,7 +247,7 @@ fn copy_verified(from: &Path, to: &Path) -> Result<()> {
         ));
     }
     if kind.is_dir() {
-        fs::create_dir_all(to).map_err(|error| ChatsError::io("create", to, error))?;
+        create_dir(to)?;
         for name in entry_names(from)? {
             copy_verified(&from.join(&name), &to.join(&name))?;
         }

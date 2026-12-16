@@ -6,7 +6,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
-use crate::fileio::{Fs, RealFs, append_line_with, atomic_write_with};
+use crate::fileio::{Fs, RealFs, append_line_with, atomic_write_with, create_dir};
 use crate::layout::{MAX_PART_NUMBER, STATE_FILE, parse_part_name, part_file_name, part_key};
 use crate::month_commit::{commit_month, month_parts, replay_month};
 use crate::reader::{EMPTY_CHUNK, PartLine, chunk_info, read_part_lines, scan_part};
@@ -46,7 +46,7 @@ impl<F: Fn() -> UtcSeconds> Clock for FnClock<F> {
 }
 
 pub fn save_state_with(fs: &impl Fs, folder: &Path, state: &ChatState) -> Result<()> {
-    fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
+    create_dir(folder)?;
     atomic_write_with(fs, &folder.join(STATE_FILE), &state_bytes(state))
 }
 
@@ -150,8 +150,7 @@ impl<C: Clock, F: Fs> ChunkWriter<C, F> {
             start = end;
         }
 
-        fs::create_dir_all(&self.folder)
-            .map_err(|error| ChatsError::io("create", &self.folder, error))?;
+        create_dir(&self.folder)?;
         let mut chunks = state.chunks.clone();
         let mut last_id = state.last_id;
         for (target, range) in batches {
@@ -338,8 +337,7 @@ impl<C: Clock, F: Fs> ChunkWriter<C, F> {
         lines: &[PartLine],
         groups: &[Range<usize>],
     ) -> Result<ChatState> {
-        fs::create_dir_all(&self.folder)
-            .map_err(|error| ChatsError::io("create", &self.folder, error))?;
+        create_dir(&self.folder)?;
         let payloads: Vec<Vec<u8>> = groups
             .iter()
             .map(|range| {

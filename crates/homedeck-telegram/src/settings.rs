@@ -294,11 +294,8 @@ pub fn save(paths: &AppPaths, settings: &TelegramSettings) -> Result<()> {
         .map_err(|error| TelegramError::InvalidSettings(error.to_string()))?;
     text.push('\n');
     if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder).map_err(|source| TelegramError::Io {
-            action: "create",
-            path: folder.to_path_buf(),
-            source,
-        })?;
+        std::fs::create_dir_all(folder)
+            .map_err(|source| TelegramError::io("create", folder, source))?;
     }
     atomic_write(&path, text.as_bytes()).map_err(TelegramError::from)
 }

@@ -303,13 +303,8 @@ impl IndexWriter {
 }
 
 fn lock(path: &Path) -> Result<File> {
-    let io = |action, path: &Path, source| KnowledgeError::Io {
-        action,
-        path: path.to_path_buf(),
-        source,
-    };
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder).map_err(|error| io("create", folder, error))?;
+        fs::create_dir_all(folder).map_err(|error| KnowledgeError::io("create", folder, error))?;
     }
     let lock_path: PathBuf = path.with_extension("lock");
     let file = OpenOptions::new()
@@ -318,11 +313,11 @@ fn lock(path: &Path) -> Result<File> {
         .create(true)
         .truncate(false)
         .open(&lock_path)
-        .map_err(|error| io("open", &lock_path, error))?;
+        .map_err(|error| KnowledgeError::io("open", &lock_path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(TryLockError::WouldBlock) => Err(KnowledgeError::Busy),
-        Err(TryLockError::Error(error)) => Err(io("lock", &lock_path, error)),
+        Err(TryLockError::Error(error)) => Err(KnowledgeError::io("lock", &lock_path, error)),
     }
 }
 

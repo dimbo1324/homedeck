@@ -9,7 +9,7 @@ use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::error::{ChatsError, Result};
-use crate::fileio::atomic_write;
+use crate::fileio::{atomic_write, create_dir};
 use crate::layout::{STATE_FILE, parse_part_key};
 use crate::record::read::{lenient_date, lenient_int, lenient_str, truthy};
 use crate::record::write::escape_line_breaks;
@@ -417,7 +417,7 @@ pub fn state_bytes(state: &ChatState) -> Vec<u8> {
 }
 
 pub fn save_state(folder: &Path, state: &ChatState) -> Result<()> {
-    fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
+    create_dir(folder)?;
     atomic_write(&folder.join(STATE_FILE), &state_bytes(state))
 }
 

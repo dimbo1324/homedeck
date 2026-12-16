@@ -199,11 +199,8 @@ pub fn plan_import(
     existing_library: &Path,
 ) -> Result<ImportPlan> {
     let config_path = source.join(CONFIG_FILE);
-    let text = std::fs::read_to_string(&config_path).map_err(|error| TelegramError::Io {
-        action: "read",
-        path: config_path.clone(),
-        source: error,
-    })?;
+    let text = std::fs::read_to_string(&config_path)
+        .map_err(|error| TelegramError::io("read", &config_path, error))?;
     let config: toml::Table = text
         .parse()
         .map_err(|_| invalid(format!("{} is not valid TOML", config_path.display())))?;
@@ -371,17 +368,11 @@ pub fn apply_import(paths: &AppPaths, plan: &ImportPlan) -> Result<ImportOutcome
         .filter(|library| !library.kept_existing)
     {
         let target = crate::paths::library_path(paths);
-        let bytes = std::fs::read(&library.path).map_err(|source| TelegramError::Io {
-            action: "read",
-            path: library.path.clone(),
-            source,
-        })?;
+        let bytes = std::fs::read(&library.path)
+            .map_err(|source| TelegramError::io("read", &library.path, source))?;
         if let Some(folder) = target.parent() {
-            std::fs::create_dir_all(folder).map_err(|source| TelegramError::Io {
-                action: "create",
-                path: folder.to_path_buf(),
-                source,
-            })?;
+            std::fs::create_dir_all(folder)
+                .map_err(|source| TelegramError::io("create", folder, source))?;
         }
         homedeck_chats::fileio::atomic_write(&target, &bytes)?;
         outcome.library_copied = true;
