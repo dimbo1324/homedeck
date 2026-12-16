@@ -34,7 +34,9 @@ use std::path::{Path, PathBuf};
 use homedeck_archive::ArchiveError;
 use homedeck_chats::ChatsError;
 
-pub use create::{MoveOutReport, PackSelection, create_pack, move_out_period};
+pub use create::{
+    MoveOutPreview, MoveOutReport, PackSelection, create_pack, move_out_period, preview_move_out,
+};
 pub use export::{export_and_remove, export_pack};
 pub use import::{DEFAULT_LIMITS, import_pack};
 pub use manifest::{PackChat, PackManifest, read_manifest};

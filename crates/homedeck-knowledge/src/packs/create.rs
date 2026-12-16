@@ -264,6 +264,68 @@ pub struct MoveOutReport {
     pub floors: Vec<(i64, i64)>,
 }
 
+/// What [`move_out_period`] would take out of one chat.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoveOutPreview {
+    pub chat_id: i64,
+    pub title: String,
+    pub parts: usize,
+    pub records: u64,
+    pub bytes: u64,
+}
+
+/// What [`move_out_period`] would move, reading only. Chats with nothing before the month are
+/// left out.
+pub fn preview_move_out(
+    archive_root: &Path,
+    chats: &[i64],
+    before_month: &str,
+) -> Result<Vec<MoveOutPreview>> {
+    if !is_month_key(before_month) {
+        return Err(PacksError::Nothing(format!(
+            "{before_month:?} is not a month like 2026-11"
+        )));
+    }
+    let mut found = Vec::new();
+    for folder in iter_chat_folders(archive_root)? {
+        let state = match load_state(&folder) {
+            Ok(Some(state)) => state,
+            Ok(None) | Err(ChatsError::StateUnreadable { .. }) => continue,
+            Err(error) => return Err(error.into()),
+        };
+        if !chats.is_empty() && !chats.contains(&state.chat_id) {
+            continue;
+        }
+        let mut preview = MoveOutPreview {
+            chat_id: state.chat_id,
+            title: state.title.clone(),
+            parts: 0,
+            records: 0,
+            bytes: 0,
+        };
+        for path in list_parts(&folder)? {
+            if month_of_part(&path).is_none_or(|month| month.as_str() >= before_month) {
+                continue;
+            }
+            let key = path
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            let info = match state.chunks.get(key) {
+                Some(info) => *info,
+                None => scan_part(&path)?,
+            };
+            preview.parts += 1;
+            preview.records += info.records;
+            preview.bytes += fs::metadata(&path).map_or(info.bytes, |meta| meta.len());
+        }
+        if preview.parts > 0 {
+            found.push(preview);
+        }
+    }
+    Ok(found)
+}
+
 /// "Pack and remove": moves every month before `before_month` of the chosen chats out of the
 /// live archive into a pack beside it.
 ///

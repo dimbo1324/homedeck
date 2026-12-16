@@ -68,12 +68,12 @@ pub(crate) fn run(args: &TelegramArgs, format: Format) -> Result<Outcome> {
     }
 }
 
-fn paths() -> Result<AppPaths> {
+pub(crate) fn paths() -> Result<AppPaths> {
     AppPaths::resolve().map_err(CliError::from)
 }
 
 /// The archive the settings point at, with `--archive` winning over them.
-fn resolve_archive(
+pub(crate) fn resolve_archive(
     paths: &AppPaths,
     named: Option<&Path>,
     for_writing: bool,
@@ -114,7 +114,7 @@ fn select_archive_chat(root: &Path, library: &Library, selector: &str) -> Result
 }
 
 /// The archive, locked for this process. `None` when another process holds it.
-fn lock_archive(root: &Path) -> Result<Option<ArchiveLock>> {
+pub(crate) fn lock_archive(root: &Path) -> Result<Option<ArchiveLock>> {
     match ArchiveLock::acquire(root) {
         Ok(lock) => Ok(Some(lock)),
         Err(ChatsError::Locked { .. }) => Ok(None),
@@ -124,7 +124,7 @@ fn lock_archive(root: &Path) -> Result<Option<ArchiveLock>> {
 
 /// The window already collects: the archive lock is held by the same product, and a second
 /// authorization under one key is what the lock exists to prevent.
-fn busy(format: Format) -> Outcome {
+pub(crate) fn busy(format: Format) -> Outcome {
     let text = "the archive is in use by the HomeDeck window. Do this in the window, or quit \
                 it and try again.";
     if format.is_json() {

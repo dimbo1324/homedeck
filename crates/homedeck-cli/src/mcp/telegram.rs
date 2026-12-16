@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use super::tools::ToolOutcome;
 use crate::cli::ArchiveArgs;
-use crate::commands::knowledge::{locate, updated_reader};
+use crate::commands::knowledge::{locate, open_everything};
 
 /// MCP names and the toolbox tools they stand for, in the order `tools/list` gives them.
 const TOOLS: [(&str, &str); 7] = [
@@ -77,9 +77,9 @@ fn open_session() -> Result<Session, String> {
     let settings = homedeck_assistant::settings::load(paths.settings_dir())
         .map_err(|error| error.to_string())?;
     let location = locate(&ArchiveArgs { archive: None }).map_err(|error| error.to_string())?;
-    drop(updated_reader(&location).map_err(|error| error.to_string())?);
+    let everything = open_everything(&location).map_err(|error| error.to_string())?;
     Ok(Session {
-        toolbox: KnowledgeToolBox::new(&location.index),
+        toolbox: everything.toolbox,
         settings,
         aliases: Aliases::default(),
     })

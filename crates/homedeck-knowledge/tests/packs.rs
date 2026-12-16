@@ -967,3 +967,24 @@ fn with_nothing_mounted_everything_is_just_the_live_archive() {
         "reading creates nothing"
     );
 }
+
+#[test]
+fn the_preview_of_a_move_out_names_what_would_go_and_changes_nothing() {
+    let archive = live();
+    let before = ids_in(&archive.folder(BANKS));
+    let preview = homedeck_knowledge::packs::preview_move_out(&archive.root(), &[], "2026-11")
+        .expect("previewed");
+    let summary: Vec<(i64, usize, u64)> = preview
+        .iter()
+        .map(|chat| (chat.chat_id, chat.parts, chat.records))
+        .collect();
+    assert_eq!(summary, [(BANKS, 2, 4), (WINE, 1, 1)]);
+    assert!(preview.iter().all(|chat| chat.bytes > 0));
+    let only = homedeck_knowledge::packs::preview_move_out(&archive.root(), &[WINE], "2026-09")
+        .expect("previewed");
+    assert!(only.is_empty());
+    assert!(homedeck_knowledge::packs::preview_move_out(&archive.root(), &[], "nov").is_err());
+    assert_eq!(ids_in(&archive.folder(BANKS)), before);
+    assert!(!packs_root(&archive).exists());
+    assert!(!trim_log_path(&archive.root()).exists());
+}

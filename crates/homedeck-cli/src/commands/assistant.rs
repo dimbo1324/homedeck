@@ -13,10 +13,9 @@ use homedeck_assistant::{
     answer, settings,
 };
 use homedeck_core::AppPaths;
-use homedeck_knowledge::tools::KnowledgeToolBox;
 use serde::Serialize;
 
-use super::knowledge::{locate, updated_reader};
+use super::knowledge::{locate, open_everything};
 use crate::cli::{AssistantArgs, AssistantAskArgs, AssistantCommand};
 use crate::error::{CliError, Result};
 use crate::exit::Outcome;
@@ -123,8 +122,8 @@ fn ask(args: &AssistantAskArgs, format: Format) -> Result<Outcome> {
     };
     let provider = provider_for(profile)?;
     let location = locate(&args.archive)?;
-    drop(updated_reader(&location)?);
-    let toolbox = KnowledgeToolBox::new(&location.index);
+    let everything = open_everything(&location)?;
+    let toolbox = everything.toolbox;
     let store = ConversationStore::open(&conversations_path(paths.data_dir()))
         .map_err(CliError::from_display)?;
     let sent = SentLog::new(sent_log_dir(paths.data_dir()));

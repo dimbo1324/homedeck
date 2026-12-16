@@ -18,6 +18,7 @@ mod handoff_ask;
 mod history_doctor;
 mod knowledge;
 mod mcp;
+mod packs;
 mod sanitize;
 mod settings;
 mod telegram;
