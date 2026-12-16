@@ -5,6 +5,7 @@ import { CirclePause, CirclePlay, LogOut, Pause, Play, Square } from "lucide-rea
 import { useState } from "react";
 
 import { useLanguage, useT } from "@/i18n/useT";
+import { isCollecting } from "@/lib/telegram/collector";
 import { formatBytes, formatCount } from "@/lib/format";
 import { formatOptionalMoment } from "@/lib/telegram/format";
 import { useTelegramArchive } from "@/store/telegram/archive";
@@ -74,7 +75,7 @@ export function CollectorPanel() {
       <div className="flex flex-col gap-3" data-testid="telegram-collector">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={TONES[state] ?? "neutral"}>{t(`telegram.collector.state.${state}`)}</Badge>
-          {(state === "running" || state === "paused") && (
+          {isCollecting(state) && (
             <>
               {pausedAny ? (
                 <button

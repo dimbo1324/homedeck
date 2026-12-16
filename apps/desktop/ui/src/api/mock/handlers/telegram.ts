@@ -21,7 +21,17 @@ import type {
   TelegramTrimSummary,
 } from "../../types";
 import type { MockContext, MockHandlers } from "../context";
+import { isCollecting } from "@/lib/telegram/collector";
+
 import { mockArchive, type MockMessage, mockMessages } from "../fixtures";
+
+/** An optional numeric argument as the backend reads it: absent or null is none. */
+const optionalNumber = (value: unknown): number | null =>
+  value === null || value === undefined ? null : Number(value);
+
+/** An optional text argument: absent or null is none. */
+const optionalText = (value: unknown): string | null =>
+  value === null || value === undefined ? null : String(value);
 
 type Source = "demo" | "setting" | "default";
 
@@ -96,7 +106,7 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
     media: { ...media, types: [...media.types] },
   });
 
-  const running = () => collector === "running" || collector === "paused";
+  const running = () => isCollecting(collector);
 
   const lookups = (): TelegramLibraryLookup[] =>
     running()
@@ -310,13 +320,13 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
       return collectorStatus();
     },
     telegram_pause_collection: (args) => {
-      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      const chat = optionalNumber(args.chat);
       for (const item of chats) if (chat === null || item.chat_id === chat) item.paused = true;
       collector = "paused";
       return collectorStatus();
     },
     telegram_resume_collection: (args) => {
-      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      const chat = optionalNumber(args.chat);
       for (const item of chats) if (chat === null || item.chat_id === chat) item.paused = false;
       collector = "running";
       return collectorStatus();
@@ -348,13 +358,13 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
     },
     telegram_recheck: (args) => {
       requireRunning();
-      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      const chat = optionalNumber(args.chat);
       const at = now();
       for (const item of chats) if (chat === null || item.chat_id === chat) item.last_recheck = at;
       return chat === null ? chats.length : 1;
     },
     telegram_backfill_deeper: (args) =>
-      args.chat === null || args.chat === undefined ? Math.max(chats.length, 1) : 1,
+      optionalNumber(args.chat) === null ? Math.max(chats.length, 1) : 1,
     telegram_trim_preview: (args) => trimSummary(Number(args.percent) as TelegramTrimShare, false),
     telegram_trim: (args) => trimSummary(Number(args.percent) as TelegramTrimShare, true),
     telegram_repair: () => [],
@@ -362,21 +372,14 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
       media = args.media as TelegramMediaSettings;
       return settings();
     },
-    telegram_import_preview: (args) =>
-      importPreview(
-        args.folder === null || args.folder === undefined ? null : String(args.folder),
-        false,
-      ),
+    telegram_import_preview: (args) => importPreview(optionalText(args.folder), false),
     telegram_import_apply: (args) => {
       if (running())
         throw refused("collector_running", "stop the collector before importing settings");
       apiId = 4242;
       apiHashStored = true;
       if (!authorized) collector = "need_login";
-      return importPreview(
-        args.folder === null || args.folder === undefined ? null : String(args.folder),
-        true,
-      );
+      return importPreview(optionalText(args.folder), true);
     },
     knowledge_status: () => index,
     knowledge_rebuild_index: () => {

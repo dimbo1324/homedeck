@@ -4,6 +4,7 @@
 import type { TelegramTrimShare } from "@/api/types";
 import { useLanguage, useT } from "@/i18n/useT";
 import { formatBytes, formatCount } from "@/lib/format";
+import { isCollecting } from "@/lib/telegram/collector";
 import { TELEGRAM_TRIM_SHARES } from "@/lib/telegram/upkeep";
 import { NO_CHATS, useTelegramArchive } from "@/store/telegram/archive";
 import { useTelegramCollector } from "@/store/telegram/collector";
@@ -133,7 +134,7 @@ function CollectorActions() {
   const working = useTelegramUpkeep((state) => state.working);
   const repaired = useTelegramUpkeep((state) => state.repaired);
   const collector = useTelegramCollector((state) => state.status?.state);
-  const running = collector === "running" || collector === "paused";
+  const running = isCollecting(collector);
   return (
     <section className="flex flex-col gap-3" data-testid="telegram-upkeep-actions">
       <div className="flex flex-wrap gap-2">

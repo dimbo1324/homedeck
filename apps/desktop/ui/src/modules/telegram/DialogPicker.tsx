@@ -3,6 +3,7 @@
 import { Plus, RefreshCw } from "lucide-react";
 
 import { useT } from "@/i18n/useT";
+import { isCollecting } from "@/lib/telegram/collector";
 import { dialogKind } from "@/lib/telegram/upkeep";
 import { useTelegramCollector } from "@/store/telegram/collector";
 import { addDialog, loadDialogs, useTelegramUpkeep } from "@/store/telegram/upkeep";
@@ -14,7 +15,7 @@ export function DialogPicker() {
   const busy = useTelegramCollector((store) => store.busy);
   const working = useTelegramUpkeep((store) => store.working);
   const dialogs = useTelegramUpkeep((store) => store.dialogs);
-  const running = state === "running" || state === "paused";
+  const running = isCollecting(state);
 
   return (
     <Panel

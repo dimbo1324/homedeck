@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { isCollecting } from "./collector";
+import { dialogKind, TELEGRAM_MEDIA_TYPES, TELEGRAM_TRIM_SHARES } from "./upkeep";
 
 import { DICTIONARIES, type Translate, translate } from "@/i18n/translate";
 
@@ -101,5 +103,26 @@ describe("why older messages are missing", () => {
     )) {
       expect(DICTIONARIES.ru[key as keyof typeof DICTIONARIES.ru]).toBeTruthy();
     }
+  });
+});
+
+describe("the collector's state and the upkeep's choices", () => {
+  it("counts only a running or paused collector as collecting", () => {
+    expect(isCollecting("running")).toBe(true);
+    expect(isCollecting("paused")).toBe(true);
+    for (const state of ["stopped", "need_login", "starting", "error"] as const) {
+      expect(isCollecting(state)).toBe(false);
+    }
+    expect(isCollecting(null)).toBe(false);
+  });
+
+  it("names a dialog kind it does not know as other", () => {
+    expect(dialogKind("channel")).toBe("channel");
+    expect(dialogKind("forum_of_the_future")).toBe("other");
+  });
+
+  it("offers exactly the shares and media kinds the engine accepts", () => {
+    expect(TELEGRAM_TRIM_SHARES).toEqual([25, 50, 75]);
+    expect(TELEGRAM_MEDIA_TYPES).toHaveLength(7);
   });
 });
