@@ -14,8 +14,9 @@ use homedeck_chats::library::{self, LibraryError};
 use homedeck_chats::refs::display_ref;
 use homedeck_core::AppPaths;
 use homedeck_telegram::{
-    CommandReply, LoginReply, RunState, SecretString, ServiceCommand, ServiceConfig, TelegramError,
-    TelegramSettings, credential, paths as telegram_paths, settings as telegram_settings,
+    CommandReply, LoginReply, LoginStep, RunState, SecretString, ServiceCommand, ServiceConfig,
+    TelegramError, TelegramSettings, credential, paths as telegram_paths,
+    settings as telegram_settings,
 };
 use tauri::{AppHandle, Runtime, State};
 
@@ -92,14 +93,8 @@ fn login_reply(reply: CommandReply) -> CommandResult<TelegramLoginEvent> {
 }
 
 fn login_event(reply: LoginReply) -> TelegramLoginEvent {
-    let step = match reply.step {
-        homedeck_telegram::LoginStep::NeedPhone => "need_phone",
-        homedeck_telegram::LoginStep::NeedCode => "need_code",
-        homedeck_telegram::LoginStep::NeedPassword => "need_password",
-        homedeck_telegram::LoginStep::Authorized => "authorized",
-    };
     TelegramLoginEvent {
-        step: step.to_string(),
+        step: reply.step.as_str().to_string(),
         problem: reply.problem.map(str::to_string),
         wait_seconds: reply.wait_seconds,
     }
@@ -286,7 +281,7 @@ pub async fn telegram_login_start<R: Runtime>(
         let paths = paths()?;
         start_for_login(&app, &host, &paths)?;
         let event = login_reply(host.command(ServiceCommand::LoginStart { phone })?)?;
-        if event.step == "authorized" {
+        if event.step == LoginStep::Authorized.as_str() {
             stop_after_login(&host, &paths)?;
         }
         Ok(event)
@@ -311,7 +306,7 @@ pub async fn telegram_login_code(
     blocking(move || -> CommandResult<TelegramLoginEvent> {
         let paths = paths()?;
         let event = login_reply(host.command(ServiceCommand::LoginCode { code })?)?;
-        if event.step == "authorized" {
+        if event.step == LoginStep::Authorized.as_str() {
             stop_after_login(&host, &paths)?;
         }
         Ok(event)
@@ -337,7 +332,7 @@ pub async fn telegram_login_password(
         let event = login_reply(host.command(ServiceCommand::LoginPassword {
             password: SecretString::new(password),
         })?)?;
-        if event.step == "authorized" {
+        if event.step == LoginStep::Authorized.as_str() {
             stop_after_login(&host, &paths)?;
         }
         Ok(event)

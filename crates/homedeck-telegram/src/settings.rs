@@ -28,8 +28,10 @@ pub const MIB: u64 = 1024 * 1024;
 /// cannot hold, and a hand-edited `1e300` must not take the collector down.
 const MAX_PAUSE_SECONDS: f64 = 24.0 * 3600.0;
 
-/// A pause given in seconds, kept between nothing and a day.
+/// A pause given in seconds, kept between nothing and a day; a value that is not a number is
+/// no pause (`clamp` would pass it through, and `from_secs_f64` would panic on it).
 pub(crate) fn pause_of(seconds: f64) -> std::time::Duration {
+    let seconds = if seconds.is_nan() { 0.0 } else { seconds };
     std::time::Duration::from_secs_f64(seconds.clamp(0.0, MAX_PAUSE_SECONDS))
 }
 
@@ -319,7 +321,7 @@ mod tests {
     fn a_pause_from_the_settings_never_panics_and_stays_within_a_day() {
         assert_eq!(pause_of(2.5), Duration::from_millis(2500));
         assert_eq!(pause_of(-3.0), Duration::ZERO);
-        assert_eq!(pause_of(f64::NAN.max(0.0)), Duration::ZERO);
+        assert_eq!(pause_of(f64::NAN), Duration::ZERO);
         assert_eq!(pause_of(1e300), Duration::from_secs(24 * 3600));
         assert_eq!(pause_of(f64::INFINITY), Duration::from_secs(24 * 3600));
     }

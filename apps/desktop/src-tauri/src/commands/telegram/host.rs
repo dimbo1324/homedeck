@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::unbounded;
 use homedeck_telegram::{
-    CommandReply, Level, LoginStep, RunState, ServiceCommand, ServiceConfig, ServiceEvent,
-    ServiceStatus, TelegramService,
+    CommandReply, RunState, ServiceCommand, ServiceConfig, ServiceEvent, ServiceStatus,
+    TelegramService,
 };
 use tauri::{AppHandle, Emitter, Runtime};
 
@@ -60,23 +60,6 @@ impl Default for TelegramHost {
             inner: Mutex::new(Inner::default()),
             status: Arc::new(Mutex::new(ServiceStatus::empty(RunState::Stopped))),
         }
-    }
-}
-
-fn step_name(step: LoginStep) -> &'static str {
-    match step {
-        LoginStep::NeedPhone => "need_phone",
-        LoginStep::NeedCode => "need_code",
-        LoginStep::NeedPassword => "need_password",
-        LoginStep::Authorized => "authorized",
-    }
-}
-
-fn level_name(level: Level) -> &'static str {
-    match level {
-        Level::Info => "info",
-        Level::Warning => "warning",
-        Level::Error => "error",
     }
 }
 
@@ -195,7 +178,7 @@ fn forward<R: Runtime>(app: &AppHandle<R>, status: &Mutex<ServiceStatus>, event:
             let _ = app.emit(
                 LOGIN_EVENT,
                 TelegramLoginEvent {
-                    step: step_name(step).to_string(),
+                    step: step.as_str().to_string(),
                     problem: problem.map(str::to_string),
                     wait_seconds: None,
                 },
@@ -210,7 +193,7 @@ fn forward<R: Runtime>(app: &AppHandle<R>, status: &Mutex<ServiceStatus>, event:
             let _ = app.emit(
                 LOG_EVENT,
                 TelegramLogEvent {
-                    level: level_name(level).to_string(),
+                    level: level.as_str().to_string(),
                     component: component.to_string(),
                     chat_id,
                     message,
@@ -226,7 +209,7 @@ fn forward<R: Runtime>(app: &AppHandle<R>, status: &Mutex<ServiceStatus>, event:
             let _ = app.emit(
                 LOG_EVENT,
                 TelegramLogEvent {
-                    level: level_name(level).to_string(),
+                    level: level.as_str().to_string(),
                     component: title.to_string(),
                     chat_id,
                     message,
@@ -258,13 +241,5 @@ mod tests {
         host.stop(Duration::from_millis(10));
         assert!(!host.is_running());
         assert_eq!(host.status().state, "stopped");
-    }
-
-    #[test]
-    fn every_login_step_has_a_stable_word() {
-        assert_eq!(step_name(LoginStep::NeedPhone), "need_phone");
-        assert_eq!(step_name(LoginStep::NeedCode), "need_code");
-        assert_eq!(step_name(LoginStep::NeedPassword), "need_password");
-        assert_eq!(step_name(LoginStep::Authorized), "authorized");
     }
 }

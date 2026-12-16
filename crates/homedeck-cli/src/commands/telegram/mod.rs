@@ -30,7 +30,7 @@ use homedeck_chats::selector::{scan_archive, select_chat};
 use homedeck_chats::{ChatsError, lock::ArchiveLock};
 use homedeck_core::AppPaths;
 use homedeck_telegram::{
-    Level, RunState, ServiceConfig, ServiceEvent, ServiceStatus, TelegramError, TelegramService,
+    RunState, ServiceConfig, ServiceEvent, ServiceStatus, TelegramError, TelegramService,
     credential, paths as telegram_paths, settings as telegram_settings,
 };
 use serde::Serialize;
@@ -284,11 +284,7 @@ fn print_event(event: &ServiceEvent) {
         } => (*level, *title, *chat_id, message),
         _ => return,
     };
-    let level = match level {
-        Level::Info => "info",
-        Level::Warning => "warning",
-        Level::Error => "error",
-    };
+    let level = level.as_str();
     let chat = chat_id.map(|id| format!(" {id}")).unwrap_or_default();
     output::note(format!("[{level}] {place}{chat}: {message}"));
 }

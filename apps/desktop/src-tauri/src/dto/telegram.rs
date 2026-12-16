@@ -107,19 +107,8 @@ pub struct TelegramLibraryLookup {
 
 impl TelegramCollectorStatus {
     pub fn from_service(status: &homedeck_telegram::ServiceStatus) -> Self {
-        use homedeck_telegram::RunState;
-        let state = match status.state {
-            RunState::NotConfigured => "not_configured",
-            RunState::NeedLogin => "need_login",
-            RunState::Starting => "starting",
-            RunState::Running => "running",
-            RunState::Paused => "paused",
-            RunState::Stopping => "stopping",
-            RunState::Stopped => "stopped",
-            RunState::Error => "error",
-        };
         Self {
-            state: state.to_string(),
+            state: status.state.as_str().to_string(),
             chats: status
                 .chats
                 .iter()
@@ -189,17 +178,6 @@ pub struct TelegramCollectorChat {
 
 impl TelegramCollectorChat {
     fn from_status(chat: &homedeck_telegram::ChatStatus) -> Self {
-        use homedeck_telegram::BackfillKind;
-        let backfill_kind = match chat.backfill.kind {
-            BackfillKind::Running => "running",
-            BackfillKind::Waiting => "waiting",
-            BackfillKind::Paused => "paused",
-            BackfillKind::DiskStopped => "disk_stopped",
-            BackfillKind::Retrying => "retrying",
-            BackfillKind::Done => "done",
-            BackfillKind::NoAccess => "no_access",
-            BackfillKind::Idle => "idle",
-        };
         Self {
             chat_id: chat.chat_id,
             title: chat.title.clone(),
@@ -210,7 +188,7 @@ impl TelegramCollectorChat {
             oldest: chat.oldest_date.map(|date| date.0),
             paused: chat.paused,
             error: chat.error.clone(),
-            backfill_kind: backfill_kind.to_string(),
+            backfill_kind: chat.backfill.kind.as_str().to_string(),
             backfill_progress: chat.backfill.progress,
             backfill_month: chat.backfill.month.clone(),
             last_recheck: chat.last_recheck_at.map(|date| date.0),
