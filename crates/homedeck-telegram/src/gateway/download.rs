@@ -6,10 +6,13 @@ use grammers_client::media::{Downloadable, Media};
 use grammers_client::session::Session;
 use grammers_client::{Client, InvocationError, tl};
 
-use super::errors::{CALL_TIMEOUT, call, classify};
+use super::errors::{CALL_TIMEOUT, RPC_SEE_OTHER, call, classify};
 use super::{MediaOutcome, MediaSink};
 use crate::error::GatewayError;
 use crate::session::RusqliteSession;
+
+/// How many times a download follows the server to another data centre before it gives up.
+const MAX_DC_MIGRATIONS: u8 = 3;
 
 const DOWNLOAD_CHUNK: i32 = 512 * 1024;
 
@@ -63,7 +66,9 @@ pub(super) async fn download(
             Ok(Ok(tl::enums::upload::File::CdnRedirect(_))) => {
                 return Err(GatewayError::Unexpected("cdn redirect"));
             }
-            Ok(Err(InvocationError::Rpc(rpc))) if rpc.code == 303 && migrations < 3 => {
+            Ok(Err(InvocationError::Rpc(rpc)))
+                if rpc.code == RPC_SEE_OTHER && migrations < MAX_DC_MIGRATIONS =>
+            {
                 dc = rpc
                     .value
                     .and_then(|value| i32::try_from(value).ok())

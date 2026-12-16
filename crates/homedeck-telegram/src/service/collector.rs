@@ -17,6 +17,7 @@ use homedeck_chats::textnorm::slugify;
 use homedeck_chats::writer::Clock;
 use tokio::task::AbortHandle;
 
+use crate::clock::SECONDS_PER_DAY;
 use crate::disk_guard::{DiskGuard, DiskUsage};
 use crate::env::Env;
 use crate::error::GatewayError;
@@ -453,7 +454,8 @@ pub(crate) async fn run_scheduler<G: TelegramGateway + 'static>(
         .collect();
     request_pass(env, stale, days).await;
     loop {
-        let wait = seconds_until_next(&recheck.daily_at, env.clock.now(), &zone).unwrap_or(86_400);
+        let wait = seconds_until_next(&recheck.daily_at, env.clock.now(), &zone)
+            .unwrap_or(SECONDS_PER_DAY);
         tokio::time::sleep(Duration::from_secs(u64::try_from(wait).unwrap_or(1))).await;
         request_pass(env, registry.all(), days).await;
     }

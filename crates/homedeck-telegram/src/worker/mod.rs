@@ -19,6 +19,7 @@ use homedeck_chats::UtcSeconds;
 use homedeck_chats::state::{ChatState, Phase};
 use tokio::sync::{Mutex, mpsc, watch};
 
+use crate::backoff::CHAT_RETRY;
 use crate::env::Env;
 use crate::error::GatewayError;
 use crate::events::Level;
@@ -30,8 +31,6 @@ use crate::worker::store::WorkerStore;
 use crate::worker::tail::TailSlot;
 
 pub(crate) const STOP_GRACE: Duration = Duration::from_secs(5);
-const RETRY_FIRST: Duration = Duration::from_secs(60);
-const RETRY_MAX: Duration = Duration::from_secs(3600);
 pub(crate) const LONG_FLOOD_SECONDS: u32 = 600;
 
 #[derive(Debug, Clone)]
@@ -103,7 +102,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
             flood_until: Cell::new(None),
             recheck_requested: Cell::new(false),
             recheck_days: Cell::new(None),
-            access_retry: Cell::new(RETRY_FIRST),
+            access_retry: Cell::new(CHAT_RETRY.first()),
             refetching: Cell::new(false),
             tail: RefCell::new(TailSlot::default()),
             exited: watch::channel(true).0,
@@ -267,7 +266,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
                     phase = Some(next);
                     if stepped {
                         *self.error.borrow_mut() = None;
-                        self.access_retry.set(RETRY_FIRST);
+                        self.access_retry.set(CHAT_RETRY.first());
                     }
                 }
                 Err(Halt::Stop) => return Ok(()),
@@ -440,7 +439,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
     /// each time, up to an hour.
     async fn wait_for_access_retry(&self) {
         let delay = self.access_retry.get();
-        self.access_retry.set((delay * 2).min(RETRY_MAX));
+        self.access_retry.set(CHAT_RETRY.after(delay));
         let deadline = tokio::time::Instant::now() + delay;
         let mut receiver = self.receiver.lock().await;
         let mut changes = self.signals.subscribe();

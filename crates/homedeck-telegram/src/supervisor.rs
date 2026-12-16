@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use tokio::task::{AbortHandle, JoinHandle};
 
+use crate::backoff::Backoff;
 use crate::error::GatewayError;
 use crate::events::{Level, Notifier};
 use crate::halt::{Halt, HaltResult};
@@ -16,6 +17,7 @@ use crate::halt::{Halt, HaltResult};
 pub(crate) const FIRST_DELAY: Duration = Duration::from_secs(1);
 pub(crate) const MAX_DELAY: Duration = Duration::from_secs(300);
 pub(crate) const STABLE_AFTER: Duration = Duration::from_secs(60);
+const BACKOFF: Backoff = Backoff::new(FIRST_DELAY, MAX_DELAY);
 
 struct AbortOnDrop(JoinHandle<HaltResult<()>>);
 
@@ -97,7 +99,7 @@ impl Supervisor {
                     delay = FIRST_DELAY;
                 }
                 tokio::time::sleep(delay).await;
-                delay = (delay * 2).min(MAX_DELAY);
+                delay = BACKOFF.after(delay);
                 attempt += 1;
             }
         });

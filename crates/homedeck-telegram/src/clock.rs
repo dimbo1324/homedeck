@@ -6,6 +6,7 @@ use homedeck_chats::UtcSeconds;
 pub use homedeck_chats::writer::Clock;
 
 pub(crate) const SECONDS_PER_DAY: i64 = 86_400;
+pub(crate) const SECONDS_PER_MINUTE: u64 = 60;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemClock;

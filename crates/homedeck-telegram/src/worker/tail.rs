@@ -4,22 +4,19 @@
 //! `done` set by a trim, the disk guard or "dig deeper" is never overwritten.
 
 use std::rc::Rc;
-use std::time::Duration;
 
 use homedeck_chats::MessageRecord;
 use homedeck_chats::UtcSeconds;
 use homedeck_chats::state::ChatState;
 use tokio::task::JoinHandle;
 
+use crate::backoff::CHAT_RETRY;
 use crate::error::GatewayError;
 use crate::events::Level;
 use crate::gateway::{MAX_PAGE, TelegramGateway};
 use crate::halt::{Halt, HaltResult};
 use crate::slots::SlotHolder;
 use crate::worker::ChatWorker;
-
-const FAILURE_FIRST: Duration = Duration::from_secs(60);
-const FAILURE_MAX: Duration = Duration::from_secs(3600);
 
 #[derive(Default)]
 pub(crate) struct TailSlot {
@@ -82,7 +79,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
     }
 
     async fn tail_task(self: Rc<Self>) {
-        let mut delay = FAILURE_FIRST;
+        let mut delay = CHAT_RETRY.first();
         loop {
             match self.tail_run().await {
                 Ok(()) => {
@@ -128,7 +125,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
                         return;
                     }
                     self.tail.borrow_mut().retry_at = None;
-                    delay = (delay * 2).min(FAILURE_MAX);
+                    delay = CHAT_RETRY.after(delay);
                 }
             }
         }

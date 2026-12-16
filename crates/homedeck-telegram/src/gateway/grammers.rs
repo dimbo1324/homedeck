@@ -28,6 +28,7 @@ use homedeck_chats::writer::Clock;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use super::MAX_PAGE;
 use super::download::download;
 use super::errors::{CALL_TIMEOUT, call, classify, classify_sign_in, guarded};
 use super::mapper::{MapOptions, map_message};
@@ -406,7 +407,7 @@ impl TelegramGateway for GrammersGateway {
             offset_id: before_id.map_or(0, |id| i32::try_from(id).unwrap_or(i32::MAX)),
             offset_date: 0,
             add_offset: 0,
-            limit: i32::try_from(limit.clamp(1, 100)).unwrap_or(100),
+            limit: page_limit(limit, MAX_PAGE),
             max_id: 0,
             min_id: i32::try_from(min_id).unwrap_or(0),
             hash: 0,
@@ -430,8 +431,9 @@ impl TelegramGateway for GrammersGateway {
         limit: usize,
     ) -> Result<Vec<MessageRecord>, GatewayError> {
         let (client, peer) = (self.live()?.client.clone(), self.peer_ref(chat_id).await?);
-        let wanted = limit.clamp(1, 99);
-        let asked = i32::try_from(wanted + 1).unwrap_or(100);
+        // One more than wanted is asked for, since the page starts at the anchor message.
+        let wanted = limit.clamp(1, MAX_PAGE - 1);
+        let asked = page_limit(wanted + 1, MAX_PAGE);
         let after = i32::try_from(after_id).unwrap_or(i32::MAX);
         let request = tl::functions::messages::GetHistory {
             peer: peer.into(),
@@ -573,4 +575,9 @@ impl TelegramGateway for GrammersGateway {
             .borrow_mut()
             .insert(chat_id, username.map(str::to_owned));
     }
+}
+
+/// A page size the server accepts: at least one message, at most `ceiling`.
+fn page_limit(limit: usize, ceiling: usize) -> i32 {
+    i32::try_from(limit.clamp(1, ceiling)).unwrap_or(i32::MAX)
 }

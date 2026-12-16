@@ -28,7 +28,7 @@ pub(crate) fn classify(error: &InvocationError) -> GatewayError {
             if rpc.is("PHONE_NUMBER_INVALID") || rpc.is("PHONE_NUMBER_BANNED") {
                 return GatewayError::BadPhone;
             }
-            if rpc.code == 401
+            if rpc.code == RPC_UNAUTHORIZED
                 || rpc.is("AUTH_KEY_UNREGISTERED")
                 || rpc.is("SESSION_REVOKED")
                 || rpc.is("SESSION_EXPIRED")
@@ -73,6 +73,10 @@ pub(crate) fn classify_sign_in(error: &SignInError) -> GatewayError {
 }
 
 pub(super) const CALL_TIMEOUT: Duration = Duration::from_secs(60);
+/// The RPC error code that sends a request to another data centre.
+pub(super) const RPC_SEE_OTHER: i32 = 303;
+/// The RPC error code of a session that is not (or no longer) signed in.
+const RPC_UNAUTHORIZED: i32 = 401;
 
 pub(super) async fn call<T>(
     future: impl Future<Output = Result<T, InvocationError>>,
