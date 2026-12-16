@@ -9,10 +9,16 @@ import type {
   TelegramCollectorState,
   TelegramCollectorStatus,
   TelegramLibraryAction,
+  TelegramDialog,
+  TelegramImportPreview,
   TelegramLibraryEntry,
+  TelegramLibraryLookup,
   TelegramLoginEvent,
   TelegramLoginStep,
+  TelegramMediaSettings,
   TelegramSettingsView,
+  TelegramTrimShare,
+  TelegramTrimSummary,
 } from "../../types";
 import type { MockContext, MockHandlers } from "../context";
 import { mockArchive, type MockMessage, mockMessages } from "../fixtures";
@@ -80,12 +86,28 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
     { index: 1, reference: "t.me/+AbCdEf…Gh1234", name: null, enabled: false },
   ];
 
+  let media: TelegramMediaSettings = { enabled: false, types: [], max_file_mb: 50 };
+
   const settings = (): TelegramSettingsView => ({
     api_id: apiId,
     api_hash_stored: apiHashStored,
     credential_store_ok: true,
     collection_enabled: collectionEnabled,
+    media: { ...media, types: [...media.types] },
   });
+
+  const running = () => collector === "running" || collector === "paused";
+
+  const lookups = (): TelegramLibraryLookup[] =>
+    running()
+      ? library
+          .filter((entry) => entry.enabled)
+          .map((entry, position) =>
+            entry.reference.startsWith("@")
+              ? { reference: entry.reference, status: "found", chat_id: -1001999000001 - position }
+              : { reference: entry.reference, status: "need_to_join", chat_id: null },
+          )
+      : [];
 
   const collectorStatus = (): TelegramCollectorStatus => ({
     state: collector,
@@ -93,6 +115,53 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
     disk: null,
     flood_waits: [],
     warnings: [],
+    library: lookups(),
+    library_synced: running(),
+  });
+
+  const requireRunning = () => {
+    if (!running()) throw refused("collector_not_running", "the collector is not running");
+  };
+
+  const dialogs = (): TelegramDialog[] =>
+    [
+      {
+        chat_id: -1001999000001,
+        kind: "supergroup",
+        title: "Example Group",
+        username: "example_group",
+      },
+      { chat_id: -1001999000005, kind: "channel", title: "Example News", username: null },
+    ].map((dialog) => ({
+      ...dialog,
+      reference: dialog.username ? `@${dialog.username}` : String(dialog.chat_id),
+      in_library: library.some(
+        (entry) =>
+          entry.reference === `@${dialog.username}` || entry.reference === String(dialog.chat_id),
+      ),
+    }));
+
+  const trimSummary = (percent: TelegramTrimShare, applied: boolean): TelegramTrimSummary => ({
+    applied,
+    percent,
+    records: percent * 4,
+    parts: percent / 25,
+    bytes: percent * 40_960,
+    chats: applied
+      ? []
+      : [{ chat_id: -1001999000001, title: "Example Group", records: percent * 4 }],
+  });
+
+  const importPreview = (folder: string | null, applied: boolean): TelegramImportPreview => ({
+    source: folder ?? "C:\\Users\\you\\AppData\\Local\\ChatImport",
+    applied,
+    imported: ["telegram.api_id", "telegram.api_hash", "recheck.days"],
+    skipped: [{ key: "output.include_raw", reason: "homedeck never writes Telegram's raw data" }],
+    api_hash: true,
+    library: "C:\\Users\\you\\AppData\\Local\\ChatImport\\chats.toml",
+    library_entries: 2,
+    library_kept: library.length > 0,
+    archive_root: null,
   });
 
   const collectedChats = (): TelegramCollectorChat[] =>
@@ -111,6 +180,7 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
         backfill_kind: "done" as const,
         backfill_progress: null,
         backfill_month: null,
+        last_recheck: null,
       }));
 
   const renumber = () => library.forEach((entry, position) => (entry.index = position));
@@ -271,6 +341,42 @@ export function telegramHandlers({ emit, tickMs }: MockContext): MockHandlers {
       library.splice(Number(args.index), 1);
       renumber();
       return listing();
+    },
+    telegram_dialogs: () => {
+      requireRunning();
+      return dialogs();
+    },
+    telegram_recheck: (args) => {
+      requireRunning();
+      const chat = args.chat === null || args.chat === undefined ? null : Number(args.chat);
+      const at = now();
+      for (const item of chats) if (chat === null || item.chat_id === chat) item.last_recheck = at;
+      return chat === null ? chats.length : 1;
+    },
+    telegram_backfill_deeper: (args) =>
+      args.chat === null || args.chat === undefined ? Math.max(chats.length, 1) : 1,
+    telegram_trim_preview: (args) => trimSummary(Number(args.percent) as TelegramTrimShare, false),
+    telegram_trim: (args) => trimSummary(Number(args.percent) as TelegramTrimShare, true),
+    telegram_repair: () => [],
+    telegram_set_media: (args) => {
+      media = args.media as TelegramMediaSettings;
+      return settings();
+    },
+    telegram_import_preview: (args) =>
+      importPreview(
+        args.folder === null || args.folder === undefined ? null : String(args.folder),
+        false,
+      ),
+    telegram_import_apply: (args) => {
+      if (running())
+        throw refused("collector_running", "stop the collector before importing settings");
+      apiId = 4242;
+      apiHashStored = true;
+      if (!authorized) collector = "need_login";
+      return importPreview(
+        args.folder === null || args.folder === undefined ? null : String(args.folder),
+        true,
+      );
     },
     knowledge_status: () => index,
     knowledge_rebuild_index: () => {

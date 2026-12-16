@@ -8,6 +8,7 @@ import dtoRs from "../../../../src-tauri/src/dto/telegram.rs?raw";
 import controlRs from "../../../../src-tauri/src/commands/telegram/control.rs?raw";
 import linkRs from "../../../../src-tauri/src/commands/telegram/link.rs?raw";
 import modRs from "../../../../src-tauri/src/commands/telegram/mod.rs?raw";
+import upkeepRs from "../../../../src-tauri/src/commands/telegram/upkeep.rs?raw";
 import libRs from "../../../../src-tauri/src/lib.rs?raw";
 
 interface Recorded {
@@ -47,7 +48,7 @@ function rustCommands(): Map<string, string[]> {
   const commands = new Map<string, string[]>();
   const pattern =
     /#\[tauri::command\]\s*pub\s+(?:async\s+)?fn\s+(\w+)(?:<[^>]*>)?\(([\s\S]*?)\)\s*->/g;
-  for (const source of [modRs, linkRs, controlRs]) {
+  for (const source of [modRs, linkRs, controlRs, upkeepRs]) {
     for (const match of source.matchAll(pattern)) {
       const params = [
         ...(match[2] ?? "").matchAll(/(?:^|,)\s*(?:mut\s+)?(\w+):\s*([^,\n]+(?:<[^>]*>)?)/g),
@@ -103,6 +104,23 @@ const CALLS: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = 
     () => client.telegramLibrarySetEnabled(0, "disable"),
   ],
   ["telegram_library_remove", { index: 0 }, () => client.telegramLibraryRemove(0)],
+  ["telegram_dialogs", {}, () => client.telegramDialogs()],
+  ["telegram_recheck", { chat: null, days: 3 }, () => client.telegramRecheck(null, 3)],
+  ["telegram_backfill_deeper", { chat: -5 }, () => client.telegramBackfillDeeper(-5)],
+  [
+    "telegram_trim_preview",
+    { percent: 25, chat: null },
+    () => client.telegramTrimPreview(25, null),
+  ],
+  ["telegram_trim", { percent: 50, chat: -5 }, () => client.telegramTrim(50, -5)],
+  ["telegram_repair", {}, () => client.telegramRepair()],
+  [
+    "telegram_set_media",
+    { media: { enabled: true, types: ["photo"], max_file_mb: 10 } },
+    () => client.telegramSetMedia({ enabled: true, types: ["photo"], max_file_mb: 10 }),
+  ],
+  ["telegram_import_preview", { folder: null }, () => client.telegramImportPreview(null)],
+  ["telegram_import_apply", { folder: "/x" }, () => client.telegramImportApply("/x")],
 ];
 
 describe("the Telegram archive client against the Tauri commands", () => {

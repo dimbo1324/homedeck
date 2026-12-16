@@ -473,8 +473,11 @@ describe("Settings", () => {
   it("offers the folder and the account's keys, and never shows a stored hash", async () => {
     await openModule("settings");
     const section = slideElement("settings");
-    expect(within(section).queryByRole("switch")).toBeNull();
     expect(await within(section).findByText("Telegram account")).toBeInTheDocument();
+    const switches = within(section).queryAllByRole("switch");
+    expect(switches.map((item) => item.closest("div")?.textContent)).toEqual([
+      expect.stringContaining("Download media"),
+    ]);
     const hash = within(section).getByLabelText("api_hash");
     expect(hash).toHaveAttribute("type", "password");
     expect(hash).toHaveValue("");

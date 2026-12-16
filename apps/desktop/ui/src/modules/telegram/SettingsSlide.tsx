@@ -18,6 +18,9 @@ import {
 import { PathField } from "@/ui/controls";
 import { Callout, Field, Panel } from "@/ui/layout";
 
+import { ImportPanel } from "./ImportPanel";
+import { MediaPanel } from "./MediaPanel";
+
 export function SettingsSlide() {
   const t = useT();
   const active = useSlideActive();
@@ -145,6 +148,9 @@ export function SettingsSlide() {
           <p className="text-[length:var(--text-xs)] text-fg-3">{t("telegram.settings.privacy")}</p>
         </div>
       </Panel>
+
+      <MediaPanel />
+      <ImportPanel />
     </div>
   );
 }

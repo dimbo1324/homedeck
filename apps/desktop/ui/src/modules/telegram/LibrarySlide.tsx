@@ -1,6 +1,7 @@
 // The library of chats to collect: one entry per group or channel, each switched on or off
-// without touching what is already on disk. Invitation hashes are shown cut short, and an
-// entry is edited by its position in the file, never by the hash.
+// without touching what is already on disk, with what the collector's last lookup of it found.
+// Invitation hashes are shown cut short, and an entry is edited by its position in the file,
+// never by the hash.
 import { ListChecks, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
@@ -13,8 +14,20 @@ import {
   setLibraryEnabled,
   useTelegramCollector,
 } from "@/store/telegram/collector";
+import type { TelegramLookupStatus } from "@/api/types";
 import { Switch } from "@/ui/controls";
-import { Callout, Field, Panel } from "@/ui/layout";
+import { Badge, Callout, Field, Panel, type Tone } from "@/ui/layout";
+
+import { DialogPicker } from "./DialogPicker";
+
+const LOOKUP_TONE: Record<TelegramLookupStatus, Tone> = {
+  found: "success",
+  need_to_join: "warning",
+  not_found: "danger",
+  ambiguous: "warning",
+  not_a_chat: "danger",
+  lookup_failed: "warning",
+};
 
 export function LibrarySlide() {
   const t = useT();
@@ -22,6 +35,7 @@ export function LibrarySlide() {
   const library = useTelegramCollector((state) => state.library);
   const busy = useTelegramCollector((state) => state.busy);
   const failed = useTelegramCollector((state) => state.failed);
+  const lookups = useTelegramCollector((state) => state.status?.library);
   const [reference, setReference] = useState("");
   const [name, setName] = useState("");
 
@@ -57,8 +71,16 @@ export function LibrarySlide() {
                   className="flex items-start justify-between gap-3 border-t border-line py-2"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-[length:var(--text-sm)] font-medium">
+                    <div className="flex items-center gap-2 truncate text-[length:var(--text-sm)] font-medium">
                       {entry.name ?? entry.reference}
+                      {entry.enabled &&
+                        lookups
+                          ?.filter((lookup) => lookup.reference === entry.reference)
+                          .map((lookup) => (
+                            <Badge key={lookup.status} tone={LOOKUP_TONE[lookup.status]}>
+                              {t(`telegram.library.lookup.${lookup.status}`)}
+                            </Badge>
+                          ))}
                     </div>
                     {entry.name !== null && (
                       <div className="num truncate text-[length:var(--text-xs)] text-fg-3">
@@ -91,6 +113,8 @@ export function LibrarySlide() {
           )}
         </div>
       </Panel>
+
+      <DialogPicker />
 
       <Panel title={t("telegram.library.add")} help="slide.telegram.library">
         <form className="flex max-w-[52rem] flex-col gap-3" onSubmit={add}>

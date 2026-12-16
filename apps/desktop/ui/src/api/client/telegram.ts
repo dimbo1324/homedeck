@@ -3,11 +3,16 @@ import type {
   TelegramArchiveStatus,
   TelegramCheckIssue,
   TelegramCollectorStatus,
+  TelegramDialog,
   TelegramExportResult,
+  TelegramImportPreview,
   TelegramLibraryAction,
   TelegramLibraryEntry,
   TelegramLoginEvent,
+  TelegramMediaSettings,
   TelegramSettingsView,
+  TelegramTrimShare,
+  TelegramTrimSummary,
 } from "../types";
 import { call, on } from "./core";
 
@@ -87,6 +92,44 @@ export const telegramLibrarySetEnabled = (
 
 export const telegramLibraryRemove = (index: number): Promise<TelegramLibraryEntry[]> =>
   call("telegram_library_remove", { index });
+
+// --- Upkeep, dialogs, media and the move from ChatImport ------------------------------
+
+/** The account's groups and channels; needs a running collector. */
+export const telegramDialogs = (): Promise<TelegramDialog[]> => call("telegram_dialogs");
+
+/** Compares the recent days of one chat, or of every chat, with Telegram. */
+export const telegramRecheck = (chat: number | null, days: number | null): Promise<number> =>
+  call("telegram_recheck", { chat, days });
+
+/** Lowers the floor so the collector fetches older history again. */
+export const telegramBackfillDeeper = (chat: number | null): Promise<number> =>
+  call("telegram_backfill_deeper", { chat });
+
+/** What a trim would remove. Reads only. */
+export const telegramTrimPreview = (
+  percent: TelegramTrimShare,
+  chat: number | null,
+): Promise<TelegramTrimSummary> => call("telegram_trim_preview", { percent, chat });
+
+/** Deletes the oldest share of the history. Cannot be undone. */
+export const telegramTrim = (
+  percent: TelegramTrimShare,
+  chat: number | null,
+): Promise<TelegramTrimSummary> => call("telegram_trim", { percent, chat });
+
+/** Rebuilds what can be rebuilt from the parts. */
+export const telegramRepair = (): Promise<TelegramCheckIssue[]> => call("telegram_repair");
+
+export const telegramSetMedia = (media: TelegramMediaSettings): Promise<TelegramSettingsView> =>
+  call("telegram_set_media", { media });
+
+/** What importing ChatImport's settings would do; `folder` null means its usual place. */
+export const telegramImportPreview = (folder: string | null): Promise<TelegramImportPreview> =>
+  call("telegram_import_preview", { folder });
+
+export const telegramImportApply = (folder: string | null): Promise<TelegramImportPreview> =>
+  call("telegram_import_apply", { folder });
 
 /** Follows the collector's snapshots as it works. */
 export const onTelegramStatus = (handler: (status: TelegramCollectorStatus) => void) =>

@@ -22,8 +22,10 @@ import { useShell } from "@/store/shell";
 import { resetAllTranscribe } from "@/store/transcribe/busy";
 import { resetSystem } from "@/store/system";
 import { resetTelegramArchive } from "@/store/telegram/archive";
+import { resetTelegramCollector } from "@/store/telegram/collector";
 import { resetTelegramData } from "@/store/telegram/data";
 import { resetTelegramSearch } from "@/store/telegram/search";
+import { resetTelegramUpkeep } from "@/store/telegram/upkeep";
 import { useToasts } from "@/store/toasts";
 import { useZoom } from "@/store/zoom";
 
@@ -43,7 +45,9 @@ export function resetStores(preferences: Partial<Preferences> = {}): void {
   resetAllTranscribe();
   resetTelegramArchive();
   resetTelegramSearch();
+  resetTelegramCollector();
   resetTelegramData();
+  resetTelegramUpkeep();
   resetAssistantChat();
   resetAssistantModels();
   usePreferences.setState({

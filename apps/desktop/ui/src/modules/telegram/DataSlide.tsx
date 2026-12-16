@@ -11,11 +11,13 @@ import {
   rebuildTelegramIndex,
   useTelegramArchive,
 } from "@/store/telegram/archive";
+import { loadCollector } from "@/store/telegram/collector";
 import { runTelegramCheck, runTelegramExport, useTelegramData } from "@/store/telegram/data";
 import { Switch } from "@/ui/controls";
 import { Badge, Callout, Panel, type Tone } from "@/ui/layout";
 
 import { IndexBanner } from "./parts";
+import { UpkeepPanel } from "./UpkeepPanel";
 
 const SEVERITY_TONE: Record<string, Tone> = {
   error: "danger",
@@ -201,13 +203,16 @@ export function DataSlide() {
   const active = useSlideActive();
   const index = useTelegramArchive((state) => state.index);
   useEffect(() => {
-    if (active) void loadTelegramArchive();
+    if (!active) return;
+    void loadTelegramArchive();
+    void loadCollector();
   }, [active]);
 
   return (
     <div className="flex flex-col gap-4" data-testid="telegram-data">
       <ChatsPanel />
       <CheckPanel />
+      <UpkeepPanel />
       <ExportPanel />
       <Panel
         title={t("telegram.data.index")}

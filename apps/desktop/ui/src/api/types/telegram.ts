@@ -78,6 +78,8 @@ export interface TelegramCollectorChat {
   backfill_kind: TelegramBackfillKind;
   backfill_progress: number | null;
   backfill_month: string | null;
+  /** UTC seconds of the last comparison with Telegram. */
+  last_recheck: number | null;
 }
 
 export interface TelegramDiskView {
@@ -97,6 +99,19 @@ export interface TelegramCollectorStatus {
   disk: TelegramDiskView | null;
   flood_waits: TelegramFloodWait[];
   warnings: string[];
+  /** The last lookup of every enabled library entry, matched to an entry by `reference`. */
+  library: TelegramLibraryLookup[];
+  /** Every enabled entry was looked up at least once since the collector started. */
+  library_synced: boolean;
+}
+
+export type TelegramLookupStatus =
+  "found" | "need_to_join" | "not_found" | "ambiguous" | "not_a_chat" | "lookup_failed";
+
+export interface TelegramLibraryLookup {
+  reference: string;
+  status: TelegramLookupStatus;
+  chat_id: number | null;
 }
 
 export type TelegramLoginStep = "need_phone" | "need_code" | "need_password" | "authorized";
@@ -113,6 +128,65 @@ export interface TelegramSettingsView {
   api_hash_stored: boolean;
   credential_store_ok: boolean;
   collection_enabled: boolean;
+  media: TelegramMediaSettings;
+}
+
+/** The kinds of media the collector may download; mirrors `settings::MEDIA_TYPES`. */
+export type TelegramMediaType =
+  "photo" | "voice" | "video_note" | "video" | "audio" | "document" | "sticker";
+
+/** Media downloads: off by default; applies at the collector's next start. */
+export interface TelegramMediaSettings {
+  enabled: boolean;
+  types: TelegramMediaType[];
+  max_file_mb: number;
+}
+
+/** One group or channel of the account, for adding it to the library. */
+export interface TelegramDialog {
+  chat_id: number;
+  kind: string;
+  title: string;
+  username: string | null;
+  /** What to add to the library: `@username`, else the numeric id. */
+  reference: string;
+  in_library: boolean;
+}
+
+/** The shares of the oldest history a trim may remove. */
+export type TelegramTrimShare = 25 | 50 | 75;
+
+export interface TelegramTrimChat {
+  chat_id: number;
+  title: string;
+  records: number;
+}
+
+export interface TelegramTrimSummary {
+  applied: boolean;
+  percent: TelegramTrimShare;
+  records: number;
+  parts: number;
+  bytes: number;
+  chats: TelegramTrimChat[];
+}
+
+export interface TelegramImportSkipped {
+  key: string;
+  reason: string;
+}
+
+/** What importing ChatImport's settings would do, or did. `api_hash` only says one was found. */
+export interface TelegramImportPreview {
+  source: string;
+  applied: boolean;
+  imported: string[];
+  skipped: TelegramImportSkipped[];
+  api_hash: boolean;
+  library: string | null;
+  library_entries: number;
+  library_kept: boolean;
+  archive_root: string | null;
 }
 
 export interface TelegramLibraryEntry {

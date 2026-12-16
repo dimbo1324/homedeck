@@ -59,5 +59,18 @@ export const helpTelegramEn = {
 
   "help.telegram.floor.short": "Older messages can be missing on purpose.",
   "help.telegram.floor.body":
-    "When the oldest messages of a chat were cut, the archive remembers why: trimmed by hand, stopped because the disk was full, or files deleted by hand. Messages older than that point are not collected again.",
+    "When the oldest messages of a chat were cut, the archive remembers why: trimmed by hand, stopped because the disk was full, or files deleted by hand. Messages older than that point are not collected again until you dig deeper on the Data slide.",
+
+  "help.telegram.dialogs.short": "Add a chat from the account's own list.",
+  "help.telegram.dialogs.body":
+    "With collection running, homedeck can list the account's groups and channels. Adding one puts its @name, or its numeric id when it has none, into the library under its title. Nothing is joined: a chat the account is not in cannot be collected.",
+  "help.telegram.upkeep.short": "Trim, recheck, dig deeper, repair.",
+  "help.telegram.upkeep.body":
+    "A trim deletes the oldest share of the stored history and is always shown first. A recheck compares the recent days with Telegram. Digging deeper lowers the floor so older history, a trimmed part included, is fetched again. A repair rebuilds the state files from the parts. While collection runs, each goes through the collector; otherwise homedeck locks the archive for its duration.",
+  "help.telegram.media.short": "Which media files the collector saves.",
+  "help.telegram.media.body":
+    "Media is off by default. When it is on, only the chosen kinds are downloaded, one file at a time, never above the size limit and never when the size is unknown. A file is hidden until it is complete and gets a neutral extension, so nothing downloaded is opened by accident.",
+  "help.telegram.import.short": "Taking over the settings of the Python ChatImport.",
+  "help.telegram.import.body":
+    "homedeck reads ChatImport's config.toml, its chats.toml and the folder of its archive, shows what it would take over and what it leaves out, and writes only after you confirm. The archive itself is used where it is, in the same format. ChatImport's session file is never read: sign in here, then end the old session in Telegram and delete its file.",
 } as const;

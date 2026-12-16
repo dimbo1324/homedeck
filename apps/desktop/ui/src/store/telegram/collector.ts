@@ -21,6 +21,7 @@ import {
   telegramResumeCollection,
   telegramSetApiHash,
   telegramSetApiId,
+  telegramSetMedia,
   telegramStartCollection,
   telegramStopCollection,
   type Unlisten,
@@ -30,6 +31,7 @@ import type {
   TelegramLibraryAction,
   TelegramLibraryEntry,
   TelegramLoginEvent,
+  TelegramMediaSettings,
   TelegramSettingsView,
 } from "@/api/types";
 import { reportError } from "@/store/toasts";
@@ -123,10 +125,11 @@ async function withStatus(
   }
 }
 
-export async function saveApiId(apiId: number): Promise<void> {
+/** Runs one command that answers with the settings view. */
+async function withSettings(run: () => Promise<TelegramSettingsView>): Promise<void> {
   useTelegramCollector.setState({ busy: true });
   try {
-    const settings = await telegramSetApiId(apiId);
+    const settings = await run();
     useTelegramCollector.setState({ settings, failed: null });
   } catch (error) {
     reportError("telegram.account.saveFailed", error);
@@ -135,29 +138,14 @@ export async function saveApiId(apiId: number): Promise<void> {
   }
 }
 
-export async function saveApiHash(apiHash: string): Promise<void> {
-  useTelegramCollector.setState({ busy: true });
-  try {
-    const settings = await telegramSetApiHash(apiHash);
-    useTelegramCollector.setState({ settings, failed: null });
-  } catch (error) {
-    reportError("telegram.account.saveFailed", error);
-  } finally {
-    useTelegramCollector.setState({ busy: false });
-  }
-}
+export const saveApiId = (apiId: number) => withSettings(() => telegramSetApiId(apiId));
 
-export async function clearApiHash(): Promise<void> {
-  useTelegramCollector.setState({ busy: true });
-  try {
-    const settings = await telegramClearApiHash();
-    useTelegramCollector.setState({ settings, failed: null });
-  } catch (error) {
-    reportError("telegram.account.saveFailed", error);
-  } finally {
-    useTelegramCollector.setState({ busy: false });
-  }
-}
+export const saveApiHash = (apiHash: string) => withSettings(() => telegramSetApiHash(apiHash));
+
+export const clearApiHash = () => withSettings(telegramClearApiHash);
+
+export const saveMedia = (media: TelegramMediaSettings) =>
+  withSettings(() => telegramSetMedia(media));
 
 /** Sends one sign-in step; the answer names the next step or the problem. */
 async function signInStep(run: () => Promise<TelegramLoginEvent>): Promise<void> {
