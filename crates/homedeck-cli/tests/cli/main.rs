@@ -20,6 +20,7 @@ mod knowledge;
 mod mcp;
 mod sanitize;
 mod settings;
+mod telegram;
 mod transcribe;
 mod verify_allow;
 

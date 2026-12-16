@@ -238,14 +238,21 @@ pub fn identity_of(reference: &str) -> String {
     parse_ref(reference).identity()
 }
 
+const LINK_BASE: &str = "https://t.me";
+
+/// The address of a public chat on `t.me`.
+pub fn public_link(username: &str) -> String {
+    format!("{LINK_BASE}/{username}")
+}
+
 /// The address of a message on `t.me`: by username for a public chat, by channel id for a
 /// private supergroup, none for a basic group.
 pub fn message_link(chat_id: i64, username: Option<&str>, msg_id: i64) -> Option<String> {
     if let Some(username) = username.filter(|name| !name.is_empty()) {
-        return Some(format!("https://t.me/{username}/{msg_id}"));
+        return Some(format!("{}/{msg_id}", public_link(username)));
     }
     (chat_id <= -CHANNEL_ID_BASE).then(|| {
         let channel = -(chat_id + CHANNEL_ID_BASE);
-        format!("https://t.me/c/{channel}/{msg_id}")
+        format!("{LINK_BASE}/c/{channel}/{msg_id}")
     })
 }

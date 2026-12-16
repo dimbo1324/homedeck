@@ -28,8 +28,9 @@ pub(crate) use knowledge::{
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
 pub(crate) use telegram::{
-    TelegramArgs, TelegramCommand, TelegramLibraryAddArgs, TelegramLibraryArgs,
-    TelegramLibraryChatArgs, TelegramLibraryCommand,
+    TelegramArgs, TelegramBackfillArgs, TelegramCheckArgs, TelegramCommand, TelegramExportArgs,
+    TelegramImportArgs, TelegramLibraryAddArgs, TelegramLibraryArgs, TelegramLibraryChatArgs,
+    TelegramLibraryCommand, TelegramRecheckArgs, TelegramRunArgs, TelegramTrimArgs,
 };
 pub(crate) use transcribe::{
     DocumentLanguageArg, SpeechDetectionArg, TranscribeArgs, TranscribeCommand, TranscribeFormat,
@@ -111,8 +112,8 @@ pub(crate) enum Command {
     /// needs no key and no network; a cloud profile sends found fragments, names left out and
     /// secrets masked, and only with the integration switched on.
     Assistant(AssistantArgs),
-    /// Sign in to the Telegram account, list its chats, or edit the library to collect.
-    /// Signs in at most when asked; `status` and `library` read only.
+    /// The Telegram collector: sign in, the library of chats, collecting in this console,
+    /// and the archive's upkeep. Connects only for login, logout, dialogs, run and recheck.
     Telegram(TelegramArgs),
     /// Serve the Model Context Protocol over stdin/stdout, so a coding agent can ask
     /// these questions itself. Speaks JSON-RPC on stdout; nothing else may go there.
