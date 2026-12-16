@@ -23,7 +23,9 @@ use clap::{Args, Parser, Subcommand};
 pub(crate) use assistant::{AssistantArgs, AssistantAskArgs, AssistantCommand};
 pub(crate) use knowledge::{
     ArchiveArgs, KnowledgeArgs, KnowledgeCommand, KnowledgeContextArgs, KnowledgeSearchArgs,
-    SortArg,
+    NoteIdArgs, NotesArgs, NotesCommand, NotesCreateArgs, NotesDeleteArgs, NotesListArgs,
+    NotesSearchArgs, PackFormatArg, PacksArgs, PacksCommand, PacksCreateArgs, PacksExportArgs,
+    PacksIdArgs, PacksImportArgs, PacksMountArgs, PacksMoveOutArgs, PacksRemoveArgs, SortArg,
 };
 pub(crate) use onefile::{ChangedScope, OnefileArgs, OnefileFormat, OnefilePaths};
 pub(crate) use scan::{ScanArgs, SeverityArg};
