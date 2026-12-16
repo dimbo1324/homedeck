@@ -3,17 +3,17 @@
 //! so when the window has it; what deletes (`move-out`, `remove`, `export --remove`) shows what
 //! it would do until `--yes`.
 
+mod transfer;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use homedeck_archive::ArchiveFormat;
 use homedeck_chats::layout::packs_dir;
 use homedeck_chats::selector::scan_archive;
 use homedeck_core::AppPaths;
 use homedeck_knowledge::packs::{
-    DEFAULT_LIMITS, PackManifest, PackRegistry, PackSelection, create_pack, export_and_remove,
-    export_pack, import_pack, merge_back, move_out_period, pack_dir, preview_move_out,
-    read_manifest, valid_pack_id, verify_pack,
+    PackManifest, PackRegistry, PackSelection, create_pack, pack_dir, read_manifest, valid_pack_id,
+    verify_pack,
 };
 use homedeck_tokens::format_bytes;
 use serde::Serialize;
@@ -21,10 +21,10 @@ use serde::Serialize;
 use super::index::now;
 use super::printable;
 use crate::cli::{
-    ArchiveArgs, PackFormatArg, PacksArgs, PacksCommand, PacksCreateArgs, PacksExportArgs,
-    PacksIdArgs, PacksImportArgs, PacksMountArgs, PacksMoveOutArgs, PacksRemoveArgs,
+    ArchiveArgs, PacksArgs, PacksCommand, PacksCreateArgs, PacksIdArgs, PacksMountArgs,
+    PacksRemoveArgs,
 };
-use crate::commands::telegram::{busy, lock_archive, paths, resolve_archive};
+use crate::commands::telegram::{paths, resolve_archive};
 use crate::error::{CliError, Result};
 use crate::exit::Outcome;
 use crate::output::{self, Format};
@@ -33,24 +33,24 @@ pub(super) fn run(args: &PacksArgs, format: Format) -> Result<Outcome> {
     match &args.command {
         PacksCommand::List(args) => list(args, format),
         PacksCommand::Create(args) => create(args, format),
-        PacksCommand::MoveOut(args) => move_out(args, format),
-        PacksCommand::Export(args) => export(args, format),
-        PacksCommand::Import(args) => import(args, format),
+        PacksCommand::MoveOut(args) => transfer::move_out(args, format),
+        PacksCommand::Export(args) => transfer::export(args, format),
+        PacksCommand::Import(args) => transfer::import(args, format),
         PacksCommand::Verify(args) => verify(args, format),
         PacksCommand::Mount(args) => mount(args, format),
         PacksCommand::Unmount(args) => unmount(args, format),
-        PacksCommand::MergeBack(args) => merge(args, format),
+        PacksCommand::MergeBack(args) => transfer::merge(args, format),
         PacksCommand::Remove(args) => remove(args, format),
     }
 }
 
 /// Where the packs of the archive live.
-struct Place {
-    root: PathBuf,
-    packs: PathBuf,
+pub(super) struct Place {
+    pub(super) root: PathBuf,
+    pub(super) packs: PathBuf,
 }
 
-fn place(archive: &ArchiveArgs, for_writing: bool) -> Result<Place> {
+pub(super) fn place(archive: &ArchiveArgs, for_writing: bool) -> Result<Place> {
     let active = resolve_archive(&paths()?, archive.archive.as_deref(), for_writing)?;
     Ok(Place {
         packs: packs_dir(&active.root),
@@ -58,14 +58,14 @@ fn place(archive: &ArchiveArgs, for_writing: bool) -> Result<Place> {
     })
 }
 
-fn registry() -> Result<(PackRegistry, AppPaths)> {
+pub(super) fn registry() -> Result<(PackRegistry, AppPaths)> {
     let paths = paths()?;
     let registry = PackRegistry::open(paths.settings_dir()).map_err(CliError::from_display)?;
     Ok((registry, paths))
 }
 
 /// The folder of a pack: the one it is mounted from, else the one beside the archive.
-fn find_pack(registry: &PackRegistry, packs: &Path, id: &str) -> Result<PathBuf> {
+pub(super) fn find_pack(registry: &PackRegistry, packs: &Path, id: &str) -> Result<PathBuf> {
     if !valid_pack_id(id) {
         return Err(CliError::message(format!(
             "{id:?} is not a pack id; see `homedeck knowledge packs list`"
@@ -83,8 +83,8 @@ fn find_pack(registry: &PackRegistry, packs: &Path, id: &str) -> Result<PathBuf>
 }
 
 #[derive(Serialize)]
-struct PackLine {
-    id: String,
+pub(super) struct PackLine {
+    pub(super) id: String,
     title: String,
     path: String,
     mounted: bool,
@@ -95,7 +95,7 @@ struct PackLine {
     until: String,
 }
 
-fn pack_line(manifest: &PackManifest, path: &Path, mounted: bool) -> PackLine {
+pub(super) fn pack_line(manifest: &PackManifest, path: &Path, mounted: bool) -> PackLine {
     PackLine {
         id: manifest.id.clone(),
         title: manifest.title.clone(),
@@ -109,7 +109,7 @@ fn pack_line(manifest: &PackManifest, path: &Path, mounted: bool) -> PackLine {
     }
 }
 
-fn print_pack(line: &PackLine) {
+pub(super) fn print_pack(line: &PackLine) {
     output::line(format!(
         "{}  {}{}  {} record(s), {}, {} chat(s)",
         line.id,
@@ -127,8 +127,8 @@ struct PacksPayload {
 }
 
 #[derive(Serialize)]
-struct PackPayload {
-    pack: PackLine,
+pub(super) struct PackPayload {
+    pub(super) pack: PackLine,
 }
 
 fn list(args: &ArchiveArgs, format: Format) -> Result<Outcome> {
@@ -181,7 +181,7 @@ fn list(args: &ArchiveArgs, format: Format) -> Result<Outcome> {
     Ok(Outcome::Success)
 }
 
-fn chat_ids(root: &Path, selectors: &[String]) -> Result<Vec<i64>> {
+pub(super) fn chat_ids(root: &Path, selectors: &[String]) -> Result<Vec<i64>> {
     let chats = scan_archive(root).map_err(CliError::from_display)?;
     selectors
         .iter()
@@ -220,196 +220,6 @@ fn create(args: &PacksCreateArgs, format: Format) -> Result<Outcome> {
         output::emit_json("knowledge_packs_create", PackPayload { pack: line })?;
     } else {
         output::line(format!("Made the pack {}.", manifest.id));
-        print_pack(&line);
-    }
-    Ok(Outcome::Success)
-}
-
-#[derive(Serialize)]
-struct MovedChat {
-    chat_id: i64,
-    title: String,
-    parts: usize,
-    records: u64,
-    bytes: u64,
-}
-
-#[derive(Serialize)]
-struct MoveOutPayload {
-    applied: bool,
-    before: String,
-    parts: usize,
-    records: u64,
-    bytes: u64,
-    chats: Vec<MovedChat>,
-    pack: Option<PackLine>,
-}
-
-fn move_out(args: &PacksMoveOutArgs, format: Format) -> Result<Outcome> {
-    let place = place(&args.archive, true)?;
-    let Some(lock) = lock_archive(&place.root)? else {
-        return Ok(busy(format));
-    };
-    let chats = chat_ids(&place.root, &args.chat)?;
-    let preview =
-        preview_move_out(&place.root, &chats, &args.before).map_err(CliError::from_display)?;
-    let mut payload = MoveOutPayload {
-        applied: false,
-        before: args.before.clone(),
-        parts: preview.iter().map(|chat| chat.parts).sum(),
-        records: preview.iter().map(|chat| chat.records).sum(),
-        bytes: preview.iter().map(|chat| chat.bytes).sum(),
-        chats: preview
-            .iter()
-            .map(|chat| MovedChat {
-                chat_id: chat.chat_id,
-                title: chat.title.clone(),
-                parts: chat.parts,
-                records: chat.records,
-                bytes: chat.bytes,
-            })
-            .collect(),
-        pack: None,
-    };
-    if args.yes {
-        let done = move_out_period(&lock, &args.title, &chats, &args.before, now())
-            .map_err(CliError::from_display)?;
-        payload.applied = true;
-        payload.pack = Some(pack_line(&done.manifest, &done.pack_dir, false));
-    }
-    drop(lock);
-    if format.is_json() {
-        output::emit_json("knowledge_packs_move_out", &payload)?;
-        return Ok(Outcome::Success);
-    }
-    for chat in &payload.chats {
-        output::line(format!(
-            "  {}  {}  {} part(s), {} record(s)",
-            chat.chat_id,
-            printable(&chat.title),
-            chat.parts,
-            chat.records
-        ));
-    }
-    let summary = format!(
-        "{} part(s), {} record(s), {} before {}",
-        payload.parts,
-        payload.records,
-        format_bytes(payload.bytes),
-        payload.before
-    );
-    match &payload.pack {
-        Some(pack) => output::line(format!("Moved {summary} into the pack {}.", pack.id)),
-        None if payload.parts == 0 => output::line("There is nothing before that month."),
-        None => output::line(format!(
-            "Would move {summary} into a pack and raise the floor, so they are not fetched again. \
-             Add --yes to do it."
-        )),
-    }
-    Ok(Outcome::Success)
-}
-
-fn format_of(arg: PackFormatArg) -> ArchiveFormat {
-    match arg {
-        PackFormatArg::Zip => ArchiveFormat::Zip,
-        PackFormatArg::SevenZip => ArchiveFormat::SevenZip,
-    }
-}
-
-#[derive(Serialize)]
-struct ExportPayload {
-    applied: bool,
-    id: String,
-    archive: String,
-    format: &'static str,
-    files: usize,
-    bytes: u64,
-    removed: bool,
-}
-
-fn export(args: &PacksExportArgs, format: Format) -> Result<Outcome> {
-    let place = place(&args.archive, false)?;
-    let (mut registry, paths) = registry()?;
-    let dir = find_pack(&registry, &place.packs, &args.id)?;
-    let kind = format_of(args.format);
-    let mut payload = ExportPayload {
-        applied: false,
-        id: args.id.clone(),
-        archive: args.out.display().to_string(),
-        format: kind.as_str(),
-        files: 0,
-        bytes: 0,
-        removed: false,
-    };
-    let cancel = crate::commands::interrupt::cancelled_by_signals();
-    if args.remove && !args.yes {
-        // Nothing is written until the person has seen that the folder will go.
-    } else if args.remove {
-        let done = export_and_remove(
-            &place.packs,
-            &args.id,
-            &args.out,
-            kind,
-            DEFAULT_LIMITS,
-            &cancel,
-        )
-        .map_err(CliError::from_display)?;
-        payload.applied = true;
-        payload.removed = true;
-        payload.files = done.file_count;
-        payload.bytes = done.archive_bytes;
-        if registry
-            .unmount(&args.id, paths.data_dir())
-            .map_err(CliError::from_display)?
-        {
-            registry.save().map_err(CliError::from_display)?;
-        }
-    } else {
-        let done = export_pack(&dir, &args.out, kind, &cancel).map_err(CliError::from_display)?;
-        payload.applied = true;
-        payload.files = done.file_count;
-        payload.bytes = done.archive_bytes;
-    }
-    if format.is_json() {
-        output::emit_json("knowledge_packs_export", &payload)?;
-        return Ok(Outcome::Success);
-    }
-    match (payload.applied, payload.removed) {
-        (true, true) => output::line(format!(
-            "Wrote {} ({}), read it back and deleted the pack's folder.",
-            payload.archive,
-            format_bytes(payload.bytes)
-        )),
-        (true, false) => output::line(format!(
-            "Wrote {} ({}, {} files).",
-            payload.archive,
-            format_bytes(payload.bytes),
-            payload.files
-        )),
-        (false, _) => output::line(format!(
-            "Would write {}, read it back and delete the folder of the pack {}. Add --yes to do it.",
-            payload.archive, payload.id
-        )),
-    }
-    Ok(Outcome::Success)
-}
-
-fn import(args: &PacksImportArgs, format: Format) -> Result<Outcome> {
-    let place = place(&args.archive, true)?;
-    let cancel = crate::commands::interrupt::cancelled_by_signals();
-    let manifest = import_pack(&args.file, &place.packs, DEFAULT_LIMITS, &cancel)
-        .map_err(CliError::from_display)?;
-    let dir = place.packs.join(&manifest.id);
-    if args.mount {
-        let (mut registry, _) = registry()?;
-        registry.mount(&dir).map_err(CliError::from_display)?;
-        registry.save().map_err(CliError::from_display)?;
-    }
-    let line = pack_line(&manifest, &dir, args.mount);
-    if format.is_json() {
-        output::emit_json("knowledge_packs_import", PackPayload { pack: line })?;
-    } else {
-        output::line(format!("Imported the pack {}.", manifest.id));
         print_pack(&line);
     }
     Ok(Outcome::Success)
@@ -520,43 +330,6 @@ fn unmount(args: &PacksIdArgs, format: Format) -> Result<Outcome> {
         output::line(format!(
             "Unmounted the pack {}. Its files are where they were.",
             args.id
-        ));
-    }
-    Ok(Outcome::Success)
-}
-
-#[derive(Serialize)]
-struct MergePayload {
-    id: String,
-    added: u64,
-    months: usize,
-    floors_lowered: Vec<i64>,
-}
-
-fn merge(args: &PacksIdArgs, format: Format) -> Result<Outcome> {
-    let place = place(&args.archive, true)?;
-    let (registry, paths) = registry()?;
-    let dir = find_pack(&registry, &place.packs, &args.id)?;
-    let Some(lock) = lock_archive(&place.root)? else {
-        return Ok(busy(format));
-    };
-    let chunk = homedeck_telegram::settings::load(&paths).max_chunk_bytes();
-    let done = merge_back(&lock, &dir, chunk, now()).map_err(CliError::from_display)?;
-    drop(lock);
-    let payload = MergePayload {
-        id: args.id.clone(),
-        added: done.added,
-        months: done.months,
-        floors_lowered: done.floors_lowered,
-    };
-    if format.is_json() {
-        output::emit_json("knowledge_packs_merge_back", &payload)?;
-    } else {
-        output::line(format!(
-            "Put {} record(s) of {} month(s) back; {} chat(s) can be fetched below their old floor again.",
-            payload.added,
-            payload.months,
-            payload.floors_lowered.len()
         ));
     }
     Ok(Outcome::Success)
