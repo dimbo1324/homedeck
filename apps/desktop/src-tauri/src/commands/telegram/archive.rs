@@ -190,12 +190,7 @@ pub fn check(places: &Places) -> CommandResult<Vec<TelegramCheckIssue>> {
     }
     Ok(integrity::check(&active.archive.root)?
         .into_iter()
-        .map(|issue| TelegramCheckIssue {
-            chat_id: issue.chat_id,
-            folder: issue.folder,
-            severity: issue.severity.as_str().to_string(),
-            message: issue.message,
-        })
+        .map(TelegramCheckIssue::from)
         .collect())
 }
 

@@ -58,6 +58,17 @@ pub struct TelegramCheckIssue {
     pub message: String,
 }
 
+impl From<homedeck_chats::integrity::CheckIssue> for TelegramCheckIssue {
+    fn from(issue: homedeck_chats::integrity::CheckIssue) -> Self {
+        Self {
+            chat_id: issue.chat_id,
+            folder: issue.folder,
+            severity: issue.severity.as_str().to_string(),
+            message: issue.message,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TelegramExportResult {
     pub path: String,
@@ -79,6 +90,19 @@ pub struct TelegramCollectorStatus {
     pub disk: Option<TelegramDiskView>,
     pub flood_waits: Vec<TelegramFloodWait>,
     pub warnings: Vec<String>,
+    /// The last lookup of every enabled library entry.
+    pub library: Vec<TelegramLibraryLookup>,
+    /// Every enabled entry was looked up at least once since the collector started.
+    pub library_synced: bool,
+}
+
+/// One library entry's lookup, matched to [`TelegramLibraryEntry`] by `reference`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramLibraryLookup {
+    pub reference: String,
+    /// `found`, `need_to_join`, `not_found`, `ambiguous`, `not_a_chat` or `lookup_failed`.
+    pub status: String,
+    pub chat_id: Option<i64>,
 }
 
 impl TelegramCollectorStatus {
@@ -115,6 +139,16 @@ impl TelegramCollectorStatus {
                 })
                 .collect(),
             warnings: status.warnings.clone(),
+            library: status
+                .library
+                .iter()
+                .map(|lookup| TelegramLibraryLookup {
+                    reference: lookup.reference.clone(),
+                    status: lookup.status.to_string(),
+                    chat_id: lookup.chat_id,
+                })
+                .collect(),
+            library_synced: status.library_synced,
         }
     }
 
@@ -125,6 +159,8 @@ impl TelegramCollectorStatus {
             disk: None,
             flood_waits: Vec::new(),
             warnings: Vec::new(),
+            library: Vec::new(),
+            library_synced: false,
         }
     }
 }
@@ -147,6 +183,8 @@ pub struct TelegramCollectorChat {
     pub backfill_kind: String,
     pub backfill_progress: Option<f64>,
     pub backfill_month: Option<String>,
+    /// UTC seconds of the last comparison with Telegram.
+    pub last_recheck: Option<i64>,
 }
 
 impl TelegramCollectorChat {
@@ -175,6 +213,7 @@ impl TelegramCollectorChat {
             backfill_kind: backfill_kind.to_string(),
             backfill_progress: chat.backfill.progress,
             backfill_month: chat.backfill.month.clone(),
+            last_recheck: chat.last_recheck_at.map(|date| date.0),
         }
     }
 }
@@ -225,6 +264,69 @@ pub struct TelegramSettingsView {
     pub credential_store_ok: bool,
     /// Whether collection starts with the application.
     pub collection_enabled: bool,
+    pub media: TelegramMediaSettings,
+}
+
+/// Media downloads (off by default; guide §8.10). `types` are words of
+/// `homedeck_telegram::settings::MEDIA_TYPES`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TelegramMediaSettings {
+    pub enabled: bool,
+    pub types: Vec<String>,
+    pub max_file_mb: u64,
+}
+
+/// One group or channel of the account, for adding it to the library.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramDialog {
+    pub chat_id: i64,
+    /// `group`, `supergroup`, `channel` or another word of the engine's dialog kinds.
+    pub kind: String,
+    pub title: String,
+    pub username: Option<String>,
+    /// What to add to the library for this dialog: `@username`, else the numeric id.
+    pub reference: String,
+    pub in_library: bool,
+}
+
+/// What a trim removes, or would remove.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramTrimSummary {
+    pub applied: bool,
+    pub percent: u8,
+    pub records: u64,
+    pub parts: u64,
+    pub bytes: u64,
+    pub chats: Vec<TelegramTrimChat>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramTrimChat {
+    pub chat_id: i64,
+    pub title: String,
+    pub records: u64,
+}
+
+/// A setting of ChatImport that is not taken over, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramImportSkipped {
+    pub key: String,
+    pub reason: String,
+}
+
+/// What importing ChatImport's settings would do, or did. `api_hash` says only whether one
+/// was found: its value never crosses the IPC boundary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TelegramImportPreview {
+    pub source: String,
+    pub applied: bool,
+    pub imported: Vec<String>,
+    pub skipped: Vec<TelegramImportSkipped>,
+    pub api_hash: bool,
+    pub library: Option<String>,
+    pub library_entries: u64,
+    pub library_kept: bool,
+    pub archive_root: Option<String>,
 }
 
 /// One entry of `chats.toml`, with its invitation hash hidden.

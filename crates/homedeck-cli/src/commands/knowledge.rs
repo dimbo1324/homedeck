@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 
 use homedeck_chats::UtcSeconds;
 use homedeck_chats::archive_settings;
-use homedeck_core::AppPaths;
+use homedeck_core::{AppPaths, CancellationToken};
 use homedeck_knowledge::KnowledgeError;
 use homedeck_knowledge::index::{
     Context, IndexBuilder, IndexReader, IndexWriter, Progress, SearchPage, SearchRequest, Sort,
     index_path_for, live_index_path,
 };
 use homedeck_knowledge::period::PeriodContext;
+use homedeck_knowledge::topics::TopicSet;
 use serde::Serialize;
 
 use crate::cli::{
@@ -101,8 +102,22 @@ fn now() -> UtcSeconds {
     UtcSeconds(homedeck_core::time::unix_timestamp_now())
 }
 
+/// Hands the writer the topics of `topics.toml`. A file that cannot be read is reported and
+/// the pass goes on: the search works, only `topic:` has nothing to answer with.
+fn load_topics(writer: &mut IndexWriter, cancel: &CancellationToken) -> Result<()> {
+    let paths = AppPaths::resolve().map_err(CliError::from)?;
+    match TopicSet::load(paths.settings_dir()) {
+        Ok(topics) => {
+            writer.set_topics(topics, cancel)?;
+        }
+        Err(error) => output::note(format!("warning: {error}; topics are left out")),
+    }
+    Ok(())
+}
+
 fn index(writer: &mut IndexWriter, root: &Path) -> Result<Option<Progress>> {
     let cancel = super::interrupt::cancelled_by_signals();
+    load_topics(writer, &cancel)?;
     let mut last = None;
     let mut steps = 0;
     let finished = IndexBuilder::new(writer, root).run_pass(now(), &cancel, |progress| {

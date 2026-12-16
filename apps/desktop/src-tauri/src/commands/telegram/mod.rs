@@ -1,14 +1,15 @@
-//! The Telegram module's archive commands (Q69): which archive is read, what is in it, a
-//! read-only check, a JSON export of one chat, and opening a link to a message.
+//! The Telegram module's commands (Q69): which archive is read and what is in it, a check,
+//! a JSON export of one chat and opening a link to a message (here); the collector and the
+//! library ([`control`]); the archive's upkeep, the account's dialogs, media and the import of
+//! ChatImport's settings ([`upkeep`]).
 //!
-//! Searching is in [`super::knowledge`]. Nothing here talks to Telegram: there is no
-//! account, no key and no network. Trimming and repair are not offered by the application
-//! yet.
+//! Searching is in [`super::knowledge`]. Only the collector talks to Telegram.
 
 pub mod archive;
 pub mod control;
 pub mod host;
 pub mod link;
+pub mod upkeep;
 
 #[cfg(test)]
 mod tests;

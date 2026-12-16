@@ -17,6 +17,7 @@ use homedeck_chats::UtcSeconds;
 use homedeck_core::CancellationToken;
 use homedeck_knowledge::KnowledgeError;
 use homedeck_knowledge::index::{IndexBuilder, IndexReader, IndexWriter, Progress};
+use homedeck_knowledge::topics::TopicSet;
 
 use crate::dto::{KnowledgeIndexState, KnowledgeIndexStatus};
 use crate::error::code;
@@ -273,11 +274,18 @@ impl Thread {
                 true,
             );
         }
+        let this_pass = CancellationToken::new();
+        if let Ok(paths) = homedeck_core::AppPaths::resolve()
+            && let Ok(topics) = TopicSet::load(paths.settings_dir())
+            && writer.set_topics(topics, &this_pass).is_err()
+        {
+            self.publish(error_status(), true);
+            return;
+        }
         let now = UtcSeconds(homedeck_core::time::unix_timestamp_now());
         let mut last_sent = Instant::now() - EVENT_GAP;
         let status = Arc::clone(&self.status);
         let emit = Arc::clone(&self.emit);
-        let this_pass = CancellationToken::new();
         let outcome =
             IndexBuilder::new(&mut writer, &target.root).run_pass(now, &this_pass, |progress| {
                 let outdated = self.turn.load(Ordering::SeqCst) != turn;

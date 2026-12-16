@@ -15,7 +15,7 @@ use homedeck_chats::refs::display_ref;
 use homedeck_core::AppPaths;
 use homedeck_telegram::{
     CommandReply, LoginReply, RunState, SecretString, ServiceCommand, ServiceConfig, TelegramError,
-    TelegramSettings, credential, settings as telegram_settings,
+    TelegramSettings, credential, paths as telegram_paths, settings as telegram_settings,
 };
 use tauri::{AppHandle, Runtime, State};
 
@@ -24,28 +24,18 @@ use super::host::{STOP_LIMIT, TelegramHost};
 use crate::commands::knowledge::Places;
 use crate::dto::{
     TelegramCollectorStatus, TelegramLibraryAction, TelegramLibraryEntry, TelegramLoginEvent,
-    TelegramSettingsView,
+    TelegramMediaSettings, TelegramSettingsView,
 };
 use crate::error::{CommandError, CommandResult, code};
 use crate::state::AppState;
 
-/// `<settings_dir>/telegram/chats.toml`, the library the engine watches.
-pub fn library_path(paths: &AppPaths) -> PathBuf {
-    paths.settings_dir().join("telegram").join("chats.toml")
-}
-
-fn paths() -> CommandResult<AppPaths> {
+pub(super) fn paths() -> CommandResult<AppPaths> {
     AppPaths::resolve().map_err(|error| {
         CommandError::coded(
             code::NO_APP_DIRECTORIES,
             format!("cannot find the application's folders: {error}"),
         )
     })
-}
-
-/// `<data_dir>/telegram/session.sqlite`, the signed-in session (Q69, D8).
-fn session_path(paths: &AppPaths) -> PathBuf {
-    paths.data_dir().join("telegram").join("session.sqlite")
 }
 
 /// What the module shows of the account. The hash is read once to tell "none stored" apart
@@ -62,6 +52,11 @@ pub fn settings_view(paths: &AppPaths) -> TelegramSettingsView {
         api_hash_stored,
         credential_store_ok,
         collection_enabled: settings.collector.enabled,
+        media: TelegramMediaSettings {
+            enabled: settings.media.enabled,
+            types: settings.media.types,
+            max_file_mb: settings.media.max_file_mb,
+        },
     }
 }
 
@@ -78,7 +73,7 @@ fn idle_state(paths: &AppPaths) -> RunState {
 
 /// Where the collector writes. The demo archive belongs to homedeck, so collection into it
 /// is refused rather than allowed to overwrite invented messages.
-fn archive_root() -> CommandResult<PathBuf> {
+pub(super) fn archive_root() -> CommandResult<PathBuf> {
     let active = Places::resolve()?.active()?;
     if active.archive.is_demo() {
         return Err(CommandError::coded(
@@ -185,7 +180,8 @@ fn stop_after_login(host: &TelegramHost, paths: &AppPaths) -> CommandResult<()> 
 }
 
 fn library_entries(paths: &AppPaths) -> CommandResult<Vec<TelegramLibraryEntry>> {
-    let library = library::load_library(&library_path(paths)).map_err(CommandError::new)?;
+    let library =
+        library::load_library(&telegram_paths::library_path(paths)).map_err(CommandError::new)?;
     Ok(library
         .entries
         .iter()
@@ -358,7 +354,7 @@ pub async fn telegram_logout<R: Runtime>(
     let host = Arc::clone(&state.telegram);
     blocking(move || -> CommandResult<TelegramCollectorStatus> {
         let paths = paths()?;
-        let session = session_path(&paths);
+        let session = telegram_paths::session_path(&paths);
         if !host.is_running() && !session.exists() {
             host.set_idle(idle_state(&paths));
             return Ok(host.status());
@@ -492,7 +488,8 @@ pub async fn telegram_library_add(
             .as_deref()
             .map(str::trim)
             .filter(|text| !text.is_empty());
-        library::add_entry(&library_path(&paths), reference, name).map_err(reference_error)?;
+        library::add_entry(&telegram_paths::library_path(&paths), reference, name)
+            .map_err(reference_error)?;
         let _ = host.command(ServiceCommand::ReloadLibrary);
         library_entries(&paths)
     })
@@ -509,7 +506,7 @@ pub async fn telegram_library_set_enabled(
     let host = Arc::clone(&state.telegram);
     blocking(move || -> CommandResult<Vec<TelegramLibraryEntry>> {
         let paths = paths()?;
-        let path = library_path(&paths);
+        let path = telegram_paths::library_path(&paths);
         let library = library::load_library(&path).map_err(CommandError::new)?;
         let entry = library.entries.get(index).ok_or_else(|| {
             CommandError::coded(code::UNKNOWN_CHAT, "the library has no such entry")
@@ -531,7 +528,7 @@ pub async fn telegram_library_remove(
     let host = Arc::clone(&state.telegram);
     blocking(move || -> CommandResult<Vec<TelegramLibraryEntry>> {
         let paths = paths()?;
-        let path = library_path(&paths);
+        let path = telegram_paths::library_path(&paths);
         let library = library::load_library(&path).map_err(CommandError::new)?;
         let entry = library.entries.get(index).ok_or_else(|| {
             CommandError::coded(code::UNKNOWN_CHAT, "the library has no such entry")

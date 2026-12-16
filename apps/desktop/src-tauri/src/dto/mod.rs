@@ -30,9 +30,11 @@ pub use knowledge::{
 };
 pub use telegram::{
     TelegramArchiveChoice, TelegramArchiveStatus, TelegramChatSummary, TelegramCheckIssue,
-    TelegramCollectorChat, TelegramCollectorStatus, TelegramDiskView, TelegramExportResult,
-    TelegramFloodWait, TelegramLibraryAction, TelegramLibraryEntry, TelegramLogEvent,
-    TelegramLoginEvent, TelegramSettingsView,
+    TelegramCollectorChat, TelegramCollectorStatus, TelegramDialog, TelegramDiskView,
+    TelegramExportResult, TelegramFloodWait, TelegramImportPreview, TelegramImportSkipped,
+    TelegramLibraryAction, TelegramLibraryEntry, TelegramLibraryLookup, TelegramLogEvent,
+    TelegramLoginEvent, TelegramMediaSettings, TelegramSettingsView, TelegramTrimChat,
+    TelegramTrimSummary,
 };
 
 pub use transcribe::{
