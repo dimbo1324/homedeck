@@ -12,7 +12,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use crate::error::{KnowledgeError, Result};
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
@@ -52,6 +52,8 @@ CREATE TABLE messages (
     media_type TEXT,
     has_link INTEGER NOT NULL DEFAULT 0,
     text_len INTEGER NOT NULL DEFAULT 0,
+    thread_id INTEGER,
+    dup_key INTEGER,
     gen INTEGER NOT NULL,
     text TEXT NOT NULL,
     folded TEXT NOT NULL,
@@ -61,6 +63,15 @@ CREATE INDEX messages_newest ON messages (date, msg_id, chat_id);
 CREATE INDEX messages_chat_date ON messages (chat_id, date, msg_id);
 CREATE INDEX messages_sender ON messages (sender_id, date) WHERE sender_id IS NOT NULL;
 CREATE INDEX messages_reply ON messages (chat_id, reply_to) WHERE reply_to IS NOT NULL;
+CREATE INDEX messages_thread ON messages (chat_id, thread_id);
+CREATE INDEX messages_topic ON messages (chat_id, topic_id, msg_id) WHERE topic_id IS NOT NULL;
+CREATE INDEX messages_dup ON messages (dup_key, date) WHERE dup_key IS NOT NULL;
+CREATE TABLE topic_hits (
+    message_id INTEGER NOT NULL REFERENCES messages (id) ON DELETE CASCADE,
+    topic TEXT NOT NULL,
+    PRIMARY KEY (topic, message_id)
+) WITHOUT ROWID;
+CREATE INDEX topic_hits_message ON topic_hits (message_id);
 CREATE TABLE pending (
     chat_id INTEGER NOT NULL,
     msg_id INTEGER NOT NULL,

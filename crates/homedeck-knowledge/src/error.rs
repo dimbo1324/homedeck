@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::query::QueryError;
+use crate::topics::TopicsError;
 
 pub type Result<T, E = KnowledgeError> = std::result::Result<T, E>;
 
@@ -33,4 +34,7 @@ pub enum KnowledgeError {
 
     #[error(transparent)]
     Query(#[from] QueryError),
+
+    #[error(transparent)]
+    Topics(#[from] TopicsError),
 }

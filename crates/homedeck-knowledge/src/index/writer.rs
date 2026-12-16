@@ -17,8 +17,12 @@ use homedeck_chats::textnorm::search_key;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::cursor::PartMark;
+use super::reader::ChatChoice;
 use super::schema::{check_trigram, delete_index, open_for_writing};
+use crate::dupes::dup_key;
 use crate::error::{KnowledgeError, Result};
+use crate::threads;
+use crate::topics::TopicSet;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ChatRow {
@@ -31,7 +35,8 @@ pub(super) struct ChatRow {
 /// The one writer of an index file. A lock beside the file keeps a second process out.
 #[derive(Debug)]
 pub struct IndexWriter {
-    conn: Connection,
+    pub(super) conn: Connection,
+    pub(super) topics: Option<TopicSet>,
     _lock: File,
 }
 
@@ -43,6 +48,7 @@ impl IndexWriter {
         let lock = lock(path)?;
         Ok(Self {
             conn: open_for_writing(path, root)?,
+            topics: None,
             _lock: lock,
         })
     }
@@ -54,11 +60,12 @@ impl IndexWriter {
         delete_index(path)?;
         Ok(Self {
             conn: open_for_writing(path, root)?,
+            topics: None,
             _lock: lock,
         })
     }
 
-    fn transaction(&mut self) -> Result<Transaction<'_>> {
+    pub(super) fn transaction(&mut self) -> Result<Transaction<'_>> {
         Ok(self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?)
@@ -144,12 +151,42 @@ impl IndexWriter {
         records: &[Record],
         marks: &[PartMark],
     ) -> Result<()> {
+        let topics = self.topics.take();
+        let outcome = self.apply_with(chat_id, records, marks, topics.as_ref());
+        self.topics = topics;
+        outcome
+    }
+
+    fn apply_with(
+        &mut self,
+        chat_id: i64,
+        records: &[Record],
+        marks: &[PartMark],
+        topics: Option<&TopicSet>,
+    ) -> Result<()> {
         let tx = self.transaction()?;
         let generation = generation(&tx, chat_id)?;
-        let batch = Batch {
+        let reconciling: bool = tx.query_row(
+            "SELECT reconciling FROM chats WHERE chat_id = ?1",
+            [chat_id],
+            |row| row.get(0),
+        )?;
+        let newest: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(msg_id), 0) FROM messages WHERE chat_id = ?1",
+            [chat_id],
+            |row| row.get(0),
+        )?;
+        let mut batch = Batch {
             tx: &tx,
             chat_id,
             generation,
+            topics,
+            chat: topics
+                .filter(|topics| topics.uses_chat_selectors())
+                .map(|_| chat_choice(&tx, chat_id))
+                .transpose()?,
+            fresh: Vec::new(),
+            text_changed: false,
         };
         let mut change = 0;
         for record in records {
@@ -159,6 +196,18 @@ impl IndexWriter {
                 Record::Delete(delete) => batch.delete(delete)?,
                 Record::MediaSaved(_) => 0,
             };
+        }
+        let (fresh, text_changed) = (std::mem::take(&mut batch.fresh), batch.text_changed);
+        drop(batch);
+        if text_changed && topics.is_none() {
+            tx.execute("DELETE FROM meta WHERE key = 'topics_hash'", [])?;
+        }
+        if !reconciling {
+            if fresh.iter().any(|msg_id| *msg_id <= newest) {
+                threads::recompute(&tx, chat_id)?;
+            } else {
+                threads::attach(&tx, chat_id, &fresh)?;
+            }
         }
         for mark in marks {
             tx.prepare_cached(
@@ -208,6 +257,7 @@ impl IndexWriter {
             )?;
         }
         add_messages(&tx, chat_id, -visible)?;
+        threads::recompute(&tx, chat_id)?;
         Ok(tx.commit()?)
     }
 
@@ -246,6 +296,7 @@ impl IndexWriter {
              WHERE chat_id = ?1 AND deleted = 0 AND service IS NULL) WHERE chat_id = ?1",
             [chat_id],
         )?;
+        threads::recompute(&tx, chat_id)?;
         Ok(tx.commit()?)
     }
 }
@@ -313,6 +364,26 @@ struct Batch<'a> {
     tx: &'a Transaction<'a>,
     chat_id: i64,
     generation: i64,
+    topics: Option<&'a TopicSet>,
+    chat: Option<ChatChoice>,
+    fresh: Vec<i64>,
+    text_changed: bool,
+}
+
+pub(super) fn chat_choice(tx: &Transaction<'_>, chat_id: i64) -> rusqlite::Result<ChatChoice> {
+    tx.query_row(
+        "SELECT title, username, folder FROM chats WHERE chat_id = ?1",
+        [chat_id],
+        |row| {
+            Ok(ChatChoice {
+                chat_id,
+                title: row.get(0)?,
+                username: row.get(1)?,
+                folder: row.get(2)?,
+                messages: 0,
+            })
+        },
+    )
 }
 
 impl Batch<'_> {
@@ -334,7 +405,7 @@ impl Batch<'_> {
     }
 
     /// Returns the change in the number of visible messages.
-    fn message(&self, message: &MessageRecord) -> rusqlite::Result<i64> {
+    fn message(&mut self, message: &MessageRecord) -> rusqlite::Result<i64> {
         let mut text = clean(&message.text);
         let mut ver = message.edit_date.map_or(0, |date| date.0);
         let mut edited = message.edit_date.is_some();
@@ -372,32 +443,61 @@ impl Batch<'_> {
             self.generation,
             text,
             folded,
+            dup_key(&folded),
         ];
         let inserted = self
             .tx
             .prepare_cached(
                 "INSERT INTO messages (chat_id, msg_id, date, ver, edited, deleted, sender_id, \
                  reply_to, topic_id, grouped_id, forwarded, service, media_type, has_link, \
-                 text_len, gen, text, folded) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
-                 ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18) ON CONFLICT (chat_id, msg_id) DO NOTHING",
+                 text_len, gen, text, folded, dup_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, \
+                 ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19) ON CONFLICT (chat_id, msg_id) DO NOTHING",
             )?
             .execute(values)?;
         if inserted > 0 {
+            self.fresh.push(message.msg_id);
+            self.set_hits(message.msg_id, &folded, text.chars().count())?;
             return Ok(i64::from(!deleted && message.service.is_none()));
         }
         // Met again: a reconcile takes everything anew, otherwise only a later edit counts and
         // a deletion seen before stays.
-        self.tx
+        let updated = self
+            .tx
             .prepare_cached(
                 "UPDATE messages SET date = ?3, ver = ?4, edited = ?5, \
                  deleted = CASE WHEN gen = ?16 THEN max(deleted, ?6) ELSE ?6 END, \
                  sender_id = ?7, reply_to = ?8, topic_id = ?9, grouped_id = ?10, \
                  forwarded = ?11, service = ?12, media_type = ?13, has_link = ?14, \
                  text_len = ?15, gen = ?16, text = ?17, \
-                 folded = ?18 WHERE chat_id = ?1 AND msg_id = ?2 AND (gen <> ?16 OR ver < ?4)",
+                 folded = ?18, dup_key = ?19 \
+                 WHERE chat_id = ?1 AND msg_id = ?2 AND (gen <> ?16 OR ver < ?4)",
             )?
             .execute(values)?;
+        if updated > 0 {
+            self.set_hits(message.msg_id, &folded, text.chars().count())?;
+        }
         Ok(0)
+    }
+
+    fn set_hits(&mut self, msg_id: i64, folded: &str, text_len: usize) -> rusqlite::Result<()> {
+        let Some(topics) = self.topics else {
+            self.text_changed = true;
+            return Ok(());
+        };
+        let id: i64 = self
+            .tx
+            .prepare_cached("SELECT id FROM messages WHERE chat_id = ?1 AND msg_id = ?2")?
+            .query_row([self.chat_id, msg_id], |row| row.get(0))?;
+        self.tx
+            .prepare_cached("DELETE FROM topic_hits WHERE message_id = ?1")?
+            .execute([id])?;
+        let mut insert = self
+            .tx
+            .prepare_cached("INSERT OR IGNORE INTO topic_hits (message_id, topic) VALUES (?1, ?2)")?;
+        for topic in topics.matching(self.chat.as_ref(), folded, text_len) {
+            insert.execute(params![id, topic])?;
+        }
+        Ok(())
     }
 
     fn is_current(&self, msg_id: i64) -> rusqlite::Result<bool> {
@@ -408,16 +508,17 @@ impl Batch<'_> {
             .exists([self.chat_id, msg_id, self.generation])
     }
 
-    fn edit(&self, edit: &EditRecord) -> rusqlite::Result<()> {
+    fn edit(&mut self, edit: &EditRecord) -> rusqlite::Result<()> {
         let text = clean(&edit.text);
         let media_type = edit.media.as_ref().map(|media| media.kind.clone());
         if self.is_current(edit.msg_id)? {
             let folded = search_key(&text);
-            self.tx
+            let updated = self
+                .tx
                 .prepare_cached(
                     "UPDATE messages SET text = ?1, folded = ?2, ver = ?3, edited = 1, \
-                     has_link = ?4, text_len = ?5, media_type = COALESCE(?6, media_type) \
-                     WHERE chat_id = ?7 AND msg_id = ?8 AND ver <= ?3",
+                     has_link = ?4, text_len = ?5, media_type = COALESCE(?6, media_type), \
+                     dup_key = ?9 WHERE chat_id = ?7 AND msg_id = ?8 AND ver <= ?3",
                 )?
                 .execute(params![
                     text,
@@ -427,8 +528,12 @@ impl Batch<'_> {
                     text.chars().count() as i64,
                     media_type,
                     self.chat_id,
-                    edit.msg_id
+                    edit.msg_id,
+                    dup_key(&folded)
                 ])?;
+            if updated > 0 {
+                self.set_hits(edit.msg_id, &folded, text.chars().count())?;
+            }
             return Ok(());
         }
         self.tx

@@ -7,10 +7,15 @@
 //!
 //! The index is a cache. Deleting it loses nothing: the next pass builds it again.
 
+pub mod dupes;
 pub mod error;
+mod hash;
 pub mod index;
 pub mod period;
 pub mod query;
+pub mod stats;
+pub mod threads;
 pub mod tools;
+pub mod topics;
 
 pub use error::{KnowledgeError, Result};
