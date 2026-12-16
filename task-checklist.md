@@ -45,15 +45,23 @@ one Sonnet subagent at effort high, every hand-back reviewed by the lead).
 
 ## Audit of the Telegram part
 
-- [ ] Unused code removed; duplicated business logic extracted and reused
-- [ ] Magic numbers and strings replaced by named constants or settings
-- [ ] Safety and readability pass over `homedeck-telegram`, `homedeck-chats`,
-      `homedeck-knowledge`, `homedeck-assistant`, the desktop commands and the UI modules
+- [+] Unused code removed; duplicated business logic extracted and reused (one chat-folder
+      scan, month arithmetic, create_dir and io constructors, backoff, tool-answer and
+      count-argument helpers, chat selector, paths, OneDrive variables, t.me links, the
+      library-edit path and one clock in the window, `as_str` on the engine's states, one
+      citation-marker pattern, one guarded-action helper and one collector-state test in the UI)
+- [+] Magic numbers and strings replaced by named constants (about 45 in the crates)
+- [+] Safety and readability pass: a hand-edited pause (huge or not a number) no longer panics
+      the collector; sizes from settings saturate instead of overflowing; no secret, name,
+      phone or invite hash reaches a log, an error or `Debug`
+- [-] Left as found and named in the report: `chats::root::move_root` and the label and
+      saved-query setters have no screen caller yet; four test files are over 600 lines
+      (tests are exempt)
 
 ## Verification
 
 - [+] Every subagent hand-back reviewed by the lead before it was merged (T4 A, B, C)
-- [ ] `cargo xtask gate` green (GitHub CI is out of free minutes: the local gate is the check)
+- [+] `cargo xtask gate` green (GitHub CI is out of free minutes: the local gate is the check)
 - [+] One million messages: p95 of a search 109.7 ms (goal 300 ms), a pass with one new message 14 ms
 - [+] The new screens checked in a browser against the mock backend; no console errors
 - [-] The owner's live checks stay open: no Telegram account and no provider key were used
