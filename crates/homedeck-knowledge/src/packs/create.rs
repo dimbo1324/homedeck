@@ -14,6 +14,7 @@ use homedeck_chats::reader::{first_message, scan_part};
 use homedeck_chats::state::{
     ChatFolder, ChatState, ChunkInfo, load_state, save_state, scan_chat_folders,
 };
+use homedeck_chats::time::next_month_key;
 use homedeck_chats::trim::TrimLogEntry;
 use homedeck_chats::{ChatsError, UtcSeconds};
 
@@ -60,20 +61,6 @@ impl PackSelection {
         }
         Ok(())
     }
-}
-
-fn month_start(month: &str) -> Option<UtcSeconds> {
-    UtcSeconds::parse(&format!("{month}-01T00:00:00Z"))
-}
-
-pub(super) fn next_month(month: &str) -> Option<String> {
-    let (year, number) = month.split_once('-')?;
-    let (year, number): (u16, u8) = (year.parse().ok()?, number.parse().ok()?);
-    Some(if number == 12 {
-        format!("{:04}-01", year + 1)
-    } else {
-        format!("{year:04}-{:02}", number + 1)
-    })
 }
 
 /// What was copied of one chat.
@@ -208,10 +195,10 @@ fn copy_parts(
             "no part of the selection exists".to_string(),
         ));
     };
-    let since = month_start(first)
+    let since = UtcSeconds::month_start(first)
         .ok_or_else(|| PacksError::Manifest("a month is not a date".to_string()))?;
-    let until = next_month(last)
-        .and_then(|month| month_start(&month))
+    let until = next_month_key(last)
+        .and_then(|month| UtcSeconds::month_start(&month))
         .ok_or_else(|| PacksError::Manifest("a month is not a date".to_string()))?;
     let manifest = PackManifest {
         id: id.to_string(),

@@ -26,6 +26,24 @@ impl UtcSeconds {
         let date = UtcDateTime::from_unix_seconds(self.0);
         format!("{:04}-{:02}", date.year, date.month)
     }
+
+    /// The first second of the month `YYYY-MM`.
+    pub fn month_start(month: &str) -> Option<Self> {
+        Self::parse(&format!("{month}-01T00:00:00Z"))
+    }
+}
+
+const MONTHS_IN_YEAR: u8 = 12;
+
+/// The month after `YYYY-MM`, in the same form.
+pub fn next_month_key(month: &str) -> Option<String> {
+    let (year, number) = month.split_once('-')?;
+    let (year, number): (u16, u8) = (year.parse().ok()?, number.parse().ok()?);
+    Some(if number == MONTHS_IN_YEAR {
+        format!("{:04}-01", year + 1)
+    } else {
+        format!("{year:04}-{:02}", number + 1)
+    })
 }
 
 impl fmt::Display for UtcSeconds {
@@ -55,5 +73,19 @@ mod tests {
     fn the_month_is_the_utc_month() {
         let late = UtcSeconds::parse("2026-11-30T23:30:00-03:00").expect("valid");
         assert_eq!(late.month_key(), "2026-12");
+    }
+
+    #[test]
+    fn a_month_starts_at_its_first_second_and_is_followed_by_the_next() {
+        assert_eq!(
+            UtcSeconds::month_start("2026-11")
+                .map(UtcSeconds::format_z)
+                .as_deref(),
+            Some("2026-11-01T00:00:00Z")
+        );
+        assert_eq!(next_month_key("2026-11").as_deref(), Some("2026-12"));
+        assert_eq!(next_month_key("2026-12").as_deref(), Some("2027-01"));
+        assert_eq!(next_month_key("nope"), None);
+        assert_eq!(UtcSeconds::month_start("nope"), None);
     }
 }

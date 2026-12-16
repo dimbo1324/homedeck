@@ -19,7 +19,7 @@ use crate::media_files::{delete_media, media_month_dir};
 use crate::reader::{iter_part_records, read_part_lines, scan_part};
 use crate::record::Record;
 use crate::state::{ChatState, ChunkInfo, save_state, scan_chat_folders};
-use crate::time::UtcSeconds;
+use crate::time::{UtcSeconds, next_month_key};
 use crate::writer::Clock;
 
 pub use log::TrimLogEntry;
@@ -382,28 +382,16 @@ fn cut_boundary(path: &Path, skip: u64) -> Result<(u64, BTreeSet<i64>)> {
     Ok((old_size.saturating_sub(payload.len() as u64), ids))
 }
 
-fn month_start(month: &str) -> Option<i64> {
-    UtcSeconds::parse(&format!("{month}-01T00:00:00Z")).map(|moment| moment.0)
-}
-
-fn next_month_start(month: &str) -> Option<i64> {
-    let (year, number) = month.split_once('-')?;
-    let (year, number): (u16, u8) = (year.parse().ok()?, number.parse().ok()?);
-    if number == 12 {
-        month_start(&format!("{:04}-01", year + 1))
-    } else {
-        month_start(&format!("{year:04}-{:02}", number + 1))
-    }
-}
-
 /// The date of the part's first message when all of the part is older than `cutoff`. A month
 /// that ended before the cutoff is read only up to its first message.
 fn old_enough(path: &Path, key: &str, cutoff: i64) -> Result<Option<UtcSeconds>> {
     let month = month_of(key);
-    let Some(start) = month_start(month) else {
+    let Some(start) = UtcSeconds::month_start(month).map(|moment| moment.0) else {
         return Ok(None);
     };
-    let month_is_old = next_month_start(month).is_some_and(|end| end <= cutoff);
+    let month_is_old = next_month_key(month)
+        .and_then(|next| UtcSeconds::month_start(&next))
+        .is_some_and(|end| end.0 <= cutoff);
     let mut first = None;
     let mut last = start;
     for record in iter_part_records(path)? {
