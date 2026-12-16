@@ -34,6 +34,7 @@ import type {
   TelegramMediaSettings,
   TelegramSettingsView,
 } from "@/api/types";
+import { guarded } from "@/store/guarded";
 import { reportError } from "@/store/toasts";
 
 export interface TelegramCollectorStore {
@@ -109,33 +110,21 @@ export async function loadTelegramLibrary(): Promise<void> {
   }
 }
 
+const setBusy = (busy: boolean) => useTelegramCollector.setState({ busy });
+
 /** Runs one command that answers with the collector's snapshot. */
 async function withStatus(
   failureKey: "telegram.collector.changeFailed" | "telegram.account.saveFailed",
   run: () => Promise<TelegramCollectorStatus>,
 ): Promise<void> {
-  useTelegramCollector.setState({ busy: true });
-  try {
-    const status = await run();
-    useTelegramCollector.setState({ status, failed: null });
-  } catch (error) {
-    reportError(failureKey, error);
-  } finally {
-    useTelegramCollector.setState({ busy: false });
-  }
+  const status = await guarded(setBusy, failureKey, run);
+  if (status !== null) useTelegramCollector.setState({ status, failed: null });
 }
 
 /** Runs one command that answers with the settings view. */
 async function withSettings(run: () => Promise<TelegramSettingsView>): Promise<void> {
-  useTelegramCollector.setState({ busy: true });
-  try {
-    const settings = await run();
-    useTelegramCollector.setState({ settings, failed: null });
-  } catch (error) {
-    reportError("telegram.account.saveFailed", error);
-  } finally {
-    useTelegramCollector.setState({ busy: false });
-  }
+  const settings = await guarded(setBusy, "telegram.account.saveFailed", run);
+  if (settings !== null) useTelegramCollector.setState({ settings, failed: null });
 }
 
 export const saveApiId = (apiId: number) => withSettings(() => telegramSetApiId(apiId));
@@ -194,14 +183,8 @@ export const resumeCollection = (chat: number | null = null) =>
 
 /** Runs one library edit; the answer is the whole file, in order. */
 async function withLibrary(run: () => Promise<TelegramLibraryEntry[]>): Promise<void> {
-  useTelegramCollector.setState({ busy: true });
-  try {
-    useTelegramCollector.setState({ library: await run(), failed: null });
-  } catch (error) {
-    reportError("telegram.library.changeFailed", error);
-  } finally {
-    useTelegramCollector.setState({ busy: false });
-  }
+  const library = await guarded(setBusy, "telegram.library.changeFailed", run);
+  if (library !== null) useTelegramCollector.setState({ library, failed: null });
 }
 
 export const addLibraryEntry = (reference: string, name: string | null) =>

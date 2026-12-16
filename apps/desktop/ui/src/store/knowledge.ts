@@ -34,6 +34,7 @@ import type { TranslationKey } from "@/i18n/translate";
 import { usePreferences } from "@/store/preferences";
 import { loadTelegramArchive } from "@/store/telegram/archive";
 import { runSearch, setSearch } from "@/store/telegram/search";
+import { guarded } from "@/store/guarded";
 import { pushToast, reportError } from "@/store/toasts";
 
 export interface KnowledgeState {
@@ -77,17 +78,8 @@ export const EMPTY_NOTE: KnowledgeNoteInput = {
   from_assistant: false,
 };
 
-async function busy<T>(failureKey: TranslationKey, run: () => Promise<T>): Promise<T | null> {
-  useKnowledge.setState({ busy: true });
-  try {
-    return await run();
-  } catch (error) {
-    reportError(failureKey, error);
-    return null;
-  } finally {
-    useKnowledge.setState({ busy: false });
-  }
-}
+const busy = <T>(failureKey: TranslationKey, run: () => Promise<T>): Promise<T | null> =>
+  guarded((value) => useKnowledge.setState({ busy: value }), failureKey, run);
 
 export async function loadNotes(): Promise<void> {
   const query = useKnowledge.getState().noteQuery.trim();

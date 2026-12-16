@@ -21,7 +21,8 @@ import type {
   TelegramTrimSummary,
 } from "@/api/types";
 import type { TranslationKey } from "@/i18n/translate";
-import { pushToast, reportError } from "@/store/toasts";
+import { guarded } from "@/store/guarded";
+import { pushToast } from "@/store/toasts";
 
 import { loadTelegramArchive } from "./archive";
 import { addLibraryEntry, loadCollector, loadTelegramLibrary } from "./collector";
@@ -61,15 +62,7 @@ export function resetTelegramUpkeep(): void {
 /** Runs one action with the buttons disabled; a failure becomes a toast under `failureKey`. */
 async function working<T>(failureKey: TranslationKey, run: () => Promise<T>): Promise<T | null> {
   if (useTelegramUpkeep.getState().working) return null;
-  useTelegramUpkeep.setState({ working: true });
-  try {
-    return await run();
-  } catch (error) {
-    reportError(failureKey, error);
-    return null;
-  } finally {
-    useTelegramUpkeep.setState({ working: false });
-  }
+  return guarded((value) => useTelegramUpkeep.setState({ working: value }), failureKey, run);
 }
 
 export async function loadDialogs(): Promise<void> {
