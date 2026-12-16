@@ -12,8 +12,8 @@
 //! changes a discussion.
 //!
 //! New messages that come after every message the chat already has are attached one by one
-//! ([`attach`]); anything else, such as older history arriving late, a reconciled chat or a
-//! trimmed one, recomputes the whole chat ([`recompute`]). Both give the same answer.
+//! (`attach`); anything else, such as older history arriving late, a reconciled chat or a
+//! trimmed one, recomputes the whole chat (`recompute`). Both give the same answer.
 
 use std::collections::HashMap;
 

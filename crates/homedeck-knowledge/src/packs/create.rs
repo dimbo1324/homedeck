@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 
 use homedeck_chats::fileio::{append_line, unlink_file};
 use homedeck_chats::layout::{
-    JOURNAL_SUFFIX, is_month_key, iter_chat_folders, list_parts, packs_dir, parse_part_name,
-    trim_log_path,
+    JOURNAL_SUFFIX, is_month_key, list_parts, packs_dir, parse_part_name, trim_log_path,
 };
 use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::reader::{first_message, scan_part};
-use homedeck_chats::state::{ChatState, ChunkInfo, load_state, save_state};
+use homedeck_chats::state::{
+    ChatFolder, ChatState, ChunkInfo, load_state, save_state, scan_chat_folders,
+};
 use homedeck_chats::trim::TrimLogEntry;
 use homedeck_chats::{ChatsError, UtcSeconds};
 
@@ -149,12 +150,7 @@ fn copy_parts(
     let mut chats = Vec::new();
     let (mut records, mut bytes) = (0, 0);
     let mut months = BTreeSet::new();
-    for folder in iter_chat_folders(archive_root)? {
-        let state = match load_state(&folder) {
-            Ok(Some(state)) => state,
-            Ok(None) | Err(ChatsError::StateUnreadable { .. }) => continue,
-            Err(error) => return Err(error.into()),
-        };
+    for ChatFolder { folder, state } in scan_chat_folders(archive_root)?.chats {
         let parts: Vec<(String, PathBuf)> = list_parts(&folder)?
             .into_iter()
             .filter_map(|path| Some((month_of_part(&path)?, path)))
@@ -287,12 +283,7 @@ pub fn preview_move_out(
         )));
     }
     let mut found = Vec::new();
-    for folder in iter_chat_folders(archive_root)? {
-        let state = match load_state(&folder) {
-            Ok(Some(state)) => state,
-            Ok(None) | Err(ChatsError::StateUnreadable { .. }) => continue,
-            Err(error) => return Err(error.into()),
-        };
+    for ChatFolder { folder, state } in scan_chat_folders(archive_root)?.chats {
         if !chats.is_empty() && !chats.contains(&state.chat_id) {
             continue;
         }

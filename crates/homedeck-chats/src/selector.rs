@@ -5,12 +5,11 @@
 
 use std::path::Path;
 
-use crate::layout::iter_chat_folders;
+use crate::Result;
 use crate::library::{ChatEntry, Library};
 use crate::refs::{RefKind, parse_ref};
-use crate::state::load_state;
+use crate::state::{ChatFolder, scan_chat_folders};
 use crate::textnorm::{casefold, fold, slugify, trim_python_space};
-use crate::{ChatsError, Result};
 
 /// A chat as the archive knows it, enough to match a name against.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,25 +97,30 @@ pub struct ArchiveChats {
 }
 
 pub fn scan_archive(root: &Path) -> Result<ArchiveChats> {
-    let mut chats = ArchiveChats::default();
-    for folder in iter_chat_folders(root)? {
-        let name = folder
+    let name_of = |folder: &Path| {
+        folder
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        match load_state(&folder) {
-            Ok(Some(state)) => chats.known.push(KnownChat {
+            .unwrap_or_default()
+    };
+    let scanned = scan_chat_folders(root)?;
+    Ok(ArchiveChats {
+        known: scanned
+            .chats
+            .into_iter()
+            .map(|ChatFolder { folder, state }| KnownChat {
                 chat_id: state.chat_id,
-                folder: name,
+                folder: name_of(&folder),
                 title: state.title,
                 username: state.username,
-            }),
-            Ok(None) => {}
-            Err(ChatsError::StateUnreadable { .. }) => chats.unreadable.push(name),
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(chats)
+            })
+            .collect(),
+        unreadable: scanned
+            .unreadable
+            .iter()
+            .map(|folder| name_of(folder))
+            .collect(),
+    })
 }
 
 /// The one chat `selector` names among `chats`, consulting the library entry it may be.

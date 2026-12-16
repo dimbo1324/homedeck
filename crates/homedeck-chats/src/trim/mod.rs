@@ -13,12 +13,12 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
 use crate::fileio::{atomic_write, unlink_file};
-use crate::layout::{iter_chat_folders, parse_part_key};
+use crate::layout::parse_part_key;
 use crate::lock::ArchiveLock;
 use crate::media_files::{delete_media, media_month_dir};
 use crate::reader::{iter_part_records, read_part_lines, scan_part};
 use crate::record::Record;
-use crate::state::{ChatState, ChunkInfo, load_state, save_state};
+use crate::state::{ChatState, ChunkInfo, save_state, scan_chat_folders};
 use crate::time::UtcSeconds;
 use crate::writer::Clock;
 
@@ -102,16 +102,12 @@ fn part_path(folder: &Path, key: &str) -> PathBuf {
 /// Every chat of the archive, disabled ones included. A chat whose state cannot be read now is
 /// left out.
 fn chats(root: &Path) -> Result<Vec<(PathBuf, ChatState)>> {
-    let mut found = Vec::new();
-    let mut known = BTreeSet::new();
-    for folder in iter_chat_folders(root)? {
-        match load_state(&folder) {
-            Ok(Some(state)) if known.insert(state.chat_id) => found.push((folder, state)),
-            Ok(_) | Err(ChatsError::StateUnreadable { .. }) => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(found)
+    Ok(scan_chat_folders(root)?
+        .one_per_chat()
+        .chats
+        .into_iter()
+        .map(|chat| (chat.folder, chat.state))
+        .collect())
 }
 
 /// The listed parts that are real part files of this folder, oldest first.

@@ -17,11 +17,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use homedeck_chats::layout::{JOURNAL_SUFFIX, iter_chat_folders, parse_part_name};
+use homedeck_chats::layout::{JOURNAL_SUFFIX, parse_part_name};
 use homedeck_chats::reader::first_message;
 use homedeck_chats::record::read::decode_line;
-use homedeck_chats::state::load_state;
-use homedeck_chats::{ChatState, ChatsError, UtcSeconds};
+use homedeck_chats::state::{ChatFolder, scan_chat_folders};
+use homedeck_chats::{ChatState, UtcSeconds};
 use homedeck_core::CancellationToken;
 
 use super::BATCH_RECORDS;
@@ -151,21 +151,10 @@ impl<'a> IndexBuilder<'a> {
             return Ok(queue);
         }
         let mut rows = self.writer.chat_rows()?;
-        let mut seen = std::collections::BTreeSet::new();
+        let scanned = scan_chat_folders(&self.root)?;
+        self.postponed += scanned.unreadable.len();
         self.total = 0;
-        for folder in iter_chat_folders(&self.root)? {
-            let state = match load_state(&folder) {
-                Ok(Some(state)) => state,
-                Ok(None) => continue,
-                Err(ChatsError::StateUnreadable { .. }) => {
-                    self.postponed += 1;
-                    continue;
-                }
-                Err(error) => return Err(error.into()),
-            };
-            if !seen.insert(state.chat_id) {
-                continue;
-            }
+        for ChatFolder { folder, state } in scanned.one_per_chat().chats {
             self.total += state.total_records();
             let row = rows.remove(&state.chat_id);
             if let Some(item) = self.plan_chat(&folder, &state, row)? {
