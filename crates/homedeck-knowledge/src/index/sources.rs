@@ -68,10 +68,6 @@ impl SearchSources {
         self.sources.is_empty()
     }
 
-    pub fn live_path(&self) -> &std::path::Path {
-        &self.sources[0].path
-    }
-
     /// The readers that can be opened, in order; the ids of those that cannot. The live
     /// source failing is an error.
     fn open(&self) -> Result<(Vec<IndexReader>, Vec<String>)> {

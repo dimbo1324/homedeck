@@ -294,6 +294,7 @@ pub fn append_line(path: &Path, bytes: &[u8]) -> Result<()> {
     append_line_with(&RealFs, path, bytes)
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub struct WalkEntry {
     pub path: PathBuf,
@@ -305,6 +306,7 @@ pub struct WalkEntry {
 /// Every non-directory entry under `root`, folders in name order. Links are yielded and never
 /// entered (I7). `skip_dir` decides which folders are not entered. A folder that cannot be
 /// read yields one `Err` and the walk goes on.
+#[cfg(test)]
 pub fn walk_files<'a>(
     root: &Path,
     skip_dir: impl Fn(&Path) -> bool + 'a,
@@ -316,12 +318,14 @@ pub fn walk_files<'a>(
     }
 }
 
+#[cfg(test)]
 struct Walk<F> {
     stack: Vec<PathBuf>,
     pending: Vec<Result<WalkEntry>>,
     skip_dir: F,
 }
 
+#[cfg(test)]
 impl<F: Fn(&Path) -> bool> Walk<F> {
     fn read_folder(&mut self, folder: &Path) {
         let entries = match fs::read_dir(folder) {
@@ -363,6 +367,7 @@ impl<F: Fn(&Path) -> bool> Walk<F> {
     }
 }
 
+#[cfg(test)]
 impl<F: Fn(&Path) -> bool> Iterator for Walk<F> {
     type Item = Result<WalkEntry>;
 
