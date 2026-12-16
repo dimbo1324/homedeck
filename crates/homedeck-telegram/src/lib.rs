@@ -20,9 +20,11 @@ mod flood;
 mod gateway;
 mod halt;
 pub mod ids;
+pub mod interrupt;
 mod io;
 mod login;
 mod media;
+pub mod paths;
 mod recheck;
 mod registry;
 mod resolution;
@@ -51,4 +53,7 @@ pub use service::{
     TrimSummary,
 };
 pub use settings::TelegramSettings;
-pub use status::{BackfillKind, BackfillView, ChatStatus, DiskView, RunState, ServiceStatus};
+pub use status::{
+    BackfillKind, BackfillView, ChatStatus, DiskView, LOOKUP_FAILED, LibraryResolution, RunState,
+    ServiceStatus,
+};

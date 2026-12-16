@@ -29,7 +29,9 @@ use crate::recheck::{STARTUP_STALE_AFTER, seconds_until_next, zone_of};
 use crate::registry::Registry;
 use crate::resolution::{ResolveStatus, ResolvedChat, Resolver};
 use crate::router::Router;
-use crate::status::{ChatStatus, DiskView, RunState, ServiceStatus};
+use crate::status::{
+    ChatStatus, DiskView, LOOKUP_FAILED, LibraryResolution, RunState, ServiceStatus,
+};
 use crate::supervisor::Supervisor;
 use crate::worker::{ChatWorker, STOP_GRACE, TrackedChat};
 
@@ -42,6 +44,7 @@ pub(super) struct Collector<G> {
     resolver: Resolver,
     active: HashMap<String, i64>,
     unresolved: BTreeMap<String, String>,
+    resolutions: BTreeMap<String, LibraryResolution>,
     runs: HashMap<i64, AbortHandle>,
     disk_view: Rc<RefCell<Option<DiskView>>>,
     cloud_warning: bool,
@@ -89,11 +92,10 @@ impl<G: TelegramGateway + 'static> Collector<G> {
                 None
             }
         };
-        let cloud_dirs: Vec<PathBuf> = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
-            .iter()
-            .filter_map(|name| std::env::var_os(name).map(PathBuf::from))
-            .collect();
-        let cloud_warning = homedeck_chats::root::is_cloud_synced(&env.root, &cloud_dirs);
+        let cloud_warning = homedeck_chats::root::is_cloud_synced(
+            &env.root,
+            &homedeck_chats::root::cloud_dirs_from_env(),
+        );
 
         let router = Rc::new(Router::new(
             Rc::clone(&registry),
@@ -111,6 +113,7 @@ impl<G: TelegramGateway + 'static> Collector<G> {
             resolver: Resolver::default(),
             active: HashMap::new(),
             unresolved: BTreeMap::new(),
+            resolutions: BTreeMap::new(),
             runs: HashMap::new(),
             disk_view: Rc::clone(&disk_view),
             cloud_warning,
@@ -222,10 +225,26 @@ impl<G: TelegramGateway + 'static> Collector<G> {
                 Err(GatewayError::SessionRevoked) => return,
                 Err(_) => {
                     self.unresolved
-                        .insert(key, format!("{shown}: lookup failed"));
+                        .insert(key.clone(), format!("{shown}: lookup failed"));
+                    self.resolutions.insert(
+                        key,
+                        LibraryResolution {
+                            reference: shown,
+                            status: LOOKUP_FAILED,
+                            chat_id: None,
+                        },
+                    );
                     continue;
                 }
             };
+            self.resolutions.insert(
+                key.clone(),
+                LibraryResolution {
+                    reference: shown.clone(),
+                    status: resolved.status.as_str(),
+                    chat_id: resolved.chat_id,
+                },
+            );
             if resolved.found() {
                 self.unresolved.remove(&key);
                 if let Some(chat) = tracked(&entry, &resolved) {
@@ -307,6 +326,7 @@ impl<G: TelegramGateway + 'static> Collector<G> {
         for entry in change.removed.iter().chain(&change.disabled) {
             let key = identity_of(&entry.reference);
             self.unresolved.remove(&key);
+            self.resolutions.remove(&key);
             self.resolver.forget(entry);
             if let Some(chat_id) = self.active.remove(&key)
                 && !self.active.values().any(|other| *other == chat_id)
@@ -368,6 +388,8 @@ impl<G: TelegramGateway + 'static> Collector<G> {
             disk: self.disk_view.borrow().clone(),
             flood_waits,
             warnings,
+            library: self.resolutions.values().cloned().collect(),
+            library_synced: self.synced_once,
         }
     }
 

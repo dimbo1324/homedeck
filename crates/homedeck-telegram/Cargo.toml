@@ -13,7 +13,8 @@ homedeck-chats.workspace = true
 homedeck-core.workspace = true
 homedeck-system.workspace = true
 grammers-client.workspace = true
-tokio.workspace = true
+# `signal`: Ctrl-C for a collector run from a console (`interrupt`).
+tokio = { workspace = true, features = ["signal"] }
 crossbeam-channel.workspace = true
 jiff.workspace = true
 # The api_hash lives in the OS credential store and nowhere else (D8).
@@ -27,6 +28,8 @@ unicode-normalization.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# Raises a signal at the console listener in its unit test (Unix only).
+signal-hook.workspace = true
 # The read-only test reads the manifests.
 toml.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

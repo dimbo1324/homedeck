@@ -75,6 +75,7 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
             paused: self.signals.paused(),
             error: self.error.borrow().clone().or(tail_failure),
             last_contact_at: self.last_contact.get(),
+            last_recheck_at: state.as_ref().and_then(|state| state.last_recheck_at),
             backfill: self.backfill_view(state.as_ref()),
             possible_loss_since: self.buffer.borrow().affected.overflowed_since(),
         }

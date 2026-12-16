@@ -61,6 +61,7 @@ pub struct ChatStatus {
     pub paused: bool,
     pub error: Option<String>,
     pub last_contact_at: Option<UtcSeconds>,
+    pub last_recheck_at: Option<UtcSeconds>,
     pub backfill: BackfillView,
     /// Edits and deletions may be missing from here on: a full buffer lost track of some.
     pub possible_loss_since: Option<UtcSeconds>,
@@ -73,6 +74,22 @@ pub struct DiskView {
     pub high_bytes: u64,
 }
 
+/// What the last lookup of a library entry gave, for the Library slide.
+pub const LOOKUP_FAILED: &str = "lookup_failed";
+
+/// One library entry's lookup. `reference` is shown the way [`display_ref`] shows it, so an
+/// invite hash never leaves the crate; `status` is a [`ResolveStatus`] word or
+/// [`LOOKUP_FAILED`].
+///
+/// [`display_ref`]: homedeck_chats::refs::display_ref
+/// [`ResolveStatus`]: crate::ResolveStatus
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryResolution {
+    pub reference: String,
+    pub status: &'static str,
+    pub chat_id: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServiceStatus {
     pub state: RunState,
@@ -80,6 +97,9 @@ pub struct ServiceStatus {
     pub disk: Option<DiskView>,
     pub flood_waits: Vec<(i64, u32)>,
     pub warnings: Vec<String>,
+    pub library: Vec<LibraryResolution>,
+    /// Every enabled entry was looked up at least once since the collector started.
+    pub library_synced: bool,
 }
 
 impl ServiceStatus {
@@ -90,6 +110,8 @@ impl ServiceStatus {
             disk: None,
             flood_waits: Vec::new(),
             warnings: Vec::new(),
+            library: Vec::new(),
+            library_synced: false,
         }
     }
 }

@@ -465,3 +465,99 @@ fn a_stop_does_not_wait_for_a_flood_wait_while_the_library_is_resolved() {
         started.elapsed()
     );
 }
+
+#[test]
+fn every_library_entry_reports_its_lookup_without_the_invite_hash() {
+    let running = start(settings(), Arc::new(Quiet), |_| {}).expect("started");
+    assert!(wait_for(|| live(&running)));
+    std::fs::write(
+        running.dir.path().join("chats.toml"),
+        "[[chat]]\nref = \"-1001234567890\"\nname = \"Alpha\"\n\n\
+         [[chat]]\nref = \"@nobody_here\"\n\n\
+         [[chat]]\nref = \"https://t.me/+SecretHash123456\"\n",
+    )
+    .expect("edited");
+    running
+        .service
+        .command(ServiceCommand::ReloadLibrary)
+        .expect("reloaded");
+    assert!(
+        wait_for(|| running.service.status().library.len() == 3),
+        "{:?}",
+        running.service.status().library
+    );
+    let status = running.service.status();
+    assert!(status.library_synced);
+    let found = status
+        .library
+        .iter()
+        .find(|entry| entry.chat_id == Some(CHAT))
+        .expect("the alpha entry");
+    assert_eq!(found.status, "found");
+    assert!(
+        status
+            .library
+            .iter()
+            .any(|entry| entry.chat_id.is_none() && entry.status != "found")
+    );
+    for entry in &status.library {
+        assert!(!entry.reference.contains("SecretHash123456"), "{entry:?}");
+    }
+    assert_eq!(
+        message_ids(&alpha_folder(&running)).len(),
+        12,
+        "an entry that is not found changes nothing on disk"
+    );
+    running.service.stop(Duration::from_secs(5));
+}
+
+#[test]
+fn a_recheck_is_answered_at_once_and_recorded_in_the_status() {
+    let mut slow = settings();
+    slow.recheck.pause_between_chats_sec = 60.0;
+    let running = start(slow, Arc::new(Quiet), |gateway| {
+        gateway.set_dialogs(vec![
+            DialogInfo::new(CHAT, "Alpha", DialogKind::Supergroup),
+            DialogInfo::new(CHAT - 1, "Beta", DialogKind::Supergroup),
+        ]);
+        gateway.set_messages(CHAT - 1, run_of(CHAT - 1, 1, 5, t0()));
+    })
+    .expect("started");
+    std::fs::write(
+        running.dir.path().join("chats.toml"),
+        "[[chat]]\nref = \"-1001234567890\"\nname = \"Alpha\"\n\n[[chat]]\nref = \"-1001234567891\"\nname = \"Beta\"\n",
+    )
+    .expect("edited");
+    running
+        .service
+        .command(ServiceCommand::ReloadLibrary)
+        .expect("reloaded");
+    assert!(wait_for(|| {
+        let status = running.service.status();
+        status.chats.len() == 2 && status.chats.iter().all(|chat| chat.phase == "live")
+    }));
+    let started = Instant::now();
+    let reply = running
+        .service
+        .command(ServiceCommand::Recheck {
+            chat: None,
+            days: Some(1),
+        })
+        .expect("a recheck");
+    assert_eq!(reply, CommandReply::Chats(2));
+    assert!(
+        started.elapsed() < Duration::from_secs(30),
+        "the pause between chats must not hold the reply"
+    );
+    assert!(
+        wait_for(|| running
+            .service
+            .status()
+            .chats
+            .iter()
+            .any(|chat| chat.last_recheck_at.is_some())),
+        "{:?}",
+        running.service.status()
+    );
+    running.service.stop(Duration::from_secs(5));
+}

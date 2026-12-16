@@ -49,13 +49,15 @@ impl<G: TelegramGateway + 'static> Service<G> {
             }
             ServiceCommand::Recheck { chat, days } => {
                 let workers = self.targets(chat)?;
-                crate::service::collector::request_pass(
-                    &self.env,
-                    workers.clone(),
-                    days.unwrap_or(self.env.settings.recheck.days),
-                )
-                .await;
-                Ok(CommandReply::Chats(workers.len()))
+                let count = workers.len();
+                let env = Rc::clone(&self.env);
+                let days = days.unwrap_or(env.settings.recheck.days);
+                // The pass pauses between chats; the reply must not wait for it, or a long
+                // library outlasts the command's timeout.
+                tokio::task::spawn_local(async move {
+                    crate::service::collector::request_pass(&env, workers, days).await;
+                });
+                Ok(CommandReply::Chats(count))
             }
             ServiceCommand::Refetch { chat } => {
                 let workers = self.targets(Some(chat))?;
@@ -139,18 +141,7 @@ impl<G: TelegramGateway + 'static> Service<G> {
     async fn dig_deeper(&self, worker: &Rc<ChatWorker<G>>) -> Result<()> {
         let _guard = worker.lock.lock().await;
         let mut state: ChatState = worker.store.require()?;
-        if state.backfill.oldest_done_id == 0 {
-            state.backfill.oldest_done_id = state
-                .chunks
-                .values()
-                .map(|chunk| chunk.first_id)
-                .filter(|id| *id != 0)
-                .min()
-                .unwrap_or(0);
-        }
-        state.floor_id = 0;
-        state.floor_reason = None;
-        state.backfill.done = false;
+        state.reopen_below_floor(self.env.clock.now());
         let saved = worker.store.save(&state)?;
         worker.adopt(saved);
         worker.resume_backfill();

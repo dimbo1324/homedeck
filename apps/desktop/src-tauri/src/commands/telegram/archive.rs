@@ -10,7 +10,7 @@ use homedeck_chats::integrity;
 use homedeck_chats::layout::{find_chat_folder, iter_chat_folders, list_parts};
 use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::reader::first_message;
-use homedeck_chats::root::{holds_chats, is_cloud_synced};
+use homedeck_chats::root::{cloud_dirs_from_env, holds_chats, is_cloud_synced};
 use homedeck_chats::state::{ChatState, load_state};
 use homedeck_chats::{UtcSeconds, demo, export};
 
@@ -21,18 +21,8 @@ use crate::dto::{
 };
 use crate::error::{CommandError, CommandResult, code};
 
-const CLOUD_VARIABLES: [&str; 3] = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
-
 fn now() -> UtcSeconds {
     UtcSeconds(homedeck_core::time::unix_timestamp_now())
-}
-
-fn cloud_dirs() -> Vec<PathBuf> {
-    CLOUD_VARIABLES
-        .iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .collect()
 }
 
 fn summary(folder: &Path, state: &ChatState) -> TelegramChatSummary {
@@ -105,7 +95,7 @@ pub fn status(
         demo::ensure_demo_archive(&active.archive.root, now())?;
     }
     keep_indexed(host, &active, emit);
-    Ok(describe(&active, &cloud_dirs()))
+    Ok(describe(&active, &cloud_dirs_from_env()))
 }
 
 /// Components in lower case, as comparisons of folders on Windows and macOS need.

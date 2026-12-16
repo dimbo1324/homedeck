@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -101,6 +101,67 @@ impl ChatState {
     pub fn total_records(&self) -> u64 {
         self.chunks.values().map(|info| info.records).sum()
     }
+
+    /// The id of the oldest message on disk, from the parts `state.json` lists.
+    pub fn oldest_stored_id(&self) -> Option<i64> {
+        self.chunks
+            .values()
+            .map(|chunk| chunk.first_id)
+            .filter(|id| *id != 0)
+            .min()
+    }
+
+    /// "Dig deeper": the tail backfill walks below the floor again. It restarts from the
+    /// floor, or from where it stopped when that is higher, so history a trim removed is
+    /// fetched again (ChatImport's `lower_floor`). A chat that never walked its tail starts
+    /// below the oldest message it holds rather than from the newest one.
+    pub fn reopen_below_floor(&mut self, now: UtcSeconds) {
+        let resume = self.backfill.oldest_done_id.max(self.floor_id);
+        self.backfill.oldest_done_id = if resume == 0 {
+            self.oldest_stored_id().unwrap_or(0)
+        } else {
+            resume
+        };
+        self.floor_id = 0;
+        self.floor_reason = None;
+        self.backfill.done = false;
+        self.updated_at = now;
+    }
+}
+
+/// Which chats [`lower_floor`] reopened, and the folders it could not read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LoweredFloors {
+    pub chats: Vec<i64>,
+    pub unreadable: Vec<PathBuf>,
+}
+
+/// [`ChatState::reopen_below_floor`] for every chat of the archive, or for one, with no
+/// collector running: the next run fetches the older history.
+pub fn lower_floor(
+    lock: &crate::lock::ArchiveLock,
+    chat_id: Option<i64>,
+    now: UtcSeconds,
+) -> Result<LoweredFloors> {
+    let mut lowered = LoweredFloors::default();
+    for folder in crate::layout::iter_chat_folders(lock.root())? {
+        let mut state = match load_state(&folder) {
+            Ok(Some(state)) => state,
+            Ok(None) => continue,
+            Err(ChatsError::StateUnreadable { .. }) => {
+                lowered.unreadable.push(folder);
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        if chat_id.is_some_and(|wanted| wanted != state.chat_id) {
+            continue;
+        }
+        state.reopen_below_floor(now);
+        save_state(&folder, &state)?;
+        lowered.chats.push(state.chat_id);
+    }
+    Ok(lowered)
 }
 
 /// The later of two optional moments; `None` only when both are.
@@ -321,4 +382,77 @@ pub fn state_bytes(state: &ChatState) -> Vec<u8> {
 pub fn save_state(folder: &Path, state: &ChatState) -> Result<()> {
     fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
     atomic_write(&folder.join(STATE_FILE), &state_bytes(state))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: UtcSeconds = UtcSeconds(1_700_000_000);
+
+    fn state_with_part(first_id: i64) -> ChatState {
+        let mut state = ChatState::new(-1001, "Chat", None, UtcSeconds(1));
+        state.chunks.insert(
+            "2026-11_p01".to_string(),
+            ChunkInfo {
+                records: 3,
+                first_id,
+                last_id: first_id + 2,
+                bytes: 90,
+            },
+        );
+        state
+    }
+
+    #[test]
+    fn digging_deeper_after_a_trim_fetches_the_trimmed_history_again() {
+        let mut state = state_with_part(5_000);
+        state.backfill.oldest_done_id = 100;
+        state.backfill.done = true;
+        state.floor_id = 5_000;
+        state.floor_reason = Some("trim".to_string());
+        state.reopen_below_floor(NOW);
+        assert_eq!(state.backfill.oldest_done_id, 5_000);
+        assert_eq!(state.floor_id, 0);
+        assert_eq!(state.floor_reason, None);
+        assert!(!state.backfill.done);
+        assert_eq!(state.updated_at, NOW);
+    }
+
+    #[test]
+    fn an_unfinished_walk_resumes_where_it_stopped() {
+        let mut state = state_with_part(9_000);
+        state.backfill.oldest_done_id = 3_000;
+        state.floor_id = 1_000;
+        state.reopen_below_floor(NOW);
+        assert_eq!(state.backfill.oldest_done_id, 3_000);
+    }
+
+    #[test]
+    fn a_chat_that_never_walked_its_tail_starts_below_its_oldest_message() {
+        let mut state = state_with_part(7_000);
+        state.reopen_below_floor(NOW);
+        assert_eq!(state.backfill.oldest_done_id, 7_000);
+        assert_eq!(ChatState::new(1, "", None, NOW).oldest_stored_id(), None);
+    }
+
+    #[test]
+    fn lowering_the_floor_offline_touches_only_the_chat_asked_for() {
+        let root = tempfile::tempdir().expect("root");
+        for chat_id in [-1001, -1002] {
+            let folder = root.path().join(format!("chat_{chat_id}"));
+            fs::create_dir_all(&folder).expect("mkdir");
+            let mut state = ChatState::new(chat_id, "Chat", None, UtcSeconds(1));
+            state.floor_id = 400;
+            state.backfill.done = true;
+            save_state(&folder, &state).expect("save");
+        }
+        let lock = crate::lock::ArchiveLock::acquire(root.path()).expect("lock");
+        let lowered = lower_floor(&lock, Some(-1002), NOW).expect("lowered");
+        assert_eq!(lowered.chats, [-1002]);
+        let untouched = load_state(&root.path().join("chat_-1001")).expect("read");
+        assert_eq!(untouched.map(|state| state.floor_id), Some(400));
+        let reopened = load_state(&root.path().join("chat_-1002")).expect("read");
+        assert_eq!(reopened.map(|state| state.floor_id), Some(0));
+    }
 }

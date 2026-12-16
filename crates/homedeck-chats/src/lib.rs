@@ -25,6 +25,7 @@ pub mod record;
 pub mod recover;
 pub mod refs;
 pub mod root;
+pub mod selector;
 pub mod state;
 pub mod store;
 pub mod textnorm;

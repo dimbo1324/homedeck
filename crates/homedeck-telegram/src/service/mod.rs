@@ -30,6 +30,9 @@ use crate::status::{RunState, ServiceStatus};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long the collector's thread may take to report that it is up.
+const START_TIMEOUT: Duration = Duration::from_secs(30);
+
 pub enum ServiceCommand {
     Pause {
         chat: Option<i64>,
@@ -145,8 +148,7 @@ pub struct ServiceConfig {
 }
 
 impl ServiceConfig {
-    /// The library lives at `<settings_dir>/telegram/chats.toml`, the session at
-    /// `<data_dir>/telegram/session.sqlite`.
+    /// The library and the session where [`crate::paths`] puts them.
     pub fn for_paths(
         paths: &AppPaths,
         settings: TelegramSettings,
@@ -155,8 +157,8 @@ impl ServiceConfig {
     ) -> Self {
         Self {
             archive_root,
-            library_path: paths.settings_dir().join("telegram").join("chats.toml"),
-            session_path: paths.data_dir().join("telegram").join("session.sqlite"),
+            library_path: crate::paths::library_path(paths),
+            session_path: crate::paths::session_path(paths),
             settings,
             api_hash,
             probe: Arc::new(ProcessProbe),
@@ -258,7 +260,7 @@ impl TelegramService {
                 );
             })
             .map_err(|_| TelegramError::Thread)?;
-        match ready.recv_timeout(Duration::from_secs(30)) {
+        match ready.recv_timeout(START_TIMEOUT) {
             Ok(Ok(())) => Ok(Self {
                 commands,
                 status,
@@ -272,7 +274,7 @@ impl TelegramService {
         }
     }
 
-    /// Blocks until the service answers, up to 30 seconds.
+    /// Blocks until the service answers, up to [`COMMAND_TIMEOUT`].
     pub fn command(&self, command: ServiceCommand) -> Result<CommandReply> {
         let (reply, answer) = bounded(1);
         self.commands

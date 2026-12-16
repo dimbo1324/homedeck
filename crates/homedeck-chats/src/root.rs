@@ -49,6 +49,18 @@ pub fn holds_chats(folder: &Path) -> bool {
         .is_ok_and(|chats| chats.iter().any(|chat| chat.join(STATE_FILE).is_file()))
 }
 
+/// The environment variables OneDrive sets to its folders.
+pub const CLOUD_VARIABLES: [&str; 3] = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+
+/// The folders [`CLOUD_VARIABLES`] name on this machine, for [`is_cloud_synced`].
+pub fn cloud_dirs_from_env() -> Vec<PathBuf> {
+    CLOUD_VARIABLES
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from)
+        .collect()
+}
+
 /// True under OneDrive, whose sync locks and duplicates data files: a folder named after it,
 /// or one below `cloud_dirs` (the values of its environment variables).
 pub fn is_cloud_synced(path: &Path, cloud_dirs: &[PathBuf]) -> bool {
