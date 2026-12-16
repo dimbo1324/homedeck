@@ -28,13 +28,16 @@ pub fn record_from_value(value: &Value) -> Option<Record> {
     }
 }
 
+/// Below `i64::MAX` (about 9.22e18) with room to spare, so that truncating cannot saturate.
+const I64_SAFE_FLOAT: f64 = 9.0e18;
+
 /// Python's `int(value)` for the JSON values it accepts: integers, whole or fractional
 /// numbers (truncated), booleans and numeric strings.
 pub(crate) fn lenient_int(value: &Value) -> Option<i64> {
     match value {
         Value::Number(number) => number.as_i64().or_else(|| {
             let float = number.as_f64()?;
-            (float.is_finite() && float.abs() < 9.0e18).then(|| float.trunc() as i64)
+            (float.is_finite() && float.abs() < I64_SAFE_FLOAT).then(|| float.trunc() as i64)
         }),
         Value::Bool(flag) => Some(i64::from(*flag)),
         Value::String(text) => text.trim().parse().ok(),

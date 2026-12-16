@@ -174,7 +174,12 @@ impl<F: Fs> Fs for FailingFs<F> {
 /// holds the file for a moment. On other systems 5 is `EIO`, which must never be retried.
 #[cfg(windows)]
 fn is_sharing_violation(error: &io::Error) -> bool {
-    matches!(error.raw_os_error(), Some(32 | 5))
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    matches!(
+        error.raw_os_error(),
+        Some(ERROR_SHARING_VIOLATION | ERROR_ACCESS_DENIED)
+    )
 }
 
 #[cfg(not(windows))]
