@@ -160,7 +160,7 @@ fn the_chatimport_import_shows_a_preview_and_writes_nothing() {
 /// Points the application at an invented archive the way a person moving from ChatImport
 /// would: `import-chatimport --yes` with a `root_dir` (no `api_hash`, so the system's
 /// credential store is never touched).
-fn archive_set_through_the_import(sandbox: &Sandbox) {
+pub(crate) fn archive_set_through_the_import(sandbox: &Sandbox) {
     let base = sandbox.out.path().join("desktop");
     std::fs::create_dir_all(&base).unwrap();
     std::fs::rename(archive(sandbox), base.join("ChatImport")).unwrap();
