@@ -22,11 +22,11 @@ impl KnowledgeToolBox {
             .as_u64()
             .unwrap_or(0)
             .min(u64::from(u32::MAX)) as u32;
-        let reader = match self.reader() {
-            Ok(reader) => reader,
+        let sources = match self.sources() {
+            Ok(sources) => sources,
             Err(output) => return output,
         };
-        let thread = match reader.thread(&chat_id.to_string(), msg_id, limit, offset) {
+        let thread = match sources.thread(&chat_id.to_string(), msg_id, limit, offset) {
             Ok(Some(thread)) => thread,
             Ok(None) => return ToolOutput::error("no such message in the archive"),
             Err(error) => return ToolOutput::error(format!("the lookup failed: {error}")),

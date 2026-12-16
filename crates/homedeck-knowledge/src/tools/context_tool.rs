@@ -22,11 +22,11 @@ impl KnowledgeToolBox {
         };
         let before = arguments["before"].as_u64().unwrap_or(3).min(MAX_AROUND) as u32;
         let after = arguments["after"].as_u64().unwrap_or(3).min(MAX_AROUND) as u32;
-        let reader = match self.reader() {
-            Ok(reader) => reader,
+        let sources = match self.sources() {
+            Ok(sources) => sources,
             Err(output) => return output,
         };
-        let found = reader.context(&chat_id.to_string(), msg_id, before, after);
+        let found = sources.context(&chat_id.to_string(), msg_id, before, after);
         let found = match found {
             Ok(Some(found)) => found,
             Ok(None) => return ToolOutput::error("no such message in the archive"),

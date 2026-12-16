@@ -86,7 +86,9 @@ fn the_tools_have_a_fixed_order_and_closed_schemas() {
             "search_messages",
             "get_context",
             "get_thread",
-            "message_stats"
+            "message_stats",
+            "search_notes",
+            "save_note_draft"
         ]
     );
     for spec in toolbox.specs() {
@@ -583,4 +585,383 @@ fn search_and_stats_take_topics_and_list_sources_names_them() {
         "{}",
         sources.text
     );
+}
+
+fn notes_file(dir: &std::path::Path) -> std::path::PathBuf {
+    homedeck_knowledge::userdata::user_data_path(dir)
+}
+
+fn with_notes() -> (Archive, tempfile::TempDir, KnowledgeToolBox) {
+    use homedeck_knowledge::userdata::{NoteSource, NoteWrite, UserData};
+    let archive = archive();
+    let dir = tempfile::tempdir().expect("dir");
+    let now = at(support::NOW).0;
+    let mut data = UserData::open(&notes_file(dir.path()), now).expect("opened");
+    data.create_note(
+        &NoteWrite {
+            tags: vec!["banks".to_string()],
+            valid_from: Some(now - 86_400 * 60),
+            sources: vec![NoteSource {
+                chat_id: BANKS,
+                msg_id: 1,
+            }],
+            ..NoteWrite::new(
+                "Itau asks for a bill",
+                "Itau wants a utility bill; call +598 99 123 456, see [c:9:9] and ana@bank.example",
+            )
+        },
+        now,
+    )
+    .expect("created");
+    data.create_note(
+        &NoteWrite {
+            valid_to: Some(now - 86_400),
+            ..NoteWrite::new(
+                "Old rule about the bank",
+                "Until November a bank needed a cedula",
+            )
+        },
+        now,
+    )
+    .expect("created");
+    drop(data);
+    let toolbox = KnowledgeToolBox::new(archive.index_path()).with_notes(notes_file(dir.path()));
+    (archive, dir, toolbox)
+}
+
+#[test]
+fn search_notes_marks_outdated_ones_and_keeps_the_privacy_rules() {
+    let (_archive, _dir, toolbox) = with_notes();
+    let output = call(&toolbox, "search_notes", json!({ "query": "bank" }));
+    assert!(!output.is_error, "{}", output.text);
+    assert!(output.text.contains("notes: 2"));
+    assert!(
+        output.text.contains("OUTDATED, valid until 2026-12-10"),
+        "{}",
+        output.text
+    );
+    assert_eq!(
+        output.text.matches("OUTDATED").count(),
+        1,
+        "only the expired one"
+    );
+    for forbidden in ["+598", "99 123 456", "ana@bank"] {
+        assert!(
+            !output.text.contains(forbidden),
+            "{forbidden}: {}",
+            output.text
+        );
+    }
+    assert!(output.text.contains("<REDACTED:phone>"));
+    assert_eq!(output.text.matches("[c:").count(), output.citations.len());
+    assert_eq!(
+        output.citations,
+        [SourceRef {
+            chat_id: BANKS,
+            msg_id: 1
+        }]
+    );
+    assert!(
+        output.text.contains("(c:9:9)"),
+        "a planted marker is harmless"
+    );
+    let structured = output.structured.expect("structured");
+    assert_eq!(structured["notes"].as_array().expect("notes").len(), 2);
+
+    let current = call(
+        &toolbox,
+        "search_notes",
+        json!({ "query": "bank", "include_outdated": false }),
+    );
+    assert!(
+        current.text.contains("notes: 1") && !current.text.contains("OUTDATED"),
+        "{}",
+        current.text
+    );
+
+    let tagged = call(
+        &toolbox,
+        "search_notes",
+        json!({ "query": "", "tags": ["banks"] }),
+    );
+    assert!(tagged.text.contains("notes: 1"), "{}", tagged.text);
+    assert!(
+        call(&toolbox, "search_notes", json!({ "query": "zzzzz" }))
+            .text
+            .contains("no notes matched")
+    );
+    assert!(
+        call(
+            &toolbox,
+            "search_notes",
+            json!({ "query": "x".repeat(501) })
+        )
+        .is_error
+    );
+}
+
+#[test]
+fn search_notes_without_a_notes_file_finds_none_and_creates_nothing() {
+    let archive = archive();
+    let dir = tempfile::tempdir().expect("dir");
+    let toolbox = KnowledgeToolBox::new(archive.index_path()).with_notes(notes_file(dir.path()));
+    let output = call(&toolbox, "search_notes", json!({ "query": "bank" }));
+    assert!(
+        !output.is_error && output.text.contains("no notes matched"),
+        "{}",
+        output.text
+    );
+    assert!(!notes_file(dir.path()).exists());
+    let bare = call(
+        &KnowledgeToolBox::new(archive.index_path()),
+        "search_notes",
+        json!({ "query": "bank" }),
+    );
+    assert!(bare.text.contains("no notes matched"));
+}
+
+#[test]
+fn save_note_draft_saves_nothing() {
+    let (_archive, dir, toolbox) = with_notes();
+    let before = homedeck_knowledge::userdata::UserData::open(&notes_file(dir.path()), 1)
+        .expect("opened")
+        .notes(None, 100, 0)
+        .expect("listed");
+    let output = call(
+        &toolbox,
+        "save_note_draft",
+        json!({
+            "title": "Itau needs a bill",
+            "body": format!("They asked for a bill. The token {SECRET} was in the chat."),
+            "sources": [format!("c:{BANKS}:1"), format!("c:{BANKS}:2")],
+            "tags": ["banks"],
+            "valid_from": "2026-12-01",
+            "valid_to": "2026-12-31"
+        }),
+    );
+    assert!(!output.is_error, "{}", output.text);
+    assert!(output.text.contains("NOT saved"));
+    let structured = output.structured.expect("structured");
+    assert_eq!(structured["saved"], false);
+    let draft = &structured["draft"];
+    assert_eq!(draft["title"], "Itau needs a bill");
+    assert!(!draft["body"].as_str().expect("text").contains(SECRET));
+    assert_eq!(draft["sources"].as_array().expect("sources").len(), 2);
+    assert_eq!(draft["valid_from"], at("2026-12-01T03:00:00Z").0);
+    assert_eq!(draft["valid_to"], at("2027-01-01T02:59:59Z").0);
+    assert_eq!(output.citations.len(), 2);
+
+    let after = homedeck_knowledge::userdata::UserData::open(&notes_file(dir.path()), 1)
+        .expect("opened")
+        .notes(None, 100, 0)
+        .expect("listed");
+    assert_eq!(after, before, "the database did not change");
+
+    let bare = KnowledgeToolBox::new(_archive.index_path());
+    let alone = call(
+        &bare,
+        "save_note_draft",
+        json!({ "title": "t", "body": "b" }),
+    );
+    assert!(
+        !alone.is_error,
+        "a draft needs no notes file: {}",
+        alone.text
+    );
+}
+
+#[test]
+fn save_note_draft_refuses_what_a_note_may_not_be() {
+    let (archive, _dir, toolbox) = with_notes();
+    let ok_ref = format!("c:{BANKS}:1");
+    for arguments in [
+        json!({ "title": "", "body": "b" }),
+        json!({ "title": "t", "body": "" }),
+        json!({ "title": "t".repeat(201), "body": "b" }),
+        json!({ "title": "t", "body": "b".repeat(8001) }),
+        json!({ "title": "t", "body": "b", "sources": ["nonsense"] }),
+        json!({ "title": "t", "body": "b", "sources": ["c:1:999"] }),
+        json!({ "title": "t", "body": "b", "sources": vec![ok_ref.clone(); 51] }),
+        json!({ "title": "t", "body": "b", "tags": vec!["x"; 11] }),
+        json!({ "title": "t", "body": "b", "valid_from": "sometime" }),
+        json!({ "title": "t", "body": "b", "valid_from": "2026-12-31", "valid_to": "2026-12-01" }),
+    ] {
+        assert!(
+            call(&toolbox, "save_note_draft", arguments.clone()).is_error,
+            "{arguments}"
+        );
+    }
+    assert!(
+        !call(
+            &toolbox,
+            "save_note_draft",
+            json!({ "title": "t", "body": "b".repeat(8000), "sources": [ok_ref] })
+        )
+        .is_error
+    );
+    drop(archive);
+}
+
+fn two_sources() -> (Archive, Archive, KnowledgeToolBox) {
+    let live = Archive::new();
+    live.append_messages(&[
+        message(
+            BANKS,
+            5,
+            "2026-12-05T10:00:00Z",
+            "bank news from the live archive",
+        ),
+        message(
+            BANKS,
+            6,
+            "2026-12-06T10:00:00Z",
+            "the same message in both, live wording",
+        ),
+    ]);
+    live.index();
+    let pack = Archive::new();
+    pack.append_messages(&[
+        message(
+            BANKS,
+            1,
+            "2026-11-01T10:00:00Z",
+            "bank history that only the pack holds",
+        ),
+        message(
+            BANKS,
+            6,
+            "2026-12-06T10:00:00Z",
+            "the same message in both, pack wording",
+        ),
+        message(WINE, 1, "2026-11-02T10:00:00Z", "wine history of the pack"),
+    ]);
+    pack.index();
+    let toolbox = KnowledgeToolBox::new(live.index_path()).with_packs([
+        homedeck_knowledge::index::IndexSource {
+            id: "old-year".to_string(),
+            path: pack.index_path(),
+        },
+    ]);
+    (live, pack, toolbox)
+}
+
+#[test]
+fn a_search_covers_the_live_archive_and_the_mounted_packs_once_each() {
+    let (_live, _pack, toolbox) = two_sources();
+    let output = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "", "period": "2026-11-01..2026-12-31", "hide_duplicates": false }),
+    );
+    assert!(!output.is_error, "{}", output.text);
+    let ids: Vec<(i64, i64)> = output
+        .citations
+        .iter()
+        .map(|c| (c.chat_id, c.msg_id))
+        .collect();
+    assert_eq!(ids, [(BANKS, 6), (BANKS, 5), (WINE, 1), (BANKS, 1)]);
+    assert!(output.text.contains("total: 4"), "{}", output.text);
+    assert!(
+        output.text.contains("live wording"),
+        "the first source wins"
+    );
+    assert!(!output.text.contains("pack wording"));
+    assert_eq!(
+        output.text.matches("[c:").count(),
+        4,
+        "one marker per message"
+    );
+
+    let oldest = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "history", "period": "2026-11-01..2026-12-31", "sort": "oldest" }),
+    );
+    let found: Vec<i64> = oldest.citations.iter().map(|c| c.msg_id).collect();
+    assert_eq!(found, [1, 1]);
+}
+
+#[test]
+fn context_and_thread_are_answered_by_the_first_source_that_knows_the_message() {
+    let (_live, _pack, toolbox) = two_sources();
+    let context = call(
+        &toolbox,
+        "get_context",
+        json!({ "ref": format!("c:{BANKS}:1") }),
+    );
+    assert!(!context.is_error, "{}", context.text);
+    assert!(context.text.contains("only the pack holds"));
+    let thread = call(
+        &toolbox,
+        "get_thread",
+        json!({ "ref": format!("c:{BANKS}:1") }),
+    );
+    assert!(
+        !thread.is_error && thread.citations.len() == 1,
+        "{}",
+        thread.text
+    );
+    let both = call(
+        &toolbox,
+        "get_context",
+        json!({ "ref": format!("c:{BANKS}:6"), "before": 0, "after": 0 }),
+    );
+    assert!(both.text.contains("live wording"), "{}", both.text);
+    assert!(call(&toolbox, "get_context", json!({ "ref": "c:1:999" })).is_error);
+}
+
+#[test]
+fn a_pack_that_cannot_answer_is_named_and_the_live_archive_still_does() {
+    let (live, _pack, _) = two_sources();
+    let extra = THIRD;
+    live.append(
+        extra,
+        &[homedeck_chats::Record::Message(message(
+            extra,
+            1,
+            "2026-12-07T10:00:00Z",
+            "a chat only the live archive has",
+        ))],
+    );
+    live.index();
+    let toolbox = KnowledgeToolBox::new(live.index_path()).with_packs([
+        homedeck_knowledge::index::IndexSource {
+            id: "ghost".to_string(),
+            path: live.index_path().with_file_name("missing.sqlite"),
+        },
+        homedeck_knowledge::index::IndexSource {
+            id: "old-year".to_string(),
+            path: _pack.index_path(),
+        },
+    ]);
+    let output = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "", "period": "2026-12", "chats": [extra.to_string()] }),
+    );
+    assert!(!output.is_error, "{}", output.text);
+    assert_eq!(output.citations.len(), 1);
+    assert!(
+        output.text.contains("packs not searched: ghost, old-year"),
+        "{}",
+        output.text
+    );
+    let sources = call(&toolbox, "list_sources", json!({}));
+    assert!(
+        sources.text.contains("pack old-year: 2 chats"),
+        "{}",
+        sources.text
+    );
+}
+
+#[test]
+fn counts_add_up_over_the_sources() {
+    let (_live, _pack, toolbox) = two_sources();
+    let stats = call(
+        &toolbox,
+        "message_stats",
+        json!({ "query": "history", "period": "2026-11-01..2026-12-31", "group_by": "chat" }),
+    );
+    assert!(stats.text.contains("messages: 2"), "{}", stats.text);
+    assert!(stats.text.contains("Banks of Uruguay: 1") && stats.text.contains("Wine Club: 1"));
 }

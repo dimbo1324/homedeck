@@ -8,6 +8,7 @@
 
 mod context_tool;
 mod format;
+mod notes_tool;
 pub mod privacy;
 mod search_tool;
 pub mod specs;
@@ -21,18 +22,47 @@ use homedeck_chats::UtcSeconds;
 use serde_json::{Value, json};
 
 use crate::error::KnowledgeError;
-use crate::index::IndexReader;
+use crate::index::{IndexReader, IndexSource, SearchSources};
 use crate::period::{self, PeriodContext};
 
 pub struct KnowledgeToolBox {
     index: PathBuf,
+    packs: Vec<IndexSource>,
+    notes: Option<PathBuf>,
 }
 
 impl KnowledgeToolBox {
     pub fn new(index: impl Into<PathBuf>) -> Self {
         Self {
             index: index.into(),
+            packs: Vec::new(),
+            notes: None,
         }
+    }
+
+    /// Mounted packs to search besides the live archive, each by the index built for it.
+    #[must_use]
+    pub fn with_packs(mut self, packs: impl IntoIterator<Item = IndexSource>) -> Self {
+        self.packs = packs.into_iter().collect();
+        self
+    }
+
+    /// The `knowledge.sqlite` that `search_notes` reads. Without it there are no notes.
+    #[must_use]
+    pub fn with_notes(mut self, path: impl Into<PathBuf>) -> Self {
+        self.notes = Some(path.into());
+        self
+    }
+
+    /// The live index and the packs; the live index must open.
+    pub(crate) fn sources(&self) -> Result<SearchSources, ToolOutput> {
+        self.reader()?;
+        Ok(self
+            .packs
+            .iter()
+            .fold(SearchSources::new(&self.index), |sources, pack| {
+                sources.with_pack(&pack.id, &pack.path)
+            }))
     }
 
     pub(crate) fn reader(&self) -> Result<IndexReader, ToolOutput> {
@@ -65,7 +95,21 @@ impl KnowledgeToolBox {
                 json!({ "chat_id": chat.chat_id, "title": title, "messages": chat.messages }),
             );
         }
-        let topics = reader.topics().unwrap_or_default();
+        let mut topics = reader.topics().unwrap_or_default();
+        let mut pack_items = Vec::new();
+        if let Ok(listings) = self.sources().map(|sources| sources.listings()) {
+            for listing in listings.unwrap_or_default().into_iter().skip(1) {
+                let messages: u64 = listing.chats.iter().map(|chat| chat.messages).sum();
+                let id = privacy::label(&listing.id);
+                text.push_str(&format!(
+                    "pack {id}: {} chats, {messages} messages\n",
+                    listing.chats.len()
+                ));
+                pack_items
+                    .push(json!({ "id": id, "chats": listing.chats.len(), "messages": messages }));
+            }
+        }
+        topics.sort_by(|a, b| a.id.cmp(&b.id));
         let mut topic_items = Vec::new();
         if !topics.is_empty() {
             text.push_str(&format!("topics: {}\n", topics.len()));
@@ -80,7 +124,7 @@ impl KnowledgeToolBox {
         }
         ToolOutput {
             text,
-            structured: Some(json!({ "chats": items, "topics": topic_items })),
+            structured: Some(json!({ "chats": items, "topics": topic_items, "packs": pack_items })),
             is_error: false,
             citations: Vec::new(),
         }
@@ -130,6 +174,8 @@ impl ToolBox for KnowledgeToolBox {
             specs::GET_CONTEXT => self.get_context(arguments, context),
             specs::GET_THREAD => self.get_thread(arguments, context),
             specs::MESSAGE_STATS => self.message_stats(arguments, context),
+            specs::SEARCH_NOTES => self.search_notes(arguments, context),
+            specs::SAVE_NOTE_DRAFT => self.save_note_draft(arguments, context),
             other => ToolOutput::error(format!("unknown tool {other:?}")),
         }
     }

@@ -100,6 +100,7 @@ impl IndexReader {
             total_is_exact: total <= TOTAL_CAP,
             searched_only_newest: matches!(plan, Plan::Window).then_some(SHORT_SCAN_ROWS),
             periods: compiled.periods,
+            skipped_sources: Vec::new(),
         })
     }
 

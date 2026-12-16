@@ -82,6 +82,9 @@ pub struct SearchPage {
     pub searched_only_newest: Option<u64>,
     /// The bounds of every period in the query, as they were understood.
     pub periods: Vec<String>,
+    /// Mounted packs that could not answer: their index is missing, or does not know a name
+    /// the query uses.
+    pub skipped_sources: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

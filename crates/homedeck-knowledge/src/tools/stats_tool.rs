@@ -69,8 +69,8 @@ impl KnowledgeToolBox {
             Ok(choice) => choice,
             Err(output) => return output,
         };
-        let reader = match self.reader() {
-            Ok(reader) => reader,
+        let sources = match self.sources() {
+            Ok(sources) => sources,
             Err(output) => return output,
         };
         let pctx = period_context(context);
@@ -83,7 +83,7 @@ impl KnowledgeToolBox {
             request.chat = chat;
             request.period = Some(&period_text);
             request.group_by = group;
-            match reader.stats(&request, &pctx) {
+            match sources.stats(&request, &pctx) {
                 Ok(page) => {
                     total += page.total;
                     lists.push(page.buckets);
@@ -130,7 +130,7 @@ impl KnowledgeToolBox {
             ));
         }
         for thread in threads.iter().take(MAX_THREAD_ROWS) {
-            let root = reader
+            let root = sources
                 .context(&thread.chat_id.to_string(), thread.thread_id, 0, 0)
                 .ok()
                 .flatten()
