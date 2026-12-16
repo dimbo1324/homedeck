@@ -242,6 +242,12 @@ fn aliases_follow_the_order_of_first_appearance_in_the_conversation() {
     assert!(numbers.iter().all(|n| *n >= 1));
 }
 
+/// Digits do not make a text different, so the messages differ in letters.
+fn distinct_word(id: i64) -> String {
+    let letter = |n: i64| char::from(b'a' + u8::try_from(n % 26).unwrap_or(0));
+    format!("{}{}", letter(id / 26), letter(id))
+}
+
 #[test]
 fn the_budget_cuts_the_results_and_offers_the_rest() {
     let archive = Archive::new();
@@ -251,7 +257,7 @@ fn the_budget_cuts_the_results_and_offers_the_rest() {
                 BANKS,
                 id,
                 "2026-12-05T15:00:00Z",
-                &format!("bank number {id} {}", "lorem ".repeat(30)),
+                &format!("bank {} {}", distinct_word(id), "lorem ".repeat(30)),
             )
         })
         .collect();
@@ -501,20 +507,12 @@ fn with_topic_and_copies() -> (Archive, KnowledgeToolBox) {
 }
 
 #[test]
-fn search_shows_every_copy_unless_asked_to_hide_them() {
+fn search_hides_duplicates_by_default_and_can_show_every_copy() {
     let (_archive, toolbox) = with_topic_and_copies();
-    let all = call(
-        &toolbox,
-        "search_messages",
-        json!({ "query": "bicycle", "period": "2026-12" }),
-    );
-    assert_eq!(all.citations.len(), 3, "{}", all.text);
-    assert!(!all.text.contains("other chats"));
-
     let hidden = call(
         &toolbox,
         "search_messages",
-        json!({ "query": "bicycle", "period": "2026-12", "hide_duplicates": true }),
+        json!({ "query": "bicycle", "period": "2026-12" }),
     );
     assert_eq!(hidden.citations.len(), 1, "{}", hidden.text);
     assert_eq!(hidden.citations[0].chat_id, WINE);
@@ -524,14 +522,21 @@ fn search_shows_every_copy_unless_asked_to_hide_them() {
         hidden.text
     );
 
+    let all = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "bicycle", "period": "2026-12", "hide_duplicates": false }),
+    );
+    assert_eq!(all.citations.len(), 3, "{}", all.text);
+    assert!(!all.text.contains("other chats"));
+
     let across = call(
         &toolbox,
         "search_messages",
         json!({
             "query": "bicycle",
             "period": "2026-12",
-            "chats": [BANKS.to_string(), WINE.to_string()],
-            "hide_duplicates": true
+            "chats": [BANKS.to_string(), WINE.to_string()]
         }),
     );
     assert_eq!(across.citations.len(), 1, "{}", across.text);

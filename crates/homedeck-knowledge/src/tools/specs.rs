@@ -52,7 +52,7 @@ pub fn specs() -> Vec<ToolSpec> {
                     "sort": { "type": "string", "enum": ["newest", "oldest", "relevance"], "default": "newest" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
                     "offset": { "type": "integer", "minimum": 0, "default": 0 },
-                    "hide_duplicates": { "type": "boolean", "default": false, "description": "Show only the earliest copy of a repeated text (digits and links do not count), with the number of other chats that carry it. Newest first when on." }
+                    "hide_duplicates": { "type": "boolean", "default": true, "description": "Show only the earliest copy of a repeated text (digits and links do not count), with the number of other chats that carry it. Newest first when on." }
                 },
                 "required": ["query"],
                 "additionalProperties": false

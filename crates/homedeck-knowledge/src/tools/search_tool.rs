@@ -12,9 +12,7 @@ use crate::period;
 const MAX_LIMIT: u64 = 50;
 const MAX_CHATS: usize = 20;
 const MAX_TOPICS: usize = 10;
-/// Appendix C of the guide asks for `true`. It is off because texts that differ only in digits
-/// are one copy, and a model that did not ask for it would silently lose messages.
-pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = false;
+pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = true;
 
 pub(crate) fn period_required() -> ToolOutput {
     ToolOutput::error(
