@@ -10,7 +10,7 @@ use serde::Serialize;
 fn marker() -> &'static Regex {
     static MARKER: OnceLock<Regex> = OnceLock::new();
     // A constant pattern; the tests below compile and use it.
-    MARKER.get_or_init(|| Regex::new(r"\[c:(-?\d+):(\d+)\]").expect("a fixed pattern"))
+    MARKER.get_or_init(|| Regex::new(homedeck_ai::tools::MARKER_PATTERN).expect("a fixed pattern"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

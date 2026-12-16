@@ -19,6 +19,10 @@ pub struct SourceRef {
     pub msg_id: i64,
 }
 
+/// The pattern of [`SourceRef::marker`], capturing the chat id and the message id: the
+/// tools that write markers and the check that reads them back agree on it here.
+pub const MARKER_PATTERN: &str = r"\[c:(-?\d+):(\d+)\]";
+
 impl SourceRef {
     pub fn marker(&self) -> String {
         format!("[c:{}:{}]", self.chat_id, self.msg_id)

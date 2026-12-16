@@ -23,7 +23,7 @@ fn email() -> &'static Regex {
 fn marker() -> &'static Regex {
     static MARKER: OnceLock<Regex> = OnceLock::new();
     // A constant pattern; the tests below compile and use it.
-    MARKER.get_or_init(|| Regex::new(r"\[c:(-?\d+):(\d+)\]").expect("a fixed pattern"))
+    MARKER.get_or_init(|| Regex::new(homedeck_ai::tools::MARKER_PATTERN).expect("a fixed pattern"))
 }
 
 fn looks_like_a_date(text: &str) -> bool {
