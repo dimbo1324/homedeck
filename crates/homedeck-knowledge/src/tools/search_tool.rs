@@ -3,7 +3,7 @@ use crate::topics::valid_id as valid_topic_id;
 use homedeck_ai::tools::{PeriodPolicy, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use super::format::{Line, Rendered, local_time, render, tokens};
+use super::format::{Line, Rendered, answer, local_time, render, tokens};
 use super::period_context;
 use super::{KnowledgeToolBox, count_argument};
 use crate::index::{SearchHit, SearchOptions, SearchRequest, Sort};
@@ -261,9 +261,9 @@ impl KnowledgeToolBox {
         if shown == 0 {
             text.push_str("no messages matched\n");
         }
-        ToolOutput {
+        answer(
             text,
-            structured: Some(json!({
+            json!({
                 "period": {
                     "label": resolved.label,
                     "time_zone": resolved.time_zone,
@@ -274,10 +274,9 @@ impl KnowledgeToolBox {
                 "total": total,
                 "shown": shown,
                 "hits": items,
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }
 

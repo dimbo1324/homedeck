@@ -6,7 +6,7 @@ use homedeck_chats::UtcSeconds;
 use serde_json::{Value, json};
 
 use super::context_tool::parse_ref;
-use super::format::{local_time, tokens};
+use super::format::{answer, local_time, tokens};
 use super::{KnowledgeToolBox, count_argument};
 use super::{period_context, privacy};
 use crate::period;
@@ -122,12 +122,7 @@ impl KnowledgeToolBox {
         if items.is_empty() {
             text.push_str("no notes matched\n");
         }
-        ToolOutput {
-            text,
-            structured: Some(json!({ "notes": items })),
-            is_error: false,
-            citations,
-        }
+        answer(text, json!({ "notes": items }), citations)
     }
 
     /// Checks a proposed note and returns it as a draft. Nothing is stored here, and this
@@ -188,12 +183,12 @@ impl KnowledgeToolBox {
             }
         }
         let title = privacy::label(&write.title);
-        ToolOutput {
-            text: format!(
+        answer(
+            format!(
                 "draft note \"{title}\" is ready and NOT saved. The user reviews and saves it in \
                  the app; tell them so.\n"
             ),
-            structured: Some(json!({
+            json!({
                 "saved": false,
                 "draft": {
                     "title": write.title,
@@ -203,10 +198,9 @@ impl KnowledgeToolBox {
                     "valid_to": write.valid_to,
                     "sources": citations.iter().map(SourceRef::marker).collect::<Vec<_>>(),
                 },
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }
 

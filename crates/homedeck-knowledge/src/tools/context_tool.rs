@@ -1,7 +1,7 @@
 use homedeck_ai::tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use super::format::{Line, Rendered, render, tokens};
+use super::format::{Line, Rendered, answer, render, tokens};
 use super::{KnowledgeToolBox, count_argument};
 
 const MAX_AROUND: u32 = 10;
@@ -68,12 +68,7 @@ impl KnowledgeToolBox {
             items.push(item);
             citations.push(source);
         }
-        ToolOutput {
-            text,
-            structured: Some(json!({ "messages": items })),
-            is_error: false,
-            citations,
-        }
+        answer(text, json!({ "messages": items }), citations)
     }
 }
 

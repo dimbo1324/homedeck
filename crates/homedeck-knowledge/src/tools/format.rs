@@ -1,6 +1,6 @@
 //! How a message is written for a model: one line of facts, one of text.
 
-use homedeck_ai::tools::{PrivacyPolicy, SourceRef, ToolContext};
+use homedeck_ai::tools::{PrivacyPolicy, SourceRef, ToolContext, ToolOutput};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 
@@ -88,6 +88,17 @@ pub(crate) fn render(line: &Line<'_>, context: &mut ToolContext) -> Rendered {
         "deleted": line.deleted,
     });
     Rendered { text, item, source }
+}
+
+/// A call that worked: what the model reads, what the interface shows, and the messages it may
+/// cite from now on.
+pub(crate) fn answer(text: String, structured: Value, citations: Vec<SourceRef>) -> ToolOutput {
+    ToolOutput {
+        text,
+        structured: Some(structured),
+        is_error: false,
+        citations,
+    }
 }
 
 pub(crate) fn tokens(text: &str) -> u64 {

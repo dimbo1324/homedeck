@@ -2,7 +2,7 @@ use homedeck_ai::tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use super::context_tool::parse_ref;
-use super::format::{Line, Rendered, render, tokens};
+use super::format::{Line, Rendered, answer, render, tokens};
 use super::{KnowledgeToolBox, count_argument};
 use crate::index::MAX_LIMIT;
 
@@ -71,16 +71,15 @@ impl KnowledgeToolBox {
         if thread.total > next && shown > 0 {
             text.push_str(&format!("more: offset={next}\n"));
         }
-        ToolOutput {
+        answer(
             text,
-            structured: Some(json!({
+            json!({
                 "thread_root": thread.thread_id,
                 "total": thread.total,
                 "shown": shown,
                 "messages": items,
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }

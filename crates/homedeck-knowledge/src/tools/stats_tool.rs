@@ -4,7 +4,7 @@ use homedeck_ai::tools::{SourceRef, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use super::KnowledgeToolBox;
-use super::format::{Line, Rendered, local_time, render, tokens};
+use super::format::{Line, Rendered, answer, local_time, render, tokens};
 use super::period_context;
 use super::privacy;
 use super::search_tool::{PeriodChoice, chats_of, choose_period, selectors, with_topics};
@@ -205,9 +205,9 @@ impl KnowledgeToolBox {
         if lines.is_empty() {
             text.push_str("nothing matched\n");
         }
-        ToolOutput {
+        answer(
             text,
-            structured: Some(json!({
+            json!({
                 "period": {
                     "label": resolved.label,
                     "time_zone": resolved.time_zone,
@@ -216,9 +216,8 @@ impl KnowledgeToolBox {
                 "group_by": name(group),
                 "total": total,
                 "rows": items,
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }
