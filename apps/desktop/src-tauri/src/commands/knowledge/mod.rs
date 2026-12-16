@@ -158,7 +158,8 @@ pub fn check_search(
     })
 }
 
-fn now() -> UtcSeconds {
+/// This moment, for every command of the archive, the index and the packs.
+pub fn now() -> UtcSeconds {
     UtcSeconds(homedeck_core::time::unix_timestamp_now())
 }
 

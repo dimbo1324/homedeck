@@ -283,7 +283,7 @@ impl Thread {
             self.publish(error_status(), true);
             return;
         }
-        let now = UtcSeconds(homedeck_core::time::unix_timestamp_now());
+        let now = super::now();
         let mut last_sent = Instant::now() - EVENT_GAP;
         let status = Arc::clone(&self.status);
         let emit = Arc::clone(&self.emit);

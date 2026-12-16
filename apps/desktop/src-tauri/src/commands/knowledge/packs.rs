@@ -9,18 +9,16 @@
 use std::path::{Path, PathBuf};
 
 use homedeck_archive::ArchiveFormat;
-use homedeck_chats::UtcSeconds;
 use homedeck_chats::layout::{iter_chat_folders, packs_dir};
 use homedeck_chats::lock::ArchiveLock;
 use homedeck_core::CancellationToken;
-use homedeck_core::time::unix_timestamp_now;
 use homedeck_knowledge::packs::{
     DEFAULT_LIMITS, PackManifest, PackRegistry, PackSelection, PacksError, create_pack,
     export_pack, import_pack, merge_back, move_out_period, pack_dir, read_manifest, verify_pack,
 };
 
 use super::blocking;
-use super::{Active, Places};
+use super::{Active, Places, now};
 use crate::dto::{
     KnowledgePack, KnowledgePackChat, KnowledgePackCheck, KnowledgePackOutcome,
     KnowledgePackSelection,
@@ -47,10 +45,6 @@ impl From<PacksError> for CommandError {
         };
         Self::new(error).with_code(coded)
     }
-}
-
-fn now() -> UtcSeconds {
-    UtcSeconds(unix_timestamp_now())
 }
 
 /// The live archive in use; the demo archive belongs to homedeck and holds no packs.

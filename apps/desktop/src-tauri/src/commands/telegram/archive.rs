@@ -12,18 +12,14 @@ use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::reader::first_message;
 use homedeck_chats::root::{cloud_dirs_from_env, holds_chats, is_cloud_synced};
 use homedeck_chats::state::{ChatState, load_state};
-use homedeck_chats::{UtcSeconds, demo, export};
+use homedeck_chats::{demo, export};
 
-use crate::commands::knowledge::{Active, EmitIndex, KnowledgeHost, Places, keep_indexed};
+use crate::commands::knowledge::{Active, EmitIndex, KnowledgeHost, Places, keep_indexed, now};
 use crate::dto::{
     TelegramArchiveChoice, TelegramArchiveStatus, TelegramChatSummary, TelegramCheckIssue,
     TelegramExportResult,
 };
 use crate::error::{CommandError, CommandResult, code};
-
-fn now() -> UtcSeconds {
-    UtcSeconds(homedeck_core::time::unix_timestamp_now())
-}
 
 fn summary(folder: &Path, state: &ChatState) -> TelegramChatSummary {
     let parts = list_parts(folder).unwrap_or_default();
