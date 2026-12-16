@@ -10,12 +10,12 @@ mod file;
 
 use std::path::{Path, PathBuf};
 
+use homedeck_chats::selector::KnownChat;
 use homedeck_chats::textnorm::search_key;
 
 pub use file::TopicsFile;
 
 use crate::hash::fnv64;
-use crate::index::ChatChoice;
 
 pub const TOPICS_FILE: &str = "topics.toml";
 
@@ -142,7 +142,7 @@ impl TopicSet {
     /// The ids of the topics a message belongs to.
     pub(crate) fn matching<'a>(
         &'a self,
-        chat: Option<&'a ChatChoice>,
+        chat: Option<&'a KnownChat>,
         key: &'a str,
         text_len: usize,
     ) -> impl Iterator<Item = &'a str> + 'a {
@@ -157,18 +157,14 @@ impl TopicSet {
 fn judge(
     def: &TopicDef,
     keys: &Keys,
-    chat: Option<&ChatChoice>,
+    chat: Option<&KnownChat>,
     key: &str,
     text_len: usize,
 ) -> bool {
     let contains = |word: &String| key.contains(word.as_str());
     text_len >= def.min_len
         && (def.chats.is_empty()
-            || chat.is_some_and(|chat| {
-                def.chats
-                    .iter()
-                    .any(|selector| crate::index::chat_matches(chat, selector))
-            }))
+            || chat.is_some_and(|chat| def.chats.iter().any(|selector| chat.answers_to(selector))))
         && (keys.include.iter().any(contains) || keys.phrases.iter().any(contains))
         && !keys.exclude.iter().any(contains)
 }

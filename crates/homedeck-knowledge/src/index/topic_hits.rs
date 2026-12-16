@@ -12,11 +12,11 @@ use homedeck_core::CancellationToken;
 use rusqlite::params;
 use serde_json::json;
 
-use super::reader::ChatChoice;
 use super::writer::IndexWriter;
 use crate::error::Result;
 use crate::hash::fnv64;
 use crate::topics::TopicSet;
+use homedeck_chats::selector::KnownChat;
 
 const CHUNK_ROWS: i64 = 5000;
 pub(super) const HASH_KEY: &str = "topics_hash";
@@ -31,23 +31,22 @@ pub enum TopicRefresh {
     Cancelled,
 }
 
-fn chats_of(writer: &IndexWriter) -> Result<Vec<ChatChoice>> {
+fn chats_of(writer: &IndexWriter) -> Result<Vec<KnownChat>> {
     let mut statement = writer
         .conn
         .prepare("SELECT chat_id, title, username, folder FROM chats ORDER BY chat_id")?;
     let rows = statement.query_map([], |row| {
-        Ok(ChatChoice {
+        Ok(KnownChat {
             chat_id: row.get(0)?,
             title: row.get(1)?,
             username: row.get(2)?,
             folder: row.get(3)?,
-            messages: 0,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-fn effective_hash(topics: &TopicSet, chats: &[ChatChoice]) -> String {
+fn effective_hash(topics: &TopicSet, chats: &[KnownChat]) -> String {
     let mut hash = topics.content_hash();
     if topics.uses_chat_selectors() {
         let mut text = String::new();
@@ -92,7 +91,7 @@ impl IndexWriter {
             tx.execute("DELETE FROM topic_hits", [])?;
             tx.commit()?;
         }
-        let by_chat: HashMap<i64, ChatChoice> =
+        let by_chat: HashMap<i64, KnownChat> =
             chats.into_iter().map(|chat| (chat.chat_id, chat)).collect();
         let mut after = 0_i64;
         loop {
