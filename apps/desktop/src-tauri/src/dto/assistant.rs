@@ -97,3 +97,12 @@ pub struct AssistantConversationView {
     pub model: String,
     pub turns: Vec<AssistantTurnView>,
 }
+
+/// A pseudonym of a conversation with the sender's name the archive holds. Shown on this
+/// screen only; a provider never received the name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AssistantPseudonym {
+    /// `u1`, `u2`, …
+    pub alias: String,
+    pub name: String,
+}

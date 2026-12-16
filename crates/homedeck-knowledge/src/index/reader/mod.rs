@@ -272,6 +272,21 @@ impl IndexReader {
         }))
     }
 
+    /// The newest message of a sender, as `(chat_id, msg_id, date)`: where the interface can
+    /// look up the name behind a pseudonym, on this computer only.
+    pub fn newest_of_sender(&self, sender_id: i64) -> Result<Option<(i64, i64, UtcSeconds)>> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT chat_id, msg_id, date FROM messages WHERE sender_id = ?1 \
+                 ORDER BY date DESC LIMIT 1",
+            )?
+            .query_row([sender_id], |row| {
+                Ok((row.get(0)?, row.get(1)?, UtcSeconds(row.get(2)?)))
+            })
+            .optional()?)
+    }
+
     /// Every chat of the index, by title.
     pub fn chats(&self) -> Result<Vec<ChatChoice>> {
         let mut statement = self

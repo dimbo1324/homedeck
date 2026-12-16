@@ -109,6 +109,7 @@ function Turn({
   onOpenSource(source: SourceKey): void;
 }) {
   const t = useT();
+  const names = useAssistantChat((state) => state.names);
   if (turn.role === "user") {
     return (
       <div className="ml-auto max-w-[85%] rounded-[var(--radius-md)] bg-accent-soft px-3 py-2 text-[length:var(--text-sm)]">
@@ -121,7 +122,12 @@ function Turn({
     <div className="flex max-w-[95%] flex-col gap-2 rounded-[var(--radius-md)] border border-line px-3 py-2">
       <p className="text-[length:var(--text-xs)] text-fg-3">{t("assistant.chat.assistant")}</p>
       <Steps steps={turn.steps} />
-      <AnswerView text={turn.text} citations={turn.citations} onOpenSource={onOpenSource} />
+      <AnswerView
+        text={turn.text}
+        citations={turn.citations}
+        names={names}
+        onOpenSource={onOpenSource}
+      />
       {turn.cancelled && (
         <p className="text-[length:var(--text-xs)] text-fg-3">{t("assistant.chat.stopped")}</p>
       )}

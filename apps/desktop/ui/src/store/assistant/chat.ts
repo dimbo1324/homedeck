@@ -9,6 +9,7 @@ import {
   assistantConversation,
   assistantConversations,
   assistantDeleteConversation,
+  assistantPseudonyms,
   assistantSend,
   assistantStatus,
   onAssistantEvent,
@@ -43,6 +44,8 @@ export interface AssistantChatState {
   conversations: AssistantConversationInfo[];
   search: string;
   current: AssistantConversation | null;
+  /** The names behind the current conversation's pseudonyms, `u1` → `Ana`; this screen only. */
+  names: Record<string, string>;
   live: LiveAnswer | null;
   input: string;
   pinnedPeriod: string | null;
@@ -55,6 +58,7 @@ const initial: AssistantChatState = {
   conversations: [],
   search: "",
   current: null,
+  names: {},
   live: null,
   input: "",
   pinnedPeriod: null,
@@ -208,8 +212,12 @@ export function setSearch(search: string): void {
 
 export async function openConversation(id: string): Promise<void> {
   try {
-    const conversation = await assistantConversation(id);
-    useAssistantChat.setState({ current: conversation, failure: null });
+    const [conversation, pseudonyms] = await Promise.all([
+      assistantConversation(id),
+      assistantPseudonyms(id).catch(() => []),
+    ]);
+    const names = Object.fromEntries(pseudonyms.map((entry) => [entry.alias, entry.name]));
+    useAssistantChat.setState({ current: conversation, names, failure: null });
   } catch (error) {
     reportError("assistant.conversations", error);
   }
@@ -217,7 +225,7 @@ export async function openConversation(id: string): Promise<void> {
 
 export function startNewConversation(): void {
   if (useAssistantChat.getState().live) return;
-  useAssistantChat.setState({ current: null, failure: null, input: "" });
+  useAssistantChat.setState({ current: null, names: {}, failure: null, input: "" });
 }
 
 export async function deleteConversation(id: string): Promise<void> {

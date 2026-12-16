@@ -140,6 +140,7 @@ const CALLS: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = 
   ],
   ["assistant_sent_log", { conversationId: ID }, () => client.assistantSentLog(ID)],
   ["assistant_clear_sent_log", {}, () => client.assistantClearSentLog()],
+  ["assistant_pseudonyms", { conversationId: ID }, () => client.assistantPseudonyms(ID)],
 ];
 
 describe("the assistant client against the Tauri commands", () => {

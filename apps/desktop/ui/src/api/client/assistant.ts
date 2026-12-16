@@ -1,4 +1,5 @@
 import type {
+  AssistantPseudonym,
   AssistantConversation,
   AssistantConversationInfo,
   AssistantEvent,
@@ -66,6 +67,10 @@ export const assistantSentLog = (conversationId: string): Promise<AssistantSentE
   call("assistant_sent_log", { conversationId });
 
 export const assistantClearSentLog = (): Promise<void> => call("assistant_clear_sent_log");
+
+/** The names behind the conversation's pseudonyms, for this screen; never sent anywhere. */
+export const assistantPseudonyms = (conversationId: string): Promise<AssistantPseudonym[]> =>
+  call("assistant_pseudonyms", { conversationId });
 
 export const onAssistantEvent = (handler: (event: AssistantEvent) => void) =>
   on("assistant:event", handler);

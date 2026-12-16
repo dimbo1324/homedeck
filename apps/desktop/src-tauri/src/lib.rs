@@ -287,6 +287,7 @@ pub fn run() {
             commands::assistant::assistant_delete_conversation,
             commands::assistant::assistant_sent_log,
             commands::assistant::assistant_clear_sent_log,
+            commands::assistant::assistant_pseudonyms,
             commands::transcribe::transcribe_load_settings,
             commands::transcribe::transcribe_save_settings,
             commands::transcribe::transcribe_status,

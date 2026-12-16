@@ -432,6 +432,7 @@ export function assistantHandlers({
       return undefined;
     },
     assistant_sent_log: (args) => sent.get(String(args.conversationId)) ?? [],
+    assistant_pseudonyms: () => [{ alias: "u1", name: "Ana" }],
     assistant_clear_sent_log: () => {
       sent.clear();
       return undefined;

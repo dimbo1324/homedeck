@@ -227,6 +227,37 @@ pub fn scan_part(path: &Path) -> Result<ChunkInfo> {
     })
 }
 
+/// One message of a chat, looked up in the parts of the month its date falls in. `None` when
+/// the chat or the message is not on disk.
+pub fn find_message(
+    root: &Path,
+    chat_id: i64,
+    msg_id: i64,
+    date: UtcSeconds,
+) -> Result<Option<MessageRecord>> {
+    let Some(folder) = crate::layout::find_chat_folder(root, chat_id)? else {
+        return Ok(None);
+    };
+    let month = date.month_key();
+    let parts: Vec<PathBuf> = crate::layout::list_parts(&folder)?
+        .into_iter()
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .and_then(crate::layout::parse_part_name)
+                .is_some_and(|(part_month, _)| part_month == month)
+        })
+        .collect();
+    for record in iter_records(&parts) {
+        if let Record::Message(message) = record?
+            && message.msg_id == msg_id
+        {
+            return Ok(Some(message));
+        }
+    }
+    Ok(None)
+}
+
 /// The first message of the first part that has one. With `skip_unreadable`, a part that
 /// cannot be opened or read is passed over instead of failing.
 pub fn first_message(paths: &[PathBuf], skip_unreadable: bool) -> Result<Option<MessageRecord>> {

@@ -21,8 +21,8 @@ mod transcribe;
 
 pub use assistant::{
     AssistantCitationView, AssistantConversationView, AssistantEventKind, AssistantEventPayload,
-    AssistantFinishedEvent, AssistantProfileView, AssistantStatus, AssistantTurnRole,
-    AssistantTurnView,
+    AssistantFinishedEvent, AssistantProfileView, AssistantPseudonym, AssistantStatus,
+    AssistantTurnRole, AssistantTurnView,
 };
 pub use knowledge::{
     KnowledgeContext, KnowledgeContextMessage, KnowledgeFilters, KnowledgeHit, KnowledgeIndexState,

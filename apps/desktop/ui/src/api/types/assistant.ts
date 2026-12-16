@@ -158,3 +158,9 @@ export interface AssistantSentEntry {
     temperature: number | null;
   };
 }
+
+/** A pseudonym of a conversation with the sender's name the archive keeps; this screen only. */
+export interface AssistantPseudonym {
+  alias: string;
+  name: string;
+}

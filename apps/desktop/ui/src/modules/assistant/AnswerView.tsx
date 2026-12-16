@@ -16,7 +16,20 @@ interface Props {
   /** What the turn's citations were checked as. Without it (an answer still being written)
    * a marker is shown as one that is not yet checked. */
   citations?: AssistantCitationView[];
+  /** Names behind pseudonyms (`u3` → `Ana`), added on this screen as `u3 (Ana)`. */
+  names?: Record<string, string>;
   onOpenSource(source: SourceKey): void;
+}
+
+/** A pseudonym the tools hand out: `u` and a number, as a word of its own. */
+const PSEUDONYM = /\b(u\d+)\b/g;
+
+/** Text with each known pseudonym followed by its name; the rest unchanged, never markup. */
+function withNames(text: string, names: Record<string, string>): string {
+  return text.replace(PSEUDONYM, (alias: string) => {
+    const name = names[alias];
+    return name ? `${alias} (${name})` : alias;
+  });
 }
 
 /** A confirmed source is a button; one no search returned is text with a warning. */
@@ -65,15 +78,18 @@ function renderInline(
   nodes: Inline[],
   verifiedOf: (source: SourceKey) => boolean | null,
   onOpen: (source: SourceKey) => void,
+  names: Record<string, string>,
 ): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.kind) {
       case "text":
-        return node.text;
+        return withNames(node.text, names);
       case "bold":
-        return <strong key={index}>{renderInline(node.children, verifiedOf, onOpen)}</strong>;
+        return (
+          <strong key={index}>{renderInline(node.children, verifiedOf, onOpen, names)}</strong>
+        );
       case "italic":
-        return <em key={index}>{renderInline(node.children, verifiedOf, onOpen)}</em>;
+        return <em key={index}>{renderInline(node.children, verifiedOf, onOpen, names)}</em>;
       case "code":
         return (
           <code key={index} className="rounded-[var(--radius-xs)] bg-surface-2 px-1">
@@ -91,7 +107,9 @@ function renderInline(
 }
 
 /** An answer drawn from the parsed tree: no HTML is ever inserted, and an address stays text. */
-export function AnswerView({ text, citations, onOpenSource }: Props) {
+const NO_NAMES: Record<string, string> = {};
+
+export function AnswerView({ text, citations, names = NO_NAMES, onOpenSource }: Props) {
   const verifiedOf = (source: SourceKey): boolean | null => {
     if (!citations) return null;
     const found = citations.find(
@@ -104,13 +122,13 @@ export function AnswerView({ text, citations, onOpenSource }: Props) {
       case "paragraph":
         return (
           <p key={index} className="whitespace-pre-wrap">
-            {renderInline(block.children, verifiedOf, onOpenSource)}
+            {renderInline(block.children, verifiedOf, onOpenSource, names)}
           </p>
         );
       case "heading":
         return (
           <p key={index} className="font-semibold">
-            {renderInline(block.children, verifiedOf, onOpenSource)}
+            {renderInline(block.children, verifiedOf, onOpenSource, names)}
           </p>
         );
       case "list": {
@@ -121,7 +139,7 @@ export function AnswerView({ text, citations, onOpenSource }: Props) {
             className={cn("space-y-1 pl-5", block.ordered ? "list-decimal" : "list-disc")}
           >
             {block.items.map((item, at) => (
-              <li key={at}>{renderInline(item, verifiedOf, onOpenSource)}</li>
+              <li key={at}>{renderInline(item, verifiedOf, onOpenSource, names)}</li>
             ))}
           </List>
         );

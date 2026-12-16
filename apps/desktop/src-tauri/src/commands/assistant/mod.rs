@@ -9,6 +9,7 @@
 
 pub mod data;
 pub mod errors;
+mod names;
 pub mod run;
 
 #[cfg(test)]
@@ -196,6 +197,14 @@ pub fn assistant_delete_conversation(conversation_id: String) -> CommandResult<(
 #[tauri::command]
 pub fn assistant_sent_log(conversation_id: String) -> CommandResult<Vec<SentEntry>> {
     data::entries(&Places::resolve()?, &conversation_id)
+}
+
+/// The names behind the conversation's pseudonyms, for this screen only.
+#[tauri::command]
+pub async fn assistant_pseudonyms(
+    conversation_id: String,
+) -> CommandResult<Vec<crate::dto::AssistantPseudonym>> {
+    super::blocking(move || names::pseudonyms(&Places::resolve()?, &conversation_id)).await
 }
 
 #[tauri::command]
