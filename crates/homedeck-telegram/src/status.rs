@@ -15,6 +15,22 @@ pub enum RunState {
     Error,
 }
 
+impl RunState {
+    /// The word the windows show; a contract with the web view.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotConfigured => "not_configured",
+            Self::NeedLogin => "need_login",
+            Self::Starting => "starting",
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Stopping => "stopping",
+            Self::Stopped => "stopped",
+            Self::Error => "error",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackfillKind {
     Running,
@@ -25,6 +41,22 @@ pub enum BackfillKind {
     Done,
     NoAccess,
     Idle,
+}
+
+impl BackfillKind {
+    /// The word the windows show; a contract with the web view.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Waiting => "waiting",
+            Self::Paused => "paused",
+            Self::DiskStopped => "disk_stopped",
+            Self::Retrying => "retrying",
+            Self::Done => "done",
+            Self::NoAccess => "no_access",
+            Self::Idle => "idle",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -127,4 +159,61 @@ pub(crate) fn backfill_progress(state: &ChatState) -> Option<f64> {
     }
     let walked = (head - state.backfill.oldest_done_id) as f64;
     Some((walked / span as f64).clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BackfillKind, RunState};
+
+    #[test]
+    fn the_words_of_a_run_state_and_a_backfill_kind_are_a_contract() {
+        let states = [
+            RunState::NotConfigured,
+            RunState::NeedLogin,
+            RunState::Starting,
+            RunState::Running,
+            RunState::Paused,
+            RunState::Stopping,
+            RunState::Stopped,
+            RunState::Error,
+        ]
+        .map(RunState::as_str);
+        assert_eq!(
+            states,
+            [
+                "not_configured",
+                "need_login",
+                "starting",
+                "running",
+                "paused",
+                "stopping",
+                "stopped",
+                "error"
+            ]
+        );
+        let kinds = [
+            BackfillKind::Running,
+            BackfillKind::Waiting,
+            BackfillKind::Paused,
+            BackfillKind::DiskStopped,
+            BackfillKind::Retrying,
+            BackfillKind::Done,
+            BackfillKind::NoAccess,
+            BackfillKind::Idle,
+        ]
+        .map(BackfillKind::as_str);
+        assert_eq!(
+            kinds,
+            [
+                "running",
+                "waiting",
+                "paused",
+                "disk_stopped",
+                "retrying",
+                "done",
+                "no_access",
+                "idle"
+            ]
+        );
+    }
 }
