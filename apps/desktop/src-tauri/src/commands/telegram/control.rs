@@ -7,7 +7,7 @@
 //! and dropped with the call that carried it; the code is treated the same way. Nothing in
 //! this module writes a phone number, a code, a password or an invitation hash to a log.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use homedeck_chats::library::{self, LibraryError};
@@ -467,6 +467,30 @@ pub async fn telegram_library() -> CommandResult<Vec<TelegramLibraryEntry>> {
     .await
 }
 
+/// Applies one edit to `chats.toml`, has a running collector reload it, and answers with the
+/// whole library in file order. The edit receives the file's path.
+fn edit_library(
+    host: &TelegramHost,
+    edit: impl FnOnce(&Path) -> CommandResult<()>,
+) -> CommandResult<Vec<TelegramLibraryEntry>> {
+    let paths = paths()?;
+    edit(&telegram_paths::library_path(&paths))?;
+    // A stopped collector reads the file when it starts; only a running one is told.
+    let _ = host.command(ServiceCommand::ReloadLibrary);
+    library_entries(&paths)
+}
+
+/// The reference of the entry at `index`: entries are edited by position, so the webview
+/// never holds an invitation hash.
+fn reference_at(path: &Path, index: usize) -> CommandResult<String> {
+    let library = library::load_library(path).map_err(CommandError::new)?;
+    library
+        .entries
+        .get(index)
+        .map(|entry| entry.reference.clone())
+        .ok_or_else(|| CommandError::coded(code::UNKNOWN_CHAT, "the library has no such entry"))
+}
+
 /// Adds a chat to `chats.toml` by reference (a link, `@name`, a number or a title).
 #[tauri::command]
 pub async fn telegram_library_add(
@@ -475,8 +499,7 @@ pub async fn telegram_library_add(
     name: Option<String>,
 ) -> CommandResult<Vec<TelegramLibraryEntry>> {
     let host = Arc::clone(&state.telegram);
-    blocking(move || -> CommandResult<Vec<TelegramLibraryEntry>> {
-        let paths = paths()?;
+    blocking(move || {
         let reference = reference.trim();
         if reference.is_empty() {
             return Err(CommandError::coded(
@@ -488,10 +511,9 @@ pub async fn telegram_library_add(
             .as_deref()
             .map(str::trim)
             .filter(|text| !text.is_empty());
-        library::add_entry(&telegram_paths::library_path(&paths), reference, name)
-            .map_err(reference_error)?;
-        let _ = host.command(ServiceCommand::ReloadLibrary);
-        library_entries(&paths)
+        edit_library(&host, |path| {
+            library::add_entry(path, reference, name).map_err(reference_error)
+        })
     })
     .await
 }
@@ -504,17 +526,12 @@ pub async fn telegram_library_set_enabled(
     action: TelegramLibraryAction,
 ) -> CommandResult<Vec<TelegramLibraryEntry>> {
     let host = Arc::clone(&state.telegram);
-    blocking(move || -> CommandResult<Vec<TelegramLibraryEntry>> {
-        let paths = paths()?;
-        let path = telegram_paths::library_path(&paths);
-        let library = library::load_library(&path).map_err(CommandError::new)?;
-        let entry = library.entries.get(index).ok_or_else(|| {
-            CommandError::coded(code::UNKNOWN_CHAT, "the library has no such entry")
-        })?;
-        let enabled = matches!(action, TelegramLibraryAction::Enable);
-        library::set_enabled(&path, &entry.reference, enabled).map_err(CommandError::new)?;
-        let _ = host.command(ServiceCommand::ReloadLibrary);
-        library_entries(&paths)
+    blocking(move || {
+        edit_library(&host, |path| {
+            let reference = reference_at(path, index)?;
+            let enabled = matches!(action, TelegramLibraryAction::Enable);
+            library::set_enabled(path, &reference, enabled).map_err(CommandError::new)
+        })
     })
     .await
 }
@@ -526,16 +543,11 @@ pub async fn telegram_library_remove(
     index: usize,
 ) -> CommandResult<Vec<TelegramLibraryEntry>> {
     let host = Arc::clone(&state.telegram);
-    blocking(move || -> CommandResult<Vec<TelegramLibraryEntry>> {
-        let paths = paths()?;
-        let path = telegram_paths::library_path(&paths);
-        let library = library::load_library(&path).map_err(CommandError::new)?;
-        let entry = library.entries.get(index).ok_or_else(|| {
-            CommandError::coded(code::UNKNOWN_CHAT, "the library has no such entry")
-        })?;
-        library::remove_entry(&path, &entry.reference).map_err(CommandError::new)?;
-        let _ = host.command(ServiceCommand::ReloadLibrary);
-        library_entries(&paths)
+    blocking(move || {
+        edit_library(&host, |path| {
+            let reference = reference_at(path, index)?;
+            library::remove_entry(path, &reference).map_err(CommandError::new)
+        })
     })
     .await
 }
