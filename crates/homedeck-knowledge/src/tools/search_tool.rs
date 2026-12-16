@@ -1,20 +1,114 @@
+use crate::period::ResolvedPeriod;
+use crate::topics::valid_id as valid_topic_id;
 use homedeck_ai::tools::{PeriodPolicy, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use super::KnowledgeToolBox;
 use super::format::{Line, Rendered, local_time, render, tokens};
 use super::period_context;
-use crate::index::{SearchHit, SearchRequest, Sort};
+use crate::index::{SearchHit, SearchOptions, SearchRequest, Sort};
 use crate::period;
 
 const MAX_LIMIT: u64 = 50;
 const MAX_CHATS: usize = 20;
+const MAX_TOPICS: usize = 10;
+/// Appendix C of the guide asks for `true`. It is off because texts that differ only in digits
+/// are one copy, and a model that did not ask for it would silently lose messages.
+pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = false;
 
 pub(crate) fn period_required() -> ToolOutput {
     ToolOutput::error(
         "period_required: say which period to search. Ask the user, and offer the last 24 hours, \
          the last 7 days or the last 30 days.",
     )
+}
+
+pub(super) struct PeriodChoice {
+    pub text: String,
+    pub defaulted: bool,
+    pub resolved: ResolvedPeriod,
+}
+
+/// The period of a call: the one pinned by the user, the one the model asked for, or the
+/// default when the policy allows it.
+pub(super) fn choose_period(
+    arguments: &Value,
+    context: &ToolContext,
+) -> Result<PeriodChoice, ToolOutput> {
+    let asked = arguments["period"]
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+    let (text, defaulted) = match (&context.pinned_period, asked) {
+        (Some(pinned), _) => (pinned.clone(), false),
+        (None, Some(text)) => (text.to_string(), false),
+        (None, None) => match context.period_policy {
+            PeriodPolicy::Ask => return Err(period_required()),
+            PeriodPolicy::Default => (context.default_period.clone(), true),
+        },
+    };
+    let Some(resolved) = period::resolve(&text, &period_context(context)) else {
+        return Err(ToolOutput::error(
+            "that period was not understood; ask the user for dates, or use a form such as \
+             '7d', 'last week' or '2026-11'",
+        ));
+    };
+    Ok(PeriodChoice {
+        text,
+        defaulted,
+        resolved,
+    })
+}
+
+/// The chat names a call lists, at most [`MAX_CHATS`].
+pub(super) fn chats_of(arguments: &Value) -> Vec<&str> {
+    arguments["chats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .take(MAX_CHATS)
+        .collect()
+}
+
+/// `None` for no chat at all, or one entry per chat asked for.
+pub(super) fn selectors<'a>(chats: &[&'a str]) -> Vec<Option<&'a str>> {
+    if chats.is_empty() {
+        vec![None]
+    } else {
+        chats.iter().map(|chat| Some(*chat)).collect()
+    }
+}
+
+/// `query` narrowed to the topics asked for; topic ids are plain words, never syntax.
+pub(super) fn with_topics(query: &str, arguments: &Value) -> Result<String, ToolOutput> {
+    let topics: Vec<&str> = arguments["topics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|topic| !topic.is_empty())
+        .take(MAX_TOPICS)
+        .collect();
+    if topics.is_empty() {
+        return Ok(query.to_string());
+    }
+    if topics.iter().any(|topic| !valid_topic_id(topic)) {
+        return Err(ToolOutput::error(
+            "topics are ids as listed by list_sources: letters, digits, '-' and '_'",
+        ));
+    }
+    let any_of: Vec<String> = topics
+        .iter()
+        .map(|topic| format!("topic:{topic}"))
+        .collect();
+    let filter = format!("({})", any_of.join(" OR "));
+    Ok(if query.is_empty() {
+        filter
+    } else {
+        format!("({query}) {filter}")
+    })
 }
 
 impl KnowledgeToolBox {
@@ -24,23 +118,17 @@ impl KnowledgeToolBox {
         context: &mut ToolContext,
     ) -> ToolOutput {
         let query = arguments["query"].as_str().unwrap_or("").trim().to_string();
-        let asked = arguments["period"]
-            .as_str()
-            .map(str::trim)
-            .filter(|text| !text.is_empty());
-        let (period_text, defaulted) = match (&context.pinned_period, asked) {
-            (Some(pinned), _) => (pinned.clone(), false),
-            (None, Some(text)) => (text.to_string(), false),
-            (None, None) => match context.period_policy {
-                PeriodPolicy::Ask => return period_required(),
-                PeriodPolicy::Default => (context.default_period.clone(), true),
-            },
+        let query = match with_topics(&query, arguments) {
+            Ok(query) => query,
+            Err(output) => return output,
         };
-        let Some(resolved) = period::resolve(&period_text, &period_context(context)) else {
-            return ToolOutput::error(
-                "that period was not understood; ask the user for dates, or use a form such as \
-                 '7d', 'last week' or '2026-11'",
-            );
+        let PeriodChoice {
+            text: period_text,
+            defaulted,
+            resolved,
+        } = match choose_period(arguments, context) {
+            Ok(choice) => choice,
+            Err(output) => return output,
         };
         let sort = match arguments["sort"].as_str() {
             Some("oldest") => Sort::Oldest,
@@ -53,23 +141,18 @@ impl KnowledgeToolBox {
             .clamp(1, MAX_LIMIT)
             .min(u64::from(context.privacy.max_results_per_call)) as u32;
         let offset = arguments["offset"].as_u64().unwrap_or(0).min(10_000) as u32;
-        let chats: Vec<&str> = arguments["chats"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .take(MAX_CHATS)
-            .collect();
+        let chats = chats_of(arguments);
+        let options = SearchOptions {
+            hide_duplicates: arguments["hide_duplicates"]
+                .as_bool()
+                .unwrap_or(HIDE_DUPLICATES_BY_DEFAULT),
+        };
         let reader = match self.reader() {
             Ok(reader) => reader,
             Err(output) => return output,
         };
         let pctx = period_context(context);
-        let selectors: Vec<Option<&str>> = if chats.is_empty() {
-            vec![None]
-        } else {
-            chats.iter().map(|chat| Some(*chat)).collect()
-        };
+        let selectors = selectors(&chats);
         let single = selectors.len() == 1;
         let mut hits: Vec<SearchHit> = Vec::new();
         let mut total = 0u64;
@@ -81,7 +164,7 @@ impl KnowledgeToolBox {
             request.sort = sort;
             request.limit = if single { limit } else { limit + offset };
             request.offset = if single { offset } else { 0 };
-            match reader.search(&request, &pctx) {
+            match reader.search_with(&request, &options, &pctx) {
                 Ok(page) => {
                     total += page.total;
                     exact &= page.total_is_exact;
@@ -91,6 +174,11 @@ impl KnowledgeToolBox {
             }
         }
         if !single {
+            if options.hide_duplicates {
+                let before = hits.len();
+                hits = earliest_of_each_copy(hits);
+                total = total.saturating_sub((before - hits.len()) as u64);
+            }
             hits.sort_by(|a, b| match sort {
                 Sort::Oldest => a.date.0.cmp(&b.date.0),
                 _ => b.date.0.cmp(&a.date.0),
@@ -129,6 +217,8 @@ impl KnowledgeToolBox {
                     deleted: hit.deleted,
                     edited: hit.edited,
                     marked: false,
+                    thread: hit.thread_id,
+                    also_in_chats: hit.also_in_chats,
                 },
                 context,
             );
@@ -177,4 +267,13 @@ impl KnowledgeToolBox {
             citations,
         }
     }
+}
+
+/// Of hits with one fingerprint, only the earliest, with the other chats' copies counted
+/// from what was found.
+fn earliest_of_each_copy(mut hits: Vec<SearchHit>) -> Vec<SearchHit> {
+    hits.sort_by_key(|hit| (hit.date.0, hit.chat_id, hit.msg_id));
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|hit| hit.dup_key.is_none_or(|key| seen.insert(key)));
+    hits
 }

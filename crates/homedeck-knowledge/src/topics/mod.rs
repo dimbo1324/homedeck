@@ -67,7 +67,7 @@ pub fn topics_path(settings_dir: &Path) -> PathBuf {
     settings_dir.join("knowledge").join(TOPICS_FILE)
 }
 
-pub(crate) fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id
             .chars()

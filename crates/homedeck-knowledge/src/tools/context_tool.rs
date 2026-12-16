@@ -53,6 +53,8 @@ impl KnowledgeToolBox {
                     deleted: message.deleted,
                     edited: message.edited,
                     marked: message.is_target,
+                    thread: None,
+                    also_in_chats: None,
                 },
                 context,
             );

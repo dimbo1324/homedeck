@@ -6,9 +6,13 @@ mod support;
 use homedeck_ai::tools::{
     Aliases, PeriodPolicy, PrivacyPolicy, SourceRef, ToolBox, ToolContext, ToolOutput,
 };
+use homedeck_chats::MessageRecord;
+use homedeck_core::CancellationToken;
+use homedeck_knowledge::index::IndexWriter;
 use homedeck_knowledge::tools::KnowledgeToolBox;
+use homedeck_knowledge::topics::{TopicDef, TopicSet};
 use serde_json::json;
-use support::{Archive, BANKS, WINE, at, message};
+use support::{Archive, BANKS, THIRD, WINE, at, message, pass};
 
 const SECRET: &str = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -80,7 +84,9 @@ fn the_tools_have_a_fixed_order_and_closed_schemas() {
             "list_sources",
             "resolve_period",
             "search_messages",
-            "get_context"
+            "get_context",
+            "get_thread",
+            "message_stats"
         ]
     );
     for spec in toolbox.specs() {
@@ -291,4 +297,285 @@ fn an_unknown_tool_and_a_missing_index_are_errors_not_panics() {
     assert!(call(&toolbox, "delete_everything", json!({})).is_error);
     assert!(call(&toolbox, "list_sources", json!({})).is_error);
     assert_eq!(toolbox.sources_summary(), "no archive is searchable yet");
+}
+
+fn threaded() -> (Archive, KnowledgeToolBox) {
+    let archive = Archive::new();
+    let say = |id: i64, reply: Option<i64>, day: &str, text: &str| MessageRecord {
+        reply_to_msg_id: reply,
+        ..message(BANKS, id, &format!("{day}T15:00:00Z"), text)
+    };
+    let mut messages = vec![
+        say(
+            10,
+            None,
+            "2026-12-02",
+            "Which bank opens an account? Write me on ana@bank.example",
+        ),
+        say(
+            11,
+            Some(10),
+            "2026-12-03",
+            "Itau does, bring +598 99 123 456",
+        ),
+        say(
+            12,
+            Some(11),
+            "2026-12-04",
+            &format!("They asked for the token {SECRET} too"),
+        ),
+        say(20, None, "2026-12-05", "A different matter altogether"),
+    ];
+    for id in 30..=36 {
+        messages.push(say(
+            id,
+            Some(10),
+            "2026-12-06",
+            "another answer in the same thread",
+        ));
+    }
+    archive.append_messages(&messages);
+    archive.index();
+    let toolbox = KnowledgeToolBox::new(archive.index_path());
+    (archive, toolbox)
+}
+
+#[test]
+fn get_thread_returns_the_whole_discussion_with_markers_and_no_names() {
+    let (_archive, toolbox) = threaded();
+    let output = call(
+        &toolbox,
+        "get_thread",
+        json!({ "ref": format!("c:{BANKS}:12") }),
+    );
+    assert!(!output.is_error, "{}", output.text);
+    let ids: Vec<i64> = output.citations.iter().map(|c| c.msg_id).collect();
+    assert_eq!(ids, [10, 11, 12, 30, 31, 32, 33, 34, 35, 36]);
+    assert_eq!(output.text.matches("[c:").count(), output.citations.len());
+    assert!(output.text.contains("thread root: 10 · 10 messages"));
+    assert!(output.text.contains("this message"));
+    for forbidden in ["Ana Example", "ana_example", "+598", "ana@bank", SECRET] {
+        assert!(
+            !output.text.contains(forbidden),
+            "{forbidden}: {}",
+            output.text
+        );
+    }
+    assert!(output.text.contains("<REDACTED:phone>") && output.text.contains("<REDACTED:email>"));
+    assert!(!output.text.contains("A different matter"));
+}
+
+#[test]
+fn get_thread_pages_with_limit_and_offset() {
+    let (_archive, toolbox) = threaded();
+    let reference = format!("c:{BANKS}:10");
+    let first = call(
+        &toolbox,
+        "get_thread",
+        json!({ "ref": reference, "limit": 4 }),
+    );
+    assert_eq!(first.citations.len(), 4);
+    assert!(first.text.contains("more: offset=4"), "{}", first.text);
+    let second = call(
+        &toolbox,
+        "get_thread",
+        json!({ "ref": reference, "limit": 100, "offset": 4 }),
+    );
+    assert_eq!(second.citations.len(), 6);
+    assert!(!second.text.contains("more: offset"));
+    assert!(!second.citations.iter().any(|c| first.citations.contains(c)));
+}
+
+#[test]
+fn get_thread_refuses_what_it_cannot_find() {
+    let (_archive, toolbox) = threaded();
+    assert!(call(&toolbox, "get_thread", json!({ "ref": "c:1:999" })).is_error);
+    assert!(call(&toolbox, "get_thread", json!({ "ref": "nonsense" })).is_error);
+    assert!(call(&toolbox, "get_thread", json!({})).is_error);
+}
+
+#[test]
+fn the_budget_cuts_a_long_thread_and_offers_the_rest() {
+    let (_archive, toolbox) = threaded();
+    let mut ctx = context(PeriodPolicy::Ask);
+    ctx.output_tokens = 120;
+    let output = toolbox.call(
+        "get_thread",
+        &json!({ "ref": format!("c:{BANKS}:10") }),
+        &mut ctx,
+    );
+    assert!(!output.citations.is_empty() && output.citations.len() < 10);
+    assert!(output.text.contains("more: offset="));
+}
+
+#[test]
+fn message_stats_counts_for_a_period_and_needs_one() {
+    let (_archive, toolbox) = threaded();
+    let missing = call(&toolbox, "message_stats", json!({ "query": "bank" }));
+    assert!(missing.is_error && missing.text.starts_with("period_required"));
+
+    let by_day = call(
+        &toolbox,
+        "message_stats",
+        json!({ "period": "2026-12", "group_by": "day" }),
+    );
+    assert!(!by_day.is_error, "{}", by_day.text);
+    assert!(by_day.text.contains("messages: 11, grouped by day"));
+    assert!(by_day.text.contains("2026-12-06: 7"), "{}", by_day.text);
+    assert!(by_day.citations.is_empty());
+
+    let by_chat = call(
+        &toolbox,
+        "message_stats",
+        json!({ "query": "bank", "period": "2026-12", "group_by": "chat" }),
+    );
+    assert!(
+        by_chat.text.contains("Banks of Uruguay: 1"),
+        "{}",
+        by_chat.text
+    );
+    assert!(
+        call(
+            &toolbox,
+            "message_stats",
+            json!({ "period": "2026-12", "group_by": "year" })
+        )
+        .is_error
+    );
+}
+
+#[test]
+fn the_busiest_threads_are_cited_without_names_or_secrets() {
+    let (_archive, toolbox) = threaded();
+    let output = call(
+        &toolbox,
+        "message_stats",
+        json!({ "period": "2026-12", "group_by": "thread" }),
+    );
+    assert!(!output.is_error, "{}", output.text);
+    assert!(output.text.contains("10 messages"), "{}", output.text);
+    assert_eq!(output.citations.len(), 1);
+    assert_eq!(output.citations[0].msg_id, 10);
+    assert_eq!(output.text.matches("[c:").count(), 1);
+    for forbidden in ["Ana Example", "ana@bank", SECRET, "+598"] {
+        assert!(!output.text.contains(forbidden), "{forbidden}");
+    }
+}
+
+fn with_topic_and_copies() -> (Archive, KnowledgeToolBox) {
+    let archive = Archive::new();
+    let ad = "Selling a bicycle in good condition, call 099 123 456";
+    archive.append_messages(&[
+        message(BANKS, 1, "2026-12-03T10:00:00Z", ad),
+        message(
+            BANKS,
+            2,
+            "2026-12-03T11:00:00Z",
+            "which bank opens an account",
+        ),
+        message(WINE, 1, "2026-12-02T10:00:00Z", ad),
+    ]);
+    archive.append(
+        THIRD,
+        &[homedeck_chats::Record::Message(message(
+            THIRD,
+            1,
+            "2026-12-04T10:00:00Z",
+            "Selling a bicycle in good condition, call 099 765 432",
+        ))],
+    );
+    let mut writer = IndexWriter::open(&archive.index_path(), &archive.root()).expect("opened");
+    let banks = TopicDef {
+        id: "banks".to_string(),
+        title: "Banks".to_string(),
+        include: vec!["bank".to_string()],
+        ..TopicDef::default()
+    };
+    writer
+        .set_topics(TopicSet::new(vec![banks], 1), &CancellationToken::new())
+        .expect("topics");
+    pass(&mut writer, &archive.root());
+    drop(writer);
+    let toolbox = KnowledgeToolBox::new(archive.index_path());
+    (archive, toolbox)
+}
+
+#[test]
+fn search_shows_every_copy_unless_asked_to_hide_them() {
+    let (_archive, toolbox) = with_topic_and_copies();
+    let all = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "bicycle", "period": "2026-12" }),
+    );
+    assert_eq!(all.citations.len(), 3, "{}", all.text);
+    assert!(!all.text.contains("other chats"));
+
+    let hidden = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "bicycle", "period": "2026-12", "hide_duplicates": true }),
+    );
+    assert_eq!(hidden.citations.len(), 1, "{}", hidden.text);
+    assert_eq!(hidden.citations[0].chat_id, WINE);
+    assert!(
+        hidden.text.contains("also in 2 other chats"),
+        "{}",
+        hidden.text
+    );
+
+    let across = call(
+        &toolbox,
+        "search_messages",
+        json!({
+            "query": "bicycle",
+            "period": "2026-12",
+            "chats": [BANKS.to_string(), WINE.to_string()],
+            "hide_duplicates": true
+        }),
+    );
+    assert_eq!(across.citations.len(), 1, "{}", across.text);
+    assert!(across.text.contains("total: 1,"), "{}", across.text);
+}
+
+#[test]
+fn search_and_stats_take_topics_and_list_sources_names_them() {
+    let (_archive, toolbox) = with_topic_and_copies();
+    let found = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "", "period": "2026-12", "topics": ["banks"] }),
+    );
+    assert_eq!(found.citations.len(), 1, "{}", found.text);
+    assert_eq!(found.citations[0].msg_id, 2);
+
+    let bad = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "", "period": "2026-12", "topics": ["banks) OR (x"] }),
+    );
+    assert!(bad.is_error);
+    let unknown = call(
+        &toolbox,
+        "search_messages",
+        json!({ "query": "", "period": "2026-12", "topics": ["cats"] }),
+    );
+    assert!(
+        unknown.is_error && unknown.text.contains("banks"),
+        "{}",
+        unknown.text
+    );
+
+    let stats = call(
+        &toolbox,
+        "message_stats",
+        json!({ "period": "2026-12", "group_by": "topic" }),
+    );
+    assert!(stats.text.contains("Banks: 1"), "{}", stats.text);
+    let sources = call(&toolbox, "list_sources", json!({}));
+    assert!(
+        sources.text.contains("banks · Banks · 1 messages"),
+        "{}",
+        sources.text
+    );
 }
