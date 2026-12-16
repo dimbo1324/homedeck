@@ -245,3 +245,50 @@ impl IndexReader {
         Ok(threads)
     }
 }
+
+impl StatsPage {
+    /// One answer from the answers of several sources: counts of one key add up, and what was
+    /// kept is bounded as in a single answer. Days and weeks stay in date order, the rest by
+    /// count.
+    pub fn merge(pages: Vec<StatsPage>) -> Option<StatsPage> {
+        let mut pages = pages.into_iter();
+        let mut merged = pages.next()?;
+        for page in pages {
+            merged.total += page.total;
+            merged.truncated |= page.truncated;
+            merged.searched_only_newest = merged.searched_only_newest.or(page.searched_only_newest);
+            for bucket in page.buckets {
+                match merged
+                    .buckets
+                    .iter_mut()
+                    .find(|known| known.key == bucket.key)
+                {
+                    Some(known) => known.count += bucket.count,
+                    None => merged.buckets.push(bucket),
+                }
+            }
+            merged.threads.extend(page.threads);
+        }
+        match merged.group_by {
+            GroupBy::Day | GroupBy::Week => {
+                merged.buckets.sort_by(|a, b| a.key.cmp(&b.key));
+                let extra = merged.buckets.len().saturating_sub(MAX_TIME_BUCKETS);
+                merged.truncated |= extra > 0;
+                merged.buckets.drain(..extra);
+            }
+            _ => {
+                merged
+                    .buckets
+                    .sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.key.cmp(&b.key)));
+                merged.buckets.truncate(MAX_BUCKETS as usize);
+            }
+        }
+        merged.threads.sort_by(|a, b| {
+            b.messages
+                .cmp(&a.messages)
+                .then_with(|| (a.chat_id, a.thread_id).cmp(&(b.chat_id, b.thread_id)))
+        });
+        merged.threads.truncate(MAX_BUCKETS as usize);
+        Some(merged)
+    }
+}

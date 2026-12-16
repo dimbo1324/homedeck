@@ -12,9 +12,7 @@ use crate::period;
 const MAX_LIMIT: u64 = 50;
 const MAX_CHATS: usize = 20;
 const MAX_TOPICS: usize = 10;
-/// Appendix C of the guide asks for `true`. It is off because texts that differ only in digits
-/// are one copy, and a model that did not ask for it would silently lose messages.
-pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = false;
+pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = true;
 
 pub(crate) fn period_required() -> ToolOutput {
     ToolOutput::error(
@@ -147,10 +145,11 @@ impl KnowledgeToolBox {
                 .as_bool()
                 .unwrap_or(HIDE_DUPLICATES_BY_DEFAULT),
         };
-        let reader = match self.reader() {
-            Ok(reader) => reader,
+        let sources = match self.sources() {
+            Ok(sources) => sources,
             Err(output) => return output,
         };
+        let mut skipped: Vec<String> = Vec::new();
         let pctx = period_context(context);
         let selectors = selectors(&chats);
         let single = selectors.len() == 1;
@@ -164,9 +163,10 @@ impl KnowledgeToolBox {
             request.sort = sort;
             request.limit = if single { limit } else { limit + offset };
             request.offset = if single { offset } else { 0 };
-            match reader.search_with(&request, &options, &pctx) {
+            match sources.search_with(&request, &options, &pctx) {
                 Ok(page) => {
                     total += page.total;
+                    skipped.extend(page.skipped_sources);
                     exact &= page.total_is_exact;
                     hits.extend(page.hits);
                 }
@@ -200,6 +200,18 @@ impl KnowledgeToolBox {
             "period: {} ({})\n",
             resolved.label, resolved.time_zone
         ));
+        skipped.sort();
+        skipped.dedup();
+        if !skipped.is_empty() {
+            header.push_str(&format!(
+                "packs not searched: {}\n",
+                skipped
+                    .iter()
+                    .map(|id| super::privacy::label(id))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
         let mut body = String::new();
         let mut items = Vec::new();
         let mut citations = Vec::new();

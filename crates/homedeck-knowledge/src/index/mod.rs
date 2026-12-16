@@ -5,6 +5,7 @@ mod discussions;
 mod indexer;
 mod reader;
 mod schema;
+mod sources;
 mod topic_hits;
 mod writer;
 
@@ -19,6 +20,7 @@ pub use reader::{
 };
 pub(crate) use reader::{Plan, Source, source};
 pub use schema::{SCHEMA_VERSION, check_trigram};
+pub use sources::{IndexSource, LIVE_SOURCE, SearchSources, SourceListing};
 pub use topic_hits::TopicRefresh;
 pub use writer::IndexWriter;
 
