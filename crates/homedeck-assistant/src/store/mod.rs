@@ -67,8 +67,7 @@ impl ConversationStore {
             .parent()
             .filter(|folder| !folder.as_os_str().is_empty())
         {
-            std::fs::create_dir_all(folder)
-                .map_err(|error| AssistantError::io("create", folder, error))?;
+            AssistantError::create_dir(folder)?;
         }
         Self::prepare(Connection::open(path)?)
     }
