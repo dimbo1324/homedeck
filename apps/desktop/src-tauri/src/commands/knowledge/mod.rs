@@ -9,7 +9,9 @@
 
 pub mod errors;
 pub mod host;
+pub mod packs;
 pub mod places;
+pub mod userdata;
 
 #[cfg(test)]
 mod tests;

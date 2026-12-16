@@ -26,7 +26,9 @@ pub use assistant::{
 };
 pub use knowledge::{
     KnowledgeContext, KnowledgeContextMessage, KnowledgeFilters, KnowledgeHit, KnowledgeIndexState,
-    KnowledgeIndexStatus, KnowledgePage, KnowledgeResolvedPeriod, KnowledgeSort,
+    KnowledgeIndexStatus, KnowledgeNote, KnowledgeNoteInput, KnowledgePack, KnowledgePackChat,
+    KnowledgePackCheck, KnowledgePackOutcome, KnowledgePackSelection, KnowledgePage,
+    KnowledgeResolvedPeriod, KnowledgeSavedQuery, KnowledgeSort, KnowledgeSource, KnowledgeTopic,
 };
 pub use telegram::{
     TelegramArchiveChoice, TelegramArchiveStatus, TelegramChatSummary, TelegramCheckIssue,

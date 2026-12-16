@@ -136,6 +136,11 @@ pub mod code {
     pub const TELEGRAM_CREDENTIALS: &str = "telegram_credentials";
     pub const TELEGRAM_SETTINGS_INVALID: &str = "telegram_settings_invalid";
     pub const TELEGRAM_CHATIMPORT_RUNNING: &str = "telegram_chatimport_running";
+    // The knowledge base (stage T4): notes, saved queries and packs.
+    pub const KNOWLEDGE_INVALID: &str = "knowledge_invalid";
+    pub const PACK_REFUSED: &str = "pack_refused";
+    pub const PACK_EXISTS: &str = "pack_exists";
+    pub const NO_SUCH_PACK: &str = "no_such_pack";
 
     /// Every code, for the test that pins the list the frontend mirrors.
     pub const ALL: &[&str] = &[
@@ -228,6 +233,10 @@ pub mod code {
         TELEGRAM_CREDENTIALS,
         TELEGRAM_SETTINGS_INVALID,
         TELEGRAM_CHATIMPORT_RUNNING,
+        KNOWLEDGE_INVALID,
+        PACK_REFUSED,
+        PACK_EXISTS,
+        NO_SUCH_PACK,
         ASSISTANT_BUSY,
         ASSISTANT_NO_PROFILE,
         ASSISTANT_BAD_PROFILE,
