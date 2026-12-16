@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::packs::PacksError;
 use crate::query::QueryError;
 use crate::topics::TopicsError;
 use crate::userdata::UserDataError;
@@ -41,4 +42,7 @@ pub enum KnowledgeError {
 
     #[error(transparent)]
     UserData(#[from] UserDataError),
+
+    #[error(transparent)]
+    Packs(#[from] PacksError),
 }

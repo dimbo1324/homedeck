@@ -832,3 +832,138 @@ fn a_hand_edited_registry_cannot_smuggle_a_path_as_an_id() {
     let ids: Vec<String> = registry.mounted().into_iter().map(|pack| pack.id).collect();
     assert_eq!(ids, ["fine-one"]);
 }
+
+fn moved_out_and_mounted() -> (Archive, PathBuf, tempfile::TempDir, tempfile::TempDir) {
+    let archive = live();
+    let lock = ArchiveLock::acquire(&archive.root()).expect("locked");
+    let moved = move_out_period(&lock, "Autumn out", &[BANKS], "2026-11", at(NOW)).expect("moved");
+    drop(lock);
+    archive.index();
+    let settings = tempfile::tempdir().expect("settings");
+    let data = tempfile::tempdir().expect("data");
+    let mut registry = PackRegistry::open(settings.path()).expect("opened");
+    registry.mount(&moved.pack_dir).expect("mounted");
+    registry.save().expect("saved");
+    (archive, moved.pack_dir, settings, data)
+}
+
+fn over_everything(
+    archive: &Archive,
+    settings: &Path,
+    data: &Path,
+) -> homedeck_knowledge::packs::OverEverything {
+    homedeck_knowledge::packs::toolbox_over_everything(
+        &archive.index_path(),
+        settings,
+        data,
+        at(NOW),
+        &CancellationToken::new(),
+    )
+    .expect("opened")
+}
+
+fn ask(everything: &homedeck_knowledge::packs::OverEverything, query: &str) -> Vec<(i64, i64)> {
+    everything
+        .sources
+        .search_with(
+            &homedeck_knowledge::index::SearchRequest::new(query),
+            &homedeck_knowledge::index::SearchOptions::default(),
+            &support::context(),
+        )
+        .expect("searched")
+        .hits
+        .iter()
+        .map(|hit| (hit.chat_id, hit.msg_id))
+        .collect()
+}
+
+#[test]
+fn a_message_that_lives_only_in_a_mounted_pack_is_found_and_the_pack_is_refreshed_each_time() {
+    let (archive, dir, settings, data) = moved_out_and_mounted();
+    assert!(
+        archive.found("september chat:banks").is_empty(),
+        "the live archive no longer has it"
+    );
+
+    let everything = over_everything(&archive, settings.path(), data.path());
+    assert!(everything.skipped.is_empty(), "{:?}", everything.skipped);
+    assert_eq!(everything.sources.len(), 2);
+    assert_eq!(ask(&everything, "september"), [(BANKS, 2), (BANKS, 1)]);
+    assert_eq!(
+        ask(&everything, "november deposit").len(),
+        2,
+        "and the live one is still searched"
+    );
+
+    let id = read_manifest(&dir).expect("manifest").id;
+    assert!(pack_index_path(data.path(), &id).expect("path").is_file());
+
+    let folder = dir.join("archive").join(folder_name(&archive, BANKS));
+    let state = load_state(&folder).expect("state").expect("there");
+    homedeck_chats::writer::ChunkWriter::new(
+        &folder,
+        CHUNK,
+        homedeck_chats::writer::FixedClock(at(NOW)),
+    )
+    .append(
+        &state,
+        &[Record::Message(message(
+            BANKS,
+            99,
+            "2026-10-25T10:00:00Z",
+            "a late october arrival",
+        ))],
+    )
+    .expect("appended");
+    assert!(
+        ask(&everything, "late october").is_empty(),
+        "an answer already made does not change"
+    );
+    let again = over_everything(&archive, settings.path(), data.path());
+    assert_eq!(ask(&again, "late october"), [(BANKS, 99)]);
+}
+
+#[test]
+fn a_mounted_pack_whose_folder_is_gone_is_skipped_and_named() {
+    let (archive, dir, settings, data) = moved_out_and_mounted();
+    let id = read_manifest(&dir).expect("manifest").id;
+    let away = dir.with_file_name("on-the-flash-drive");
+    fs::rename(&dir, &away).expect("moved away");
+    let everything = over_everything(&archive, settings.path(), data.path());
+    assert_eq!(everything.sources.len(), 1);
+    assert_eq!(everything.skipped.len(), 1);
+    assert_eq!(everything.skipped[0].id, id);
+    assert!(
+        everything.skipped[0].reason.contains("not there"),
+        "{:?}",
+        everything.skipped
+    );
+    assert_eq!(ask(&everything, "november deposit").len(), 2);
+
+    let mut registry = PackRegistry::open(settings.path()).expect("opened");
+    assert_eq!(registry.mounted().len(), 1, "it stays mounted");
+    registry.unmount(&id, data.path()).expect("unmounted");
+    registry.save().expect("saved");
+    assert!(
+        over_everything(&archive, settings.path(), data.path())
+            .skipped
+            .is_empty()
+    );
+}
+
+#[test]
+fn with_nothing_mounted_everything_is_just_the_live_archive() {
+    let archive = live();
+    archive.index();
+    let (settings, data) = (
+        tempfile::tempdir().expect("s"),
+        tempfile::tempdir().expect("d"),
+    );
+    let everything = over_everything(&archive, settings.path(), data.path());
+    assert!(everything.skipped.is_empty() && everything.sources.len() == 1);
+    assert_eq!(ask(&everything, "wine").len(), 2);
+    assert!(
+        !settings.path().join("knowledge").exists(),
+        "reading creates nothing"
+    );
+}

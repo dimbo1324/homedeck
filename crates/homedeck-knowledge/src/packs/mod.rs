@@ -24,6 +24,7 @@ mod files;
 mod import;
 mod manifest;
 mod merge;
+mod mounted;
 mod registry;
 mod verify;
 mod zip_scan;
@@ -38,6 +39,9 @@ pub use export::{export_and_remove, export_pack};
 pub use import::{DEFAULT_LIMITS, import_pack};
 pub use manifest::{PackChat, PackManifest, read_manifest};
 pub use merge::{MergeReport, merge_back};
+pub use mounted::{
+    MountedSources, OverEverything, SkippedPack, mounted_sources, toolbox_over_everything,
+};
 pub use registry::{MountedPack, PackRegistry, pack_index_path};
 pub use verify::{VerifyReport, verify_pack};
 
