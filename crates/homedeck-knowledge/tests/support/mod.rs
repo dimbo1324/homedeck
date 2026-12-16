@@ -18,6 +18,7 @@ use homedeck_knowledge::period::PeriodContext;
 
 pub(crate) const BANKS: i64 = -1_001_000_000_001;
 pub(crate) const WINE: i64 = -1_001_000_000_002;
+pub(crate) const THIRD: i64 = -1_001_000_000_003;
 pub(crate) const NOW: &str = "2026-12-11T17:10:00Z";
 
 pub(crate) fn at(text: &str) -> UtcSeconds {
@@ -136,6 +137,27 @@ impl Archive {
     pub(crate) fn index(&self) -> Vec<Progress> {
         let mut writer = IndexWriter::open(&self.index_path(), &self.root()).expect("opened");
         pass(&mut writer, &self.root())
+    }
+
+    /// `(chat_id, msg_id) -> thread_id` for every message of the index.
+    pub(crate) fn threads(&self) -> std::collections::BTreeMap<(i64, i64), Option<i64>> {
+        let conn = rusqlite::Connection::open_with_flags(
+            self.index_path(),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .expect("opened");
+        let mut statement = conn
+            .prepare("SELECT chat_id, msg_id, thread_id FROM messages")
+            .expect("prepared");
+        statement
+            .query_map([], |row| Ok(((row.get(0)?, row.get(1)?), row.get(2)?)))
+            .expect("queried")
+            .collect::<Result<_, _>>()
+            .expect("rows")
+    }
+
+    pub(crate) fn thread_of(&self, chat_id: i64, msg_id: i64) -> i64 {
+        self.threads()[&(chat_id, msg_id)].expect("a thread")
     }
 
     pub(crate) fn reader(&self) -> IndexReader {

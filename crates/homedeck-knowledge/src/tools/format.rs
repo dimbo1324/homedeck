@@ -19,6 +19,8 @@ pub(crate) struct Line<'a> {
     pub deleted: bool,
     pub edited: bool,
     pub marked: bool,
+    pub thread: Option<i64>,
+    pub also_in_chats: Option<u64>,
 }
 
 pub(crate) struct Rendered {
@@ -57,6 +59,12 @@ pub(crate) fn render(line: &Line<'_>, context: &mut ToolContext) -> Rendered {
     if let Some(reply) = line.reply_to {
         facts.push(format!("reply to {reply}"));
     }
+    if let Some(thread) = line.thread.filter(|thread| *thread != line.msg_id) {
+        facts.push(format!("thread {thread}"));
+    }
+    if let Some(copies) = line.also_in_chats.filter(|copies| *copies > 0) {
+        facts.push(format!("also in {copies} other chats"));
+    }
     if line.deleted {
         facts.push("deleted".to_string());
     }
@@ -74,6 +82,8 @@ pub(crate) fn render(line: &Line<'_>, context: &mut ToolContext) -> Rendered {
         "date": line.date,
         "alias": alias,
         "reply_to": line.reply_to,
+        "thread": line.thread,
+        "also_in_chats": line.also_in_chats,
         "snippet": snippet,
         "deleted": line.deleted,
     });

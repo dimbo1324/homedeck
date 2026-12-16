@@ -7,15 +7,16 @@
 use std::path::Path;
 
 use homedeck_chats::UtcSeconds;
-use homedeck_chats::refs::{RefKind, message_link, parse_ref};
+use homedeck_chats::refs::{ParsedRef, RefKind, message_link, parse_ref};
 use homedeck_chats::textnorm::{casefold, fold};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 
+use super::discussions::TopicInfo;
 use super::schema::open_for_reading;
 use crate::error::{KnowledgeError, Result};
 use crate::period::PeriodContext;
-use crate::query::{Compiled, Query, QueryError, compile};
+use crate::query::{Compiled, Query, QueryError, Resolvers, compile};
 
 pub const MAX_LIMIT: u32 = 100;
 pub const MAX_CONTEXT: u32 = 100;
@@ -25,7 +26,7 @@ pub const TOTAL_CAP: u64 = 10_000;
 pub const SHORT_SCAN_ROWS: u64 = 20_000;
 
 const HIT_COLUMNS: &str = "m.chat_id, m.msg_id, m.date, m.text, m.edited, m.deleted, m.sender_id, \
-     m.reply_to, m.media_type, c.title, c.username, c.folder";
+     m.reply_to, m.media_type, c.title, c.username, c.folder, m.thread_id, m.dup_key";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sort {
@@ -35,6 +36,15 @@ pub enum Sort {
     /// Best match first. Without a word of three letters there is nothing to rank by, and the
     /// newest come first.
     Relevance,
+}
+
+/// What a search may do beyond what a [`SearchRequest`] says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SearchOptions {
+    /// Of messages with the same fingerprint, only the earliest one found is kept, with the
+    /// number of other chats that carry it. Sorting by relevance is not available with it, and
+    /// the newest come first instead.
+    pub hide_duplicates: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -74,6 +84,11 @@ pub struct SearchHit {
     pub reply_to: Option<i64>,
     pub media_type: Option<String>,
     pub link: Option<String>,
+    pub thread_id: Option<i64>,
+    pub dup_key: Option<i64>,
+    /// With [`SearchOptions::hide_duplicates`] and a fingerprint: the other chats that hold a
+    /// copy of this message.
+    pub also_in_chats: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,11 +141,11 @@ pub struct IndexStatus {
 
 #[derive(Debug)]
 pub struct IndexReader {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 /// How the rows to look at are found.
-enum Plan {
+pub(crate) enum Plan {
     /// Few enough messages in the chats and dates asked for: look at all of them.
     Scan,
     /// Through the trigram index.
@@ -139,13 +154,28 @@ enum Plan {
     Window,
 }
 
-struct Source {
-    from: String,
-    condition: String,
-    params: Vec<Value>,
+pub(crate) struct Source {
+    pub from: String,
+    pub condition: String,
+    pub params: Vec<Value>,
 }
 
-fn source(plan: &Plan, compiled: &Compiled) -> Source {
+/// The rows of `source`, one per fingerprint: the earliest.
+fn without_duplicates(source: Source) -> Source {
+    Source {
+        from: format!(
+            "(SELECT id, date, msg_id, chat_id, dup_key FROM (SELECT m.id, m.date, m.msg_id, \
+             m.chat_id, m.dup_key, ROW_NUMBER() OVER (PARTITION BY m.dup_key \
+             ORDER BY m.date, m.msg_id, m.chat_id) AS place FROM {} WHERE {}) \
+             WHERE dup_key IS NULL OR place = 1) m",
+            source.from, source.condition
+        ),
+        condition: "1".to_string(),
+        params: source.params,
+    }
+}
+
+pub(crate) fn source(plan: &Plan, compiled: &Compiled) -> Source {
     match plan {
         Plan::Scan => Source {
             from: "messages m".to_string(),
@@ -190,18 +220,95 @@ impl IndexReader {
         request: &SearchRequest<'_>,
         context: &PeriodContext,
     ) -> Result<SearchPage> {
-        let mut query = Query::parse(request.text)?;
-        if let Some(chat) = request.chat {
+        self.search_with(request, &SearchOptions::default(), context)
+    }
+
+    pub fn search_with(
+        &self,
+        request: &SearchRequest<'_>,
+        options: &SearchOptions,
+        context: &PeriodContext,
+    ) -> Result<SearchPage> {
+        let (compiled, plan) = self.prepare(request.text, request.chat, request.period, context)?;
+        let mut plan = plan;
+        let mut sort = request.sort;
+        let source_of = |plan: &Plan| {
+            let source = source(plan, &compiled);
+            if options.hide_duplicates {
+                without_duplicates(source)
+            } else {
+                source
+            }
+        };
+        if options.hide_duplicates && sort == Sort::Relevance {
+            sort = Sort::Newest;
+        }
+        let total = self.count(&source_of(&plan), TOTAL_CAP)?;
+        if !options.hide_duplicates {
+            match (&compiled.phrases, sort) {
+                (Some(phrases), Sort::Relevance) => plan = Plan::Index(phrases.clone()),
+                (None, Sort::Relevance) => sort = Sort::Newest,
+                // So many matches that the first page is near the edge of the date index, while
+                // sorting all of them would be slow.
+                _ if total > TOTAL_CAP && matches!(plan, Plan::Index(_)) => plan = Plan::Scan,
+                _ => {}
+            }
+        }
+        let mut hits = self.hits(&source_of(&plan), sort, request)?;
+        if options.hide_duplicates {
+            for hit in &mut hits {
+                hit.also_in_chats = hit
+                    .dup_key
+                    .map(|key| self.other_chats_with(key, hit.chat_id))
+                    .transpose()?;
+            }
+        }
+        Ok(SearchPage {
+            hits,
+            total: total.min(TOTAL_CAP),
+            total_is_exact: total <= TOTAL_CAP,
+            searched_only_newest: matches!(plan, Plan::Window).then_some(SHORT_SCAN_ROWS),
+            periods: compiled.periods,
+        })
+    }
+
+    fn other_chats_with(&self, dup_key: i64, chat_id: i64) -> Result<u64> {
+        Ok(self.conn.query_row(
+            "SELECT COUNT(DISTINCT chat_id) FROM messages WHERE dup_key = ?1 AND chat_id <> ?2 \
+             AND deleted = 0 AND service IS NULL",
+            [dup_key, chat_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Parses a query with what comes from outside its text, and chooses how to look for it.
+    pub(crate) fn prepare(
+        &self,
+        text: &str,
+        chat: Option<&str>,
+        period: Option<&str>,
+        context: &PeriodContext,
+    ) -> Result<(Compiled, Plan)> {
+        let mut query = Query::parse(text)?;
+        if let Some(chat) = chat {
             query.restrict("chat", chat);
         }
-        if let Some(period) = request.period {
+        if let Some(period) = period {
             query.restrict("period", period);
         }
         if query.is_empty() {
             return Err(QueryError::empty().into());
         }
         let chats = self.chats()?;
-        let compiled = compile(&query, context, &|selector| select_chat(&chats, selector))?;
+        let topics = self.topics()?;
+        let compiled = compile(
+            &query,
+            context,
+            &Resolvers {
+                chat: &|selector| select_chat(&chats, selector),
+                topic: &|name| select_topic(&topics, name),
+            },
+        )?;
         let range_rows = self.count(
             &Source {
                 from: "messages m".to_string(),
@@ -211,7 +318,7 @@ impl IndexReader {
             SHORT_SCAN_ROWS,
         )?;
         let narrow = range_rows <= SHORT_SCAN_ROWS;
-        let mut plan = match (&compiled.phrases, narrow) {
+        let plan = match (&compiled.phrases, narrow) {
             // The trigram index knows no dates or chats. For a common word it would go through
             // its matches in the whole archive, so the dates lead instead.
             (Some(phrases), false) if compiled.has_range() && self.is_common(phrases)? => {
@@ -221,23 +328,7 @@ impl IndexReader {
             (None, false) if compiled.has_text => Plan::Window,
             _ => Plan::Scan,
         };
-        let total = self.count(&source(&plan, &compiled), TOTAL_CAP)?;
-        let mut sort = request.sort;
-        match (&compiled.phrases, sort) {
-            (Some(phrases), Sort::Relevance) => plan = Plan::Index(phrases.clone()),
-            (None, Sort::Relevance) => sort = Sort::Newest,
-            // So many matches that the first page is near the edge of the date index, while
-            // sorting all of them would be slow.
-            _ if total > TOTAL_CAP && matches!(plan, Plan::Index(_)) => plan = Plan::Scan,
-            _ => {}
-        }
-        Ok(SearchPage {
-            hits: self.hits(&source(&plan, &compiled), sort, request)?,
-            total: total.min(TOTAL_CAP),
-            total_is_exact: total <= TOTAL_CAP,
-            searched_only_newest: matches!(plan, Plan::Window).then_some(SHORT_SCAN_ROWS),
-            periods: compiled.periods,
-        })
+        Ok((compiled, plan))
     }
 
     fn is_common(&self, phrases: &str) -> Result<bool> {
@@ -253,7 +344,7 @@ impl IndexReader {
     }
 
     /// Counts up to `cap + 1`, so that "more than the cap" costs no more than the cap.
-    fn count(&self, source: &Source, cap: u64) -> Result<u64> {
+    pub(crate) fn count(&self, source: &Source, cap: u64) -> Result<u64> {
         let sql = format!(
             "SELECT COUNT(*) FROM (SELECT 1 FROM {} WHERE {} LIMIT {})",
             source.from,
@@ -415,6 +506,9 @@ fn read_hit(row: &Row<'_>) -> rusqlite::Result<SearchHit> {
         reply_to: row.get(7)?,
         media_type: row.get(8)?,
         link: message_link(chat_id, username.as_deref(), msg_id),
+        thread_id: row.get(12)?,
+        dup_key: row.get(13)?,
+        also_in_chats: None,
     })
 }
 
@@ -424,22 +518,16 @@ fn folder_slug(chat: &ChatChoice) -> Option<&str> {
 }
 
 /// A chat by its id, `@username`, `t.me` link, title or folder name.
-fn select_chat(chats: &[ChatChoice], selector: &str) -> std::result::Result<i64, String> {
+pub(super) fn select_chat(
+    chats: &[ChatChoice],
+    selector: &str,
+) -> std::result::Result<i64, String> {
     let parsed = parse_ref(selector);
     let folded = fold(selector);
-    let username = match parsed.kind() {
-        RefKind::Public => parsed.username(),
-        _ => Some(casefold(selector.trim())),
-    };
+    let username = selector_username(&parsed, selector);
     let found: Vec<i64> = chats
         .iter()
-        .filter(|chat| {
-            parsed.number() == Some(chat.chat_id)
-                || fold(&chat.title) == folded
-                || fold(&chat.folder) == folded
-                || folder_slug(chat).is_some_and(|slug| fold(slug) == folded)
-                || (chat.username.is_some() && chat.username.as_deref().map(casefold) == username)
-        })
+        .filter(|chat| matches_parsed(chat, &parsed, &folded, username.as_deref()))
         .map(|chat| chat.chat_id)
         .collect();
     match found[..] {
@@ -447,4 +535,49 @@ fn select_chat(chats: &[ChatChoice], selector: &str) -> std::result::Result<i64,
         [] => Err("no chat in the archive has this name".to_string()),
         _ => Err("several chats have this name; use the chat id".to_string()),
     }
+}
+
+/// Whether the chat is the one `selector` names: its id, `@username`, link, title or folder.
+pub fn chat_matches(chat: &ChatChoice, selector: &str) -> bool {
+    let parsed = parse_ref(selector);
+    let username = selector_username(&parsed, selector);
+    matches_parsed(chat, &parsed, &fold(selector), username.as_deref())
+}
+
+fn selector_username(parsed: &ParsedRef, selector: &str) -> Option<String> {
+    match parsed.kind() {
+        RefKind::Public => parsed.username(),
+        _ => Some(casefold(selector.trim())),
+    }
+}
+
+fn matches_parsed(
+    chat: &ChatChoice,
+    parsed: &ParsedRef,
+    folded: &str,
+    username: Option<&str>,
+) -> bool {
+    parsed.number() == Some(chat.chat_id)
+        || fold(&chat.title) == folded
+        || fold(&chat.folder) == folded
+        || folder_slug(chat).is_some_and(|slug| fold(slug) == folded)
+        || (chat.username.is_some()
+            && chat.username.as_deref().map(casefold).as_deref() == username)
+}
+
+/// A topic of the index by its id, whatever the case.
+fn select_topic(topics: &[TopicInfo], name: &str) -> std::result::Result<String, String> {
+    let name = name.trim();
+    topics
+        .iter()
+        .find(|topic| topic.id.eq_ignore_ascii_case(name))
+        .map(|topic| topic.id.clone())
+        .ok_or_else(|| {
+            if topics.is_empty() {
+                "there are no topics yet; write them in topics.toml".to_string()
+            } else {
+                let known: Vec<&str> = topics.iter().map(|topic| topic.id.as_str()).collect();
+                format!("no topic has this id; the topics are {}", known.join(", "))
+            }
+        })
 }

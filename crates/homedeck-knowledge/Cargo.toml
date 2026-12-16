@@ -22,6 +22,7 @@ serde_json.workspace = true
 # `fallible_uint`: sizes and counts are unsigned here; a value SQLite cannot hold is an error.
 rusqlite = { workspace = true, features = ["fallible_uint"] }
 thiserror.workspace = true
+toml_edit.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

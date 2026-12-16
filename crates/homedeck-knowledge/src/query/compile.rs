@@ -31,11 +31,16 @@ impl Compiled {
     }
 }
 
-type SelectChat<'a> = &'a dyn Fn(&str) -> Result<i64, String>;
+/// How the names a query uses are turned into what the index stores. Each says what is wrong
+/// with a name it does not know.
+pub(crate) struct Resolvers<'a> {
+    pub chat: &'a dyn Fn(&str) -> Result<i64, String>,
+    pub topic: &'a dyn Fn(&str) -> Result<String, String>,
+}
 
 struct Compiler<'a> {
     context: &'a PeriodContext,
-    select_chat: SelectChat<'a>,
+    resolvers: &'a Resolvers<'a>,
     params: Vec<Value>,
     has_text: bool,
     sees_deleted: bool,
@@ -46,11 +51,11 @@ struct Compiler<'a> {
 pub(crate) fn compile(
     query: &Query,
     context: &PeriodContext,
-    select_chat: SelectChat<'_>,
+    resolvers: &Resolvers<'_>,
 ) -> Result<Compiled, QueryError> {
     let mut compiler = Compiler {
         context,
-        select_chat,
+        resolvers,
         params: Vec::new(),
         has_text: false,
         sees_deleted: false,
@@ -167,7 +172,7 @@ impl Compiler<'_> {
     fn filter(&mut self, name: FilterName, value: &str) -> Result<String, String> {
         match name {
             FilterName::Chat => {
-                let chat_id = (self.select_chat)(value)?;
+                let chat_id = (self.resolvers.chat)(value)?;
                 self.number("m.chat_id = ?", chat_id)
             }
             FilterName::From => {
@@ -224,8 +229,9 @@ impl Compiler<'_> {
                     "m.deleted = 1"
                 }
                 "thread-start" => {
-                    "(m.reply_to IS NULL AND EXISTS (SELECT 1 FROM messages r \
-                     WHERE r.chat_id = m.chat_id AND r.reply_to = m.msg_id))"
+                    "(m.thread_id = m.msg_id AND EXISTS (SELECT 1 FROM messages r \
+                     WHERE r.chat_id = m.chat_id AND r.thread_id = m.thread_id \
+                     AND r.msg_id <> m.msg_id))"
                 }
                 _ => {
                     return Err("is: knows reply, forward, service, edited, deleted and \
@@ -246,7 +252,11 @@ impl Compiler<'_> {
                     .map_err(|_| "len: is written like len:>200".to_string())?;
                 self.number(&format!("m.text_len {operator} ?"), i64::from(length))
             }
-            FilterName::Topic => Err("topics are not available yet".to_string()),
+            FilterName::Topic => {
+                let topic = (self.resolvers.topic)(value)?;
+                self.params.push(Value::from(topic));
+                Ok("m.id IN (SELECT message_id FROM topic_hits WHERE topic = ?)".to_string())
+            }
             FilterName::Lang => Err("languages are not available yet".to_string()),
         }
     }

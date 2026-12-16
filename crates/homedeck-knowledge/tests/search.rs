@@ -134,7 +134,8 @@ fn a_wrong_filter_value_names_its_place() {
         ("period:someday", "not understood", 1),
         ("len:many", "len:>200", 1),
         ("from:ana", "numeric id", 1),
-        ("topic:banks", "not available yet", 1),
+        ("topic:banks", "no topics yet", 1),
+        ("lang:ru", "not available yet", 1),
     ] {
         let error = archive
             .try_search(&SearchRequest::new(query))

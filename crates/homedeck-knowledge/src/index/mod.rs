@@ -1,19 +1,25 @@
 //! The search index: one SQLite file per archive, one writer, any number of readers.
 
 mod cursor;
+mod discussions;
 mod indexer;
 mod reader;
 mod schema;
+mod topic_hits;
 mod writer;
 
 use std::path::{Path, PathBuf};
 
+pub use discussions::{Thread, TopicInfo};
 pub use indexer::{IndexBuilder, Progress};
 pub use reader::{
     ChatChoice, Context, ContextMessage, IndexReader, IndexStatus, MAX_CONTEXT, MAX_LIMIT,
-    SHORT_SCAN_ROWS, SearchHit, SearchPage, SearchRequest, Sort, TOTAL_CAP,
+    SHORT_SCAN_ROWS, SearchHit, SearchOptions, SearchPage, SearchRequest, Sort, TOTAL_CAP,
+    chat_matches,
 };
+pub(crate) use reader::{Plan, Source, source};
 pub use schema::{SCHEMA_VERSION, check_trigram};
+pub use topic_hits::TopicRefresh;
 pub use writer::IndexWriter;
 
 pub const BATCH_RECORDS: usize = 2000;

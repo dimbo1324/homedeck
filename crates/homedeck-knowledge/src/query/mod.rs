@@ -16,7 +16,7 @@ mod compile;
 
 use homedeck_chats::textnorm::search_key;
 
-pub(crate) use compile::{Compiled, compile};
+pub(crate) use compile::{Compiled, Resolvers, compile};
 
 pub const MAX_QUERY_CHARS: usize = 2000;
 const MAX_TERMS: usize = 100;

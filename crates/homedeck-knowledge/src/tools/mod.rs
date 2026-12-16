@@ -11,6 +11,8 @@ mod format;
 pub mod privacy;
 mod search_tool;
 pub mod specs;
+mod stats_tool;
+mod thread_tool;
 
 use std::path::PathBuf;
 
@@ -63,9 +65,22 @@ impl KnowledgeToolBox {
                 json!({ "chat_id": chat.chat_id, "title": title, "messages": chat.messages }),
             );
         }
+        let topics = reader.topics().unwrap_or_default();
+        let mut topic_items = Vec::new();
+        if !topics.is_empty() {
+            text.push_str(&format!("topics: {}\n", topics.len()));
+        }
+        for topic in &topics {
+            let title = privacy::label(&topic.title);
+            text.push_str(&format!(
+                "- {} · {title} · {} messages\n",
+                topic.id, topic.messages
+            ));
+            topic_items.push(json!({ "id": topic.id, "title": title, "messages": topic.messages }));
+        }
         ToolOutput {
             text,
-            structured: Some(json!({ "chats": items })),
+            structured: Some(json!({ "chats": items, "topics": topic_items })),
             is_error: false,
             citations: Vec::new(),
         }
@@ -113,6 +128,8 @@ impl ToolBox for KnowledgeToolBox {
             specs::RESOLVE_PERIOD => Self::resolve_period(arguments, context),
             specs::SEARCH_MESSAGES => self.search_messages(arguments, context),
             specs::GET_CONTEXT => self.get_context(arguments, context),
+            specs::GET_THREAD => self.get_thread(arguments, context),
+            specs::MESSAGE_STATS => self.message_stats(arguments, context),
             other => ToolOutput::error(format!("unknown tool {other:?}")),
         }
     }
