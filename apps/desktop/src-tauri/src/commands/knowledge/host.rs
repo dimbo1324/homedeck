@@ -17,6 +17,7 @@ use homedeck_chats::UtcSeconds;
 use homedeck_core::CancellationToken;
 use homedeck_knowledge::KnowledgeError;
 use homedeck_knowledge::index::{IndexBuilder, IndexReader, IndexWriter, Progress};
+use homedeck_knowledge::packs::mounted_sources;
 use homedeck_knowledge::topics::TopicSet;
 
 use crate::dto::{KnowledgeIndexState, KnowledgeIndexStatus};
@@ -313,7 +314,9 @@ impl Thread {
             });
         if outcome.is_err() {
             self.publish(error_status(), true);
+            return;
         }
+        refresh_mounted_packs(now, &this_pass);
     }
 
     fn publish(&self, next: KnowledgeIndexStatus, force: bool) {
@@ -326,6 +329,14 @@ impl Thread {
         if changed || force {
             (self.emit)(next);
         }
+    }
+}
+
+/// Brings the indexes of the mounted packs up to date after a pass over the live archive, so
+/// that a search only reads them. A pack that cannot be indexed is left out of the search.
+fn refresh_mounted_packs(now: UtcSeconds, cancel: &CancellationToken) {
+    if let Ok(paths) = homedeck_core::AppPaths::resolve() {
+        let _ = mounted_sources(paths.settings_dir(), paths.data_dir(), now, cancel);
     }
 }
 

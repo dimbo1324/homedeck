@@ -20,9 +20,10 @@ use std::sync::Arc;
 
 use homedeck_chats::UtcSeconds;
 use homedeck_knowledge::index::{
-    Context, IndexReader, MAX_CONTEXT, MAX_LIMIT, SearchHit, SearchPage, SearchRequest, Sort,
-    TOTAL_CAP,
+    Context, MAX_CONTEXT, MAX_LIMIT, SearchHit, SearchOptions, SearchPage, SearchRequest,
+    SearchSources, Sort, TOTAL_CAP,
 };
+use homedeck_knowledge::packs::{PackRegistry, pack_index_path};
 use homedeck_knowledge::period::{self, PeriodContext};
 use homedeck_knowledge::query::{MAX_QUERY_CHARS, Query};
 use tauri::{AppHandle, Emitter, Runtime, State};
@@ -161,8 +162,24 @@ fn now() -> UtcSeconds {
     UtcSeconds(homedeck_core::time::unix_timestamp_now())
 }
 
-fn reader(active: &Active) -> CommandResult<IndexReader> {
-    IndexReader::open(&active.index).map_err(CommandError::from)
+/// The live index, and the mounted packs whose index the indexer has built. The demo
+/// archive is searched alone.
+fn sources(places: &Places, active: &Active) -> SearchSources {
+    let mut sources = SearchSources::new(&active.index);
+    if active.archive.is_demo() {
+        return sources;
+    }
+    let Ok(registry) = PackRegistry::open(&places.settings_dir) else {
+        return sources;
+    };
+    for pack in registry.mounted() {
+        if let Ok(index) = pack_index_path(&places.data_dir, &pack.id)
+            && index.is_file()
+        {
+            sources = sources.with_pack(pack.id, index);
+        }
+    }
+    sources
 }
 
 fn hit_of(hit: SearchHit, demo: bool) -> KnowledgeHit {
@@ -210,7 +227,7 @@ pub fn search(
     let active = places.active()?;
     keep_indexed(host, &active, emit);
     let zone = PeriodContext::in_system_zone(now());
-    let page = reader(&active)?.search(
+    let page = sources(places, &active).search_with(
         &SearchRequest {
             text: &args.text,
             chat: args.chat.as_deref(),
@@ -219,6 +236,7 @@ pub fn search(
             limit: args.limit,
             offset: args.offset,
         },
+        &SearchOptions::default(),
         &zone,
     )?;
     Ok(page_of(page, active.archive.is_demo(), host.status()))
@@ -236,7 +254,7 @@ pub fn context(
     let active = places.active()?;
     keep_indexed(host, &active, emit);
     let found: Option<Context> =
-        reader(&active)?.context(&chat_id.to_string(), msg_id, before, after)?;
+        sources(places, &active).context(&chat_id.to_string(), msg_id, before, after)?;
     let found = found
         .ok_or_else(|| CommandError::coded(code::NOT_FOUND, "the index has no such message"))?;
     Ok(KnowledgeContext {
