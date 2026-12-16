@@ -311,7 +311,10 @@ pub fn preview_move_out(
                 .file_stem()
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
-            let info = state.chunks.get(key).copied().unwrap_or_default();
+            let info = match state.chunks.get(key) {
+                Some(info) => *info,
+                None => scan_part(&path)?,
+            };
             preview.parts += 1;
             preview.records += info.records;
             preview.bytes += fs::metadata(&path).map_or(info.bytes, |meta| meta.len());
