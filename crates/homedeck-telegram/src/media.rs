@@ -235,7 +235,7 @@ impl<G: TelegramGateway + 'static> MediaDownloader<G> {
     }
 
     fn limit_bytes(&self) -> u64 {
-        self.env.settings.media.max_file_mb * MIB
+        self.env.settings.media.max_file_mb.saturating_mul(MIB)
     }
 
     /// Chosen type, and a size that is known and within the limit.

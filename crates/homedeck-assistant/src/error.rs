@@ -54,6 +54,11 @@ pub enum AssistantError {
 }
 
 impl AssistantError {
+    /// `create_dir_all`, with the folder named in the error.
+    pub(crate) fn create_dir(folder: &std::path::Path) -> Result<()> {
+        std::fs::create_dir_all(folder).map_err(|error| Self::io("create", folder, error))
+    }
+
     pub(crate) fn io(action: &'static str, path: &std::path::Path, source: std::io::Error) -> Self {
         Self::Io {
             action,

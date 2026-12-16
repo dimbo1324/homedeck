@@ -61,8 +61,7 @@ impl SentLog {
         request: &ChatRequest,
     ) -> Result<u32> {
         let folder = self.folder(conversation)?;
-        fs::create_dir_all(&folder)
-            .map_err(|error| AssistantError::io("create", &folder, error))?;
+        AssistantError::create_dir(&folder)?;
         let n = Self::numbers(&folder).last().copied().unwrap_or(0) + 1;
         let entry = SentEntry {
             n,

@@ -1,9 +1,10 @@
 //! One writer per archive: an operating-system lock on `_homedeck.lock`.
 
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
+use crate::fileio::create_dir;
 use crate::layout::lock_path;
 
 /// Held for as long as the process writes to the archive. The system releases the lock when
@@ -18,7 +19,7 @@ pub struct ArchiveLock {
 impl ArchiveLock {
     /// [`ChatsError::Locked`] when another writer holds the archive. Creates the root.
     pub fn acquire(root: &Path) -> Result<Self> {
-        fs::create_dir_all(root).map_err(|error| ChatsError::io("create", root, error))?;
+        create_dir(root)?;
         let path = lock_path(root);
         let file = OpenOptions::new()
             .read(true)

@@ -9,7 +9,7 @@ use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::error::{ChatsError, Result};
-use crate::fileio::atomic_write;
+use crate::fileio::{atomic_write, create_dir};
 use crate::layout::{STATE_FILE, parse_part_key};
 use crate::record::read::{lenient_date, lenient_int, lenient_str, truthy};
 use crate::record::write::escape_line_breaks;
@@ -129,6 +129,48 @@ impl ChatState {
     }
 }
 
+/// A chat folder with the state it holds.
+#[derive(Debug, Clone)]
+pub struct ChatFolder {
+    pub folder: PathBuf,
+    pub state: ChatState,
+}
+
+/// The chat folders of an archive whose state could be read, and those whose state cannot be
+/// read right now (a lock, permissions): nothing may be rebuilt over those.
+#[derive(Debug, Clone, Default)]
+pub struct ChatFolders {
+    pub chats: Vec<ChatFolder>,
+    pub unreadable: Vec<PathBuf>,
+}
+
+impl ChatFolders {
+    /// One folder per chat id, the first in name order: two folders can claim one chat after a
+    /// copy or a rename by hand.
+    #[must_use]
+    pub fn one_per_chat(mut self) -> Self {
+        let mut seen = std::collections::BTreeSet::new();
+        self.chats.retain(|chat| seen.insert(chat.state.chat_id));
+        self
+    }
+}
+
+/// Reads the state of every chat folder of the root. A folder without a `state.json`, or with
+/// a broken one, is not a chat yet and is left out; only an I/O failure that is not "cannot be
+/// read now" is an error.
+pub fn scan_chat_folders(root: &Path) -> Result<ChatFolders> {
+    let mut found = ChatFolders::default();
+    for folder in crate::layout::iter_chat_folders(root)? {
+        match load_state(&folder) {
+            Ok(Some(state)) => found.chats.push(ChatFolder { folder, state }),
+            Ok(None) => {}
+            Err(ChatsError::StateUnreadable { .. }) => found.unreadable.push(folder),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(found)
+}
+
 /// Which chats [`lower_floor`] reopened, and the folders it could not read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoweredFloors {
@@ -143,17 +185,12 @@ pub fn lower_floor(
     chat_id: Option<i64>,
     now: UtcSeconds,
 ) -> Result<LoweredFloors> {
-    let mut lowered = LoweredFloors::default();
-    for folder in crate::layout::iter_chat_folders(lock.root())? {
-        let mut state = match load_state(&folder) {
-            Ok(Some(state)) => state,
-            Ok(None) => continue,
-            Err(ChatsError::StateUnreadable { .. }) => {
-                lowered.unreadable.push(folder);
-                continue;
-            }
-            Err(error) => return Err(error),
-        };
+    let scanned = scan_chat_folders(lock.root())?;
+    let mut lowered = LoweredFloors {
+        unreadable: scanned.unreadable,
+        ..LoweredFloors::default()
+    };
+    for ChatFolder { folder, mut state } in scanned.chats {
         if chat_id.is_some_and(|wanted| wanted != state.chat_id) {
             continue;
         }
@@ -380,7 +417,7 @@ pub fn state_bytes(state: &ChatState) -> Vec<u8> {
 }
 
 pub fn save_state(folder: &Path, state: &ChatState) -> Result<()> {
-    fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
+    create_dir(folder)?;
     atomic_write(&folder.join(STATE_FILE), &state_bytes(state))
 }
 

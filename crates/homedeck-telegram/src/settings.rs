@@ -24,6 +24,15 @@ pub const MEDIA_TYPES: [&str; 7] = [
 pub const GIB: u64 = 1024 * 1024 * 1024;
 pub const MIB: u64 = 1024 * 1024;
 
+/// The longest pause a setting can ask for. `Duration::from_secs_f64` panics on a value it
+/// cannot hold, and a hand-edited `1e300` must not take the collector down.
+const MAX_PAUSE_SECONDS: f64 = 24.0 * 3600.0;
+
+/// A pause given in seconds, kept between nothing and a day.
+pub(crate) fn pause_of(seconds: f64) -> std::time::Duration {
+    std::time::Duration::from_secs_f64(seconds.clamp(0.0, MAX_PAUSE_SECONDS))
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TelegramGroup {
@@ -243,7 +252,7 @@ impl TelegramSettings {
     }
 
     pub fn max_chunk_bytes(&self) -> u64 {
-        self.output.max_chunk_mb * MIB
+        self.output.max_chunk_mb.saturating_mul(MIB)
     }
 }
 
@@ -294,11 +303,24 @@ pub fn save(paths: &AppPaths, settings: &TelegramSettings) -> Result<()> {
         .map_err(|error| TelegramError::InvalidSettings(error.to_string()))?;
     text.push('\n');
     if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder).map_err(|source| TelegramError::Io {
-            action: "create",
-            path: folder.to_path_buf(),
-            source,
-        })?;
+        std::fs::create_dir_all(folder)
+            .map_err(|source| TelegramError::io("create", folder, source))?;
     }
     atomic_write(&path, text.as_bytes()).map_err(TelegramError::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::pause_of;
+
+    #[test]
+    fn a_pause_from_the_settings_never_panics_and_stays_within_a_day() {
+        assert_eq!(pause_of(2.5), Duration::from_millis(2500));
+        assert_eq!(pause_of(-3.0), Duration::ZERO);
+        assert_eq!(pause_of(f64::NAN.max(0.0)), Duration::ZERO);
+        assert_eq!(pause_of(1e300), Duration::from_secs(24 * 3600));
+        assert_eq!(pause_of(f64::INFINITY), Duration::from_secs(24 * 3600));
+    }
 }

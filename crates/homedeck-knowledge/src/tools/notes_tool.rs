@@ -5,9 +5,9 @@ use homedeck_ai::tools::{PrivacyPolicy, SourceRef, ToolContext, ToolOutput};
 use homedeck_chats::UtcSeconds;
 use serde_json::{Value, json};
 
-use super::KnowledgeToolBox;
 use super::context_tool::parse_ref;
-use super::format::{local_time, tokens};
+use super::format::{answer, local_time, tokens};
+use super::{KnowledgeToolBox, count_argument};
 use super::{period_context, privacy};
 use crate::period;
 use crate::userdata::{
@@ -15,7 +15,7 @@ use crate::userdata::{
     NoteWrite, UserData,
 };
 
-const DEFAULT_NOTE_LIMIT: u64 = 10;
+const DEFAULT_NOTE_LIMIT: u32 = 10;
 const MAX_QUERY_CHARS: usize = 500;
 
 fn strings(arguments: &Value, key: &str) -> Vec<String> {
@@ -55,10 +55,7 @@ impl KnowledgeToolBox {
             return ToolOutput::error("query is at most 500 characters");
         }
         let tags = strings(arguments, "tags");
-        let limit = arguments["limit"]
-            .as_u64()
-            .unwrap_or(DEFAULT_NOTE_LIMIT)
-            .clamp(1, u64::from(MAX_NOTE_LIMIT)) as u32;
+        let limit = count_argument(arguments, "limit", DEFAULT_NOTE_LIMIT, 1, MAX_NOTE_LIMIT);
         let include_outdated = arguments["include_outdated"].as_bool().unwrap_or(true);
         let found = match self.notes.as_deref().filter(|path| path.is_file()) {
             None => Vec::new(),
@@ -125,12 +122,7 @@ impl KnowledgeToolBox {
         if items.is_empty() {
             text.push_str("no notes matched\n");
         }
-        ToolOutput {
-            text,
-            structured: Some(json!({ "notes": items })),
-            is_error: false,
-            citations,
-        }
+        answer(text, json!({ "notes": items }), citations)
     }
 
     /// Checks a proposed note and returns it as a draft. Nothing is stored here, and this
@@ -191,12 +183,12 @@ impl KnowledgeToolBox {
             }
         }
         let title = privacy::label(&write.title);
-        ToolOutput {
-            text: format!(
+        answer(
+            format!(
                 "draft note \"{title}\" is ready and NOT saved. The user reviews and saves it in \
                  the app; tell them so.\n"
             ),
-            structured: Some(json!({
+            json!({
                 "saved": false,
                 "draft": {
                     "title": write.title,
@@ -206,10 +198,9 @@ impl KnowledgeToolBox {
                     "valid_to": write.valid_to,
                     "sources": citations.iter().map(SourceRef::marker).collect::<Vec<_>>(),
                 },
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }
 

@@ -12,12 +12,35 @@ pub enum Level {
     Error,
 }
 
+impl Level {
+    /// The word the windows and the command line show; a contract with the web view.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Info => "info",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoginStep {
     NeedPhone,
     NeedCode,
     NeedPassword,
     Authorized,
+}
+
+impl LoginStep {
+    /// The word the windows show; a contract with the web view.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NeedPhone => "need_phone",
+            Self::NeedCode => "need_code",
+            Self::NeedPassword => "need_password",
+            Self::Authorized => "authorized",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,5 +109,27 @@ impl Notifier {
             title,
             message: message.into(),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Level, LoginStep};
+
+    #[test]
+    fn the_words_of_a_level_and_a_login_step_are_a_contract() {
+        let levels = [Level::Info, Level::Warning, Level::Error].map(Level::as_str);
+        assert_eq!(levels, ["info", "warning", "error"]);
+        let steps = [
+            LoginStep::NeedPhone,
+            LoginStep::NeedCode,
+            LoginStep::NeedPassword,
+            LoginStep::Authorized,
+        ]
+        .map(LoginStep::as_str);
+        assert_eq!(
+            steps,
+            ["need_phone", "need_code", "need_password", "authorized"]
+        );
     }
 }

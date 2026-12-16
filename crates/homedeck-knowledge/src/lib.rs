@@ -15,6 +15,7 @@ pub mod index;
 pub mod packs;
 pub mod period;
 pub mod query;
+mod sqlite;
 pub mod stats;
 pub mod threads;
 pub mod tools;

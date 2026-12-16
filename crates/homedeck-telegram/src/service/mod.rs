@@ -274,7 +274,7 @@ impl TelegramService {
         }
     }
 
-    /// Blocks until the service answers, up to [`COMMAND_TIMEOUT`].
+    /// Blocks until the service answers, up to `COMMAND_TIMEOUT`.
     pub fn command(&self, command: ServiceCommand) -> Result<CommandReply> {
         let (reply, answer) = bounded(1);
         self.commands

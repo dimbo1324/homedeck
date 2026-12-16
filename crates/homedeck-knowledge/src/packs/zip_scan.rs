@@ -17,6 +17,17 @@ const END_RECORD_BYTES: u64 = 22;
 const MAX_COMMENT_BYTES: u64 = 65_535;
 const MAX_DIRECTORY_BYTES: u32 = 64 * 1024 * 1024;
 const ENTRY_FIXED_BYTES: usize = 46;
+// Where the fields sit: in the end record, and in an entry of the central directory.
+const END_ENTRIES_AT: usize = 10;
+const END_DIRECTORY_LENGTH_AT: usize = 12;
+const END_DIRECTORY_OFFSET_AT: usize = 16;
+const ENTRY_HOST_AT: usize = 5;
+const ENTRY_NAME_LENGTH_AT: usize = 28;
+const ENTRY_EXTRA_LENGTH_AT: usize = 30;
+const ENTRY_COMMENT_LENGTH_AT: usize = 32;
+const ENTRY_ATTRIBUTES_AT: usize = 38;
+/// The upper half of the attributes of a Unix entry is its `st_mode`.
+const UNIX_MODE_SHIFT: u32 = 16;
 const HOST_UNIX: u8 = 3;
 const UNIX_TYPE_MASK: u32 = 0o170_000;
 const UNIX_FILE: u32 = 0o100_000;
@@ -52,9 +63,9 @@ pub(super) fn reject_links(archive: &Path) -> Result<()> {
         return Ok(());
     };
     let (entries, length, offset) = (
-        le16(&tail, end + 10),
-        le32(&tail, end + 12),
-        le32(&tail, end + 16),
+        le16(&tail, end + END_ENTRIES_AT),
+        le32(&tail, end + END_DIRECTORY_LENGTH_AT),
+        le32(&tail, end + END_DIRECTORY_OFFSET_AT),
     );
     if entries == u16::MAX || length == u32::MAX || offset == u32::MAX {
         return Err(refuse("a ZIP64 archive"));
@@ -71,18 +82,18 @@ pub(super) fn reject_links(archive: &Path) -> Result<()> {
         if at + ENTRY_FIXED_BYTES > directory.len() || le32(&directory, at) != ENTRY_SIGNATURE {
             return Err(refuse("a damaged ZIP directory"));
         }
-        let host = directory[at + 5];
-        let attributes = le32(&directory, at + 38);
-        let name_len = usize::from(le16(&directory, at + 28));
-        let extra_len = usize::from(le16(&directory, at + 30));
-        let comment_len = usize::from(le16(&directory, at + 32));
+        let host = directory[at + ENTRY_HOST_AT];
+        let attributes = le32(&directory, at + ENTRY_ATTRIBUTES_AT);
+        let name_len = usize::from(le16(&directory, at + ENTRY_NAME_LENGTH_AT));
+        let extra_len = usize::from(le16(&directory, at + ENTRY_EXTRA_LENGTH_AT));
+        let comment_len = usize::from(le16(&directory, at + ENTRY_COMMENT_LENGTH_AT));
         let name_end = at + ENTRY_FIXED_BYTES + name_len;
         if name_end + extra_len + comment_len > directory.len() {
             return Err(refuse("a damaged ZIP directory"));
         }
         let name =
             String::from_utf8_lossy(&directory[at + ENTRY_FIXED_BYTES..name_end]).into_owned();
-        let mode = attributes >> 16;
+        let mode = attributes >> UNIX_MODE_SHIFT;
         let unix_special = host == HOST_UNIX
             && mode != 0
             && !matches!(mode & UNIX_TYPE_MASK, UNIX_FILE | UNIX_DIRECTORY | 0);

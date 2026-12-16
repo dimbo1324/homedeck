@@ -174,7 +174,12 @@ impl<F: Fs> Fs for FailingFs<F> {
 /// holds the file for a moment. On other systems 5 is `EIO`, which must never be retried.
 #[cfg(windows)]
 fn is_sharing_violation(error: &io::Error) -> bool {
-    matches!(error.raw_os_error(), Some(32 | 5))
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    matches!(
+        error.raw_os_error(),
+        Some(ERROR_SHARING_VIOLATION | ERROR_ACCESS_DENIED)
+    )
 }
 
 #[cfg(not(windows))]
@@ -278,13 +283,21 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     atomic_write_with(&RealFs, path, bytes)
 }
 
+/// The block read when a file is hashed or copied.
+pub const IO_BLOCK_BYTES: usize = 64 * 1024;
+
+/// `create_dir_all`, with the folder named in the error.
+pub fn create_dir(folder: &Path) -> Result<()> {
+    fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))
+}
+
 /// Appends and syncs before returning; the file is closed again right away.
 pub fn append_line_with(fs: &impl Fs, path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(folder) = path
         .parent()
         .filter(|folder| !folder.as_os_str().is_empty())
     {
-        fs::create_dir_all(folder).map_err(|error| ChatsError::io("create", folder, error))?;
+        create_dir(folder)?;
     }
     fs.append(path, bytes)
         .map_err(|error| ChatsError::io("append to", path, error))
@@ -294,6 +307,7 @@ pub fn append_line(path: &Path, bytes: &[u8]) -> Result<()> {
     append_line_with(&RealFs, path, bytes)
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub struct WalkEntry {
     pub path: PathBuf,
@@ -305,6 +319,7 @@ pub struct WalkEntry {
 /// Every non-directory entry under `root`, folders in name order. Links are yielded and never
 /// entered (I7). `skip_dir` decides which folders are not entered. A folder that cannot be
 /// read yields one `Err` and the walk goes on.
+#[cfg(test)]
 pub fn walk_files<'a>(
     root: &Path,
     skip_dir: impl Fn(&Path) -> bool + 'a,
@@ -316,12 +331,14 @@ pub fn walk_files<'a>(
     }
 }
 
+#[cfg(test)]
 struct Walk<F> {
     stack: Vec<PathBuf>,
     pending: Vec<Result<WalkEntry>>,
     skip_dir: F,
 }
 
+#[cfg(test)]
 impl<F: Fn(&Path) -> bool> Walk<F> {
     fn read_folder(&mut self, folder: &Path) {
         let entries = match fs::read_dir(folder) {
@@ -363,6 +380,7 @@ impl<F: Fn(&Path) -> bool> Walk<F> {
     }
 }
 
+#[cfg(test)]
 impl<F: Fn(&Path) -> bool> Iterator for Walk<F> {
     type Item = Result<WalkEntry>;
 

@@ -8,7 +8,7 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use crate::error::{ChatsError, Result};
-use crate::fileio::{replace_file, temp_path};
+use crate::fileio::{create_dir, replace_file, temp_path};
 use crate::layout::{EXPORTS_DIR, JOURNAL_SUFFIX, list_parts};
 use crate::reader::{PartLine, read_part_lines};
 use crate::record::Record;
@@ -38,7 +38,7 @@ pub fn export_json(folder: &Path, out: Option<&Path>, include_names: bool) -> Re
     }
     let target = out.map_or_else(|| default_export_path(folder), Path::to_path_buf);
     if let Some(parent) = target.parent().filter(|path| !path.as_os_str().is_empty()) {
-        fs::create_dir_all(parent).map_err(|error| ChatsError::io("create", parent, error))?;
+        create_dir(parent)?;
     }
     let temp = temp_path(&target);
     let outcome = write_array(folder, &temp, include_names)

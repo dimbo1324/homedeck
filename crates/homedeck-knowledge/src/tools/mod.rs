@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::error::KnowledgeError;
 use crate::index::{IndexReader, IndexSource, SearchSources};
 use crate::period::{self, PeriodContext};
+use format::answer;
 
 pub struct KnowledgeToolBox {
     index: PathBuf,
@@ -122,12 +123,11 @@ impl KnowledgeToolBox {
             ));
             topic_items.push(json!({ "id": topic.id, "title": title, "messages": topic.messages }));
         }
-        ToolOutput {
+        answer(
             text,
-            structured: Some(json!({ "chats": items, "topics": topic_items, "packs": pack_items })),
-            is_error: false,
-            citations: Vec::new(),
-        }
+            json!({ "chats": items, "topics": topic_items, "packs": pack_items }),
+            Vec::new(),
+        )
     }
 
     fn resolve_period(arguments: &Value, context: &ToolContext) -> ToolOutput {
@@ -139,20 +139,19 @@ impl KnowledgeToolBox {
             return ToolOutput::error("text is required");
         };
         match period::resolve(text, &period_context(context)) {
-            Some(resolved) => ToolOutput {
-                text: format!(
+            Some(resolved) => answer(
+                format!(
                     "period: {} ({})\nread as: {}",
                     resolved.label, resolved.time_zone, resolved.source
                 ),
-                structured: Some(json!({
+                json!({
                     "since": resolved.since.0,
                     "until": resolved.until.0,
                     "label": resolved.label,
                     "time_zone": resolved.time_zone,
-                })),
-                is_error: false,
-                citations: Vec::new(),
-            },
+                }),
+                Vec::new(),
+            ),
             None => ToolOutput::error(
                 "that period was not understood; ask the user for dates, or use a form such as \
                  '7d', 'last week' or '2026-11'",
@@ -208,6 +207,20 @@ impl ToolBox for KnowledgeToolBox {
             }
         )
     }
+}
+
+/// A count the model gave, kept within `min..=max`; `default` when it gave none.
+pub(crate) fn count_argument(
+    arguments: &Value,
+    key: &str,
+    default: u32,
+    min: u32,
+    max: u32,
+) -> u32 {
+    arguments[key]
+        .as_u64()
+        .map_or(default, |count| u32::try_from(count).unwrap_or(u32::MAX))
+        .clamp(min, max)
 }
 
 /// The calendar the user lives in: their zone, or this computer's.

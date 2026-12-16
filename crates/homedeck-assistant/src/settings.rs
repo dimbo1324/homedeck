@@ -217,8 +217,7 @@ fn demo_preset() -> Option<ProviderProfile> {
 
 pub fn save(settings_dir: &Path, settings: &AssistantSettings) -> Result<()> {
     settings.check()?;
-    fs::create_dir_all(settings_dir)
-        .map_err(|error| AssistantError::io("create", settings_dir, error))?;
+    AssistantError::create_dir(settings_dir)?;
     let file = path(settings_dir);
     let temp = file.with_extension("json.tmp");
     let bytes = serde_json::to_vec_pretty(settings).map_err(|source| AssistantError::Json {

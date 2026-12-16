@@ -7,6 +7,7 @@ use std::time::Duration;
 use homedeck_chats::state::Phase;
 use homedeck_chats::{Record, UtcSeconds};
 
+use crate::clock::SECONDS_PER_MINUTE;
 use crate::events::Level;
 use crate::gateway::TelegramGateway;
 use crate::halt::HaltResult;
@@ -19,7 +20,11 @@ impl<G: TelegramGateway + 'static> ChatWorker<G> {
         self.ensure_tail(false);
         self.verify_affected().await?;
         let live = self.env.settings.live.clone();
-        let reconcile = i64::try_from(live.reconcile_every_minutes * 60).unwrap_or(i64::MAX / 2);
+        let reconcile = i64::try_from(
+            live.reconcile_every_minutes
+                .saturating_mul(SECONDS_PER_MINUTE),
+        )
+        .unwrap_or(i64::MAX / 2);
         let next_reconcile = UtcSeconds(self.now().0 + reconcile);
         loop {
             let mut changes = self.signals.subscribe();

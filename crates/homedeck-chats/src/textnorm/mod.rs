@@ -13,6 +13,9 @@ pub use tables::UNICODE_VERSION;
 
 const SLUG_MAX: usize = 40;
 const SLUG_FALLBACK: &str = "chat";
+/// The lower-case letters "a" to "ya" of the Russian alphabet are consecutive from here.
+const RUSSIAN_FIRST: u32 = 0x0430;
+const RUSSIAN_LETTERS: u32 = 32;
 const CYRILLIC_FIRST: u32 = 0x0400;
 const CYRILLIC_LAST: u32 = 0x052F;
 
@@ -91,8 +94,8 @@ pub fn fold(text: &str) -> String {
 
 fn lowercase_latin(character: char) -> Option<&'static str> {
     let code = character as u32;
-    if (0x430..0x450).contains(&code) {
-        let latin = RUSSIAN_ALPHABET[(code - 0x430) as usize];
+    if (RUSSIAN_FIRST..RUSSIAN_FIRST + RUSSIAN_LETTERS).contains(&code) {
+        let latin = RUSSIAN_ALPHABET[(code - RUSSIAN_FIRST) as usize];
         return Some(if latin == "-" { "" } else { latin });
     }
     EXTRA_LETTERS

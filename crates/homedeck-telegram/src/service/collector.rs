@@ -17,6 +17,7 @@ use homedeck_chats::textnorm::slugify;
 use homedeck_chats::writer::Clock;
 use tokio::task::AbortHandle;
 
+use crate::clock::SECONDS_PER_DAY;
 use crate::disk_guard::{DiskGuard, DiskUsage};
 use crate::env::Env;
 use crate::error::GatewayError;
@@ -29,6 +30,7 @@ use crate::recheck::{STARTUP_STALE_AFTER, seconds_until_next, zone_of};
 use crate::registry::Registry;
 use crate::resolution::{ResolveStatus, ResolvedChat, Resolver};
 use crate::router::Router;
+use crate::settings::pause_of;
 use crate::status::{
     ChatStatus, DiskView, LOOKUP_FAILED, LibraryResolution, RunState, ServiceStatus,
 };
@@ -453,7 +455,8 @@ pub(crate) async fn run_scheduler<G: TelegramGateway + 'static>(
         .collect();
     request_pass(env, stale, days).await;
     loop {
-        let wait = seconds_until_next(&recheck.daily_at, env.clock.now(), &zone).unwrap_or(86_400);
+        let wait = seconds_until_next(&recheck.daily_at, env.clock.now(), &zone)
+            .unwrap_or(SECONDS_PER_DAY);
         tokio::time::sleep(Duration::from_secs(u64::try_from(wait).unwrap_or(1))).await;
         request_pass(env, registry.all(), days).await;
     }
@@ -464,7 +467,7 @@ pub(crate) async fn request_pass<G: TelegramGateway + 'static>(
     workers: Vec<Rc<ChatWorker<G>>>,
     days: u32,
 ) {
-    let pause = Duration::from_secs_f64(env.settings.recheck.pause_between_chats_sec.max(0.0));
+    let pause = pause_of(env.settings.recheck.pause_between_chats_sec);
     for (index, worker) in workers.into_iter().enumerate() {
         if index > 0 {
             tokio::time::sleep(pause).await;

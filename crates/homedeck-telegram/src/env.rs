@@ -9,7 +9,7 @@ use crate::clock::SharedClock;
 use crate::events::Notifier;
 use crate::gateway::TelegramGateway;
 use crate::io::IoMode;
-use crate::settings::TelegramSettings;
+use crate::settings::{TelegramSettings, pause_of};
 use crate::slots::BackfillSlots;
 use crate::worker::buffer::{MAX_AFFECTED_IDS, MAX_PENDING_EVENTS, RECENT_IDS};
 
@@ -49,7 +49,7 @@ pub(crate) struct Env<G> {
 
 impl<G: TelegramGateway> Env<G> {
     pub(crate) fn pause_between_requests(&self) -> Duration {
-        Duration::from_secs_f64(self.settings.backfill.pause_between_requests_sec.max(0.0))
+        pause_of(self.settings.backfill.pause_between_requests_sec)
     }
 
     pub(crate) fn clock_seconds(&self) -> i64 {
@@ -58,6 +58,6 @@ impl<G: TelegramGateway> Env<G> {
     }
 
     pub(crate) fn pause_between_chats(&self) -> Duration {
-        Duration::from_secs_f64(self.settings.backfill.pause_between_chats_sec.max(0.0))
+        pause_of(self.settings.backfill.pause_between_chats_sec)
     }
 }

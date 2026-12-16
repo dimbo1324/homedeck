@@ -16,6 +16,12 @@ use jiff::{Span, Timestamp, Zoned};
 
 use words::{Unit, Word, words};
 
+const HOURS_PER_DAY: i64 = 24;
+const SECONDS_PER_HOUR: i64 = 3600;
+/// Months and years counted back from now are not calendar ones.
+const DAYS_IN_A_MONTH_BACK: i64 = 30;
+const DAYS_IN_A_YEAR_BACK: i64 = 365;
+
 /// What "now" and "midnight" mean for the person asking.
 #[derive(Debug, Clone)]
 pub struct PeriodContext {
@@ -176,12 +182,12 @@ impl Resolver<'_> {
     fn back(&self, count: i64, unit: Unit) -> Option<Bounds> {
         let hours = match unit {
             Unit::Hour => 1,
-            Unit::Day => 24,
-            Unit::Week => 7 * 24,
-            Unit::Month => 30 * 24,
-            Unit::Year => 365 * 24,
+            Unit::Day => HOURS_PER_DAY,
+            Unit::Week => 7 * HOURS_PER_DAY,
+            Unit::Month => DAYS_IN_A_MONTH_BACK * HOURS_PER_DAY,
+            Unit::Year => DAYS_IN_A_YEAR_BACK * HOURS_PER_DAY,
         };
-        let seconds = count.checked_mul(hours)?.checked_mul(3600)?;
+        let seconds = count.checked_mul(hours)?.checked_mul(SECONDS_PER_HOUR)?;
         let since = self
             .now
             .checked_sub(Span::new().try_seconds(seconds).ok()?)

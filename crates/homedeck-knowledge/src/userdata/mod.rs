@@ -11,9 +11,10 @@ mod notes;
 mod saved;
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use rusqlite::Connection;
+
+use crate::sqlite::configure;
 
 pub use labels::{Label, LabelRow};
 pub use notes::{
@@ -79,8 +80,7 @@ impl UserData {
     }
 
     fn with_connection(mut conn: Connection, now: i64) -> Result<Self> {
-        conn.busy_timeout(Duration::from_secs(5))?;
-        conn.pragma_update(None, "foreign_keys", true)?;
+        configure(&conn)?;
         // A journal mode that cannot be switched leaves rollback mode, which still works.
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
         migrations::migrate(&mut conn, now)?;

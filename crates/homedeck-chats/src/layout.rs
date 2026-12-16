@@ -44,10 +44,6 @@ pub fn staged_file_name(part_name: &str) -> String {
     format!(".{part_name}{STAGED_SUFFIX}")
 }
 
-pub fn state_path(folder: &Path) -> PathBuf {
-    folder.join(STATE_FILE)
-}
-
 pub fn lock_path(root: &Path) -> PathBuf {
     root.join(LOCK_FILE)
 }
@@ -58,10 +54,6 @@ pub fn trim_log_path(root: &Path) -> PathBuf {
 
 pub fn unrouted_deletes_path(root: &Path) -> PathBuf {
     root.join(UNROUTED_DELETES_FILE)
-}
-
-pub fn exports_dir(root: &Path) -> PathBuf {
-    root.join(EXPORTS_DIR)
 }
 
 pub fn packs_dir(root: &Path) -> PathBuf {

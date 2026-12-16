@@ -3,13 +3,16 @@ use crate::topics::valid_id as valid_topic_id;
 use homedeck_ai::tools::{PeriodPolicy, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use super::KnowledgeToolBox;
-use super::format::{Line, Rendered, local_time, render, tokens};
+use super::format::{Line, Rendered, answer, local_time, render, tokens};
 use super::period_context;
+use super::{KnowledgeToolBox, count_argument};
 use crate::index::{SearchHit, SearchOptions, SearchRequest, Sort};
 use crate::period;
 
-const MAX_LIMIT: u64 = 50;
+const DEFAULT_LIMIT: u32 = 20;
+const MAX_LIMIT: u32 = 50;
+/// How far into the matches a model may page.
+const MAX_OFFSET: u32 = 10_000;
 const MAX_CHATS: usize = 20;
 const MAX_TOPICS: usize = 10;
 pub(super) const HIDE_DUPLICATES_BY_DEFAULT: bool = true;
@@ -133,12 +136,9 @@ impl KnowledgeToolBox {
             Some("relevance") => Sort::Relevance,
             _ => Sort::Newest,
         };
-        let limit = arguments["limit"]
-            .as_u64()
-            .unwrap_or(20)
-            .clamp(1, MAX_LIMIT)
-            .min(u64::from(context.privacy.max_results_per_call)) as u32;
-        let offset = arguments["offset"].as_u64().unwrap_or(0).min(10_000) as u32;
+        let limit = count_argument(arguments, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
+            .min(context.privacy.max_results_per_call);
+        let offset = count_argument(arguments, "offset", 0, 0, MAX_OFFSET);
         let chats = chats_of(arguments);
         let options = SearchOptions {
             hide_duplicates: arguments["hide_duplicates"]
@@ -261,9 +261,9 @@ impl KnowledgeToolBox {
         if shown == 0 {
             text.push_str("no messages matched\n");
         }
-        ToolOutput {
+        answer(
             text,
-            structured: Some(json!({
+            json!({
                 "period": {
                     "label": resolved.label,
                     "time_zone": resolved.time_zone,
@@ -274,10 +274,9 @@ impl KnowledgeToolBox {
                 "total": total,
                 "shown": shown,
                 "hits": items,
-            })),
-            is_error: false,
+            }),
             citations,
-        }
+        )
     }
 }
 

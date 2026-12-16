@@ -18,6 +18,7 @@ pub fn marked_id(kind: PeerKind, bare: i64) -> i64 {
     }
 }
 
+#[cfg(test)]
 pub fn split_marked(marked: i64) -> (PeerKind, i64) {
     if marked >= 0 {
         (PeerKind::User, marked)

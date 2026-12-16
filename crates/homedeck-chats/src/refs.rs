@@ -132,9 +132,12 @@ fn link_path(text: &str) -> Option<&str> {
     (!path.is_empty() && !path.contains('\n')).then_some(path)
 }
 
+/// Telegram's own limits for a public username.
+const USERNAME_LENGTH: std::ops::RangeInclusive<usize> = 3..=32;
+
 fn is_username(text: &str) -> bool {
     let mut bytes = text.bytes();
-    (3..=32).contains(&text.len())
+    USERNAME_LENGTH.contains(&text.len())
         && bytes
             .next()
             .is_some_and(|first| first.is_ascii_alphabetic())

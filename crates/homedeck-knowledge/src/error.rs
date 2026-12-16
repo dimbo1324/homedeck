@@ -46,3 +46,13 @@ pub enum KnowledgeError {
     #[error(transparent)]
     Packs(#[from] PacksError),
 }
+
+impl KnowledgeError {
+    pub(crate) fn io(action: &'static str, path: &std::path::Path, source: std::io::Error) -> Self {
+        Self::Io {
+            action,
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+}

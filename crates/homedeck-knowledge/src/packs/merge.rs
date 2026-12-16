@@ -9,10 +9,10 @@ use homedeck_chats::reader::iter_part_records;
 use homedeck_chats::record::Record;
 use homedeck_chats::state::{ChatState, load_state, save_state};
 use homedeck_chats::textnorm::slugify;
+use homedeck_chats::time::next_month_key;
 use homedeck_chats::writer::{ChunkWriter, FixedClock};
 use homedeck_chats::{MessageRecord, UtcSeconds};
 
-use super::create::next_month;
 use super::verify::verify_pack;
 use super::{ARCHIVE_DIR, PacksError, Result, read_manifest};
 
@@ -102,8 +102,9 @@ pub fn merge_back(
             report.months += 1;
         }
         report.added += state.total_records().saturating_sub(before);
-        let adjoins = live_oldest
-            .is_none_or(|oldest| next_month(&newest_month).is_some_and(|after| after >= oldest));
+        let adjoins = live_oldest.is_none_or(|oldest| {
+            next_month_key(&newest_month).is_some_and(|after| after >= oldest)
+        });
         if adjoins && state.floor_id > oldest_id {
             state.floor_id = oldest_id;
             state.updated_at = now;

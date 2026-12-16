@@ -10,6 +10,7 @@
 //! [`ServiceEvent`]. One OS thread runs a `current_thread` tokio runtime behind it; no
 //! `grammers` type and no `Future` crosses the facade.
 
+mod backoff;
 mod clock;
 pub mod credential;
 mod disk_guard;
