@@ -10,6 +10,7 @@
 pub mod dupes;
 pub mod error;
 mod hash;
+mod ids;
 pub mod index;
 pub mod period;
 pub mod query;
@@ -17,5 +18,6 @@ pub mod stats;
 pub mod threads;
 pub mod tools;
 pub mod topics;
+pub mod userdata;
 
 pub use error::{KnowledgeError, Result};
