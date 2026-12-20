@@ -142,6 +142,46 @@ the machine they run on (`server_common::machine`, `deploy/machines/`): an NVIDI
 used when present and never required. Cloud model APIs are always connected; a `local_only`
 chat still reaches no cloud model.
 
+## Owner requirements (2026-12-20, Q72)
+
+Binding for every task from now on; most are not built yet (see Q72 for what exists).
+
+1. **Backups of the database and of the logs** are zip archives of **at most 4 GB each**, so a
+   volume can be sent through Telegram. Volumes are cut on logical boundaries, never through a
+   file or a record: each volume is a complete zip that opens and restores on its own (no
+   split-zip set whose parts are useless alone). The database is dumped in pieces that fit
+   (per table, per month partition of `messages`, a partition too large split by id range),
+   and a manifest lists the volumes in order with what each holds and its SHA-256. A restore
+   from the volumes is tested, not assumed.
+2. **Everything becomes text.** Every kind of non-text content gets a textual form that is
+   stored and searchable: voice messages and video notes are transcribed, links are followed
+   and the page summarised, pictures get OCR and a description, documents their text, other
+   media a description where possible. A new source or tool comes with its text form; content
+   whose text is missing has a visible status (pending, failed, skipped, with the reason),
+   never a silent gap.
+3. **Prompt presets.** The bot offers ready prompts as buttons (to start with 10–15: a report
+   on the last week, a table of the most discussed topics of the week, and the like); a press
+   sends the prompt to the agent at once. Presets are data (a file read at run time), so adding
+   one needs no code change.
+4. **Storage that runs out.** Free space on every volume the system writes to is watched; below
+   10 % free (configurable) the owner is warned through the bot. The places where the archive,
+   the database, the logs and the backups are written can be moved while the system runs, for
+   example to a disk the owner plugs in, and writing continues there as the **next part**
+   (part 1, part 2, part 3, …). Every part is recorded with where it lives, what it holds and
+   its time range, so the whole can always be put together again; a third disk is a third
+   part. For Postgres the natural means is a tablespace on the new disk for new partitions.
+5. **Logs for the project's evolution**, not only for health: what is needed later to decide
+   what to improve, add or remove — durations, volumes, outcomes and errors by kind of every
+   process; model use (alias, tokens, latency, fallbacks); which agent tools, bot commands and
+   presets are used, how often and with what result; cache hits; queue lag; resource use. The
+   line format stays stable and the logs are kept (archived as in item 1), so months can be
+   compared. The privacy rules of `docs/logging.md` still hold.
+6. **Cleanup from the management bot.** Buttons remove all of the system's data or chosen
+   parts of it: the database, the logs, the backups, the collected Telegram archive, and
+   combinations (for example logs and backups while the database stays). Each is irreversible,
+   so it asks for an explicit confirmation, is audited, and exists only as the owner's button,
+   never as an agent or MCP tool.
+
 ## Logging
 
 `docs/logging.md` is binding. In short: a unit of work is a process

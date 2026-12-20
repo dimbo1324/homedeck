@@ -835,6 +835,27 @@ Taken by the lead, the owner's to reverse:
 The machine's own state, for stage SV0: WSL is not installed, and 35 GB on `C:` and 13 GB on
 `D:` are free on a single disk, while the specification's §3.2 expects 25–40 GB for images alone.
 
+### 2026-12-20 — HomeDeck Server: backups, text, presets, storage, logs, cleanup (Q72)
+
+Owner requirements given in the chat on 2026-12-20, recorded as binding rules in
+`server/docs/conventions.md` ("Owner requirements"):
+
+1. Backups of the database and of the logs as zip volumes of at most 4 GB (to send through
+   Telegram), cut on logical boundaries, each volume complete on its own.
+2. All information kept as text: voice and video notes transcribed, links summarised, other
+   non-text content described.
+3. 10–15 prompt presets to start, as buttons in the bot, added later without code changes.
+4. Free disk space watched, the owner warned below 10 % free; storage paths movable to another
+   disk while running, continuing as numbered parts with a record of where each part lives.
+5. Logs detailed enough to analyse the project's evolution later, not only its health.
+6. Cleanup buttons in the management bot: everything, or chosen parts (database, logs,
+   backups, the Telegram archive) in combinations.
+
+What exists on that date: a nightly `pg_dump -Fc` into one file, the newest fourteen kept
+(`control-api/src/backup.rs`); the transcriber, linker, vision and enricher services; disk
+alerts in the collector and the control API's monitor; the process logging of
+`docs/logging.md`. Not built: zip volumes, presets, movable storage with parts, cleanup buttons.
+
 ---
 
 ## Open questions
