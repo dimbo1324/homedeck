@@ -1,61 +1,66 @@
 # Task Checklist
 
-**Task:** Write the HomeDeck Server codebase (the spec in `server/docs/SPEC.md`) as source
-only: business logic and basic documentation, no tests, nothing compiled, no images built.
-Intermediate commits are pushed to the task branch (owner instructions 2026-12-20: the
-machine is short of memory; the owner compiles and fixes later; the lead reviews every
-Sonnet 5.5 subagent hand-back strictly; work autonomously).
+**Task:** Take HomeDeck Server from written source to a system that builds, passes its tests
+and starts: first compile, debugging, container images; adapt the workers to different
+machines; introduce logging of every process that can later be widened and deepened (owner
+instructions 2026-12-20, below).
 
 **Date:** 2026-12-20
-**Branch:** `feat/server-foundation` (from `7e9d060`)
+**Branch:** `feat/server-foundation`
 
-Rule deviations taken by owner instruction (recorded in `docs/__arch__/open-questions.md`):
-no tests, no gate run, no compilation, pushes of an ungated branch. Merging into `main` still
-waits for a green gate.
+Owner instructions in force (2026-12-20, recorded as Q71 in `docs/__arch__/open-questions.md`):
+compiling, building images, running and experimenting are allowed now; logging is a standing
+goal, introduced step by step; the likely server is an ASUS TUF F16 (16 GB RAM, RTX 3050 6 GB),
+but the same code must run on a PC without an NVIDIA card; cloud model APIs are always
+connected. Merging into `main` waits for a green gate and an explicit owner instruction.
+
+The previous task (writing the code base) ended with its tests written and committed
+unbuilt; what it left open is carried into this list.
 
 ## Preparation
 
-- [+] Branch and this checklist committed first
-- [+] `new/` renamed to `server/`; root workspace excludes it; ignore rules for its outputs
-- [+] Decisions recorded: the server track, its layout, the deviations from I1/D8/D11/I12 (Q70)
-- [+] ROADMAP: a Server track (§17) with stages SV0–SV6
+- [+] The unfinished tests of the previous session reviewed, committed and pushed
+- [ ] Decisions recorded (Q71), this checklist committed
 
-## Foundation (lead)
+## First build (Rust)
 
-- [+] `server/Cargo.toml`: a separate workspace, shared dependency versions, lints
-- [+] `contracts/`: the event envelope, every subject's payload schema, the HTTP contracts
-- [+] `server-common`: config, secrets, envelope, subjects, bus, heartbeat, health, telemetry,
-      shutdown, the GPU lock, the model-alias privacy policy
-- [+] `server-db`: migrations for the whole schema, the pool, shared repositories
-- [+] `knowledge-core`: text keys, hashes, SimHash, n-grams, language, periods, URLs, hot score
-- [+] `deploy/`: compose profiles, Dockerfiles, NATS users, LiteLLM, Postgres init, examples
-- [+] `server/README.md`, `server/docs/architecture.md`, `server/docs/conventions.md`
+- [ ] Dependencies resolve; `Cargo.lock` committed
+- [ ] `cargo check`, then `clippy -D warnings`, clean for the workspace and its tests
+- [ ] Unit tests pass
+- [ ] Docker tests (Postgres, NATS) pass
+- [ ] `cargo deny check` with the root `deny.toml`
 
-## Services (subagents, each reviewed by the lead)
+## First build (Python)
 
-- [+] collector and indexer
-- [+] control-api (scheduler, wake-up, digests workflow) and `hdctl`
-- [+] server-tools (search, tools, privacy) and agent (assistant loop, MCP, ask)
-- [+] analytics and server-digest
-- [+] transcriber
-- [+] Python: common and bot
-- [+] Python: enricher, vision, linker
-- [+] The spec translated into English (`server/docs/SPEC.md`)
+- [ ] `uv.lock` committed; `uv sync` works
+- [ ] `ruff`, `pyright` and `pytest` clean
+- [ ] Missing tests written: the bot's remaining handlers and publisher, vision's handler
 
-## Tests (owner instruction 2026-12-20: after the business logic, written but not run)
+## Machine profiles
 
-- [ ] Unit tests for the shared crates (server-common, server-db pure parts, knowledge-core)
-- [ ] Unit tests for every service's pure logic (cron, sketches, mapping, rendering, scoring)
-- [ ] Integration tests over testcontainers (Postgres, NATS) for repositories and consumers
-- [ ] Python tests (pytest) for common, bot, enricher, vision, linker
-- [ ] Coverage aimed at the maximum the code allows; gaps named in the report
+- [ ] A machine's abilities (processor, memory, graphics card) are one typed description
+- [ ] Workers choose engine, model, batch and threads from it; every choice can be overridden
+- [ ] Compose runs with and without an NVIDIA card, and without a local model
+- [ ] Without a local model a `local_only` chat is still never sent to a cloud model
 
-## Verification (limited by owner instruction)
+## Logging
 
-- [ ] Every hand-back read and reviewed against the spec and the contracts
-- [+] Cross-service consistency pass: subjects, endpoints, binaries and packages, tables, ports
+- [ ] One event vocabulary and one configuration for Rust and Python, adjustable without a rebuild
+- [ ] Every process traced: start, end, duration, outcome, with a correlation id across services
+- [ ] Privacy: a test proves no text, name, phone number, code or token reaches a log
+- [ ] Every service adopted; a document says how to widen and deepen it
+
+## Defects carried over
+
+- [ ] Search with stop words; `pg_dump` older than the server; the smaller contract gaps
+- [ ] Archive fields the hot score needs (`views`, `forwards`, `reactions`, `urls`)
+
+## Running it
+
+- [ ] Images build; the stack starts and reports healthy on this PC
+- [ ] An end-to-end check on invented data: archive → index → search
 
 ## Completion
 
-- [ ] Intermediate commits pushed to `origin/feat/server-foundation`
+- [ ] `cargo xtask gate` covers `server/`; documents and rule modules updated
 - [ ] Checklist filled with `+`/`-`; final report (Russian)

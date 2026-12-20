@@ -812,6 +812,29 @@ start; which chats are `local_only`; which free APIs are acceptable given their 
 the time zone (America/Montevideo assumed); the names of the project and the bot; Windows Pro or
 Home.
 
+### 2026-12-20 — HomeDeck Server: building allowed, machines, logging (Q71)
+
+Owner instructions of 2026-12-20, given in the chat after the code base was written:
+
+- **Building and running are allowed**: compiling, container images, debugging, experiments.
+  This ends Q70's "code first, build later".
+- **Machines.** The likely server is an ASUS TUF Gaming F16 FX607VJ (Core 5 210H, 8 cores and
+  12 threads, 16 GB in two modules, up to 64 GB; RTX 3050 with 6 GB; one 512 GB NVMe; Wi-Fi;
+  Windows 11 Home), not the machine of the specification's §3.1. The system must also run on a
+  PC without an NVIDIA card, so the workers adapt to the machine they are on.
+- **Cloud model APIs are connected in every case**, so a local model becomes optional.
+- **Logging** of every process is a standing goal, introduced step by step, in a form that can
+  later be made wider (more processes) and deeper (more detail).
+
+Taken by the lead, the owner's to reverse:
+
+- **A `local_only` chat is still never sent to a cloud model.** On a machine without a local
+  model the steps that need one are skipped for such a chat and reported as skipped; "the API is
+  always connected" is not read as consent to send private chats to it.
+
+The machine's own state, for stage SV0: WSL is not installed, and 35 GB on `C:` and 13 GB on
+`D:` are free on a single disk, while the specification's §3.2 expects 25–40 GB for images alone.
+
 ---
 
 ## Open questions

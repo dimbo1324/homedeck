@@ -16,3 +16,6 @@ __pycache__/
 # Local deployment state
 /deploy/.env
 /deploy/secrets/
+
+# Assistant worktrees made from inside this folder
+/.claude/worktrees/
