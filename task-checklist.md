@@ -1,73 +1,53 @@
 # Task Checklist
 
-**Task:** Finish the Telegram and Assistant modules (ROADMAP §16: the rest of T5, T3, T4, T6)
-as far as the code can go without the owner's account and keys; then an audit of the Telegram
-part (dead code, duplicated logic, magic numbers, safety, readability), the full gate, a
-fast-forward merge into `main` and a push (owner instruction 2026-12-15: work autonomously,
-one Sonnet subagent at effort high, every hand-back reviewed by the lead).
+**Task:** Write the HomeDeck Server codebase (the spec in `server/docs/SPEC.md`) as source
+only: business logic and basic documentation, no tests, nothing compiled, no images built.
+Intermediate commits are pushed to the task branch (owner instructions 2026-12-20: the
+machine is short of memory; the owner compiles and fixes later; the lead reviews every
+Sonnet 5.5 subagent hand-back strictly; work autonomously).
 
-**Date:** 2026-12-15 to 2026-12-16
-**Branch:** `feat/telegram-complete` (from `3c7abc2`)
+**Date:** 2026-12-20
+**Branch:** `feat/server-foundation` (from `7e9d060`)
+
+Rule deviations taken by owner instruction (recorded in `docs/__arch__/open-questions.md`):
+no tests, no gate run, no compilation, pushes of an ungated branch. Merging into `main` still
+waits for a green gate.
 
 ## Preparation
 
-- [+] Orientation: ROADMAP §16, WEEK_PLAN, the guide (`NEW/`), open questions, last checklist
-- [+] Branch and this checklist committed first (`f16d667`)
+- [ ] Branch and this checklist committed first
+- [ ] `new/` renamed to `server/`; root workspace excludes it; ignore rules for its outputs
+- [ ] Decisions recorded: the server track, its layout, the deviations from I1/D8/D11/I12
+- [ ] ROADMAP: a Server track (§17) with stages SV0–SV6
 
-## Implementation — T5 (the collector), what is left
+## Foundation (lead)
 
-- [+] `homedeck telegram run [--once] [--chat]` with a graceful Ctrl-C on every OS
-- [+] `homedeck telegram recheck | trim | backfill --deeper | check [--repair] | export-json`
-- [+] Library slide: pick a chat from the account's dialogs; resolution status per entry
+- [ ] `server/Cargo.toml`: a separate workspace, shared dependency versions, lints
+- [ ] `contracts/`: the event envelope, every subject's payload schema, the HTTP contracts
+- [ ] `server-common`: config, secrets, envelope, subjects, bus, heartbeat, health, telemetry,
+      shutdown, the GPU lock, the model-alias privacy policy
+- [ ] `server-db`: migrations for the whole schema, the pool, shared repositories
+- [ ] `knowledge-core`: text keys, hashes, SimHash, n-grams, language, periods
+- [ ] `deploy/`: compose profiles, Dockerfiles, NATS users, LiteLLM, Postgres init, examples
+- [ ] `server/README.md` and `server/docs/architecture.md`
 
-## Implementation — T3 (the assistant), what is left
+## Services (subagents, each reviewed by the lead)
 
-- [+] MCP: the read-only Telegram tools over `KnowledgeToolBox` (guide §13.2)
-- [+] Pseudonyms such as `u3 (Ana)` shown on screen, never sent to a provider
+- [ ] collector and indexer
+- [ ] control-api (scheduler, wake-up, digests workflow) and `hdctl`
+- [ ] server-tools (search, tools, privacy) and agent (assistant loop, MCP, ask)
+- [ ] analytics and server-digest
+- [ ] transcriber
+- [ ] Python: common and bot
+- [ ] Python: enricher, vision, linker
+- [ ] The spec translated into English (`server/docs/SPEC.md`)
 
-## Implementation — T4 (the knowledge base)
+## Verification (limited by owner instruction)
 
-- [+] Index: threads, duplicates, statistics, topics (`topics.toml`), `topic:` and `is:` filters
-- [+] `knowledge.sqlite`: notes, sources, saved queries, labels, forward-only migrations
-- [+] Packs: create, move out (floor raised), export, import (safe), verify, mount, merge back
-- [+] Tools: `get_thread`, `message_stats`, `search_notes`, `save_note_draft` (draft only)
-- [+] Front ends: `homedeck knowledge packs|notes`, desktop commands, the Knowledge slide,
-      packs on the Data slide, "Save to knowledge" in the assistant
-- [-] Labels ("useful / noise") have storage and an API but no screen yet; notes are not
-      written into a pack as `notes/*.md`; pack indexes carry no topics (all named in ROADMAP T4)
-
-## Implementation — T6 (media and the move)
-
-- [+] Media settings reachable from the Telegram module (off by default)
-- [+] Import of ChatImport's settings with a preview (desktop and `homedeck telegram import-chatimport`)
-- [+] README (the move from ChatImport), CHANGELOG, overview, ROADMAP, WEEK_PLAN
-- [+] `NEW/` and its `.prettierignore` line deleted at the end
-
-## Audit of the Telegram part
-
-- [+] Unused code removed; duplicated business logic extracted and reused (one chat-folder
-      scan, month arithmetic, create_dir and io constructors, backoff, tool-answer and
-      count-argument helpers, chat selector, paths, OneDrive variables, t.me links, the
-      library-edit path and one clock in the window, `as_str` on the engine's states, one
-      citation-marker pattern, one guarded-action helper and one collector-state test in the UI)
-- [+] Magic numbers and strings replaced by named constants (about 45 in the crates)
-- [+] Safety and readability pass: a hand-edited pause (huge or not a number) no longer panics
-      the collector; sizes from settings saturate instead of overflowing; no secret, name,
-      phone or invite hash reaches a log, an error or `Debug`
-- [-] Left as found and named in the report: `chats::root::move_root` and the label and
-      saved-query setters have no screen caller yet; four test files are over 600 lines
-      (tests are exempt)
-
-## Verification
-
-- [+] Every subagent hand-back reviewed by the lead before it was merged (T4 A, B, C)
-- [+] `cargo xtask gate` green (GitHub CI is out of free minutes: the local gate is the check)
-- [+] One million messages: p95 of a search 109.7 ms (goal 300 ms), a pass with one new message 14 ms
-- [+] The new screens checked in a browser against the mock backend; no console errors
-- [-] The owner's live checks stay open: no Telegram account and no provider key were used
+- [ ] Every hand-back read and reviewed against the spec and the contracts
+- [ ] Cross-service consistency pass: subjects, payloads, endpoints, table and column names
 
 ## Completion
 
-- [+] Fast-forward merge into `main` (`3c7abc2..fcd887c`), push to `origin/main`; the full
-      gate was green on `fcd887c` (2026-12-16T08:40:23Z, 600.9 s)
-- [+] Final report (Russian)
+- [ ] Intermediate commits pushed to `origin/feat/server-foundation`
+- [ ] Checklist filled with `+`/`-`; final report (Russian)
