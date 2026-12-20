@@ -40,8 +40,8 @@ merging into `main` waits for a green gate and the owner's word).
 - [-] control-api: done by the subagent on the same branch (`6eb3e52`), NOT reviewed, its
       Docker tests not run
 - [-] server-tools partial (`e94c24a`, `tools.call` only); server-digest not started
-- [-] Python mirror of `server_common::logging`: a second subagent's work, unfinished and
-      unreviewed (see the handoff file for its branch)
+- [-] Python mirror of `server_common::logging`: core done by a subagent on branch
+      `feat/python-logging` (`002689d`), NOT reviewed; services not adopted yet
 
 ## Machine profiles in the workers
 
