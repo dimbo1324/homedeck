@@ -110,3 +110,6 @@ pub(crate) fn parse_line(line: &[u8]) -> Option<Parsed> {
     };
     Some(Parsed { record, extras })
 }
+
+#[cfg(test)]
+mod tests;

@@ -114,3 +114,6 @@ pub(crate) async fn transcribe(
     let value: Value = serde_json::from_slice(&bytes).map_err(|_| EngineError::BadResult)?;
     parse(&value).ok_or(EngineError::BadResult)
 }
+
+#[cfg(test)]
+mod tests;

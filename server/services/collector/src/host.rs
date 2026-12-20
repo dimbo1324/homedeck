@@ -240,3 +240,6 @@ fn prepare_dir(path: &Path) -> Result<(), Failure> {
         Failure::error("io", "a data folder could not be created")
     })
 }
+
+#[cfg(test)]
+mod tests;

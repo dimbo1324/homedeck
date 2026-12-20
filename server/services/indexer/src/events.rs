@@ -173,3 +173,6 @@ pub(crate) async fn publish_all(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

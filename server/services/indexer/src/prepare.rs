@@ -270,3 +270,6 @@ pub(crate) fn message_ids(path: &Path) -> std::io::Result<Vec<i64>> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

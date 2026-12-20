@@ -24,3 +24,6 @@ async fn main() -> anyhow::Result<()> {
     server_common::telemetry::init(SERVICE);
     app::run().await
 }
+
+#[cfg(test)]
+mod it;

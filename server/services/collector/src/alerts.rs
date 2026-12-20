@@ -178,26 +178,20 @@ impl StatusWatch {
     }
 }
 
-pub(crate) struct Alerts {
-    bus: Bus,
+/// Remembers when each (code, chat) alert last went out.
+#[derive(Default)]
+pub(crate) struct Cooldowns {
     sent: Mutex<HashMap<(&'static str, Option<i64>), Instant>>,
 }
 
-impl Alerts {
-    pub(crate) fn new(bus: Bus) -> Self {
-        Self {
-            bus,
-            sent: Mutex::new(HashMap::new()),
-        }
-    }
-
-    fn allowed(&self, candidate: &Candidate) -> bool {
+impl Cooldowns {
+    /// Whether the candidate may go out at `now`; if so, it is remembered as sent.
+    pub(crate) fn allow(&self, candidate: &Candidate, now: Instant) -> bool {
         let mut sent = self
             .sent
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let key = (candidate.code, candidate.chat_id);
-        let now = Instant::now();
         if sent
             .get(&key)
             .is_some_and(|at| now.duration_since(*at) < candidate.cooldown)
@@ -210,9 +204,23 @@ impl Alerts {
         sent.insert(key, now);
         true
     }
+}
+
+pub(crate) struct Alerts {
+    bus: Bus,
+    cooldowns: Cooldowns,
+}
+
+impl Alerts {
+    pub(crate) fn new(bus: Bus) -> Self {
+        Self {
+            bus,
+            cooldowns: Cooldowns::default(),
+        }
+    }
 
     pub(crate) async fn raise(&self, candidate: Candidate) {
-        if !self.allowed(&candidate) {
+        if !self.cooldowns.allow(&candidate, Instant::now()) {
             tracing::debug!(code = candidate.code, "alert suppressed by its cooldown");
             return;
         }
@@ -226,3 +234,6 @@ impl Alerts {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

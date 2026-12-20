@@ -26,13 +26,10 @@ impl EnrichHandler {
             .map(|_| ())
             .map_err(HandlerError::retry)
     }
-}
 
-#[async_trait]
-impl Handler for EnrichHandler {
-    async fn handle(&self, delivery: &Delivery) -> HandlerResult {
-        let envelope = delivery.envelope::<EnrichDone>()?;
-        match envelope.payload {
+    /// Applies one enrichment result. Kinds the indexer does not store are ignored.
+    pub(crate) async fn apply(&self, done: EnrichDone) -> HandlerResult {
+        match done {
             EnrichDone::Transcript { media, .. }
             | EnrichDone::Ocr { media, .. }
             | EnrichDone::Vision { media, .. }
@@ -55,5 +52,13 @@ impl Handler for EnrichHandler {
             }
             _ => Ok(()),
         }
+    }
+}
+
+#[async_trait]
+impl Handler for EnrichHandler {
+    async fn handle(&self, delivery: &Delivery) -> HandlerResult {
+        let envelope = delivery.envelope::<EnrichDone>()?;
+        self.apply(envelope.payload).await
     }
 }

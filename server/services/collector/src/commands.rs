@@ -25,8 +25,7 @@ const MAX_CODE_DIGITS: usize = 12;
 
 pub(crate) struct CommandServer {
     bus: Bus,
-    host: Arc<Host>,
-    cache: Arc<StatusCache>,
+    dispatcher: Dispatcher,
 }
 
 /// The body of a request. A missing `actor` is tolerated (a caller asking for `status` may
@@ -119,7 +118,10 @@ fn actor_of(request: &CollectorRequest) -> String {
 
 impl CommandServer {
     pub(crate) fn new(bus: Bus, host: Arc<Host>, cache: Arc<StatusCache>) -> Self {
-        Self { bus, host, cache }
+        Self {
+            bus,
+            dispatcher: Dispatcher { host, cache },
+        }
     }
 
     /// Answers requests until `cancel` fires. Each request runs in its own task, so a login
@@ -157,7 +159,7 @@ impl CommandServer {
             .next()
             .unwrap_or_default()
             .to_string();
-        let reply = self.dispatch(&command, &message.payload).await;
+        let reply = self.dispatcher.dispatch(&command, &message.payload).await;
         let bytes = match serde_json::to_vec(&reply) {
             Ok(bytes) => bytes,
             Err(error) => {
@@ -169,8 +171,16 @@ impl CommandServer {
             tracing::warn!(%error, command, "a reply could not be sent");
         }
     }
+}
 
-    async fn dispatch(&self, command: &str, payload: &[u8]) -> CollectorReply {
+/// The command logic without the bus: parse, map, run on the facade, map the reply.
+pub(crate) struct Dispatcher {
+    host: Arc<Host>,
+    cache: Arc<StatusCache>,
+}
+
+impl Dispatcher {
+    pub(crate) async fn dispatch(&self, command: &str, payload: &[u8]) -> CollectorReply {
         let request = match parse_request(payload) {
             Ok(request) => request,
             Err(reply) => return reply,
@@ -204,3 +214,6 @@ impl CommandServer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

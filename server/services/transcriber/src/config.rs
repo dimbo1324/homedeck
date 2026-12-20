@@ -73,3 +73,6 @@ pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 pub(crate) const PROBE_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) const ENGINE_MIN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 pub(crate) const ENGINE_MAX_TIMEOUT: Duration = Duration::from_secs(3 * 3600);
+
+#[cfg(test)]
+mod tests;

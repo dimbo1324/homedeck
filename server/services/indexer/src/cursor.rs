@@ -112,3 +112,6 @@ fn read_up_to(file: &mut File, limit: u64) -> io::Result<Vec<u8>> {
     file.take(limit).read_to_end(&mut data)?;
     Ok(data)
 }
+
+#[cfg(test)]
+mod tests;

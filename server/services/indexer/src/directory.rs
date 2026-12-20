@@ -64,3 +64,6 @@ impl SharedDirectory {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

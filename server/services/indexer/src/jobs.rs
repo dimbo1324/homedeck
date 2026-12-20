@@ -25,7 +25,7 @@ impl JobsHandler {
         Self { engine }
     }
 
-    async fn reindex(&self, job: ReindexJob) -> HandlerResult {
+    pub(crate) async fn reindex(&self, job: ReindexJob) -> HandlerResult {
         let month = job.from.map(|at: Timestamp| at.strftime("%Y-%m").to_string());
         let _guard = self.engine.exclusive().await;
         let parts = progress::reset_scope(&self.engine.pool, job.chat_id, month.as_deref())
@@ -37,7 +37,7 @@ impl JobsHandler {
         Ok(())
     }
 
-    async fn reconcile(&self) -> HandlerResult {
+    pub(crate) async fn reconcile(&self) -> HandlerResult {
         let _guard = self.engine.exclusive().await;
         let report = reconcile::run(&self.engine)
             .await

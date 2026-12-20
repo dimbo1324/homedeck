@@ -70,3 +70,6 @@ pub(crate) async fn output(program: &Path, args: &[String], timeout: Duration) -
         Err(io::Error::other("the tool failed"))
     }
 }
+
+#[cfg(test)]
+mod tests;

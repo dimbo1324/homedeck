@@ -140,3 +140,6 @@ impl ReadinessCheck for CollectorReady {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

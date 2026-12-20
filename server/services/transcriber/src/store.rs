@@ -179,3 +179,6 @@ pub(crate) async fn next_deferred(pool: &PgPool) -> Result<Option<MediaJob>> {
         },
     ))
 }
+
+#[cfg(test)]
+mod tests;

@@ -145,3 +145,6 @@ pub(crate) fn reply_from(reply: &CommandReply) -> CollectorReply {
         _ => error_reply("unsupported", "the collector returned a reply this build does not know"),
     }
 }
+
+#[cfg(test)]
+mod tests;

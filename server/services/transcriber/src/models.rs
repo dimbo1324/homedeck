@@ -53,3 +53,6 @@ pub(crate) fn choose(hint: Option<&str>, config: &EngineConfig) -> Choice {
         },
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

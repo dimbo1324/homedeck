@@ -75,7 +75,7 @@ impl Worker {
     }
 
     pub(crate) fn in_night_window(&self, config: &ServerConfig) -> bool {
-        time::in_daily_window(Timestamp::now(), &config.gpu.night_window, &config.timezone())
+        in_window_at(Timestamp::now(), config)
     }
 
     async fn publish(&self, job: &MediaJob, event: EnrichDone) -> Result<(), JobError> {
@@ -153,8 +153,7 @@ impl Worker {
 
         if !night {
             let config = self.server_config();
-            let limit = f64::from(config.gpu.voice_max_minutes_daytime) * 60.0;
-            if duration.is_some_and(|seconds| seconds > limit) && !self.in_night_window(&config) {
+            if should_defer(duration, config.gpu.voice_max_minutes_daytime, self.in_night_window(&config)) {
                 store::mark_deferred(&self.pool, job, duration)
                     .await
                     .map_err(retry)?;
@@ -198,7 +197,7 @@ impl Worker {
         let transcript = match outcome {
             Ok(transcript) => transcript,
             Err(EngineError::Cancelled) => return Err(retry("cancelled")),
-            Err(error) if attempt >= ENGINE_ATTEMPTS => {
+            Err(error) if engine_failure_is_final(attempt) => {
                 return Err(self.fail(job, error.to_string()).await);
             }
             Err(error) => return Err(retry(error)),
@@ -217,3 +216,23 @@ impl Worker {
         Ok(Done::Transcribed)
     }
 }
+
+/// Whether `at` falls in the owner's night window (`gpu.night_window` in the owner's zone).
+pub(crate) fn in_window_at(at: Timestamp, config: &ServerConfig) -> bool {
+    time::in_daily_window(at, &config.gpu.night_window, &config.timezone())
+}
+
+/// A recording longer than the daytime limit waits for the night; a length nobody knows is
+/// treated as short.
+pub(crate) fn should_defer(duration_secs: Option<f64>, max_minutes: u32, in_night: bool) -> bool {
+    let limit = f64::from(max_minutes) * 60.0;
+    !in_night && duration_secs.is_some_and(|seconds| seconds > limit)
+}
+
+/// An engine failure on this delivery or a later one is not retried.
+pub(crate) fn engine_failure_is_final(attempt: i64) -> bool {
+    attempt >= ENGINE_ATTEMPTS
+}
+
+#[cfg(test)]
+mod tests;

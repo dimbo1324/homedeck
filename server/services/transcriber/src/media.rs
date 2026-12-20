@@ -127,3 +127,6 @@ pub(crate) async fn to_wav(
         Err(error) => Err(MediaError::Convert(format!("cannot run ffmpeg: {error}"))),
     }
 }
+
+#[cfg(test)]
+mod tests;

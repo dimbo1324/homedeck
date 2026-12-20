@@ -128,3 +128,6 @@ pub(crate) fn list_parts(folder: &Path) -> std::io::Result<Listing> {
 pub(crate) fn month_of(part_name: &str) -> Option<&str> {
     parse_part_name(part_name).map(|(month, _)| month)
 }
+
+#[cfg(test)]
+mod tests;

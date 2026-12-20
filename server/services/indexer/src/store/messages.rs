@@ -195,3 +195,6 @@ pub(crate) async fn apply_delete(conn: &mut PgConnection, deletion: &DeleteRow) 
     .await?;
     Ok(rows.into_iter().map(|(msg_id,)| msg_id).collect())
 }
+
+#[cfg(test)]
+mod tests;

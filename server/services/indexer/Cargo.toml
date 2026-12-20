@@ -33,5 +33,11 @@ tracing.workspace = true
 # The checksums of a part's two ends, the same as homedeck-knowledge's incremental pass keeps.
 crc32fast = "1.5"
 
+[dev-dependencies]
+tempfile.workspace = true
+pretty_assertions.workspace = true
+proptest.workspace = true
+testcontainers.workspace = true
+
 [lints]
 workspace = true

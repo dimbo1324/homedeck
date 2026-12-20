@@ -145,7 +145,7 @@ impl Engine {
         tracing::info!("indexing loop stopped");
     }
 
-    async fn pass(&self, force: bool, cancel: &CancellationToken) -> Result<()> {
+    pub(crate) async fn pass(&self, force: bool, cancel: &CancellationToken) -> Result<()> {
         if !self.root.is_dir() {
             tracing::warn!("the archive folder is not there; nothing to index");
             return Ok(());
@@ -375,3 +375,6 @@ impl Engine {
         Ok(PartResult::Done { changed: wrote })
     }
 }
+
+#[cfg(test)]
+mod tests;

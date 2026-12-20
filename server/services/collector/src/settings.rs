@@ -97,3 +97,6 @@ pub(crate) fn load(path: &Path, api_id: Option<i64>) -> Result<TelegramSettings,
         .map_err(|error| SettingsError::Invalid(error.to_string()))?;
     Ok(settings)
 }
+
+#[cfg(test)]
+mod tests;
