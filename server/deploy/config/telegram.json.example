@@ -1,0 +1,27 @@
+{
+  "collector": { "enabled": true },
+  "telegram": { "api_id": 0, "flood_sleep_threshold": 120 },
+  "output": { "include_sender_names": false, "max_chunk_mb": 20 },
+  "library": { "reload_check_seconds": 10 },
+  "media": {
+    "enabled": true,
+    "types": ["voice", "video_note", "photo", "document", "audio"],
+    "max_file_mb": 20
+  },
+  "backfill": {
+    "batch_size": 100,
+    "pause_between_requests_sec": 1.0,
+    "pause_between_chats_sec": 5.0,
+    "max_parallel_chats": 1
+  },
+  "live": { "flush_every_messages": 5, "flush_every_seconds": 30, "reconcile_every_minutes": 10 },
+  "recheck": {
+    "enabled": true,
+    "days": 7,
+    "daily_at": "04:00",
+    "pause_between_chats_sec": 3.0,
+    "timezone": "America/Montevideo"
+  },
+  "disk": { "low_watermark_gb": 15, "high_watermark_gb": 17, "check_every_minutes": 5, "protect_recent_days": 30 },
+  "events": { "track_edits": true, "track_deletes": true }
+}

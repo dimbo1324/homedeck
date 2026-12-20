@@ -1,0 +1,6 @@
+*
+!server/python/
+server/python/**/.venv
+server/python/**/__pycache__
+server/python/**/.ruff_cache
+server/python/**/.pytest_cache

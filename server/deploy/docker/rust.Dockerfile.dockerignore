@@ -1,0 +1,13 @@
+**/target
+**/node_modules
+.git
+apps/desktop/ui/dist
+apps/desktop/e2e
+server/python
+server/deploy/.env
+server/deploy/secrets
+server/docs/*HomeDeck_Server.md
+docs/images
+assets
+**/.venv
+**/__pycache__

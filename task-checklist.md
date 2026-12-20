@@ -15,10 +15,10 @@ waits for a green gate.
 
 ## Preparation
 
-- [ ] Branch and this checklist committed first
-- [ ] `new/` renamed to `server/`; root workspace excludes it; ignore rules for its outputs
-- [ ] Decisions recorded: the server track, its layout, the deviations from I1/D8/D11/I12
-- [ ] ROADMAP: a Server track (§17) with stages SV0–SV6
+- [+] Branch and this checklist committed first
+- [+] `new/` renamed to `server/`; root workspace excludes it; ignore rules for its outputs
+- [+] Decisions recorded: the server track, its layout, the deviations from I1/D8/D11/I12 (Q70)
+- [+] ROADMAP: a Server track (§17) with stages SV0–SV6
 
 ## Foundation (lead)
 
@@ -41,6 +41,14 @@ waits for a green gate.
 - [ ] Python: common and bot
 - [ ] Python: enricher, vision, linker
 - [ ] The spec translated into English (`server/docs/SPEC.md`)
+
+## Tests (owner instruction 2026-12-20: after the business logic, written but not run)
+
+- [ ] Unit tests for the shared crates (server-common, server-db pure parts, knowledge-core)
+- [ ] Unit tests for every service's pure logic (cron, sketches, mapping, rendering, scoring)
+- [ ] Integration tests over testcontainers (Postgres, NATS) for repositories and consumers
+- [ ] Python tests (pytest) for common, bot, enricher, vision, linker
+- [ ] Coverage aimed at the maximum the code allows; gaps named in the report
 
 ## Verification (limited by owner instruction)
 

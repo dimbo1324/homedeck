@@ -1,0 +1,349 @@
+name: homedeck-server
+
+# HomeDeck Server (spec §10). Profiles: core (stage 1), ai (stage 2), media (stage 3),
+# ops. Choose them in .env with COMPOSE_PROFILES=core,ai,media,ops.
+#
+# Networks (spec §4.4):
+#   core    internal: databases, the bus, every service that needs them; no way out.
+#   egress  the way out: the collector (Telegram), the linker (web), the bot (Bot API),
+#           LiteLLM (cloud APIs), Ollama (model downloads).
+#   sandbox internal: the linker and NATS only. The linker sees no database and no service.
+#   edge    the published ports, bound to the Tailscale address only.
+#   ops     internal: the control API and the Docker socket proxy.
+
+x-service: &service
+  restart: unless-stopped
+  stop_grace_period: 30s
+  env_file: .env
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-rust-build: &rust-build
+  context: ../..
+  dockerfile: server/deploy/docker/rust.Dockerfile
+
+x-python-build: &python-build
+  context: ../..
+  dockerfile: server/deploy/docker/python.Dockerfile
+
+x-healthcheck: &healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+x-needs-core: &needs-core
+  nats: { condition: service_healthy }
+  postgres: { condition: service_healthy }
+  control-api: { condition: service_healthy }
+
+services:
+  # ------------------------------------------------------------------ infrastructure
+
+  nats:
+    <<: *service
+    image: nats:2.11-alpine
+    entrypoint: ["/bin/sh", "/etc/nats/entrypoint.sh"]
+    volumes:
+      - nats-data:/data
+      - ./nats/nats.conf:/etc/nats/nats.conf:ro
+      - ./nats/entrypoint.sh:/etc/nats/entrypoint.sh:ro
+    secrets: [nats_password, nats_linker_password]
+    networks: [core, sandbox]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles: [core]
+
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: homedeck
+      POSTGRES_DB: homedeck
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-512MB}", "-c", "max_connections=120"]
+    secrets: [pg_password]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [core]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homedeck -d homedeck"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    profiles: [core]
+
+  valkey:
+    <<: *service
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-lru", "--save", "300", "10"]
+    volumes: [valkey-data:/data]
+    networks: [core]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles: [core]
+
+  # ------------------------------------------------------------------ core services
+
+  control-api:
+    <<: *service
+    build: { <<: *rust-build, target: control-api }
+    environment:
+      HOMEDECK_SERVICE: control-api
+      NATS_USER: svc
+    secrets: [pg_password, nats_password, internal_token]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/exports:/data/exports
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/backups:/data/backups
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:8080:8080"]
+    networks: [core, edge, ops]
+    depends_on:
+      nats: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    healthcheck: *healthcheck
+    profiles: [core]
+
+  collector:
+    <<: *service
+    build: { <<: *rust-build, target: collector }
+    environment:
+      HOMEDECK_SERVICE: collector
+      NATS_USER: svc
+    secrets: [pg_password, nats_password, tg_api_id, tg_api_hash]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
+      - tg-session:/data/session
+    networks: [core, egress]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [core]
+
+  indexer:
+    <<: *service
+    build: { <<: *rust-build, target: indexer }
+    environment:
+      HOMEDECK_SERVICE: indexer
+      NATS_USER: svc
+    secrets: [pg_password, nats_password]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+    networks: [core]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [core]
+
+  bot:
+    <<: *service
+    build: { <<: *python-build, target: bot, args: { PACKAGE: bot } }
+    environment:
+      HOMEDECK_SERVICE: bot
+      NATS_USER: svc
+    secrets: [pg_password, nats_password, internal_token, bot_token]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+    networks: [core, egress]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [core]
+
+  # ------------------------------------------------------------------ AI
+
+  ollama:
+    <<: *service
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "10m"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes: [ollama-models:/root/.ollama]
+    networks: [core, egress]
+    profiles: [ai]
+
+  litellm:
+    <<: *service
+    image: ghcr.io/berriai/litellm:main-stable
+    entrypoint: ["/bin/sh", "/app/entrypoint.sh"]
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./litellm/entrypoint.sh:/app/entrypoint.sh:ro
+    secrets: [pg_password, litellm_key, gemini_api_key, groq_api_key, openrouter_api_key, mistral_api_key]
+    networks: [core, egress]
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    profiles: [ai]
+
+  agent:
+    <<: *service
+    build: { <<: *rust-build, target: agent }
+    environment:
+      HOMEDECK_SERVICE: agent
+      NATS_USER: svc
+    secrets: [pg_password, nats_password, internal_token, mcp_token, litellm_key]
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:8090:8080"]
+    networks: [core, edge]
+    depends_on:
+      <<: *needs-core
+      litellm: { condition: service_healthy }
+    healthcheck: *healthcheck
+    profiles: [ai]
+
+  enricher:
+    <<: *service
+    build: { <<: *python-build, target: enricher, args: { PACKAGE: enricher } }
+    environment:
+      HOMEDECK_SERVICE: enricher
+      NATS_USER: svc
+      HF_HOME: /models/hf
+    secrets: [pg_password, nats_password, litellm_key]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - hf-models:/models/hf
+    networks: [core]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [ai]
+
+  analytics:
+    <<: *service
+    build: { <<: *rust-build, target: analytics }
+    environment:
+      HOMEDECK_SERVICE: analytics
+      NATS_USER: svc
+    secrets: [pg_password, nats_password]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+    networks: [core]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [ai]
+
+  # ------------------------------------------------------------------ media
+
+  transcriber:
+    <<: *service
+    build: { <<: *rust-build, target: transcriber }
+    environment:
+      HOMEDECK_SERVICE: transcriber
+      NATS_USER: svc
+    secrets: [pg_password, nats_password]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - asr-models:/data/models
+    networks: [core]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [media]
+
+  vision:
+    <<: *service
+    build: { <<: *python-build, target: vision, args: { PACKAGE: vision } }
+    environment:
+      HOMEDECK_SERVICE: vision
+      NATS_USER: svc
+    secrets: [pg_password, nats_password, litellm_key]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+    networks: [core]
+    depends_on: *needs-core
+    healthcheck: *healthcheck
+    profiles: [media]
+
+  linker:
+    <<: *service
+    build: { <<: *python-build, target: linker, args: { PACKAGE: linker } }
+    environment:
+      HOMEDECK_SERVICE: linker
+      NATS_USER: linker
+    secrets:
+      - source: nats_linker_password
+        target: nats_password
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+    networks: [sandbox, egress]
+    depends_on:
+      nats: { condition: service_healthy }
+    healthcheck: *healthcheck
+    profiles: [media]
+
+  # ------------------------------------------------------------------ operations
+
+  docker-proxy:
+    <<: *service
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      CONTAINERS: "1"
+      ALLOW_RESTARTS: "1"
+      POST: "0"
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [ops]
+    profiles: [ops]
+
+  uptime-kuma:
+    <<: *service
+    image: louislam/uptime-kuma:1
+    volumes: [uptime-kuma-data:/app/data]
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:3001:3001"]
+    networks: [core, edge]
+    profiles: [ops]
+
+  dozzle:
+    <<: *service
+    image: amir20/dozzle:latest
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:8888:8080"]
+    networks: [edge]
+    profiles: [ops]
+
+volumes:
+  nats-data: {}
+  pg-data: {}
+  valkey-data: {}
+  tg-session: {}
+  ollama-models: {}
+  hf-models: {}
+  asr-models: {}
+  uptime-kuma-data: {}
+
+networks:
+  core: { internal: true }
+  sandbox: { internal: true }
+  ops: { internal: true }
+  egress: {}
+  edge: {}
+
+secrets:
+  pg_password:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/pg_password.txt" }
+  nats_password:        { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_password.txt" }
+  nats_linker_password: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_linker_password.txt" }
+  internal_token:       { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/internal_token.txt" }
+  mcp_token:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mcp_token.txt" }
+  litellm_key:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/litellm_key.txt" }
+  tg_api_id:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_id.txt" }
+  tg_api_hash:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_hash.txt" }
+  bot_token:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/bot_token.txt" }
+  gemini_api_key:       { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/gemini_api_key.txt" }
+  groq_api_key:         { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/groq_api_key.txt" }
+  openrouter_api_key:   { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/openrouter_api_key.txt" }
+  mistral_api_key:      { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mistral_api_key.txt" }

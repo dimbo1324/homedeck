@@ -67,6 +67,9 @@ Every acceptance item met, the quality gate green, state documents updated
 | S13 | Direct AI integration | Value | S10 or S11 | done — both forms reachable from both front ends; no complete live exchange with a provider yet (needs the owner's key) |
 | S14 | Packaging, signing, distribution | Release | S11 | **partial** — NSIS (per-user, consent page), `.deb`/`.rpm`/`.AppImage`, `SHA256SUMS.txt`, CLI + man page + completions in `.deb`/`.rpm`, GitHub Releases with SLSA provenance on `v*` tags, macOS `.dmg` (2026-11-29), secret-gated Windows/macOS signing and GPG-signed checksums; not done: a certificate or signing key (owner), notarisation; no auto-update by decision (Q1) |
 
+Outside this table by owner decisions: Inventory, Transcription (§15), Telegram and Assistant
+(§16, T0–T7), and **HomeDeck Server (§17, SV0–SV6, from 2026-12-20)**.
+
 **Tranches.** *Core* — a working engine without an interface. *Interface* — ways to use
 it. *Value* — capabilities beyond parity. *Release* — delivery to users.
 
@@ -868,6 +871,34 @@ ChatImport repository after two to four weeks (§14.7).
 ### T7 — Later, each item its own owner decision
 
 Semantic search, a digest on a button, facts with an expiry date, other sources.
+
+## 17. HomeDeck Server (2026-12-20)
+
+Owner instruction 2026-12-20: a server on a dedicated laptop that collects chosen Telegram
+chats in full and keeps following them, understands their content (voice, pictures, links),
+searches and analyses it, answers questions through a model with read-only tools (also over
+MCP), publishes digests of hot topics to the owner's channel after the owner approves them,
+is run from a Telegram bot and a CLI, and comes back by itself after a power-off. The
+specification is `server/docs/SPEC.md`; decisions in `open-questions.md` (Q70). The code
+lives in `server/`, a separate Cargo workspace beside this one, with Python services in a uv
+workspace. Outside S0–S14 and T0–T7 by that instruction. **The order SV0 → SV6 is binding.**
+
+| # | Stage | Acceptance (spec §11, abridged) |
+|---|---|---|
+| SV0 | Server prepared (Windows, WSL2, Docker, GPU, power, remote access, backup) | `nvidia-smi` in a container; Docker up after a reboot without a login; SSH over Tailscale; a first Kopia snapshot |
+| SV1 | Collection and control: collector, indexer, control API, bot, `hdctl`, Postgres, NATS | sign-in; a large chat downloaded with FloodWait handled; a new message in Postgres within 60 s; edits and deletions reflected; archive on the Windows folder checked; wake-up summary after a power-off; a stranger gets no answer and an audit row |
+| SV2 | Search, model, MCP: FTS + trigram + vectors, enricher, LiteLLM + Ollama, agent | search with a period ≤ 1 s; answers with checked citations; MCP from the working laptop; provider fallback; a `local_only` chat never reaches a cloud model |
+| SV3 | Media and links: transcriber, vision, linker, GPU lock, night queue | voice, screenshot text and article text found by search; SSRF refused; never two GPU jobs at once |
+| SV4 | Hot topics and digests: archive fields, analytics, topics, interests, digest workflow | Sunday draft arrives; publish, remove item and rewrite work; no names; a missed Sunday is caught up |
+| SV5 | Efficiency and quality: sketches, semantic cache, reranker, golden set, fitted weights | statistics grow with top-K; cache hit rate ≥ 30 % on repeated questions; golden-set accuracy tracked with an alert |
+| SV6 | Knowledge and clean-up: facts with validity, summary pyramid, value-based clean-up, new sources | — |
+
+**Progress, 2026-12-20 (no status: nothing has been built or run).** The codebase is being
+written ahead of the first build by owner instruction (no compilation, tests after the
+business logic): the workspace, the shared crates (`server-common`, `server-db` with the
+whole schema, `knowledge-core`), `deploy/` (compose profiles, Dockerfiles, NATS users,
+LiteLLM, Postgres init, configuration examples), the contracts and the architecture notes,
+then the services by a lead and Sonnet 5.5 subagents.
 
 ---
 

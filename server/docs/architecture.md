@@ -1,0 +1,106 @@
+# Architecture — HomeDeck Server
+
+What the system is made of and how data moves through it. The requirements behind each
+part are in `SPEC.md`; the rules for writing code are in `conventions.md`.
+
+## Data flow
+
+```text
+                Telegram (MTProto, the owner's account, READ ONLY)
+                                     │
+                           ┌─────────▼─────────┐
+                           │ collector  (Rust) │──► /data/archive  (JSONL + media; the truth)
+                           └─────────┬─────────┘                 │
+                  ctl.collector.* ▲  │ evt.collector.status      │ polled via state.json
+                  (request-reply) │  │                 ┌─────────▼─────────┐
+                                  │  │                 │ indexer   (Rust)  │──► Postgres
+                                  │  │                 └─────────┬─────────┘
+                                  │  │   msg.* media.* link.*    │  ▲ enrich.done.*
+                              ┌───┴──▼───────────────────────────▼──┴───────┐
+                              │                NATS JetStream               │
+                              └──┬──────────┬───────────┬──────────┬────────┘
+                   transcriber (Rust)   vision (Py)  linker (Py)   enricher (Py)   analytics (Rust)
+                   CrispASR on GPU      OCR, VLM     web, yt-dlp   embeddings,     dupes, threads,
+                                                     (no DB)       relevance,      sketches, trends,
+                                                                   topics          hot items
+                                                  │
+                              Postgres + pgvector, Valkey (cache)
+                                                  │
+              agent + MCP (Rust) ◄── tools ──┐   control-api (Rust) ◄──── HTTP ──── bot (Py), hdctl
+              LiteLLM → Ollama / free APIs   │   scheduler, wake-up,                   │
+                                             │   digests workflow                      ▼
+                                             └── job.digest.* ─────────────► Bot API → owner's channel
+```
+
+## Principles (spec §4.2)
+
+1. **The archive is the truth.** Only the collector writes it. `hdctl reindex` rebuilds
+   Postgres, vectors and statistics from it without touching Telegram.
+2. **One control API, thin clients.** The bot, `hdctl` and MCP call the control API and the
+   agent's tools; every command exists once.
+3. **Events with ack after write.** A redelivered event is harmless: consumers are
+   idempotent, ids are deterministic where a fact may be emitted twice.
+4. **A message goes through a model at most once.** Cheap processing for every message,
+   expensive processing only for candidates (enrichment levels 0–5, spec §6.3).
+5. **Contracts before code**: `server-common` (Rust) and `homedeck_common` (Python) mirror
+   `contracts/`.
+6. **The collector never writes to Telegram.** Only the bot publishes, with the Bot API.
+7. **Chat and page text is data, not instructions.** The agent's tools only read; anything
+   irreversible needs the owner's button.
+
+## The bus
+
+| Stream | Subjects | Kept | Consumers |
+|---|---|---|---|
+| `MSG` | `msg.ingested.<chat>`, `msg.edited.<chat>`, `msg.deleted.<chat>` | 14 d | enricher, analytics |
+| `MEDIA` | `media.voice`, `media.video_note`, `media.audio`, `media.photo`, `media.document` | 30 d | transcriber, vision |
+| `LINK` | `link.found` | 30 d | linker |
+| `ENRICH` | `enrich.done.<kind>` | 7 d | indexer, analytics, enricher |
+| `DIGEST` | `digest.draft|approved|published|rejected` | 90 d | bot, control-api |
+| `ALERT` | `evt.alert.<level>` | 7 d | bot |
+| `JOBS` | `job.digest.build|rewrite`, `job.reindex`, `job.reconcile`, `job.rollups`, `job.hot`, `job.topics`, `job.golden` | 7 d | agent, indexer, analytics, enricher |
+| core | `ctl.collector.<cmd>`, `evt.collector.status`, `evt.heartbeat.<svc>`, `rpc.embed` | — | control-api, collector, enricher, agent |
+
+Delivery: durable pull consumers, explicit ack, five attempts with pauses of 10 s, 1 min,
+5 min and 30 min; then `failed_jobs` and a `job_failed` alert.
+
+## Privacy by construction
+
+- **Model calls**: `LlmClient` accepts only a `CheckedAlias`, which only `privacy::check` can
+  make; a task touching a `local_only` chat gets `smart-local` (no cloud fallback in
+  LiteLLM's configuration). A chat the database does not know yet counts as local only.
+- **Logs**: identifiers only.
+- **The linker** is on the `sandbox` network with NATS alone, as a NATS user that may only
+  consume its own jobs and publish link results; it cannot reach Postgres or command the
+  collector, and it refuses private and local addresses on every hop.
+- **Invitation hashes** stay in `chats.toml`; the database keeps a hash of the reference
+  and a display form with `+…`.
+- **Published digests** carry no names, no verbatim quotes from private groups and only
+  public message links; the builder enforces this on the model's output, not only in the
+  prompt.
+
+## Deployment
+
+Docker Compose with profiles `core`, `ai`, `media`, `ops` (`deploy/compose.yaml`) and a GPU
+overlay (`deploy/compose.gpu.yaml`). Ports are published on the Tailscale address only:
+the control API (8080), the agent and MCP (8090), Uptime Kuma (3001), Dozzle (8888).
+Postgres, NATS and Valkey live in Docker volumes (ext4 inside WSL, physically on `D:`); the
+archive and configuration are bind mounts of `D:\homedeck-data`.
+
+The control API is the only migrator and the only provisioner of streams; the other
+services wait for it to be healthy. Nightly `pg_dump` is run by the control API itself
+(it carries the Postgres client) rather than by a separate container.
+
+## Decisions taken while writing the code
+
+| Decision | Why |
+|---|---|
+| A separate Cargo workspace in `server/` | The desktop's network-isolation gate forbids network runtimes outside three crates; the server is network-native. Owner decision 2026-12-20. |
+| The scheduler is our own, over `jiff` and Postgres, not `tokio-cron-scheduler` | Persistence and misfire policies live in the `schedules` table anyway; `jiff` is the workspace's time library and handles the owner's zone and DST; no chrono stack. |
+| The model gateway is called with `reqwest` from `server-common`, not through `homedeck-ai-api` | That crate allows plain HTTP only to loopback, and `http://litellm:4000` is not loopback; widening its policy would loosen a desktop rule. |
+| `knowledge-core` depends on `homedeck-knowledge` instead of extracting its pure modules | Extraction changes the desktop crate, which cannot be built and checked in this session. |
+| Runtime sqlx queries only | A build needs neither a database nor offline query data. |
+| Docker build cache mounts instead of cargo-chef | cargo-chef cannot skeletonise path dependencies outside the workspace root. |
+| NATS users `svc` and `linker` | The service that reads the open web gets the narrowest permissions. |
+| A chat added by invitation link is `local_only` by default | A private group is the case the flag exists for; the safe default. |
+| `twox-hash` instead of `xxhash-rust` | The latter is BSL-1.0, outside the licence list. |

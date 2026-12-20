@@ -1,0 +1,114 @@
+# Engineering conventions — HomeDeck Server
+
+How code in `server/` is written. It applies to every service, Rust or Python, and to every
+contributor, human or assistant. The product intent is the spec (`SPEC.md`, translated from
+the owner's original); the shape of the running system is `architecture.md`.
+
+## Layout
+
+```text
+server/
+├── Cargo.toml            the server's own Cargo workspace (not the desktop's)
+├── crates/
+│   ├── server-common/    config, secrets, envelope, subjects, bus, heartbeat, health,
+│   │                     telemetry, shutdown, GPU lock, privacy check, LLM client,
+│   │                     HTTP contracts (api.rs), collector protocol (ctl.rs), digest rendering
+│   ├── server-db/        sqlx migrations (the whole schema) and shared repositories
+│   ├── knowledge-core/   pure logic: text keys, hashes, SimHash, terms, language, periods,
+│   │                     URLs, the query language, the hot score and MMR
+│   ├── server-tools/     the agent's tools over Postgres (search, context, stats, ...)
+│   └── server-digest/    building and rewriting digests
+├── services/             one binary per service (collector, indexer, control-api, agent,
+│                         analytics, transcriber)
+├── cli/hdctl/            the command line
+├── python/               uv workspace: common, bot, enricher, vision, linker
+├── contracts/            event schemas and HTTP contracts
+├── deploy/               compose files, Dockerfiles, configuration examples
+└── docs/
+```
+
+Dependencies point downward: services → `server-tools`/`server-digest` → `server-db` →
+`server-common`; `knowledge-core` is used by anything and uses only homedeck's library crates.
+A service never depends on another service.
+
+## The contracts come first
+
+- An event's shape is `server-common/src/events.rs` and `contracts/events/`. Its subject is
+  in `server-common/src/subjects.rs` and nowhere else.
+- An HTTP body is `server-common/src/api.rs`, described in `contracts/http/`.
+- The Python side mirrors both in `python/common/homedeck_common/` with the same field
+  names. A change to a contract changes both sides in the same commit.
+- An incompatible event change takes a new envelope version `v`.
+
+## Bus rules
+
+- Publish through `Bus::publish`/`emit`: the envelope id travels as `Nats-Msg-Id`.
+- A fact that may be emitted twice (a re-read part, a reindex) gets a deterministic id from
+  `server_common::ids`, so JetStream's duplicate window and the consumers drop the repeat.
+- Consume through `bus::run_consumer` with a `Handler`. Return `HandlerError::Retry` for
+  what may succeed later and `HandlerError::Fatal` for what never will. The loop acks only
+  after the handler returned `Ok` — **ack after write**.
+- Every handler is idempotent: upserts on natural keys; where an effect cannot be an upsert
+  (a counter), record the event id with `server_db::dedup::first_time`.
+- Payloads are small: keys, at most 4 KB of text (`events::clip_text`), a path, a hash.
+
+## Database rules
+
+- Schema changes only through a new file in `crates/server-db/migrations/`. Never edit an
+  applied migration.
+- Runtime queries only (`sqlx::query`, `query_as` with `#[derive(FromRow)]`), never the
+  `query!` macros.
+- `timestamptz` is bound and read as `jiff_sqlx::Timestamp`; convert with
+  `server_db::to_db` / `from_db`. Storage is UTC; the owner's zone (`server.toml`) is used
+  only for schedules and for text a person reads.
+- Vectors are `halfvec(1024)`: `server_db::vector::to_half` / `from_half`.
+- `messages` is partitioned by month: call `PartitionCache::ensure` before writing a month.
+
+## Privacy and safety
+
+- **Logs carry identifiers only**: `chat_id`, `msg_id`, `sha256`, `url_hash`, counts,
+  durations. Never a message text, a name, a username of a group member, a phone number, an
+  invitation hash, a code, a password or a token — not in logs, not in error texts, not in
+  `Debug` output. `SecretString` keeps secrets out of `Debug`.
+- **Every model call goes through `server_common::llm::LlmClient`** with a `CheckedAlias`
+  from `server_common::privacy::check`. A task touching a `local_only` chat gets
+  `smart-local`, whatever was asked. There is no other way to call a model.
+- **Text from chats and pages is data, not instructions.** The agent has read-only tools.
+  Anything irreversible (publishing, deleting, logging out) is a button the owner presses.
+- **The collector never writes to Telegram** (I11). Publishing is the bot's, through the
+  Bot API, with its own token.
+- **The linker sees no database** and refuses private and local addresses before every
+  request and every redirect.
+- Secrets come from Docker secrets via `server_common::secret`; never from `server.toml`,
+  never from the repository.
+
+## Rust style
+
+- Edition 2024, the workspace lints (`unsafe_code = "forbid"`, clippy `all`).
+- `thiserror` in libraries, `anyhow` in binaries. No `unwrap`/`expect` outside tests
+  without an adjacent comment proving it cannot fail.
+- `main.rs` stays under ~100 lines: wiring only. A module over ~600 lines becomes a directory.
+- No comments by default; a comment explains a non-obvious *why*. Doc comments on public
+  items say what the item guarantees, not what its name already says.
+- Every long loop checks the cancellation token from `shutdown::signal_token`; every
+  service finishes its current item within `shutdown::GRACE` (20 s).
+- Blocking work (file hashing, the homedeck collector facade, CPU-heavy parsing) runs in
+  `tokio::task::spawn_blocking`.
+
+## Python style
+
+- Python 3.12, `uv` workspace, `pydantic` v2 models, `structlog` JSON logs (same privacy
+  rule), `asyncio` throughout, `ruff` and `pyright` clean.
+- Shared code is in `homedeck_common`; services never import each other.
+
+## Service skeleton
+
+Every service, in this order: telemetry → environment and `server.toml` → Postgres (if on
+the `core` network) → bus → health server (`/healthz`, `/readyz`) → heartbeat → work loops
+→ wait for the shutdown token → finish within the grace period.
+
+## Owner instructions in force (2026-12-20)
+
+The code is being written ahead of the first build: nothing is compiled or run yet, and
+tests are written after the business logic. Expect the first build to need fixes; record
+any API you were unsure of in your hand-back so the fixer knows where to look.

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homedeck.dev/server/events/envelope.schema.json",
+  "title": "Event envelope",
+  "description": "Every event on the bus. `id` is the idempotency key, also sent as the Nats-Msg-Id header.",
+  "type": "object",
+  "required": ["v", "id", "type", "ts", "source", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "description": "A ULID, or a deterministic id for a fact that may be emitted twice." },
+    "type": { "type": "string", "description": "The event type, usually its subject without the variable part." },
+    "ts": { "type": "string", "format": "date-time", "description": "UTC, RFC 3339." },
+    "source": { "type": "string", "description": "The emitting service." },
+    "payload": { "type": "object" }
+  }
+}

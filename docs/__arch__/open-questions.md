@@ -769,6 +769,49 @@ where the guide left room:
 
 Still the owner's: the live checks above and §16.12 of the guide, and the move of §14.5.
 
+### 2026-12-20 — HomeDeck Server: a new track, its layout, and its rule deviations (Q70)
+
+Owner instructions of 2026-12-20, given in the chat:
+
+- **The track.** The owner's specification "HomeDeck Server" (collection, analysis and
+  publication from Telegram on a dedicated server) becomes a track of its own outside S0–S14
+  and T0–T7: `ROADMAP.md` §17, stages SV0–SV6 (the spec's stages 0–6, in binding order). The
+  specification moves into the repository in English as `server/docs/SPEC.md`; the Russian
+  original stays out of git.
+- **Layout.** `server/` at the repository root is a **separate Cargo workspace** (the root
+  manifest excludes it) that reuses homedeck's library crates by path, with the Python
+  services in a uv workspace under `server/python/`. Chosen over the spec's `apps/server`
+  inside the root workspace, whose network-isolation gate forbids network runtimes there.
+- **Code first, build later.** Business logic and basic documentation are written without
+  compiling, running or building images (the machine is short of memory; the owner builds and
+  fixes later). Tests follow the business logic, aiming at full coverage, also without running.
+  Intermediate commits are pushed to the task branch; merging into `main` still waits for a
+  green gate.
+- **Team.** Implementation by Sonnet 5.5 subagents, every hand-back reviewed strictly by the
+  lead; the lead works autonomously, without questions.
+
+Deviations from homedeck's rules for the server, as the spec proposes in its §2.1, taken by the
+lead under the instruction to proceed without asking; each is the owner's to reverse:
+
+- **I11 is kept for the collector.** Publishing is a separate bot with its own Bot API token.
+- **I1:** cloud models are allowed; a chat marked `local_only` is read only by the local model.
+  The rule is a type, not a convention: `server_common::privacy::CheckedAlias` can only be made
+  by the check, and the model client takes nothing else. A chat added by invitation link is
+  `local_only` by default, and a chat the database does not know yet counts as `local_only`.
+- **D8:** `api_hash` comes from a Docker secret; a container has no OS credential store.
+- **I12:** the MCP tool `draft_digest` requests a draft; only the owner's button publishes.
+- **D11** (no automatic model calls, no schedules) does not apply to the server: scheduled
+  digests and enrichment levels 4–5 call models without a button, within the spec's §6.3.
+- **Plain HTTP to LiteLLM** inside the Docker network goes through the server's own client
+  (`server_common::llm`); `homedeck-ai-api`'s loopback-only rule is not widened.
+- `tokio-cron-scheduler` (named by the spec) is replaced by the control API's own scheduler
+  over `jiff` and the `schedules` table; `xxhash-rust` (BSL-1.0) by `twox-hash` (MIT).
+
+Still the owner's (spec §13): the digest channel or channels; manual or auto publication at the
+start; which chats are `local_only`; which free APIs are acceptable given their data policies;
+the time zone (America/Montevideo assumed); the names of the project and the bot; Windows Pro or
+Home.
+
 ---
 
 ## Open questions
@@ -777,7 +820,10 @@ Status values: **open**, **partly decided**, **deferred**. "Owner" decides every
 unless stated otherwise. A question stays here only while it is genuinely undecided or
 unfinished; once it lands it moves to *Closed questions* with one line saying how.
 
-**None.** Every question is decided and closed below (2026-11-30).
+- **Q70** — HomeDeck Server's deviations from homedeck's rules (I1, D8, I12, D11) and the
+  spec's §13 questions: **partly decided** (2026-12-20) — the lead applied the spec's
+  proposals under the owner's instruction to work autonomously; the owner confirms or reverses
+  them, and answers §13.
 
 ---
 

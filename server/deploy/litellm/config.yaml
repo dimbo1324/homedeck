@@ -1,0 +1,68 @@
+# LiteLLM proxy (spec §6.9). Three aliases the code knows; the models behind them change
+# here without touching code. Model names are examples: pick current ones at stage 2 and
+# check each free tier's data policy (spec §13.6). Syntax per LiteLLM's documentation.
+#
+# A model with an Apache-2.0 or MIT licence is preferred for `local-small` (spec §7
+# licences); Gemma's terms are not an open-source licence.
+
+model_list:
+  - model_name: local-small
+    litellm_params:
+      model: ollama_chat/qwen3-vl:4b
+      api_base: http://ollama:11434
+      rpm: 30
+
+  - model_name: smart
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+      rpm: 8
+      tpm: 200000
+
+  - model_name: smart-groq
+    litellm_params:
+      model: groq/llama-3.3-70b-versatile
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 20
+      tpm: 100000
+
+  - model_name: smart-openrouter
+    litellm_params:
+      model: openrouter/meta-llama/llama-3.3-70b-instruct:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 10
+
+  - model_name: smart-mistral
+    litellm_params:
+      model: mistral/mistral-small-latest
+      api_key: os.environ/MISTRAL_API_KEY
+      rpm: 30
+
+  # A local_only chat never leaves the machine: this alias has no cloud fallback.
+  - model_name: smart-local
+    litellm_params:
+      model: ollama_chat/qwen3-vl:4b
+      api_base: http://ollama:11434
+
+router_settings:
+  # On a 429 or an outage, the next provider; the local model last.
+  fallbacks:
+    - smart: ["smart-groq", "smart-openrouter", "smart-mistral", "local-small"]
+  num_retries: 1
+  timeout: 90
+  allowed_fails: 2
+  cooldown_time: 120
+
+litellm_settings:
+  drop_params: true
+  cache: true
+  cache_params:
+    type: redis
+    host: valkey
+    port: 6379
+    ttl: 2592000          # 30 days (spec §5.5)
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_model_in_db: false

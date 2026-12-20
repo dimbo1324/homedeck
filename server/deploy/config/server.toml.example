@@ -1,0 +1,76 @@
+# D:\homedeck-data\config\server.toml — the owner's settings (spec Appendix B).
+# Holds no secret. Every section is optional; the values below are the defaults.
+
+[owner]
+telegram_ids = [123456789]
+timezone = "America/Montevideo"
+
+[digest]
+mode = "manual"                 # manual | auto
+auto_publish_after_hours = 6
+default_target = "@my_digest_channel"
+top_n = 7
+max_per_chat = 3
+central_messages = 20
+mmr_lambda = 0.7
+
+[[digest.schedule]]
+name = "weekly"
+cron = "0 0 10 * * Sun"         # sec min hour day-of-month month day-of-week
+period_days = 7
+chats_tags = ["banks", "docs", "rent"]
+target = ""                     # empty: digest.default_target
+enabled = true
+
+[hot]
+trend_weeks = 8
+
+[hot.weights]
+msgs = 1.0
+authors = 1.5
+replies = 1.0
+views = 0.5
+forwards = 0.5
+reactions = 0.5
+spread = 1.0
+trend = 1.0
+relevance = 2.0
+
+[hot.penalties]
+spam = 3.0
+service = 5.0
+stickers_only = 5.0
+
+[relevance]
+threshold = 0.45
+
+[gpu]
+night_window = "01:00-07:00"
+voice_max_minutes_daytime = 20
+
+[linker]
+timeout_s = 15
+max_bytes = 5_000_000
+max_redirects = 5
+per_domain_interval_s = 2.0
+max_text_chars = 20_000
+js_fallback_below_chars = 300
+youtube_audio = false
+
+[search]
+rrf_k = 60.0
+max_results = 50
+max_chars_per_result = 1500
+cache_seconds = 60
+
+[agent]
+max_rounds = 8
+answer_timeout_s = 60
+tool_output_token_budget = 6000
+answer_cache_similarity = 0.92
+answer_cache_hours = 24
+
+# Changes to the built-in jobs (spec §6.14): time or on/off.
+# [[schedules]]
+# name = "golden"
+# enabled = true
