@@ -122,7 +122,9 @@ def chat_card_kb(chat: ChatView, page: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     pause = ("▶ Продолжить", "resume") if chat.paused else ("⏸ Пауза", "pause")
     builder.button(text=pause[0], callback_data=ChatCb(action=pause[1], key=key, page=page))
-    builder.button(text="🔍 Перепроверить", callback_data=ChatCb(action="recheck", key=key, page=page))
+    builder.button(
+        text="🔍 Перепроверить", callback_data=ChatCb(action="recheck", key=key, page=page)
+    )
     builder.button(text="🏷 Теги", callback_data=ChatCb(action="tags", key=key, page=page))
     local = "🔓 Снять local_only" if chat.local_only else "🔒 Включить local_only"
     builder.button(text=local, callback_data=ChatCb(action="local", key=key, page=page))
@@ -138,12 +140,16 @@ def pager_kb(token: str, page: int, pages: int) -> InlineKeyboardMarkup | None:
     row: list[InlineKeyboardButton] = []
     if page > 0:
         row.append(
-            InlineKeyboardButton(text="◀ Назад", callback_data=PageCb(token=token, page=page - 1).pack())
+            InlineKeyboardButton(
+                text="◀ Назад", callback_data=PageCb(token=token, page=page - 1).pack()
+            )
         )
     row.append(InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"))
     if page < pages - 1:
         row.append(
-            InlineKeyboardButton(text="Вперёд ▶", callback_data=PageCb(token=token, page=page + 1).pack())
+            InlineKeyboardButton(
+                text="Вперёд ▶", callback_data=PageCb(token=token, page=page + 1).pack()
+            )
         )
     return InlineKeyboardMarkup(inline_keyboard=[row])
 
@@ -153,10 +159,16 @@ def digest_kb(view: DigestView) -> InlineKeyboardMarkup:
     thumbs pair per item."""
     builder = InlineKeyboardBuilder()
     identifier = view.id
-    builder.button(text=texts.DIGEST_BTN_PUBLISH, callback_data=DigestCb(action="publish", id=identifier))
-    builder.button(text=texts.DIGEST_BTN_REWRITE, callback_data=DigestCb(action="rewrite", id=identifier))
+    builder.button(
+        text=texts.DIGEST_BTN_PUBLISH, callback_data=DigestCb(action="publish", id=identifier)
+    )
+    builder.button(
+        text=texts.DIGEST_BTN_REWRITE, callback_data=DigestCb(action="rewrite", id=identifier)
+    )
     builder.button(text=texts.DIGEST_BTN_EDIT, callback_data=DigestCb(action="edit", id=identifier))
-    builder.button(text=texts.DIGEST_BTN_REJECT, callback_data=DigestCb(action="reject", id=identifier))
+    builder.button(
+        text=texts.DIGEST_BTN_REJECT, callback_data=DigestCb(action="reject", id=identifier)
+    )
     builder.adjust(2, 2)
     visible = [item for item in view.items if not item.removed]
     if visible:
@@ -170,8 +182,13 @@ def digest_kb(view: DigestView) -> InlineKeyboardMarkup:
         builder.attach(remove)
         for item in visible:
             feedback = InlineKeyboardBuilder()
-            feedback.button(text=f"№{item.no} 👍", callback_data=DigestCb(action="up", id=identifier, n=item.no))
-            feedback.button(text=f"№{item.no} 👎", callback_data=DigestCb(action="down", id=identifier, n=item.no))
+            feedback.button(
+                text=f"№{item.no} 👍", callback_data=DigestCb(action="up", id=identifier, n=item.no)
+            )
+            feedback.button(
+                text=f"№{item.no} 👎",
+                callback_data=DigestCb(action="down", id=identifier, n=item.no),
+            )
             feedback.adjust(2)
             builder.attach(feedback)
     return builder.as_markup()

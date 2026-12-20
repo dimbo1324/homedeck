@@ -1,9 +1,8 @@
 import hashlib
 
-import pytest
 from aiogram.types import InlineKeyboardMarkup
-
 from bot_helpers import chat_view, digest_view, item, settings_view
+
 from homedeck_bot import keyboards as kb
 from homedeck_bot import texts
 from homedeck_bot.keyboards import (
@@ -81,9 +80,15 @@ class TestChatList:
         assert buttons(kb.chats_list_kb(self.chats(20), -5))[0][0] == "Chat 0"
 
     def test_markers_for_paused_and_local_only_chats(self) -> None:
-        markup = kb.chats_list_kb([chat_view(paused=True), chat_view(local_only=True, chat_id=2), chat_view(chat_id=3)], 0)
+        markup = kb.chats_list_kb(
+            [chat_view(paused=True), chat_view(local_only=True, chat_id=2), chat_view(chat_id=3)], 0
+        )
         labels = [b[0] for b in buttons(markup)]
-        assert labels[0].startswith("⏸ ") and labels[1].startswith("🔒 ") and labels[2] == "Example chat"
+        assert (
+            labels[0].startswith("⏸ ")
+            and labels[1].startswith("🔒 ")
+            and labels[2] == "Example chat"
+        )
 
     def test_buttons_open_the_chat_on_the_same_page(self) -> None:
         data = ChatCb.unpack(buttons(kb.chats_list_kb(self.chats(20), 1))[0][1] or "")
@@ -131,21 +136,40 @@ class TestOtherKeyboards:
         assert [b[0] for b in first] == ["1/3", "Вперёд ▶"]
         middle = buttons(kb.pager_kb("t", 1, 3))
         assert [b[0] for b in middle] == ["◀ Назад", "2/3", "Вперёд ▶"]
-        assert PageCb.unpack(middle[0][1] or "").page == 0 and PageCb.unpack(middle[2][1] or "").page == 2
+        assert (
+            PageCb.unpack(middle[0][1] or "").page == 0
+            and PageCb.unpack(middle[2][1] or "").page == 2
+        )
         last = buttons(kb.pager_kb("t", 2, 3))
         assert [b[0] for b in last] == ["◀ Назад", "3/3"]
 
     def test_jobs(self) -> None:
-        job = JobView.model_validate({"name": "digest_weekly", "cron": "c", "timezone": "UTC", "enabled": True, "misfire": "skip"})
+        job = JobView.model_validate(
+            {
+                "name": "digest_weekly",
+                "cron": "c",
+                "timezone": "UTC",
+                "enabled": True,
+                "misfire": "skip",
+            }
+        )
         markup = kb.jobs_kb([job, job.model_copy(update={"name": "backup"})])
-        assert [JobCb.unpack(d or "").name for _, d in buttons(markup)] == ["digest_weekly", "backup"]
+        assert [JobCb.unpack(d or "").name for _, d in buttons(markup)] == [
+            "digest_weekly",
+            "backup",
+        ]
 
     def test_settings_buttons(self) -> None:
         manual = buttons(kb.settings_kb(settings_view(DigestMode.MANUAL)))
         auto = buttons(kb.settings_kb(settings_view(DigestMode.AUTO)))
         assert manual[0][0] == "Режим → auto" and auto[0][0] == "Режим → manual"
         assert [SettingsCb.unpack(d or "").action for _, d in manual] == [
-            "mode", "hours_down", "hours_up", "thr_down", "thr_up", "target",
+            "mode",
+            "hours_down",
+            "hours_up",
+            "thr_down",
+            "thr_up",
+            "target",
         ]
 
     def test_digest_list_toggle_names_the_other_mode(self) -> None:
@@ -157,19 +181,29 @@ class TestOtherKeyboards:
         assert buttons(kb.digests_list_kb([], DigestMode.AUTO))[-1][0] == "Переключить на manual"
 
     def test_is_draft(self) -> None:
-        assert kb.is_draft(digest_view(status="draft")) and not kb.is_draft(digest_view(status="approved"))
+        assert kb.is_draft(digest_view(status="draft")) and not kb.is_draft(
+            digest_view(status="approved")
+        )
 
 
 class TestDigestKeyboard:
     def test_the_five_actions_remove_buttons_and_thumbs(self) -> None:
         markup = kb.digest_kb(digest_view(items=[item(1), item(2), item(3)]))
-        pairs = [(DigestCb.unpack(d or "").action, DigestCb.unpack(d or "").n) for _, d in buttons(markup)]
+        pairs = [
+            (DigestCb.unpack(d or "").action, DigestCb.unpack(d or "").n)
+            for _, d in buttons(markup)
+        ]
         assert pairs[:4] == [("publish", 0), ("rewrite", 0), ("edit", 0), ("reject", 0)]
         assert [p for p in pairs if p[0] == "rm"] == [("rm", 1), ("rm", 2), ("rm", 3)]
         assert [p for p in pairs if p[0] == "up"] == [("up", 1), ("up", 2), ("up", 3)]
         assert [p for p in pairs if p[0] == "down"] == [("down", 1), ("down", 2), ("down", 3)]
         labels = [b[0] for b in buttons(markup)]
-        assert texts.DIGEST_BTN_PUBLISH in labels and "Убрать пункт 2" in labels and "№3 👍" in labels and "№3 👎" in labels
+        assert (
+            texts.DIGEST_BTN_PUBLISH in labels
+            and "Убрать пункт 2" in labels
+            and "№3 👍" in labels
+            and "№3 👎" in labels
+        )
 
     def test_removed_items_have_no_buttons(self) -> None:
         markup = kb.digest_kb(digest_view(items=[item(1), item(2, removed=True)]))
@@ -202,5 +236,8 @@ class TestCallbackData:
         assert len(InterestCb(action="topic", idx=99).pack().encode()) <= 64
 
     def test_prefixes_do_not_collide(self) -> None:
-        prefixes = [c.__prefix__ for c in (ChatCb, DigestCb, ConfirmCb, PageCb, JobCb, AskCb, SettingsCb, InterestCb)]
+        prefixes = [
+            c.__prefix__
+            for c in (ChatCb, DigestCb, ConfirmCb, PageCb, JobCb, AskCb, SettingsCb, InterestCb)
+        ]
         assert len(prefixes) == len(set(prefixes))

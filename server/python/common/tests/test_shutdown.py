@@ -3,8 +3,8 @@ import signal
 from typing import Any
 
 import pytest
-
 from common_helpers import NOW
+
 from homedeck_common import heartbeat, shutdown
 from homedeck_common.errors import CommonError
 from homedeck_common.shutdown import run_until_stopped, sleep_or_stop
@@ -88,7 +88,9 @@ class TestRunUntilStopped:
 
 
 class TestSignals:
-    async def test_the_loop_handler_sets_the_event_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_the_loop_handler_sets_the_event_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         registered: dict[Any, Any] = {}
         loop = asyncio.get_running_loop()
 
@@ -104,7 +106,9 @@ class TestSignals:
         assert stop.is_set()
         callback(*args)
 
-    async def test_without_loop_support_it_falls_back_to_signal_signal(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_without_loop_support_it_falls_back_to_signal_signal(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         loop = asyncio.get_running_loop()
         handlers: dict[Any, Any] = {}
 
@@ -112,7 +116,9 @@ class TestSignals:
             raise NotImplementedError
 
         monkeypatch.setattr(loop, "add_signal_handler", unsupported, raising=False)
-        monkeypatch.setattr(shutdown.signal, "signal", lambda sig, handler: handlers.__setitem__(sig, handler))
+        monkeypatch.setattr(
+            shutdown.signal, "signal", lambda sig, handler: handlers.__setitem__(sig, handler)
+        )
         stop = asyncio.Event()
         shutdown.install_signal_handlers(stop)
         assert set(handlers) == {signal.SIGTERM, signal.SIGINT}
@@ -134,7 +140,11 @@ class FakeSink:
 
 class TestHeartbeat:
     def test_intervals_match_the_rust_constants(self) -> None:
-        assert (heartbeat.INTERVAL, heartbeat.SLEEP_GAP, heartbeat.DOWN_AFTER) == (30.0, 120.0, 180.0)
+        assert (heartbeat.INTERVAL, heartbeat.SLEEP_GAP, heartbeat.DOWN_AFTER) == (
+            30.0,
+            120.0,
+            180.0,
+        )
 
     async def test_it_beats_at_once_and_then_every_interval(self) -> None:
         sink, stop = FakeSink(), asyncio.Event()
@@ -150,7 +160,9 @@ class TestHeartbeat:
         await heartbeat.run(sink, "bot", stop, interval=0.01)
         assert sink.beats == []
 
-    @pytest.mark.parametrize("error", [CommonError("x"), OSError(), TimeoutError(), ValueError("v")])
+    @pytest.mark.parametrize(
+        "error", [CommonError("x"), OSError(), TimeoutError(), ValueError("v")]
+    )
     async def test_a_failed_beat_is_survived(self, error: Exception) -> None:
         sink, stop = FakeSink(), asyncio.Event()
         sink.error = error

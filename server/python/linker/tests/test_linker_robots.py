@@ -42,7 +42,9 @@ async def test_a_disallowed_path_is_skipped_and_the_rest_is_allowed() -> None:
 
 
 async def test_a_group_for_our_own_name_wins_over_the_wildcard() -> None:
-    gate, _ = checker(reply(200, "User-agent: HomeDeckLinker\nDisallow: /\n\nUser-agent: *\nAllow: /\n"))
+    gate, _ = checker(
+        reply(200, "User-agent: HomeDeckLinker\nDisallow: /\n\nUser-agent: *\nAllow: /\n")
+    )
     with pytest.raises(Skipped):
         await gate.check("http://example.org/anything")
 
@@ -58,14 +60,18 @@ async def test_a_missing_or_forbidden_file_allows_everything(status: int) -> Non
     await gate.check("http://example.org/anything")
 
 
-async def test_a_server_error_allows_but_is_remembered_only_briefly(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_server_error_allows_but_is_remembered_only_briefly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     gate, fetcher = checker(reply(503))
     await gate.check("http://example.org/a")
     expiry, parser = gate._cache["http://example.org"]
     assert parser is None
     assert expiry - time.monotonic() <= robots.FAILURE_TTL_S + 1
     now = time.monotonic()
-    monkeypatch.setattr(robots, "time", SimpleNamespace(monotonic=lambda: now + robots.FAILURE_TTL_S + 5))
+    monkeypatch.setattr(
+        robots, "time", SimpleNamespace(monotonic=lambda: now + robots.FAILURE_TTL_S + 5)
+    )
     await gate.check("http://example.org/a")
     assert len(fetcher.calls) == 2
 
@@ -103,7 +109,12 @@ async def test_the_robots_file_is_fetched_from_the_origin_with_small_limits() ->
 
 async def test_origins_are_cached_separately() -> None:
     gate, fetcher = checker(reply(404))
-    for url in ["http://example.org/a", "https://example.org/a", "http://example.org:8080/a", "http://other.example/a"]:
+    for url in [
+        "http://example.org/a",
+        "https://example.org/a",
+        "http://example.org:8080/a",
+        "http://other.example/a",
+    ]:
         await gate.check(url)
     assert len(fetcher.calls) == 4
 
@@ -114,7 +125,9 @@ async def test_simultaneous_checks_of_one_origin_fetch_once() -> None:
     assert len(fetcher.calls) == 1
 
 
-async def test_the_cache_is_emptied_when_it_grows_past_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_cache_is_emptied_when_it_grows_past_its_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(robots, "MAX_ENTRIES", 2)
     gate, _ = checker(reply(404))
     for host in ["a", "b", "c"]:
@@ -129,5 +142,10 @@ async def test_a_file_with_bad_bytes_is_still_parsed() -> None:
 
 
 def RobotsWithBytes() -> tuple[Robots, FakeFetcher]:
-    response = RawResponse(200, httpx.Headers({}), b"User-agent: *\nDisallow: /no\n\xff\xfe junk\n", "http://example.org/robots.txt")
+    response = RawResponse(
+        200,
+        httpx.Headers({}),
+        b"User-agent: *\nDisallow: /no\n\xff\xfe junk\n",
+        "http://example.org/robots.txt",
+    )
     return checker(response)

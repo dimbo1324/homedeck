@@ -71,7 +71,9 @@ class TestUniqueness:
             subjects.RPC_EMBED,
         ):
             assert not any(
-                matches(pattern, subject) for spec in subjects.ALL_STREAMS for pattern in spec.subjects
+                matches(pattern, subject)
+                for spec in subjects.ALL_STREAMS
+                for pattern in spec.subjects
             ), subject
 
 
@@ -118,8 +120,8 @@ class TestPolicy:
         assert subjects.BACKOFF == (10.0, 60.0, 300.0, 1800.0)
         assert len(subjects.BACKOFF) == subjects.MAX_DELIVER - 1
         assert list(subjects.BACKOFF) == sorted(subjects.BACKOFF)
-        assert subjects.ACK_WAIT == timedelta(minutes=5).total_seconds()
-        assert subjects.LOCK_TTL == timedelta(minutes=10).total_seconds()
+        assert timedelta(minutes=5).total_seconds() == subjects.ACK_WAIT
+        assert timedelta(minutes=10).total_seconds() == subjects.LOCK_TTL
         assert subjects.DUPLICATE_WINDOW == 120.0
 
 

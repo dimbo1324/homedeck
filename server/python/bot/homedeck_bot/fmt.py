@@ -135,7 +135,9 @@ _PLACEHOLDER = re.compile("\x00(\\d+)\x00")
 
 
 def markdown_to_html(
-    markdown: str, citation_links: Mapping[int, str] | None = None, trusted_urls: frozenset[str] = frozenset()
+    markdown: str,
+    citation_links: Mapping[int, str] | None = None,
+    trusted_urls: frozenset[str] = frozenset(),
 ) -> str:
     """Model Markdown to the small HTML subset Telegram accepts.
 

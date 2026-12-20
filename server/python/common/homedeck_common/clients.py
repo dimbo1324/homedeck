@@ -29,10 +29,10 @@ from homedeck_common.api import (
     HotItem,
     InterestsView,
     JobView,
-    LogLines,
     LoginCode,
     LoginStart,
     LoginState,
+    LogLines,
     MediaQueues,
     RecheckRequest,
     ReindexRequest,
@@ -68,7 +68,12 @@ def segment(value: object) -> str:
 
 class _Transport:
     def __init__(
-        self, base_url: str, token: SecretStr, channel: str, timeout: float, client: httpx.AsyncClient | None
+        self,
+        base_url: str,
+        token: SecretStr,
+        channel: str,
+        timeout: float,
+        client: httpx.AsyncClient | None,
     ) -> None:
         self.channel = channel
         self.owns_client = client is None
@@ -105,7 +110,9 @@ class _Transport:
         except httpx.TimeoutException as error:
             raise ApiError(0, "timeout", "the service did not answer in time") from error
         except httpx.HTTPError as error:
-            raise ApiError(0, "unavailable", f"cannot reach the service ({type(error).__name__})") from error
+            raise ApiError(
+                0, "unavailable", f"cannot reach the service ({type(error).__name__})"
+            ) from error
         if response.is_success:
             if not response.content:
                 return None
@@ -138,7 +145,9 @@ def _parse_list(model: type[M], data: Any) -> list[M]:
 
 
 def _with_confirm(body: BaseModel | None, confirm: bool) -> dict[str, Any]:
-    data: dict[str, Any] = {} if body is None else body.model_dump(mode="json", by_alias=True, exclude_none=True)
+    data: dict[str, Any] = (
+        {} if body is None else body.model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
     data["confirm"] = confirm
     return data
 
@@ -203,7 +212,9 @@ class ControlApiClient:
         return _parse(Accepted, await self._call("POST", path))
 
     async def recheck(self, key: str, body: RecheckRequest | None = None) -> Accepted:
-        data = await self._call("POST", f"/v1/chats/{segment(key)}/recheck", body or RecheckRequest())
+        data = await self._call(
+            "POST", f"/v1/chats/{segment(key)}/recheck", body or RecheckRequest()
+        )
         return _parse(Accepted, data)
 
     async def trim(self, percent: int, chat: str | None, confirm: bool) -> dict[str, Any]:
@@ -218,13 +229,20 @@ class ControlApiClient:
     # --- telegram account (the second password is `hdctl`'s alone) ---
 
     async def login_start(self, phone: str) -> LoginState:
-        return _parse(LoginState, await self._call("POST", "/v1/telegram/login/start", LoginStart(phone=phone)))
+        return _parse(
+            LoginState,
+            await self._call("POST", "/v1/telegram/login/start", LoginStart(phone=phone)),
+        )
 
     async def login_code(self, code: str) -> LoginState:
-        return _parse(LoginState, await self._call("POST", "/v1/telegram/login/code", LoginCode(code=code)))
+        return _parse(
+            LoginState, await self._call("POST", "/v1/telegram/login/code", LoginCode(code=code))
+        )
 
     async def logout(self, confirm: bool) -> Accepted:
-        return _parse(Accepted, await self._call("POST", "/v1/telegram/logout", {"confirm": confirm}))
+        return _parse(
+            Accepted, await self._call("POST", "/v1/telegram/logout", {"confirm": confirm})
+        )
 
     # --- digests ---
 
@@ -236,7 +254,9 @@ class ControlApiClient:
         return _parse(DigestView, await self._call("GET", f"/v1/digests/{digest_id}"))
 
     async def rendering(self, digest_id: int) -> DigestRendering:
-        return _parse(DigestRendering, await self._call("GET", f"/v1/digests/{digest_id}/rendering"))
+        return _parse(
+            DigestRendering, await self._call("GET", f"/v1/digests/{digest_id}/rendering")
+        )
 
     async def build_digest(self, body: BuildDigest) -> Accepted:
         return _parse(Accepted, await self._call("POST", "/v1/digests", body))
@@ -264,12 +284,16 @@ class ControlApiClient:
         return _parse(Accepted, await self._call("POST", f"/v1/digests/{digest_id}/feedback", body))
 
     async def mark_published(self, digest_id: int, body: DigestPublished) -> DigestView:
-        return _parse(DigestView, await self._call("POST", f"/v1/digests/{digest_id}/published", body))
+        return _parse(
+            DigestView, await self._call("POST", f"/v1/digests/{digest_id}/published", body)
+        )
 
     async def digest_mode(self) -> DigestModeView:
         return _parse(DigestModeView, await self._call("GET", "/v1/digests/mode"))
 
-    async def set_digest_mode(self, mode: DigestMode, hours: int, confirm: bool = False) -> DigestModeView:
+    async def set_digest_mode(
+        self, mode: DigestMode, hours: int, confirm: bool = False
+    ) -> DigestModeView:
         body = {"mode": mode.value, "auto_publish_after_hours": hours, "confirm": confirm}
         return _parse(DigestModeView, await self._call("PUT", "/v1/digests/mode", body))
 
@@ -304,7 +328,9 @@ class ControlApiClient:
         return _parse(LogLines, data)
 
     async def restart_service(self, service: str, confirm: bool) -> Accepted:
-        data = await self._call("POST", f"/v1/services/{segment(service)}/restart", {"confirm": confirm})
+        data = await self._call(
+            "POST", f"/v1/services/{segment(service)}/restart", {"confirm": confirm}
+        )
         return _parse(Accepted, data)
 
     async def settings(self) -> SettingsView:
@@ -350,7 +376,9 @@ class AgentClient:
 
     async def call_tool(self, name: str, args: dict[str, Any]) -> ToolCallResponse:
         body = ToolCallRequest(args=args)
-        data = await self._t.call("POST", f"/v1/tools/{segment(name)}", self.actor, body, timeout=60.0)
+        data = await self._t.call(
+            "POST", f"/v1/tools/{segment(name)}", self.actor, body, timeout=60.0
+        )
         return _parse(ToolCallResponse, data)
 
     async def search_messages(self, args: dict[str, Any]) -> SearchPage:

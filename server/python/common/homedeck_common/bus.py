@@ -151,7 +151,9 @@ class Bus:
         try:
             return adapter.validate_json(reply.data)
         except ValidationError as error:
-            raise RequestError(subject, f"unreadable reply: {describe_validation(error)}") from error
+            raise RequestError(
+                subject, f"unreadable reply: {describe_validation(error)}"
+            ) from error
 
     async def alert(
         self,
@@ -223,7 +225,9 @@ class Delivery:
             await self._msg.in_progress()
         except (NatsError, OSError) as error:
             log.warning(
-                "could not extend the ack wait", subject=self.subject, error_type=type(error).__name__
+                "could not extend the ack wait",
+                subject=self.subject,
+                error_type=type(error).__name__,
             )
 
     async def ack(self) -> None:
@@ -290,7 +294,9 @@ async def _bind(bus: Bus, spec: ConsumerSpec) -> JetStreamContext.PullSubscripti
                 f"could not create consumer {spec.durable}: {type(error).__name__}"
             ) from error
     except (NatsError, OSError, TimeoutError) as error:
-        raise BusError(f"could not look up consumer {spec.durable}: {type(error).__name__}") from error
+        raise BusError(
+            f"could not look up consumer {spec.durable}: {type(error).__name__}"
+        ) from error
     return await js.pull_subscribe_bind(spec.durable, spec.stream)
 
 
@@ -320,9 +326,7 @@ async def run_consumer(
             except NatsError as error:
                 if not bus.is_connected:
                     raise BusError("connection to NATS is closed") from error
-                log.warning(
-                    "fetch failed", consumer=spec.durable, error_type=type(error).__name__
-                )
+                log.warning("fetch failed", consumer=spec.durable, error_type=type(error).__name__)
                 await sleep_or_stop(stop, 2.0)
                 continue
             for msg in batch:

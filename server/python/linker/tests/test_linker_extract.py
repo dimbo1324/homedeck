@@ -39,7 +39,9 @@ def make_pdf(pages: list[str], title: str | None = None) -> bytes:
             )
         )
     objects[pages_id - 1] = (
-        f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode("latin-1")
+        f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode(
+            "latin-1"
+        )
     )
     info = add(f"<< /Title ({title}) >>") if title else None
     out = bytearray(b"%PDF-1.4\n")
@@ -83,10 +85,20 @@ def test_the_text_is_cut_at_the_limit() -> None:
 def test_the_language_is_a_short_lower_case_code_when_known() -> None:
     result = extract.extract_html(ARTICLE, "https://example.org/a", 20_000)
     assert result is not None
-    assert result.lang is None or (result.lang == result.lang.lower() and 2 <= len(result.lang) <= 8)
+    assert result.lang is None or (
+        result.lang == result.lang.lower() and 2 <= len(result.lang) <= 8
+    )
 
 
-@pytest.mark.parametrize("body", ["", "   ", "<html><body></body></html>", "<html><body><script>var a=1;</script></body></html>"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "",
+        "   ",
+        "<html><body></body></html>",
+        "<html><body><script>var a=1;</script></body></html>",
+    ],
+)
 def test_a_page_without_readable_text_gives_nothing(body: str) -> None:
     assert extract.extract_html(body, "https://example.org/", 1000) is None
 
@@ -116,7 +128,9 @@ def test_the_usual_markers_of_an_empty_shell_are_recognised(html: str) -> None:
 
 def test_a_plain_article_does_not_look_script_rendered() -> None:
     assert not extract.looks_script_rendered(ARTICLE.encode())
-    assert not extract.looks_script_rendered(b"<html><script>1</script><script>2</script><p>text</p></html>")
+    assert not extract.looks_script_rendered(
+        b"<html><script>1</script><script>2</script><p>text</p></html>"
+    )
 
 
 def test_only_the_start_of_a_huge_page_is_scanned() -> None:
@@ -125,7 +139,9 @@ def test_only_the_start_of_a_huge_page_is_scanned() -> None:
 
 
 def test_a_pdf_gives_its_text_and_title() -> None:
-    result = extract.extract_pdf(make_pdf(["Hello PDF world", "Second page"], title="Mi documento"), 10_000)
+    result = extract.extract_pdf(
+        make_pdf(["Hello PDF world", "Second page"], title="Mi documento"), 10_000
+    )
     assert "Hello PDF world" in result.text and "Second page" in result.text
     assert result.title == "Mi documento"
     assert result.extractor == "pypdf"
@@ -138,7 +154,9 @@ def test_only_the_first_thirty_pages_are_read() -> None:
 
 
 def test_pdf_text_is_cut_at_the_limit() -> None:
-    result = extract.extract_pdf(make_pdf([f"PAGE{n:02d} " + "word " * 40 for n in range(1, 10)]), 300)
+    result = extract.extract_pdf(
+        make_pdf([f"PAGE{n:02d} " + "word " * 40 for n in range(1, 10)]), 300
+    )
     assert len(result.text) <= 300
 
 
@@ -161,7 +179,9 @@ def test_an_encrypted_pdf_is_unsupported() -> None:
         extract.extract_pdf(buffer.getvalue(), 1000)
 
 
-@pytest.mark.parametrize("body", [b"", b"not a pdf at all", b"%PDF-1.4\ngarbage", bytes(range(256))])
+@pytest.mark.parametrize(
+    "body", [b"", b"not a pdf at all", b"%PDF-1.4\ngarbage", bytes(range(256))]
+)
 def test_something_that_is_not_a_pdf_is_unsupported(body: bytes) -> None:
     with pytest.raises(Unsupported):
         extract.extract_pdf(body, 1000)

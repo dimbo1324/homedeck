@@ -101,7 +101,11 @@ def _pick_tracks(info: dict[str, Any]) -> tuple[str, list[dict[str, Any]]] | Non
             continue
         for wanted in PREFERRED_LANGUAGES:
             for code, tracks in available.items():
-                if str(code).lower().split("-")[0] == wanted and isinstance(tracks, list) and tracks:
+                if (
+                    str(code).lower().split("-")[0] == wanted
+                    and isinstance(tracks, list)
+                    and tracks
+                ):
                     return str(code), tracks
     return None
 
@@ -158,7 +162,9 @@ def _duration(seconds: object) -> str | None:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
-async def read_video(url: str, host: str, port: int, fetcher: SafeFetcher, max_chars: int) -> VideoText:
+async def read_video(
+    url: str, host: str, port: int, fetcher: SafeFetcher, max_chars: int
+) -> VideoText:
     # The page address is vetted like any other before yt-dlp is allowed to look at it.
     await resolve_public(host, port)
     timeout_s = fetcher.config.timeout_s

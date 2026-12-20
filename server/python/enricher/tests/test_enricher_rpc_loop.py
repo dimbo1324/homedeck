@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+from enricher_fakes import vector_for
 from nats.errors import Error as NatsError
 
-from enricher_fakes import vector_for
 from homedeck_common import subjects
 from homedeck_common.events import EmbedReply, EmbedRequest
 from homedeck_enricher.rpc import EmbedResponder
@@ -27,7 +27,9 @@ class FakeClient:
         self.callback: Any = None
         self.subscribed = asyncio.Event()
 
-    async def subscribe(self, subject: str, queue: str | None = None, cb: Any = None) -> FakeSubscription:
+    async def subscribe(
+        self, subject: str, queue: str | None = None, cb: Any = None
+    ) -> FakeSubscription:
         self.subject, self.queue, self.callback = subject, queue, cb
         self.subscribed.set()
         return self.subscription

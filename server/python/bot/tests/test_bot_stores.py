@@ -14,7 +14,9 @@ from homedeck_bot.stores import (
 
 
 class TestConfirmations:
-    async def test_the_pending_action_lives_in_confirm_token_for_sixty_seconds(self, redis: Any) -> None:
+    async def test_the_pending_action_lives_in_confirm_token_for_sixty_seconds(
+        self, redis: Any
+    ) -> None:
         store = ConfirmationStore(redis)
         token = await store.create(1, "chat_delete", {"key": "5"})
         assert 0 < await redis.ttl(f"confirm:{token}") <= 60
@@ -97,7 +99,9 @@ class TestConversations:
 
 
 class TestAlertCollapse:
-    async def test_the_first_alert_goes_and_repeats_inside_the_window_do_not(self, redis: Any) -> None:
+    async def test_the_first_alert_goes_and_repeats_inside_the_window_do_not(
+        self, redis: Any
+    ) -> None:
         collapser = AlertCollapser(redis)
         assert await collapser.admit("disk_high:collector:") == (True, 0)
         assert await collapser.admit("disk_high:collector:") == (False, 0)
@@ -108,7 +112,9 @@ class TestAlertCollapse:
         collapser = AlertCollapser(redis)
         assert (await collapser.admit("a"))[0] and (await collapser.admit("b"))[0]
 
-    async def test_after_the_window_the_next_alert_reports_how_many_were_swallowed(self, redis: Any) -> None:
+    async def test_after_the_window_the_next_alert_reports_how_many_were_swallowed(
+        self, redis: Any
+    ) -> None:
         collapser = AlertCollapser(redis)
         await collapser.admit("k")
         await collapser.admit("k")
@@ -127,4 +133,4 @@ class TestAlertCollapse:
 
 @pytest.mark.parametrize("seconds", [300])
 def test_the_window_is_five_minutes(seconds: int) -> None:
-    assert ALERT_WINDOW == seconds
+    assert seconds == ALERT_WINDOW

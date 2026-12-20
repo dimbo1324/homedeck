@@ -48,7 +48,14 @@ class TestDigestArgs:
         assert parsing.split_digest_args(text) == (period, target)
 
     @pytest.mark.parametrize(
-        ("token", "ok"), [("@my_channel", True), ("-100123456", True), ("@ab", False), ("channel", False), ("-12", False)]
+        ("token", "ok"),
+        [
+            ("@my_channel", True),
+            ("-100123456", True),
+            ("@ab", False),
+            ("channel", False),
+            ("-12", False),
+        ],
     )
     def test_is_channel(self, token: str, ok: bool) -> None:
         assert parsing.is_channel(token) is ok
@@ -76,7 +83,12 @@ class TestReferences:
 
     @pytest.mark.parametrize(
         ("text", "invitation"),
-        [("https://t.me/+AbCd", True), ("t.me/joinchat/AbCd", True), ("https://t.me/public", False), ("@x_chat", False)],
+        [
+            ("https://t.me/+AbCd", True),
+            ("t.me/joinchat/AbCd", True),
+            ("https://t.me/public", False),
+            ("@x_chat", False),
+        ],
     )
     def test_is_invitation(self, text: str, invitation: bool) -> None:
         assert parsing.is_invitation(text) is invitation
@@ -114,7 +126,16 @@ class TestLogin:
     def test_code_separators(self, text: str, separated: bool) -> None:
         assert parsing.has_code_separators(text) is separated
 
-    @pytest.mark.parametrize(("text", "bare"), [("12345", True), ("123456", True), (" 12345 ", True), ("1234", False), ("1 2 3 4 5", False)])
+    @pytest.mark.parametrize(
+        ("text", "bare"),
+        [
+            ("12345", True),
+            ("123456", True),
+            (" 12345 ", True),
+            ("1234", False),
+            ("1 2 3 4 5", False),
+        ],
+    )
     def test_bare_code(self, text: str, bare: bool) -> None:
         assert parsing.looks_like_bare_code(text) is bare
 
@@ -122,7 +143,14 @@ class TestLogin:
 class TestMisc:
     @pytest.mark.parametrize(
         ("text", "expected"),
-        [("bot", "bot"), ("Control-API", "control-api"), ("a", None), ("1bot", None), ("bot; rm", None), ("", None)],
+        [
+            ("bot", "bot"),
+            ("Control-API", "control-api"),
+            ("a", None),
+            ("1bot", None),
+            ("bot; rm", None),
+            ("", None),
+        ],
     )
     def test_service(self, text: str, expected: str | None) -> None:
         assert parsing.normalize_service(text) == expected
@@ -148,4 +176,8 @@ class TestMisc:
         assert parsing.parse_tags(text) == tags
 
     def test_hot_periods(self) -> None:
-        assert parsing.HOT_PERIODS == {"day": "last day", "week": "last week", "month": "last month"}
+        assert parsing.HOT_PERIODS == {
+            "day": "last day",
+            "week": "last week",
+            "month": "last month",
+        }

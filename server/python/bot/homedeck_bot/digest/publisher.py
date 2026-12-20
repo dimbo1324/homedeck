@@ -71,9 +71,7 @@ class Progress:
     message_ids: list[int] = field(default_factory=list[int])
 
     def dump(self) -> str:
-        return json.dumps(
-            {"mode": self.mode, "url": self.telegraph_url, "ids": self.message_ids}
-        )
+        return json.dumps({"mode": self.mode, "url": self.telegraph_url, "ids": self.message_ids})
 
     @classmethod
     def load(cls, raw: str | None) -> "Progress | None":
@@ -131,7 +129,9 @@ class DigestPublisher:
             log.info("digest already published; nothing to do", digest_id=digest_id)
             return PublishOutcome.ALREADY_PUBLISHED
         if view.status is not DigestStatus.APPROVED:
-            log.info("digest is not approved; skipped", digest_id=digest_id, status=view.status.value)
+            log.info(
+                "digest is not approved; skipped", digest_id=digest_id, status=view.status.value
+            )
             return PublishOutcome.NOT_APPROVED
         rendering = await self._control.rendering(digest_id)
         if not rendering.parts_html:
@@ -210,14 +210,22 @@ class DigestPublisher:
                 try:
                     await self.publish(digest_id)
                 except PublishRetry as error:
-                    log.warning("scheduled publication will be retried", digest_id=digest_id, reason=str(error))
+                    log.warning(
+                        "scheduled publication will be retried",
+                        digest_id=digest_id,
+                        reason=str(error),
+                    )
                     continue
                 except PublishFatal as error:
                     await self._redis.zrem(SCHEDULE_KEY, raw)
                     await self.notify_failure(digest_id, str(error))
                     continue
                 except ApiError as error:
-                    log.warning("scheduled publication hit an API error", digest_id=digest_id, code=error.code)
+                    log.warning(
+                        "scheduled publication hit an API error",
+                        digest_id=digest_id,
+                        code=error.code,
+                    )
                     if error.code == "not_found":
                         await self._redis.zrem(SCHEDULE_KEY, raw)
                     continue

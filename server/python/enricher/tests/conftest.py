@@ -5,9 +5,9 @@ from typing import Any
 
 import asyncpg
 import pytest
+from enricher_fakes import FakeEmbedder
 from fakeredis import FakeAsyncRedis
 
-from enricher_fakes import FakeEmbedder
 from homedeck_common.db import connect_pool
 from homedeck_common.secrets import SecretStr
 from homedeck_common.settings import PostgresEnv
@@ -17,7 +17,9 @@ MIGRATIONS = Path(__file__).resolve().parents[2].parent / "crates" / "server-db"
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "integration: needs Docker (testcontainers); skipped by default")
+    config.addinivalue_line(
+        "markers", "integration: needs Docker (testcontainers); skipped by default"
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -43,9 +45,11 @@ def embedder() -> FakeEmbedder:
 
 @pytest.fixture(scope="session")
 def postgres_container() -> Iterator[Any]:
-    from testcontainers.postgres import PostgresContainer  # noqa: PLC0415
+    from testcontainers.postgres import PostgresContainer
 
-    with PostgresContainer("pgvector/pgvector:pg17", username="postgres", password="postgres", dbname="postgres") as container:
+    with PostgresContainer(
+        "pgvector/pgvector:pg17", username="postgres", password="postgres", dbname="postgres"
+    ) as container:
         yield container
 
 
@@ -54,11 +58,20 @@ async def pool(postgres_container: Any) -> AsyncIterator["asyncpg.Pool[Any]"]:
     """A fresh database per test: a copy of an empty one with the migrations applied."""
     host = postgres_container.get_container_host_ip()
     port = int(postgres_container.get_exposed_port(5432))
-    admin = await asyncpg.connect(host=host, port=port, user="postgres", password="postgres", database="postgres")
+    admin = await asyncpg.connect(
+        host=host, port=port, user="postgres", password="postgres", database="postgres"
+    )
     name = f"t_{os.urandom(6).hex()}"
     await admin.execute(f'CREATE DATABASE "{name}"')
     await admin.close()
-    env = PostgresEnv(host=host, port=port, user="postgres", database=name, password=SecretStr("postgres"), max_connections=4)
+    env = PostgresEnv(
+        host=host,
+        port=port,
+        user="postgres",
+        database=name,
+        password=SecretStr("postgres"),
+        max_connections=4,
+    )
     created = await connect_pool(env)
     async with created.acquire() as connection:
         for path in sorted(MIGRATIONS.glob("*.sql")):

@@ -31,14 +31,18 @@ class Wiring:
         order = self.order
         outer = self
 
-        monkeypatch.setattr(app, "configure_logging", lambda service: order.append(f"logging:{service}"))
+        monkeypatch.setattr(
+            app, "configure_logging", lambda service: order.append(f"logging:{service}")
+        )
 
         class Env:
             @staticmethod
             def from_env(service: str) -> Any:
                 order.append("env")
                 return SimpleNamespace(
-                    paths=SimpleNamespace(server_toml=lambda: "server.toml", interests_toml=lambda: "interests.toml"),
+                    paths=SimpleNamespace(
+                        server_toml=lambda: "server.toml", interests_toml=lambda: "interests.toml"
+                    ),
                     nats="nats",
                     postgres=lambda: "pg",
                     valkey_url="redis://v",
@@ -87,7 +91,11 @@ class Wiring:
                 outer.embedder_loaded = True
 
         monkeypatch.setattr(app, "Embedder", EmbedderStub)
-        monkeypatch.setattr(app, "EmbeddingCache", SimpleNamespace(from_url=lambda _url, _tag: Closable(order, "cache")))
+        monkeypatch.setattr(
+            app,
+            "EmbeddingCache",
+            SimpleNamespace(from_url=lambda _url, _tag: Closable(order, "cache")),
+        )
         monkeypatch.setattr(app, "LlmClient", lambda _url, _key: Closable(order, "llm"))
         monkeypatch.setattr(app, "PgLocalOnly", lambda _pool: object())
         monkeypatch.setattr(app, "FailedJobs", lambda _pool: object())
@@ -127,7 +135,9 @@ class Wiring:
 
         monkeypatch.setattr(app, "EmbedResponder", ResponderStub)
 
-        async def run_consumer(_bus: Any, spec: Any, handler: Any, _failed: Any, _stop: Any) -> None:
+        async def run_consumer(
+            _bus: Any, spec: Any, handler: Any, _failed: Any, _stop: Any
+        ) -> None:
             order.append(f"consumer:{spec.durable}")
             outer.specs[spec.durable] = (spec, handler)
 
@@ -163,7 +173,12 @@ async def test_the_service_starts_in_the_documented_order_and_stops_in_reverse()
     finally:
         monkeypatch.undo()
     order = wiring.order
-    assert order.index("logging:enricher") < order.index("env") < order.index("config") < order.index("signals")
+    assert (
+        order.index("logging:enricher")
+        < order.index("env")
+        < order.index("config")
+        < order.index("signals")
+    )
     assert order.index("signals") < order.index("pool") < order.index("bus:enricher")
     assert order.index("bus:enricher") < order.index("model") < order.index("profile")
     consumers = [i for i, entry in enumerate(order) if entry.startswith("consumer:")]
@@ -173,24 +188,39 @@ async def test_the_service_starts_in_the_documented_order_and_stops_in_reverse()
     assert wiring.task_names == ["health", "heartbeat", "workers"]
 
 
-async def test_the_consumers_have_the_documented_names_filters_and_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_consumers_have_the_documented_names_filters_and_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     wiring = Wiring(monkeypatch)
     await app.run()
     msg, msg_handler = wiring.specs["enricher-msg"]
-    assert (msg.stream, msg.filter_subjects, msg.concurrency) == ("MSG", ("msg.ingested.>", "msg.edited.>"), 32)
+    assert (msg.stream, msg.filter_subjects, msg.concurrency) == (
+        "MSG",
+        ("msg.ingested.>", "msg.edited.>"),
+        32,
+    )
     assert msg_handler == "msg-handler"
     enrich, enrich_handler = wiring.specs["enricher-enrich"]
     assert enrich.stream == "ENRICH" and enrich.concurrency == 4
     assert enrich.filter_subjects == (
-        subjects.ENRICH_TRANSCRIPT, subjects.ENRICH_OCR, subjects.ENRICH_VISION,
-        subjects.ENRICH_DOCUMENT, subjects.ENRICH_LINK,
+        subjects.ENRICH_TRANSCRIPT,
+        subjects.ENRICH_OCR,
+        subjects.ENRICH_VISION,
+        subjects.ENRICH_DOCUMENT,
+        subjects.ENRICH_LINK,
     )
     assert enrich_handler == "enrich-handler"
     jobs, _ = wiring.specs["enricher-jobs"]
-    assert (jobs.stream, jobs.filter_subjects, jobs.ack_wait) == ("JOBS", ("job.topics",), 30 * 60.0)
+    assert (jobs.stream, jobs.filter_subjects, jobs.ack_wait) == (
+        "JOBS",
+        ("job.topics",),
+        30 * 60.0,
+    )
 
 
-async def test_readiness_covers_postgres_nats_and_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_readiness_covers_postgres_nats_and_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     wiring = Wiring(monkeypatch)
     await app.run()
     assert [check.name for check in wiring.checks] == ["postgres", "nats", "model"]
@@ -201,13 +231,24 @@ async def test_readiness_covers_postgres_nats_and_the_model(monkeypatch: pytest.
     assert await model.check() is None
 
 
-async def test_a_failing_task_exit_code_is_passed_on_and_everything_is_still_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_failing_task_exit_code_is_passed_on_and_everything_is_still_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     wiring = Wiring(monkeypatch, exit_code=1)
     assert await app.run() == 1
-    assert [e for e in wiring.order if e.startswith("close:")] == ["close:llm", "close:cache", "close:bus", "close:pool"]
+    assert [e for e in wiring.order if e.startswith("close:")] == [
+        "close:llm",
+        "close:cache",
+        "close:bus",
+        "close:pool",
+    ]
 
 
-@pytest.mark.parametrize(("value", "expected"), [("3", 3), ("", None), ("x", None), ("0", None), ("-2", None)])
-def test_the_thread_count_comes_from_the_environment(value: str, expected: int | None, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("value", "expected"), [("3", 3), ("", None), ("x", None), ("0", None), ("-2", None)]
+)
+def test_the_thread_count_comes_from_the_environment(
+    value: str, expected: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("HOMEDECK_EMBED_THREADS", value)
     assert _threads() == expected

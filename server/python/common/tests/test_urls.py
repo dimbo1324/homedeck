@@ -10,7 +10,9 @@ from homedeck_common import urls
 from homedeck_common.urls import TmePrivate, TmePublic
 
 FIXTURE: dict[str, Any] = json.loads(
-    (Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "urls.json").read_text("utf-8")
+    (Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "urls.json").read_text(
+        "utf-8"
+    )
 )
 
 
@@ -78,7 +80,9 @@ class TestNormalize:
         path=st.text(alphabet="abcXYZ09 /._-%é", max_size=20),
         query=st.text(alphabet="abc=&+%~ é09_", max_size=20),
     )
-    def test_property_normalising_twice_changes_nothing(self, host: str, path: str, query: str) -> None:
+    def test_property_normalising_twice_changes_nothing(
+        self, host: str, path: str, query: str
+    ) -> None:
         once = urls.normalize(f"https://{host}/{path}?{query}")
         assert once is not None
         assert urls.normalize(once) == once

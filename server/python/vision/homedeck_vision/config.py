@@ -53,5 +53,7 @@ class VisionConfig:
             max_pages=int(_number(env, "VISION_MAX_PAGES", 30, 1, 200)),
             max_text_chars=int(_number(env, "VISION_MAX_TEXT_CHARS", 200_000, 1_000, 2_000_000)),
             max_image_bytes=int(_number(env, "VISION_MAX_IMAGE_MB", 40, 1, 200)) * 1024 * 1024,
-            max_document_bytes=int(_number(env, "VISION_MAX_DOCUMENT_MB", 60, 1, 500)) * 1024 * 1024,
+            max_document_bytes=int(_number(env, "VISION_MAX_DOCUMENT_MB", 60, 1, 500))
+            * 1024
+            * 1024,
         )

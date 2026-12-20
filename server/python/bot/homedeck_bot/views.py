@@ -8,7 +8,16 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from homedeck_bot import texts
-from homedeck_bot.fmt import esc, esc_attr, fmt_age, fmt_bytes, fmt_dt, fmt_duration, markdown_to_html, truncate
+from homedeck_bot.fmt import (
+    esc,
+    esc_attr,
+    fmt_age,
+    fmt_bytes,
+    fmt_dt,
+    fmt_duration,
+    markdown_to_html,
+    truncate,
+)
 from homedeck_common.api import (
     AskResponse,
     ChatView,
@@ -23,8 +32,8 @@ from homedeck_common.api import (
     StatusReport,
     UsageReport,
 )
-from homedeck_common.events import Alert
 from homedeck_common.ctl import CollectorChat
+from homedeck_common.events import Alert
 
 
 def _queues(queues: Sequence[QueueDepth], only_busy: bool) -> list[str]:
@@ -55,14 +64,20 @@ def status(report: StatusReport, tz: ZoneInfo) -> str:
     lines.append("<b>Сервисы</b>")
     for service in report.services:
         icon = texts.SERVICE_STATES.get(service.state, "⚪")
-        seen = fmt_age(service.last_heartbeat, report.at) if service.last_heartbeat else "нет сигнала"
+        seen = (
+            fmt_age(service.last_heartbeat, report.at) if service.last_heartbeat else "нет сигнала"
+        )
         lines.append(f"{icon} {esc(service.service)} — {seen}")
     lines.append("")
     collector = report.collector
     if collector is None:
         lines.append(texts.STATUS_NO_COLLECTOR)
     else:
-        seen = f" (данные {fmt_age(report.collector_seen_at, report.at)})" if report.collector_seen_at else ""
+        seen = (
+            f" (данные {fmt_age(report.collector_seen_at, report.at)})"
+            if report.collector_seen_at
+            else ""
+        )
         lines.append(f"<b>Сборщик:</b> {esc(collector.run_state)}{seen}")
         lines.extend(_collector_chat(chat, report.at) for chat in collector.chats)
         for wait in collector.flood_waits:
@@ -99,7 +114,9 @@ def chat_card(chat: ChatView, tz: ZoneInfo) -> str:
     lines = [f"<b>{title}</b>"]
     if chat.username:
         lines.append(f"@{esc(chat.username)}")
-    lines.append(f"Тип: {esc(chat.kind or '—')} · id: {chat.chat_id if chat.chat_id is not None else '—'}")
+    lines.append(
+        f"Тип: {esc(chat.kind or '—')} · id: {chat.chat_id if chat.chat_id is not None else '—'}"
+    )
     state = "на паузе" if chat.paused else ("включён" if chat.enabled else "выключен")
     lines.append(f"Состояние: {state}, фаза: {esc(chat.phase or '—')}")
     lines.append(f"Сообщений: {chat.messages}")
@@ -145,7 +162,8 @@ def hot(items: Sequence[HotItem]) -> str:
         trend = f", тренд z={item.z_trend:+.1f}" if item.z_trend is not None else ""
         chats = ", ".join(esc(truncate(chat, 24)) for chat in item.chats[:3])
         links = " ".join(
-            f'<a href="{esc_attr(link)}">[{i}]</a>' for i, link in enumerate(item.sample_links[:3], 1)
+            f'<a href="{esc_attr(link)}">[{i}]</a>'
+            for i, link in enumerate(item.sample_links[:3], 1)
         )
         blocks.append(
             f"<b>{index}. {esc(truncate(item.title, 120))}</b>\n"
@@ -170,13 +188,17 @@ def ask_answer(response: AskResponse, tz: ZoneInfo) -> str:
             when = fmt_dt(citation.date, tz)
             title = esc(truncate(citation.chat_title, 40))
             if citation.link:
-                lines.append(f'[{citation.n}] <a href="{esc_attr(citation.link)}">{title}</a> · {when}')
+                lines.append(
+                    f'[{citation.n}] <a href="{esc_attr(citation.link)}">{title}</a> · {when}'
+                )
             else:
                 lines.append(f"[{citation.n}] {title} · {when} (ссылки нет)")
         parts.append("\n".join(lines))
     footer = f"<i>{esc(response.model)}"
     footer += ", из кэша" if response.cached else ""
-    footer += f" · вызовов инструментов: {response.tool_calls} · {response.took_ms / 1000:.1f} с</i>"
+    footer += (
+        f" · вызовов инструментов: {response.tool_calls} · {response.took_ms / 1000:.1f} с</i>"
+    )
     parts.append(footer)
     return "\n\n".join(parts)
 
@@ -205,7 +227,9 @@ def digests_list(views: Sequence[DigestView], mode: str, hours: int, tz: ZoneInf
         lines.append(texts.DIGESTS_EMPTY)
     for view in views:
         status_name = texts.DIGEST_STATUS_NAMES.get(view.status.value, view.status.value)
-        lines.append(f"№{view.id} · {status_name} · {esc(view.target)} · {fmt_dt(view.created_at, tz)}")
+        lines.append(
+            f"№{view.id} · {status_name} · {esc(view.target)} · {fmt_dt(view.created_at, tz)}"
+        )
     return "\n".join(lines)
 
 

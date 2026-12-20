@@ -4,6 +4,7 @@ factories for aiogram messages and callbacks. Invented data only."""
 import itertools
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import create_autospec
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
@@ -18,7 +19,6 @@ from aiogram.methods import (
     TelegramMethod,
 )
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
-from unittest.mock import create_autospec
 
 from homedeck_bot.context import BotContext
 from homedeck_bot.stores import (
@@ -58,7 +58,9 @@ class FakeBot(Bot):
     def fail(self, method: type, error: Exception) -> None:
         self._failures.setdefault(method, []).append(error)
 
-    async def __call__(self, method: TelegramMethod[Any], request_timeout: int | None = None) -> Any:
+    async def __call__(
+        self, method: TelegramMethod[Any], request_timeout: int | None = None
+    ) -> Any:
         self.calls.append(method)
         queue = self._failures.get(type(method))
         if queue:
@@ -101,7 +103,9 @@ def make_user(user_id: int = OWNER) -> User:
     return User(id=user_id, is_bot=False, first_name="Test")
 
 
-def make_message(bot: Bot, text: str = "/start", user_id: int = OWNER, message_id: int = 1) -> Message:
+def make_message(
+    bot: Bot, text: str = "/start", user_id: int = OWNER, message_id: int = 1
+) -> Message:
     message = Message(
         message_id=message_id,
         date=NOW,
@@ -112,9 +116,13 @@ def make_message(bot: Bot, text: str = "/start", user_id: int = OWNER, message_i
     return message.as_(bot)
 
 
-def make_callback(bot: Bot, data: str, user_id: int = OWNER, message: Message | None = None) -> CallbackQuery:
+def make_callback(
+    bot: Bot, data: str, user_id: int = OWNER, message: Message | None = None
+) -> CallbackQuery:
     host = message if message is not None else make_message(bot, "bot message", user_id, 50)
-    query = CallbackQuery(id="cb1", from_user=make_user(user_id), chat_instance="ci", message=host, data=data)
+    query = CallbackQuery(
+        id="cb1", from_user=make_user(user_id), chat_instance="ci", message=host, data=data
+    )
     return query.as_(bot)
 
 
@@ -123,7 +131,9 @@ def make_update(message: Message | None = None, callback: CallbackQuery | None =
 
 
 def make_state(user_id: int = OWNER) -> FSMContext:
-    return FSMContext(storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=user_id, user_id=user_id))
+    return FSMContext(
+        storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=user_id, user_id=user_id)
+    )
 
 
 def make_control() -> Any:
@@ -138,7 +148,9 @@ def make_agent() -> Any:
     return agent
 
 
-def make_ctx(bot: Bot, redis: Any, control: Any, agent: Any, owners: tuple[int, ...] = (OWNER,)) -> BotContext:
+def make_ctx(
+    bot: Bot, redis: Any, control: Any, agent: Any, owners: tuple[int, ...] = (OWNER,)
+) -> BotContext:
     return BotContext(
         bot=bot,
         config=ServerConfig(),
@@ -194,21 +206,30 @@ def item(no: int = 1, removed: bool = False, **changes: Any) -> DigestItemView:
     return DigestItemView.model_validate(data)
 
 
-def digest_view(status: str = "draft", digest_id: int = 12, items: list[DigestItemView] | None = None, **changes: Any) -> DigestView:
+def digest_view(
+    status: str = "draft",
+    digest_id: int = 12,
+    items: list[DigestItemView] | None = None,
+    **changes: Any,
+) -> DigestView:
     data: dict[str, Any] = {
         "id": digest_id,
         "status": status,
         "target": "@digest_channel",
         "period_from": NOW_TEXT,
         "period_to": NOW_TEXT,
-        "items": [i.model_dump(mode="json") for i in (items if items is not None else [item(1), item(2)])],
+        "items": [
+            i.model_dump(mode="json") for i in (items if items is not None else [item(1), item(2)])
+        ],
         "created_at": NOW_TEXT,
     }
     data.update(changes)
     return DigestView.model_validate(data)
 
 
-def settings_view(mode: DigestMode = DigestMode.MANUAL, hours: int = 6, threshold: float = 0.45) -> SettingsView:
+def settings_view(
+    mode: DigestMode = DigestMode.MANUAL, hours: int = 6, threshold: float = 0.45
+) -> SettingsView:
     return SettingsView.model_validate(
         {
             "timezone": "UTC",
@@ -259,12 +280,34 @@ def status_report() -> StatusReport:
             },
             "collector_seen_at": NOW_TEXT,
             "queues": [
-                {"stream": "MSG", "consumer": "enricher-msg", "pending": 3, "ack_pending": 1, "redelivered": 2},
-                {"stream": "MSG", "consumer": "idle", "pending": 0, "ack_pending": 0, "redelivered": 0},
+                {
+                    "stream": "MSG",
+                    "consumer": "enricher-msg",
+                    "pending": 3,
+                    "ack_pending": 1,
+                    "redelivered": 2,
+                },
+                {
+                    "stream": "MSG",
+                    "consumer": "idle",
+                    "pending": 0,
+                    "ack_pending": 0,
+                    "redelivered": 0,
+                },
             ],
             "disk": {"path": "/data", "total_bytes": 1000, "free_bytes": 400},
-            "gpu": {"holder": "transcriber", "night_window": "01:00-07:00", "in_night_window": True},
-            "last_wake": {"at": NOW_TEXT, "down_since": NOW_TEXT, "downtime_s": 60, "chats_catching_up": 2, "missed_jobs": []},
+            "gpu": {
+                "holder": "transcriber",
+                "night_window": "01:00-07:00",
+                "in_night_window": True,
+            },
+            "last_wake": {
+                "at": NOW_TEXT,
+                "down_since": NOW_TEXT,
+                "downtime_s": 60,
+                "chats_catching_up": 2,
+                "missed_jobs": [],
+            },
             "failed_jobs_24h": 2,
         }
     )
@@ -275,8 +318,24 @@ def ask_response(**changes: Any) -> AskResponse:
         "conversation_id": "conv-1",
         "answer_md": "Open an account [1] and see [2] and [9].",
         "citations": [
-            {"n": 1, "chat_id": 1, "msg_id": 5, "chat_title": "Public chat", "date": NOW_TEXT, "link": "https://t.me/pub/5", "snippet": "s"},
-            {"n": 2, "chat_id": 2, "msg_id": 6, "chat_title": "Private chat", "date": NOW_TEXT, "link": None, "snippet": "s"},
+            {
+                "n": 1,
+                "chat_id": 1,
+                "msg_id": 5,
+                "chat_title": "Public chat",
+                "date": NOW_TEXT,
+                "link": "https://t.me/pub/5",
+                "snippet": "s",
+            },
+            {
+                "n": 2,
+                "chat_id": 2,
+                "msg_id": 6,
+                "chat_title": "Private chat",
+                "date": NOW_TEXT,
+                "link": None,
+                "snippet": "s",
+            },
         ],
         "unverified_citations": ["[9]"],
         "model": "smart",

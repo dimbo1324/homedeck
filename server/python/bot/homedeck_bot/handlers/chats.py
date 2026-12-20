@@ -137,7 +137,12 @@ async def trim_command(message: Message, command: CommandObject, ctx: BotContext
     scope = f"в чате «{esc(chat_label(target))}»" if target else texts.TRIM_SCOPE_ALL
     params: dict[str, object] = {"percent": percent, "chat": api_key(target) if target else None}
     await confirm.ask_confirmation(
-        ctx, message, user_id, confirm.TRIM, params, texts.TRIM_ASK.format(percent=percent, scope=scope)
+        ctx,
+        message,
+        user_id,
+        confirm.TRIM,
+        params,
+        texts.TRIM_ASK.format(percent=percent, scope=scope),
     )
 
 
@@ -172,7 +177,11 @@ async def on_chat_button(
             await api.resume(key)
         else:
             await api.recheck(key, RecheckRequest())
-        done = {"pause": texts.PAUSE_ONE, "resume": texts.RESUME_ONE, "recheck": texts.RECHECK_STARTED}
+        done = {
+            "pause": texts.PAUSE_ONE,
+            "resume": texts.RESUME_ONE,
+            "recheck": texts.RECHECK_STARTED,
+        }
         await toast(query, done[action])
         fresh = find_by_key(await api.list_chats(), chat_key(chat)) or chat
         await edit_html(message, views.chat_card(fresh, ctx.tz), chat_card_kb(fresh, page))

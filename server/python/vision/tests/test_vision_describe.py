@@ -65,7 +65,10 @@ async def test_the_picture_goes_as_an_openai_style_multimodal_message() -> None:
     wire = request.messages[0].to_wire()
     assert wire["role"] == "user"
     assert wire["content"][0] == {"type": "text", "text": describe.PROMPT}
-    assert wire["content"][1] == {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAA"}}
+    assert wire["content"][1] == {
+        "type": "image_url",
+        "image_url": {"url": "data:image/jpeg;base64,AAA"},
+    }
     assert (request.max_tokens, request.temperature, request.tags) == (300, 0.2, ["vision"])
 
 
@@ -91,7 +94,9 @@ async def test_the_answer_is_trimmed_clipped_and_named_by_the_model() -> None:
     assert result.model == "gemma"
 
 
-async def test_an_empty_answer_is_no_description_and_a_missing_model_name_falls_back_to_the_alias() -> None:
+async def test_an_empty_answer_is_no_description_and_a_missing_model_name_falls_back_to_the_alias() -> (
+    None
+):
     assert await Describer(FakeLlm(text="  \n"), CountingLookup()).describe(-1001, ["u"]) is None
     result = await Describer(FakeLlm(model=""), CountingLookup()).describe(-1001, ["u"])
     assert result is not None
@@ -118,14 +123,21 @@ async def test_through_the_real_client_the_request_reaches_litellm_as_local_smal
             200,
             json={
                 "model": "ollama/gemma3:4b",
-                "choices": [{"message": {"role": "assistant", "content": "a red bicycle"}, "finish_reason": "stop"}],
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": "a red bicycle"},
+                        "finish_reason": "stop",
+                    }
+                ],
                 "usage": {"prompt_tokens": 5, "completion_tokens": 3},
             },
         )
     )
     client = LlmClient("http://litellm:4000", SecretStr("test-key"))
     try:
-        result = await Describer(client, CountingLookup()).describe(-1001, ["data:image/jpeg;base64,AAA"])
+        result = await Describer(client, CountingLookup()).describe(
+            -1001, ["data:image/jpeg;base64,AAA"]
+        )
     finally:
         await client.aclose()
     assert result is not None and result.text == "a red bicycle"
@@ -137,12 +149,12 @@ async def test_through_the_real_client_the_request_reaches_litellm_as_local_smal
 
 @respx.mock
 async def test_a_down_gateway_is_an_llm_error() -> None:
-    respx.post("http://litellm:4000/v1/chat/completions").mock(side_effect=httpx.ConnectError("refused"))
+    respx.post("http://litellm:4000/v1/chat/completions").mock(
+        side_effect=httpx.ConnectError("refused")
+    )
     client = LlmClient("http://litellm:4000", SecretStr("k"))
     try:
         with pytest.raises(LlmError):
             await Describer(client, CountingLookup()).describe(-1001, ["u"])
     finally:
         await client.aclose()
-
-

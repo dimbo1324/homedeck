@@ -50,7 +50,9 @@ async def ask_command(message: Message, command: CommandObject, ctx: BotContext)
         await reply(message, texts.ASK_USAGE)
         return
     user_id = message.from_user.id if message.from_user else 0
-    await answer_question(ctx, message.chat.id, user_id, question, new_conversation=True, fresh=False)
+    await answer_question(
+        ctx, message.chat.id, user_id, question, new_conversation=True, fresh=False
+    )
 
 
 @router.callback_query(AskCb.filter())
@@ -62,7 +64,12 @@ async def ask_again(query: CallbackQuery, callback_data: AskCb, ctx: BotContext)
         return
     await toast(query, texts.WORKING)
     await answer_question(
-        ctx, message.chat.id, query.from_user.id, str(stored["q"]), new_conversation=False, fresh=True
+        ctx,
+        message.chat.id,
+        query.from_user.id,
+        str(stored["q"]),
+        new_conversation=False,
+        fresh=True,
     )
 
 

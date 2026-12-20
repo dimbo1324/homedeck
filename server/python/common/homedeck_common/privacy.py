@@ -128,6 +128,4 @@ async def check(requested: ModelAlias, scope: Scope, lookup: LocalOnlyLookup) ->
         )
     except (OSError, asyncpg.PostgresError, TimeoutError) as error:
         raise PrivacyError(f"local_only lookup failed: {type(error).__name__}") from error
-    return CheckedAlias(
-        ModelAlias.SMART_LOCAL if touches_local_only else requested, _token=_TOKEN
-    )
+    return CheckedAlias(ModelAlias.SMART_LOCAL if touches_local_only else requested, _token=_TOKEN)

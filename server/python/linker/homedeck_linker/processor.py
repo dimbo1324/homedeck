@@ -10,11 +10,11 @@ import time
 from urllib.parse import urlsplit
 
 import httpx
+
 from homedeck_common import urls
 from homedeck_common.events import LinkFound, LinkResult, utc_now
 from homedeck_common.logging import get_logger
 from homedeck_common.settings import LinkerConfig
-
 from homedeck_linker import extract, video
 from homedeck_linker.browser import BrowserUnavailable, Renderer
 from homedeck_linker.errors import (
@@ -126,9 +126,7 @@ class Processor:
             normalized, gate=_gate, before_hop=self._robots.check
         )
         final = urls.normalize(response.url) or response.url
-        found = base.model_copy(
-            update={"final_url": final, "content_type": response.content_type}
-        )
+        found = base.model_copy(update={"final_url": final, "content_type": response.content_type})
         if response.content_type == PDF_TYPE:
             document = await asyncio.to_thread(extract.extract_pdf, response.body, max_chars)
             return self._with_text(found, document)
@@ -137,7 +135,9 @@ class Processor:
     async def _from_html(
         self, found: LinkResult, response: RawResponse, max_chars: int
     ) -> LinkResult:
-        first = await asyncio.to_thread(extract.extract_html, response.body, response.url, max_chars)
+        first = await asyncio.to_thread(
+            extract.extract_html, response.body, response.url, max_chars
+        )
         threshold = self._config.js_fallback_below_chars
         if (first is None or len(first.text) < threshold) and extract.looks_script_rendered(
             response.body

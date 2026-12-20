@@ -1,10 +1,10 @@
+import pytest
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import EditMessageText, SendMessage
 from aiogram.types import InlineKeyboardMarkup
-import pytest
-
 from bot_helpers import FakeBot, make_callback, make_message
+
 from homedeck_bot import replies
 
 
@@ -54,7 +54,10 @@ async def test_other_bad_requests_are_not_swallowed(bot: FakeBot) -> None:
 
 
 async def test_forbidden_propagates(bot: FakeBot) -> None:
-    bot.fail(SendMessage, TelegramForbiddenError(method=SendMessage(chat_id=1, text="x"), message="blocked"))
+    bot.fail(
+        SendMessage,
+        TelegramForbiddenError(method=SendMessage(chat_id=1, text="x"), message="blocked"),
+    )
     with pytest.raises(TelegramForbiddenError):
         await replies.send_html(bot, 5, "x")
 
@@ -68,7 +71,11 @@ async def test_edit_replaces_the_text_and_keeps_the_keyboard(bot: FakeBot) -> No
     markup = InlineKeyboardMarkup(inline_keyboard=[])
     await replies.edit_html(make_message(bot), "<b>new</b>", markup)
     edit = bot.edits[0]
-    assert edit.text == "<b>new</b>" and edit.parse_mode == ParseMode.HTML and edit.reply_markup == markup
+    assert (
+        edit.text == "<b>new</b>"
+        and edit.parse_mode == ParseMode.HTML
+        and edit.reply_markup == markup
+    )
 
 
 async def test_not_modified_is_not_an_error(bot: FakeBot) -> None:

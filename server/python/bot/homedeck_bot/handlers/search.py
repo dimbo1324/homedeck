@@ -40,7 +40,9 @@ async def search_command(message: Message, command: CommandObject, ctx: BotConte
     if not page.hits:
         await reply(message, texts.SEARCH_EMPTY)
         return
-    token = await ctx.search_pages.put([hit.model_dump(mode="json", by_alias=True) for hit in page.hits])
+    token = await ctx.search_pages.put(
+        [hit.model_dump(mode="json", by_alias=True) for hit in page.hits]
+    )
     text, pages = _render(page.hits, 0, ctx)
     await reply(message, text, pager_kb(token, 0, pages))
 

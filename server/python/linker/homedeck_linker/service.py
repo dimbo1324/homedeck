@@ -1,5 +1,7 @@
 """The LINK consumer's handler and the failed-job sink."""
 
+from pydantic import ValidationError
+
 from homedeck_common import subjects
 from homedeck_common.bus import Bus, Delivery, HandlerRetry
 from homedeck_common.events import (
@@ -12,8 +14,6 @@ from homedeck_common.events import (
     enrich_subject,
 )
 from homedeck_common.logging import get_logger
-from pydantic import ValidationError
-
 from homedeck_linker.processor import Processor, Transient
 
 log = get_logger(__name__)
@@ -75,4 +75,3 @@ def _url_hash_of(payload: bytes) -> str | None:
         return decode_envelope(payload, LinkFound).payload.url_hash
     except (ValidationError, ValueError):
         return None
-

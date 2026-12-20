@@ -112,7 +112,8 @@ class MsgPipeline:
             self._pool, [(w.item.chat_id, w.item.msg_id) for w in work], "text"
         )
         todo = [
-            w for w in work
+            w
+            for w in work
             if known.get((w.item.chat_id, w.item.msg_id)) != (w.sha, self._service.tag)
         ]
         if not todo:
@@ -134,8 +135,13 @@ class MsgPipeline:
             w.vector = by_hash[w.sha]
             rows.append(
                 store.EmbeddingRow(
-                    w.item.chat_id, w.item.msg_id, "text", w.item.date,
-                    self._service.tag, w.sha, w.vector,
+                    w.item.chat_id,
+                    w.item.msg_id,
+                    "text",
+                    w.item.date,
+                    self._service.tag,
+                    w.sha,
+                    w.vector,
                 )
             )
         await store.upsert(self._pool, rows)
@@ -171,14 +177,22 @@ class MsgHandler:
         if subject.startswith("msg.ingested."):
             ingested = delivery.envelope(MsgIngested).payload
             item = MsgItem(
-                ingested.chat_id, ingested.msg_id, ingested.date,
-                ingested.text, ingested.text_hash, 0,
+                ingested.chat_id,
+                ingested.msg_id,
+                ingested.date,
+                ingested.text,
+                ingested.text_hash,
+                0,
             )
         elif subject.startswith("msg.edited."):
             edited = delivery.envelope(MsgEdited).payload
             item = MsgItem(
-                edited.chat_id, edited.msg_id, edited.date,
-                edited.text, edited.text_hash, int(edited.edit_date.timestamp()),
+                edited.chat_id,
+                edited.msg_id,
+                edited.date,
+                edited.text,
+                edited.text_hash,
+                int(edited.edit_date.timestamp()),
             )
         else:
             return

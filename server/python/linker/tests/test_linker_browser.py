@@ -25,7 +25,9 @@ class FakeRoute:
         self.events.append(("fulfill", kwargs))
 
 
-def request(url: str, method: str = "GET", kind: str = "document", headers: dict[str, str] | None = None) -> Any:
+def request(
+    url: str, method: str = "GET", kind: str = "document", headers: dict[str, str] | None = None
+) -> Any:
     return SimpleNamespace(url=url, method=method, resource_type=kind, headers=headers or {})
 
 
@@ -42,7 +44,9 @@ class FakeFetcher:
         return self.outcome
 
 
-def page(status: int = 200, headers: dict[str, str] | None = None, body: bytes = b"<p>hi</p>") -> RawResponse:
+def page(
+    status: int = 200, headers: dict[str, str] | None = None, body: bytes = b"<p>hi</p>"
+) -> RawResponse:
     return RawResponse(status, httpx.Headers(headers or {"content-type": "text/html"}), body, "u")
 
 
@@ -57,9 +61,33 @@ async def serve(instance: Renderer, req: Any, budget: _PageBudget | None = None)
     return route
 
 
-async def test_a_page_request_is_answered_by_the_guarded_fetcher_and_never_goes_out_on_its_own() -> None:
-    instance, fetcher = renderer(page(headers={"content-type": "text/html", "content-encoding": "gzip", "content-length": "9", "set-cookie": "a=b", "location": "/x"}))
-    route = await serve(instance, request("https://example.org/app.js", kind="script", headers={"accept": "*/*", "cookie": "secret", "authorization": "x", "accept-language": "es"}))
+async def test_a_page_request_is_answered_by_the_guarded_fetcher_and_never_goes_out_on_its_own() -> (
+    None
+):
+    instance, fetcher = renderer(
+        page(
+            headers={
+                "content-type": "text/html",
+                "content-encoding": "gzip",
+                "content-length": "9",
+                "set-cookie": "a=b",
+                "location": "/x",
+            }
+        )
+    )
+    route = await serve(
+        instance,
+        request(
+            "https://example.org/app.js",
+            kind="script",
+            headers={
+                "accept": "*/*",
+                "cookie": "secret",
+                "authorization": "x",
+                "accept-language": "es",
+            },
+        ),
+    )
     kind, answer = route.events[0]
     assert kind == "fulfill"
     assert answer["status"] == 200 and answer["body"] == b"<p>hi</p>"
@@ -71,13 +99,25 @@ async def test_a_page_request_is_answered_by_the_guarded_fetcher_and_never_goes_
 
 
 async def test_a_redirect_is_passed_to_the_browser_which_asks_again_through_the_same_door() -> None:
-    instance, _ = renderer(page(status=302, headers={"location": "http://other.example/"}, body=b""))
+    instance, _ = renderer(
+        page(status=302, headers={"location": "http://other.example/"}, body=b"")
+    )
     route = await serve(instance, request("http://example.org/"))
     assert route.events[0][1]["status"] == 302
     assert route.events[0][1]["headers"]["location"] == "http://other.example/"
 
 
-@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://example.org/x", "chrome://settings", "javascript:alert(1)", "blob:https://example.org/1", "about:blank"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "file:///etc/passwd",
+        "ftp://example.org/x",
+        "chrome://settings",
+        "javascript:alert(1)",
+        "blob:https://example.org/1",
+        "about:blank",
+    ],
+)
 async def test_schemes_other_than_http_are_aborted(url: str) -> None:
     instance, fetcher = renderer(page())
     route = await serve(instance, request(url))
@@ -100,7 +140,20 @@ async def test_a_page_may_not_write_anywhere(method: str) -> None:
     assert fetcher.calls == []
 
 
-@pytest.mark.parametrize("kind", ["image", "media", "font", "stylesheet", "websocket", "eventsource", "manifest", "other", "ping"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "image",
+        "media",
+        "font",
+        "stylesheet",
+        "websocket",
+        "eventsource",
+        "manifest",
+        "other",
+        "ping",
+    ],
+)
 async def test_resources_a_text_reader_does_not_need_are_aborted(kind: str) -> None:
     instance, fetcher = renderer(page())
     route = await serve(instance, request("https://example.org/x", kind=kind))
@@ -136,7 +189,9 @@ async def test_the_bytes_of_one_page_are_capped_and_counted() -> None:
     assert route.events == [("abort", "blockedbyclient")]
 
 
-@pytest.mark.parametrize("problem", [Blocked("private"), TransientError("down"), RuntimeError("boom")])
+@pytest.mark.parametrize(
+    "problem", [Blocked("private"), TransientError("down"), RuntimeError("boom")]
+)
 async def test_a_request_the_fetcher_refuses_or_fails_is_aborted(problem: Exception) -> None:
     instance, _ = renderer(problem)
     route = await serve(instance, request("http://10.0.0.5/admin", kind="xhr"))
@@ -156,7 +211,9 @@ def test_nothing_that_could_carry_a_login_is_given_to_the_page_or_back() -> None
     assert not {"image", "media", "font", "stylesheet", "websocket"} & browser.ALLOWED_RESOURCES
 
 
-async def test_readiness_is_none_when_a_browser_is_up_and_a_reason_when_it_is_not(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_readiness_is_none_when_a_browser_is_up_and_a_reason_when_it_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     instance, _ = renderer(page())
 
     async def up() -> Any:

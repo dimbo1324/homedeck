@@ -51,8 +51,6 @@ async def on_api_error(event: ErrorEvent, bot: Bot) -> bool:
 
 
 async def on_unexpected_error(event: ErrorEvent, bot: Bot) -> bool:
-    log.error(
-        "handler failed", error_type=type(event.exception).__name__, exc_info=event.exception
-    )
+    log.error("handler failed", error_type=type(event.exception).__name__, exc_info=event.exception)
     await _tell(event, bot, texts.INTERNAL_ERROR)
     return True

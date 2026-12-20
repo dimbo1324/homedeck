@@ -3,11 +3,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
 from homedeck_common import subjects
 from homedeck_common.bus import Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.errors import BusError
 from homedeck_common.events import Envelope, LinkDone, LinkFound, LinkResult, utc_now
-
 from homedeck_linker.processor import Transient
 from homedeck_linker.service import FailedSink, LinkHandler
 
@@ -38,16 +38,27 @@ class FakeProcessor:
 
 
 def found() -> LinkFound:
-    return LinkFound(url="https://example.org/a", url_hash="abc123", chat_id=-5, msg_id=9, date=utc_now())
+    return LinkFound(
+        url="https://example.org/a", url_hash="abc123", chat_id=-5, msg_id=9, date=utc_now()
+    )
 
 
 def delivery(payload: bytes | None = None, attempt: int = 1) -> Delivery:
-    body = payload if payload is not None else Envelope.new("link.found", "indexer", found()).encode()
+    body = (
+        payload if payload is not None else Envelope.new("link.found", "indexer", found()).encode()
+    )
     return Delivery(SimpleNamespace(subject="link.found", data=body), attempt)  # type: ignore[arg-type]
 
 
 def result(status: str = "ok") -> LinkResult:
-    return LinkResult(url_hash="abc123", url="https://example.org/a", domain="example.org", status=status, fetched_at=utc_now(), text="body")
+    return LinkResult(
+        url_hash="abc123",
+        url="https://example.org/a",
+        domain="example.org",
+        status=status,
+        fetched_at=utc_now(),
+        text="body",
+    )
 
 
 def handler(outcome: Any, bus: FakeBus | None = None) -> tuple[LinkHandler, FakeBus, FakeProcessor]:
@@ -64,7 +75,9 @@ async def test_a_result_is_published_on_the_link_subject_with_a_stable_id() -> N
     assert envelope.id == "link:abc123"
     assert envelope.source == "linker"
     payload = envelope.payload
-    assert isinstance(payload, LinkDone) and payload.link.status == "ok" and payload.internal is None
+    assert (
+        isinstance(payload, LinkDone) and payload.link.status == "ok" and payload.internal is None
+    )
     assert envelope.encode().decode().count('"kind":"link"') == 1
 
 
@@ -75,8 +88,13 @@ async def test_the_same_link_twice_gets_the_same_event_id_so_the_server_drops_th
     assert bus.published[0][1].id == bus.published[1][1].id
 
 
-@pytest.mark.parametrize(("attempt", "final"), [(1, False), (4, False), (subjects.MAX_DELIVER, True), (subjects.MAX_DELIVER + 1, True)])
-async def test_only_the_last_delivery_is_told_to_give_a_result_instead_of_retrying(attempt: int, final: bool) -> None:
+@pytest.mark.parametrize(
+    ("attempt", "final"),
+    [(1, False), (4, False), (subjects.MAX_DELIVER, True), (subjects.MAX_DELIVER + 1, True)],
+)
+async def test_only_the_last_delivery_is_told_to_give_a_result_instead_of_retrying(
+    attempt: int, final: bool
+) -> None:
     instance, _, processor = handler(result())
     await instance(delivery(attempt=attempt))
     assert processor.calls[0][1] is final
@@ -96,8 +114,17 @@ async def test_a_publish_that_fails_is_a_retry_so_the_message_is_not_acknowledge
         await instance(delivery())
 
 
-@pytest.mark.parametrize("payload", [b"not json", b"{}", b'{"v":1,"id":"x","type":"t","ts":"2026-01-01T00:00:00Z","source":"s","payload":{"url":1}}'])
-async def test_a_payload_that_does_not_parse_is_fatal_and_its_error_does_not_quote_it(payload: bytes) -> None:
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"not json",
+        b"{}",
+        b'{"v":1,"id":"x","type":"t","ts":"2026-01-01T00:00:00Z","source":"s","payload":{"url":1}}',
+    ],
+)
+async def test_a_payload_that_does_not_parse_is_fatal_and_its_error_does_not_quote_it(
+    payload: bytes,
+) -> None:
     instance, bus, processor = handler(result())
     with pytest.raises(HandlerFatal) as caught:
         await instance(delivery(payload))
@@ -120,7 +147,9 @@ async def test_a_job_set_aside_becomes_a_failed_event_with_the_url_hash_only() -
 
 async def test_an_unreadable_payload_still_produces_a_failed_event_without_a_hash() -> None:
     bus = FakeBus()
-    await FailedSink(bus).record("LINK", "link.found", b"\xff\xfe garbage", "payload does not parse", 1)  # type: ignore[arg-type]
+    await FailedSink(bus).record(
+        "LINK", "link.found", b"\xff\xfe garbage", "payload does not parse", 1
+    )  # type: ignore[arg-type]
     _, envelope = bus.published[0]
     assert envelope.payload.model_dump()["url_hash"] is None
     assert envelope.id.startswith("link-failed:LINK:link.found")

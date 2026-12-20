@@ -5,8 +5,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from homedeck_common.settings import LinkerConfig
 
+from homedeck_common.settings import LinkerConfig
 from homedeck_linker import guard
 
 Answers = dict[str, list[str]]

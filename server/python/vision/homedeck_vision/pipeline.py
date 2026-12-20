@@ -185,7 +185,9 @@ class Pipeline:
             raise HandlerRetry("the tesseract binary is not available") from error
         except (TesseractError, RuntimeError) as error:
             if attempt >= OCR_ATTEMPTS:
-                raise await self._fail(job, "ocr", f"Tesseract failed: {type(error).__name__}") from error
+                raise await self._fail(
+                    job, "ocr", f"Tesseract failed: {type(error).__name__}"
+                ) from error
             raise HandlerRetry(f"Tesseract failed: {type(error).__name__}") from error
         return result.text
 
@@ -214,7 +216,10 @@ class Pipeline:
             raise await self._fail(job, "vision", f"not a readable picture: {error}") from error
         if described is not None and len(members) > 1:
             await store.share_description(
-                self._pool, job.chat_id, [msg_id for msg_id, _url in members], described.text,
+                self._pool,
+                job.chat_id,
+                [msg_id for msg_id, _url in members],
+                described.text,
                 described.model,
             )
         return described

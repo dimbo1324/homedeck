@@ -68,7 +68,14 @@ def _pdf_text_layer(path: Path, config: VisionConfig) -> tuple[str, int]:
             parts.append(page.extract_text() or "")
     except UnsupportedDocumentError:
         raise
-    except (PyPdfError, OSError, ValueError, KeyError, RecursionError, NotImplementedError) as error:
+    except (
+        PyPdfError,
+        OSError,
+        ValueError,
+        KeyError,
+        RecursionError,
+        NotImplementedError,
+    ) as error:
         raise UnreadableDocumentError(type(error).__name__) from error
     return "\n\n".join(parts), min(total, config.max_pages)
 

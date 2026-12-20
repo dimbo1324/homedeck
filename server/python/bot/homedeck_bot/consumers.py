@@ -55,7 +55,9 @@ def api_failure(error: ApiError) -> HandlerRetry | HandlerFatal:
     return HandlerFatal(f"control API: {error.code}")
 
 
-async def to_owners(bot: Bot, owners: tuple[int, ...], send: Callable[[int], Awaitable[Any]]) -> None:
+async def to_owners(
+    bot: Bot, owners: tuple[int, ...], send: Callable[[int], Awaitable[Any]]
+) -> None:
     """Runs `send` for every owner. An owner who blocked the bot is skipped; the message is
     retried only if nobody got it and a transient error was the reason."""
     delivered = 0
@@ -76,7 +78,9 @@ async def to_owners(bot: Bot, owners: tuple[int, ...], send: Callable[[int], Awa
 
 
 class DigestHandler:
-    def __init__(self, ctx: BotContext, publisher: DigestPublisher, pool: "asyncpg.Pool[Any]") -> None:
+    def __init__(
+        self, ctx: BotContext, publisher: DigestPublisher, pool: "asyncpg.Pool[Any]"
+    ) -> None:
         self._ctx = ctx
         self._publisher = publisher
         self._pool = pool
@@ -104,7 +108,9 @@ class DigestHandler:
         elif subject == subjects.DIGEST_APPROVED:
             await self._on_approved(event)
         elif subject == subjects.DIGEST_PUBLISHED:
-            text = texts.DIGEST_PUBLISHED_NOTICE.format(id=event.digest_id, target=esc(event.target))
+            text = texts.DIGEST_PUBLISHED_NOTICE.format(
+                id=event.digest_id, target=esc(event.target)
+            )
             await self._tell_owners(text)
         elif subject == subjects.DIGEST_REJECTED:
             await self._tell_owners(texts.DIGEST_REJECTED_NOTICE.format(id=event.digest_id))

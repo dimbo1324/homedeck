@@ -4,8 +4,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-
 from enricher_fakes import FakeBus, FakeEmbedder, FakePool, fake_service, vector_for
+
 from homedeck_common.bus import Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.errors import BusError
 from homedeck_common.events import Envelope, MsgEdited, MsgIngested
@@ -39,7 +39,9 @@ class Store:
 def fake_store(monkeypatch: pytest.MonkeyPatch) -> Store:
     state = Store()
 
-    async def existing(_pool: Any, keys: list[tuple[int, int]], _kind: str) -> dict[tuple[int, int], tuple[str, str]]:
+    async def existing(
+        _pool: Any, keys: list[tuple[int, int]], _kind: str
+    ) -> dict[tuple[int, int], tuple[str, str]]:
         return {key: state.known[key] for key in keys if key in state.known}
 
     async def vector_of_same_text(_pool: Any, text_hash: int, _model: str) -> np.ndarray | None:
@@ -59,12 +61,16 @@ def fake_store(monkeypatch: pytest.MonkeyPatch) -> Store:
     return state
 
 
-def pipeline(embedder: FakeEmbedder, cache: EmbeddingCache, bus: FakeBus | None = None) -> tuple[MsgPipeline, FakeRelevance, FakeBus]:
+def pipeline(
+    embedder: FakeEmbedder, cache: EmbeddingCache, bus: FakeBus | None = None
+) -> tuple[MsgPipeline, FakeRelevance, FakeBus]:
     relevance, bus = FakeRelevance(), bus or FakeBus()
     return MsgPipeline(FakePool(), bus, fake_service(embedder, cache), relevance), relevance, bus  # type: ignore[arg-type]
 
 
-def item(msg_id: int = 1, text: str | None = TEXT, text_hash: int | None = None, version: int = 0) -> MsgItem:
+def item(
+    msg_id: int = 1, text: str | None = TEXT, text_hash: int | None = None, version: int = 0
+) -> MsgItem:
     return MsgItem(5, msg_id, DATE, text, text_hash, version)
 
 
@@ -75,7 +81,13 @@ async def test_a_new_message_is_embedded_stored_scored_and_announced(
     assert await pipe.process([item()]) == [None]
     assert embedder.calls == [[TEXT]]
     (row,) = fake_store.upserts
-    assert (row.chat_id, row.msg_id, row.kind, row.model, row.sha256) == (5, 1, "text", "bge-m3", text_sha256(TEXT))
+    assert (row.chat_id, row.msg_id, row.kind, row.model, row.sha256) == (
+        5,
+        1,
+        "text",
+        "bge-m3",
+        text_sha256(TEXT),
+    )
     assert [r.msg_id for r in relevance.seen] == [1]
     ((subject, envelope),) = bus.published
     assert subject == "enrich.done.embedding"
@@ -83,7 +95,9 @@ async def test_a_new_message_is_embedded_stored_scored_and_announced(
     assert envelope.payload.target.value == "text"
 
 
-async def test_the_cache_comes_first(fake_store: Store, cache: EmbeddingCache, embedder: FakeEmbedder) -> None:
+async def test_the_cache_comes_first(
+    fake_store: Store, cache: EmbeddingCache, embedder: FakeEmbedder
+) -> None:
     await cache.put_many({text_sha256(TEXT): vector_for(TEXT)})
     pipe, _, _ = pipeline(embedder, cache)
     await pipe.process([item(text_hash=77)])
@@ -103,7 +117,9 @@ async def test_an_exact_duplicate_copies_the_vector_instead_of_computing(
     assert np.allclose(fake_store.upserts[0].vector, vector_for("копия"))
 
 
-async def test_the_model_is_the_last_resort(fake_store: Store, cache: EmbeddingCache, embedder: FakeEmbedder) -> None:
+async def test_the_model_is_the_last_resort(
+    fake_store: Store, cache: EmbeddingCache, embedder: FakeEmbedder
+) -> None:
     pipe, _, _ = pipeline(embedder, cache)
     await pipe.process([item(text_hash=77)])
     assert fake_store.same_text_asked == [77]
@@ -189,15 +205,21 @@ def delivery(subject: str, payload: bytes) -> Delivery:
 async def test_an_ingested_event_becomes_a_batch_item() -> None:
     batcher = FakeBatcher()
     event = MsgIngested(chat_id=5, msg_id=9, date=DATE, text=TEXT, text_hash=42)
-    await MsgHandler(batcher)(delivery("msg.ingested.5", Envelope.new("msg.ingested.5", "indexer", event).encode()))  # type: ignore[arg-type]
+    await MsgHandler(batcher)(
+        delivery("msg.ingested.5", Envelope.new("msg.ingested.5", "indexer", event).encode())
+    )  # type: ignore[arg-type]
     assert batcher.items == [MsgItem(5, 9, DATE, TEXT, 42, 0)]
 
 
 async def test_an_edited_event_is_versioned_by_its_edit_time() -> None:
     batcher = FakeBatcher()
     edit_date = datetime(2026, 12, 21, 8, 0, tzinfo=UTC)
-    event = MsgEdited(chat_id=5, msg_id=9, date=DATE, edit_date=edit_date, text="новый текст сообщения")
-    await MsgHandler(batcher)(delivery("msg.edited.5", Envelope.new("msg.edited.5", "indexer", event).encode()))  # type: ignore[arg-type]
+    event = MsgEdited(
+        chat_id=5, msg_id=9, date=DATE, edit_date=edit_date, text="новый текст сообщения"
+    )
+    await MsgHandler(batcher)(
+        delivery("msg.edited.5", Envelope.new("msg.edited.5", "indexer", event).encode())
+    )  # type: ignore[arg-type]
     assert batcher.items[0].version == int(edit_date.timestamp())
 
 

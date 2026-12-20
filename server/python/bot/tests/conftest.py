@@ -3,8 +3,6 @@ from typing import Any
 
 import pytest
 import respx
-from fakeredis import FakeAsyncRedis
-
 from bot_helpers import (
     FakeBot,
     make_agent,
@@ -13,6 +11,8 @@ from bot_helpers import (
     make_message,
     make_state,
 )
+from fakeredis import FakeAsyncRedis
+
 from homedeck_bot.context import BotContext
 
 

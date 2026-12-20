@@ -35,7 +35,9 @@ class FakeLookup:
 
 class TestCheck:
     @pytest.mark.parametrize("alias", [ModelAlias.LOCAL_SMALL, ModelAlias.SMART_LOCAL])
-    async def test_a_local_alias_passes_without_asking_the_database(self, alias: ModelAlias) -> None:
+    async def test_a_local_alias_passes_without_asking_the_database(
+        self, alias: ModelAlias
+    ) -> None:
         lookup = FakeLookup(local=True)
         checked = await check(alias, Scope.chats([1]), lookup)
         assert checked.alias is alias
@@ -64,16 +66,16 @@ class TestCheck:
             await check(ModelAlias.SMART, Scope.chats([]), lookup)
         assert lookup.calls == []
 
-    @pytest.mark.parametrize(
-        "error", [OSError("x"), TimeoutError(), asyncpg.PostgresError("boom")]
-    )
+    @pytest.mark.parametrize("error", [OSError("x"), TimeoutError(), asyncpg.PostgresError("boom")])
     async def test_a_failed_lookup_refuses_instead_of_guessing(self, error: Exception) -> None:
         with pytest.raises(PrivacyError, match="lookup failed"):
             await check(ModelAlias.SMART, Scope.chats([1]), FakeLookup(error=error))
 
     async def test_the_refusal_names_only_the_error_type(self) -> None:
         with pytest.raises(PrivacyError) as raised:
-            await check(ModelAlias.SMART, Scope.all_chats(), FakeLookup(error=OSError("password=hunter2")))
+            await check(
+                ModelAlias.SMART, Scope.all_chats(), FakeLookup(error=OSError("password=hunter2"))
+            )
         assert "hunter2" not in str(raised.value)
 
 
@@ -122,7 +124,9 @@ class TestPgLocalOnly:
         assert await PgLocalOnly(FakePool(row={"known": 1, "local": 1})).any_local_only([1]) is True  # type: ignore[arg-type]
 
     async def test_a_chat_the_database_does_not_know_counts_as_local_only(self) -> None:
-        assert await PgLocalOnly(FakePool(row={"known": 1, "local": 0})).any_local_only([1, 2]) is True  # type: ignore[arg-type]
+        assert (
+            await PgLocalOnly(FakePool(row={"known": 1, "local": 0})).any_local_only([1, 2]) is True
+        )  # type: ignore[arg-type]
 
     async def test_no_row_counts_as_local_only(self) -> None:
         assert await PgLocalOnly(FakePool(row=None)).any_local_only([1]) is True  # type: ignore[arg-type]

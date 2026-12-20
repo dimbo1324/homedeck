@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from homedeck_common.errors import ConfigError, MissingSecretError
+from homedeck_common.secrets import SecretStr
 from homedeck_common.settings import (
     DataPaths,
     DigestMode,
@@ -14,7 +15,6 @@ from homedeck_common.settings import (
     ServerConfig,
     ServiceEnv,
 )
-from homedeck_common.secrets import SecretStr
 
 SERVER_DIR = Path(__file__).resolve().parents[3]
 ENV_RS = SERVER_DIR / "crates" / "server-common" / "src" / "env.rs"
@@ -106,7 +106,8 @@ class TestHttpAddr:
         assert str(HttpAddr("127.0.0.1", 1)) == "127.0.0.1:1"
 
     @pytest.mark.parametrize(
-        "value", ["localhost:80", "0.0.0.0", "0.0.0.0:99999", "0.0.0.0:abc", "[::1]9000", "[::1:9000"]
+        "value",
+        ["localhost:80", "0.0.0.0", "0.0.0.0:99999", "0.0.0.0:abc", "[::1]9000", "[::1:9000"],
     )
     def test_rejects_what_rust_would_reject(self, value: str) -> None:
         with pytest.raises(ConfigError):
@@ -217,7 +218,9 @@ class TestServerConfig:
 
     def test_unknown_keys_are_ignored(self, tmp_path: Path) -> None:
         path = tmp_path / "s.toml"
-        path.write_text('[owner]\ntelegram_ids = [1]\nfuture = "x"\n[brand_new]\na = 1\n', encoding="utf-8")
+        path.write_text(
+            '[owner]\ntelegram_ids = [1]\nfuture = "x"\n[brand_new]\na = 1\n', encoding="utf-8"
+        )
         assert ServerConfig.load(path).owner.telegram_ids == [1]
 
     @pytest.mark.parametrize(

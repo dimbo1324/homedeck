@@ -6,8 +6,8 @@ import httpx
 import numpy as np
 import pytest
 import respx
-
 from enricher_fakes import FakeLookup, vector_for
+
 from homedeck_common.llm import LlmClient
 from homedeck_common.secrets import SecretStr
 from homedeck_enricher import topics
@@ -38,7 +38,15 @@ async def no_progress() -> None:
 async def test_labels_are_refined_by_the_local_model_and_cut_to_length() -> None:
     long_label = "Очень " * 40
     route = respx.post(URL).mock(
-        return_value=httpx.Response(200, json={"model": "m", "choices": [{"message": {"role": "assistant", "content": json.dumps({"label": long_label})}}]})
+        return_value=httpx.Response(
+            200,
+            json={
+                "model": "m",
+                "choices": [
+                    {"message": {"role": "assistant", "content": json.dumps({"label": long_label})}}
+                ],
+            },
+        )
     )
     clusters = [cluster(["банк", "счёт", "карта"])]
     ticks: list[int] = []
@@ -64,7 +72,13 @@ async def test_keywords_stand_in_when_the_model_fails() -> None:
 @respx.mock
 async def test_only_the_largest_topics_are_sent_to_the_model() -> None:
     route = respx.post(URL).mock(
-        return_value=httpx.Response(200, json={"model": "m", "choices": [{"message": {"role": "assistant", "content": '{"label": "x"}'}}]})
+        return_value=httpx.Response(
+            200,
+            json={
+                "model": "m",
+                "choices": [{"message": {"role": "assistant", "content": '{"label": "x"}'}}],
+            },
+        )
     )
     clusters = [cluster(["k"]) for _ in range(topics.LABELLED_TOPICS + 5)]
     await topics.refine_labels(clusters, [1], llm(), FakeLookup(), no_progress)
@@ -74,7 +88,13 @@ async def test_only_the_largest_topics_are_sent_to_the_model() -> None:
 @respx.mock
 async def test_an_answer_without_a_label_keeps_the_keyword_label() -> None:
     respx.post(URL).mock(
-        return_value=httpx.Response(200, json={"model": "m", "choices": [{"message": {"role": "assistant", "content": '{"other": 1}'}}]})
+        return_value=httpx.Response(
+            200,
+            json={
+                "model": "m",
+                "choices": [{"message": {"role": "assistant", "content": '{"other": 1}'}}],
+            },
+        )
     )
     clusters = [cluster(["банк"])]
     await topics.refine_labels(clusters, [1], llm(), FakeLookup(), no_progress)
@@ -88,13 +108,17 @@ async def seed(pool: Any, count: int) -> tuple[datetime, datetime]:
             date = datetime(2026, 12, 10, 10, n % 60, tzinfo=UTC)
             await connection.execute(
                 "INSERT INTO messages (chat_id, msg_id, date, text) VALUES (1, $1, $2, $3)",
-                n, date, f"сообщение номер {n} про банки",
+                n,
+                date,
+                f"сообщение номер {n} про банки",
             )
             literal = "[" + ",".join(f"{value:.6g}" for value in vector_for(str(n)).tolist()) + "]"
             await connection.execute(
                 "INSERT INTO embeddings (chat_id, msg_id, kind, date, model, text_sha256, vec) "
                 "VALUES (1, $1, 'text', $2, 'bge-m3', 'x', $3::text::halfvec)",
-                n, date, literal,
+                n,
+                date,
+                literal,
             )
     return datetime(2026, 12, 1, tzinfo=UTC), datetime(2026, 12, 20, tzinfo=UTC)
 
@@ -115,7 +139,9 @@ async def test_every_message_is_loaded_below_the_cap(pool: Any) -> None:
 
 
 @pytest.mark.integration
-async def test_above_the_cap_the_sample_is_bounded_and_repeatable(pool: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_above_the_cap_the_sample_is_bounded_and_repeatable(
+    pool: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     start, end = await seed(pool, 200)
     monkeypatch.setattr(topics, "MAX_DOCS", 40)
     first = await topics.load_corpus(pool, "bge-m3", start, end)
@@ -144,7 +170,11 @@ async def test_stored_clusters_replace_the_topics_of_the_same_period(pool: Any) 
 def test_well_separated_groups_become_topics() -> None:
     rng = np.random.default_rng(1)
     centres = [np.eye(1024, dtype=np.float32)[i] for i in range(3)]
-    vocab = [["банк", "счёт", "карта"], ["виза", "паспорт", "документы"], ["аренда", "квартира", "жильё"]]
+    vocab = [
+        ["банк", "счёт", "карта"],
+        ["виза", "паспорт", "документы"],
+        ["аренда", "квартира", "жильё"],
+    ]
     texts: list[str] = []
     rows: list[np.ndarray] = []
     for group in range(3):
@@ -153,8 +183,12 @@ def test_well_separated_groups_become_topics() -> None:
             vector = centres[group] + noise
             rows.append(vector / np.linalg.norm(vector))
             texts.append(" ".join(vocab[group] * 2) + f" вариант{n % 5}")
-    corpus = topics.Corpus(list(range(240)), list(range(240)), texts, np.stack(rows).astype(np.float32))
+    corpus = topics.Corpus(
+        list(range(240)), list(range(240)), texts, np.stack(rows).astype(np.float32)
+    )
     clusters = topics.fit_clusters(corpus)
     assert len(clusters) >= 3
     assert all(len(cluster.members) >= 8 for cluster in clusters)
-    assert all(cluster.centroid.shape == (1024,) and len(cluster.keywords) > 0 for cluster in clusters)
+    assert all(
+        cluster.centroid.shape == (1024,) and len(cluster.keywords) > 0 for cluster in clusters
+    )

@@ -5,20 +5,24 @@ from typing import Any
 import asyncpg
 import numpy as np
 import pytest
-
 from enricher_fakes import FakeEmbedder, FakePool, basis, fake_service
+
 from homedeck_enricher import interests
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.interests import ProfileManager
 from homedeck_enricher.vectors import to_literal
 
 
-def manager(pool: FakePool, cache: EmbeddingCache, embedder: FakeEmbedder | None = None) -> tuple[ProfileManager, FakeEmbedder]:
+def manager(
+    pool: FakePool, cache: EmbeddingCache, embedder: FakeEmbedder | None = None
+) -> tuple[ProfileManager, FakeEmbedder]:
     embedder = embedder or FakeEmbedder()
     return ProfileManager(pool, Path("absent.toml"), fake_service(embedder, cache), 0.45), embedder  # type: ignore[arg-type]
 
 
-async def test_examples_without_a_vector_are_embedded_in_batches_until_none_are_left(cache: EmbeddingCache) -> None:
+async def test_examples_without_a_vector_are_embedded_in_batches_until_none_are_left(
+    cache: EmbeddingCache,
+) -> None:
     batches: list[list[dict[str, Any]]] = [
         [{"id": 1, "text": "первый пример"}, {"id": 2, "text": "второй пример"}],
         [{"id": 3, "text": "третий пример"}],
@@ -30,7 +34,11 @@ async def test_examples_without_a_vector_are_embedded_in_batches_until_none_are_
     assert embedder.calls == [["первый пример", "второй пример"], ["третий пример"]]
     updates = pool.with_prefix("executemany", "UPDATE interest_examples")
     assert [[record[0] for record in call[2]] for call in updates] == [[1, 2], [3]]
-    assert all(record[2] == "bge-m3" and record[1].startswith("[") for call in updates for record in call[2])
+    assert all(
+        record[2] == "bge-m3" and record[1].startswith("[")
+        for call in updates
+        for record in call[2]
+    )
     fetches = pool.with_prefix("fetch", "vec IS NULL")
     assert fetches[0][2] == ("bge-m3", interests.FILL_BATCH)
 
@@ -42,7 +50,9 @@ async def test_nothing_to_fill_makes_no_embedding_and_no_update(cache: Embedding
     assert embedder.calls == [] and pool.with_prefix("executemany") == []
 
 
-async def test_stored_vectors_become_positive_and_negative_matrices_per_topic(cache: EmbeddingCache) -> None:
+async def test_stored_vectors_become_positive_and_negative_matrices_per_topic(
+    cache: EmbeddingCache,
+) -> None:
     rows = [
         {"topic": "banks", "polarity": "positive", "vec": to_literal(basis(0))},
         {"topic": "banks", "polarity": "positive", "vec": to_literal(basis(1))},
@@ -68,10 +78,13 @@ async def test_an_empty_table_gives_an_empty_profile(cache: EmbeddingCache) -> N
     assert profile.profile.topics == {}
 
 
-async def test_refresh_runs_file_sync_then_filling_then_loading_then_the_threshold(cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_refresh_runs_file_sync_then_filling_then_loading_then_the_threshold(
+    cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch
+) -> None:
     profile, _ = manager(FakePool(), cache)
     order: list[str] = []
     for name in ("_sync_file", "_fill_vectors", "_load", "_load_threshold"):
+
         async def step(label: str = name) -> None:
             order.append(label)
 
@@ -80,7 +93,9 @@ async def test_refresh_runs_file_sync_then_filling_then_loading_then_the_thresho
     assert order == ["_sync_file", "_fill_vectors", "_load", "_load_threshold"]
 
 
-async def test_the_background_loop_survives_a_failed_refresh_and_stops_on_request(cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_background_loop_survives_a_failed_refresh_and_stops_on_request(
+    cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(interests, "REFRESH_EVERY", 0.01)
     profile, _ = manager(FakePool(), cache)
     calls = 0

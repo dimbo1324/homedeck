@@ -9,9 +9,9 @@ from typing import Any
 import docx
 import pytest
 from pypdf import PdfReader, PdfWriter
+from vision_support import make_config
 
 from homedeck_vision import documents
-from vision_support import make_config
 
 LONG = "This invented sentence is long enough to be a text layer. " * 3
 
@@ -34,7 +34,10 @@ def pdf_with_text(text: str) -> bytes:
     table = len(out)
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
     out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
-    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, table)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        table,
+    )
     return out
 
 
@@ -82,13 +85,17 @@ def no_docling(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(documents.importlib, "import_module", fake)
 
 
-def install_docling(monkeypatch: pytest.MonkeyPatch, markdown: str, pages: int, calls: list[Any]) -> None:
+def install_docling(
+    monkeypatch: pytest.MonkeyPatch, markdown: str, pages: int, calls: list[Any]
+) -> None:
     real = importlib.import_module
 
     class Converter:
         def convert(self, source: str, **kwargs: Any) -> Any:
             calls.append((source, kwargs))
-            document = SimpleNamespace(export_to_markdown=lambda: markdown, pages={i: None for i in range(pages)})
+            document = SimpleNamespace(
+                export_to_markdown=lambda: markdown, pages=dict.fromkeys(range(pages))
+            )
             return SimpleNamespace(document=document)
 
     def fake(name: str, *args: Any) -> Any:
@@ -119,12 +126,16 @@ def test_the_text_is_clipped_to_the_configured_length(tmp_path: Path) -> None:
     assert len(result.text) <= 1000
 
 
-def test_a_scan_without_a_text_layer_needs_docling_and_is_skipped_without_it(tmp_path: Path, no_docling: None) -> None:
+def test_a_scan_without_a_text_layer_needs_docling_and_is_skipped_without_it(
+    tmp_path: Path, no_docling: None
+) -> None:
     with pytest.raises(documents.UnsupportedDocumentError, match="Docling"):
         documents.extract(blank_pdf(tmp_path / "scan.pdf"), make_config())
 
 
-def test_a_scan_goes_to_docling_when_it_is_installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_scan_goes_to_docling_when_it_is_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     calls: list[Any] = []
     install_docling(monkeypatch, "# Heading\nrecognised scan text", 7, calls)
     result = documents.extract(blank_pdf(tmp_path / "scan.pdf"), make_config(max_pages=5))
@@ -134,7 +145,9 @@ def test_a_scan_goes_to_docling_when_it_is_installed(tmp_path: Path, monkeypatch
     assert calls[0][1] == {"max_num_pages": 5}
 
 
-def test_a_failing_docling_is_an_unreadable_document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failing_docling_is_an_unreadable_document(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     real = importlib.import_module
 
     class Broken:
@@ -144,13 +157,19 @@ def test_a_failing_docling_is_an_unreadable_document(tmp_path: Path, monkeypatch
     monkeypatch.setattr(
         documents.importlib,
         "import_module",
-        lambda name, *a: SimpleNamespace(DocumentConverter=Broken) if name.startswith("docling") else real(name, *a),
+        lambda name, *a: (
+            SimpleNamespace(DocumentConverter=Broken)
+            if name.startswith("docling")
+            else real(name, *a)
+        ),
     )
     with pytest.raises(documents.UnreadableDocumentError):
         documents.extract(blank_pdf(tmp_path / "scan.pdf"), make_config())
 
 
-def test_a_text_layer_just_under_the_floor_counts_as_a_scan(tmp_path: Path, no_docling: None) -> None:
+def test_a_text_layer_just_under_the_floor_counts_as_a_scan(
+    tmp_path: Path, no_docling: None
+) -> None:
     short = "x" * (documents.MIN_TEXT_LAYER_CHARS - 5)
     with pytest.raises(documents.UnsupportedDocumentError):
         documents.extract(write_pdf(tmp_path / "a.pdf", text=short), make_config())
@@ -169,7 +188,9 @@ def test_a_damaged_pdf_is_unreadable(tmp_path: Path) -> None:
 
 
 def test_a_docx_gives_its_paragraphs_and_tables(tmp_path: Path) -> None:
-    path = write_docx(tmp_path / "a.docx", ["First paragraph.", "", "Second paragraph."], [["a", "b"], ["c", "d"]])
+    path = write_docx(
+        tmp_path / "a.docx", ["First paragraph.", "", "Second paragraph."], [["a", "b"], ["c", "d"]]
+    )
     result = documents.extract(path, make_config())
     assert result.model == "python-docx"
     assert result.text.splitlines()[:2] == ["First paragraph.", "Second paragraph."]

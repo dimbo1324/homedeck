@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from vision_support import FakeGuard, FakeStore
 
 from homedeck_vision import pipeline, store
-from vision_support import FakeGuard, FakeStore
 
 
 def pytest_configure(config: pytest.Config) -> None:

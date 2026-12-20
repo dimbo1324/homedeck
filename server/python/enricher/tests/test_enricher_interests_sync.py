@@ -2,8 +2,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from enricher_fakes import FakeEmbedder, fake_service
+
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.interests import ProfileManager
 
@@ -30,7 +30,9 @@ async def rows(pool: Any) -> set[tuple[str, str, str, str]]:
 
 
 @pytest.mark.integration
-async def test_the_file_is_synchronised_embedded_and_resynchronised_on_change(pool: Any, cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_the_file_is_synchronised_embedded_and_resynchronised_on_change(
+    pool: Any, cache: EmbeddingCache, tmp_path: Path
+) -> None:
     path = tmp_path / "interests.toml"
     path.write_text(FIRST, encoding="utf-8")
     embedder = FakeEmbedder()
@@ -57,7 +59,9 @@ async def test_the_file_is_synchronised_embedded_and_resynchronised_on_change(po
 
 
 @pytest.mark.integration
-async def test_feedback_examples_survive_a_file_change_and_get_their_vectors(pool: Any, cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_feedback_examples_survive_a_file_change_and_get_their_vectors(
+    pool: Any, cache: EmbeddingCache, tmp_path: Path
+) -> None:
     path = tmp_path / "interests.toml"
     path.write_text(FIRST, encoding="utf-8")
     await pool.execute(
@@ -68,15 +72,23 @@ async def test_feedback_examples_survive_a_file_change_and_get_their_vectors(poo
     path.write_text(SECOND, encoding="utf-8")
     await manager.refresh()
     assert ("banks", "positive", "пример из кнопки", "feedback") in await rows(pool)
-    assert await pool.fetchval("SELECT vec IS NOT NULL FROM interest_examples WHERE source = 'feedback'")
+    assert await pool.fetchval(
+        "SELECT vec IS NOT NULL FROM interest_examples WHERE source = 'feedback'"
+    )
     assert manager.profile.topics["banks"].positives.shape[0] == 3
 
 
 @pytest.mark.integration
-async def test_the_threshold_setting_overrides_the_file(pool: Any, cache: EmbeddingCache, tmp_path: Path) -> None:
-    manager = ProfileManager(pool, tmp_path / "absent.toml", fake_service(FakeEmbedder(), cache), 0.45)
+async def test_the_threshold_setting_overrides_the_file(
+    pool: Any, cache: EmbeddingCache, tmp_path: Path
+) -> None:
+    manager = ProfileManager(
+        pool, tmp_path / "absent.toml", fake_service(FakeEmbedder(), cache), 0.45
+    )
     await manager.refresh()
     assert manager.threshold == 0.45
-    await pool.execute("INSERT INTO settings (key, value) VALUES ('relevance.threshold', '0.7'::jsonb)")
+    await pool.execute(
+        "INSERT INTO settings (key, value) VALUES ('relevance.threshold', '0.7'::jsonb)"
+    )
     await manager.refresh()
     assert manager.threshold == 0.7

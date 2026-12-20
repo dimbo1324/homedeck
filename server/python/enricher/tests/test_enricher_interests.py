@@ -2,8 +2,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from enricher_fakes import FakeEmbedder, FakePool, fake_service
+
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.interests import ProfileManager, parse_config, parse_descriptions
 
@@ -40,7 +40,9 @@ def test_descriptions_are_read_by_topic_name() -> None:
 
 
 def test_blank_examples_are_dropped() -> None:
-    assert parse_config('[[topic]]\nname = "t"\npositive = ["  ", "ok"]\n') == [("t", "positive", "ok")]
+    assert parse_config('[[topic]]\nname = "t"\npositive = ["  ", "ok"]\n') == [
+        ("t", "positive", "ok")
+    ]
 
 
 def test_a_file_that_does_not_parse_raises() -> None:
@@ -50,11 +52,15 @@ def test_a_file_that_does_not_parse_raises() -> None:
         parse_config("[[topic")
 
 
-def manager(pool: Any, path: Path, cache: EmbeddingCache, threshold: float = 0.45) -> ProfileManager:
+def manager(
+    pool: Any, path: Path, cache: EmbeddingCache, threshold: float = 0.45
+) -> ProfileManager:
     return ProfileManager(pool, path, fake_service(FakeEmbedder(), cache), threshold)
 
 
-async def test_the_threshold_comes_from_settings_when_it_is_valid(cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_the_threshold_comes_from_settings_when_it_is_valid(
+    cache: EmbeddingCache, tmp_path: Path
+) -> None:
     pool = FakePool({"FROM settings": 0.6})
     profile = manager(pool, tmp_path / "interests.toml", cache)
     await profile._load_threshold()
@@ -62,7 +68,9 @@ async def test_the_threshold_comes_from_settings_when_it_is_valid(cache: Embeddi
 
 
 @pytest.mark.parametrize("bad", [None, "0.6", True, 1.5, -0.1])
-async def test_an_invalid_or_missing_setting_falls_back_to_the_file(bad: Any, cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_an_invalid_or_missing_setting_falls_back_to_the_file(
+    bad: Any, cache: EmbeddingCache, tmp_path: Path
+) -> None:
     pool = FakePool({"FROM settings": bad})
     profile = manager(pool, tmp_path / "interests.toml", cache, threshold=0.45)
     profile.threshold = 0.99
@@ -76,7 +84,9 @@ async def test_a_missing_file_changes_nothing(cache: EmbeddingCache, tmp_path: P
     assert pool.calls == []
 
 
-async def test_an_unchanged_file_is_not_synchronised_twice(cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_an_unchanged_file_is_not_synchronised_twice(
+    cache: EmbeddingCache, tmp_path: Path
+) -> None:
     path = tmp_path / "interests.toml"
     path.write_text(TOML, encoding="utf-8")
     pool = FakePool({"FROM interest_examples WHERE source": []})
@@ -87,7 +97,9 @@ async def test_an_unchanged_file_is_not_synchronised_twice(cache: EmbeddingCache
     assert first > 0 and len(pool.calls) == first
 
 
-async def test_a_broken_file_is_remembered_and_keeps_the_last_profile(cache: EmbeddingCache, tmp_path: Path) -> None:
+async def test_a_broken_file_is_remembered_and_keeps_the_last_profile(
+    cache: EmbeddingCache, tmp_path: Path
+) -> None:
     path = tmp_path / "interests.toml"
     path.write_text("[[topic", encoding="utf-8")
     pool = FakePool()

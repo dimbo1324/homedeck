@@ -50,7 +50,7 @@ def _detect_language(text: str) -> str | None:
     if len(text) < MIN_LANG_CHARS:
         return None
     try:
-        from py3langid.langid import classify  # noqa: PLC0415
+        from py3langid.langid import classify
 
         code, _score = classify(text[:3000])
     except (ImportError, ValueError, OSError):

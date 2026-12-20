@@ -18,7 +18,9 @@ def reply(content: str, model: str = "gpt-test") -> httpx.Response:
         200,
         json={
             "model": model,
-            "choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
+            "choices": [
+                {"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
+            ],
             "usage": {"prompt_tokens": 7, "completion_tokens": 3},
         },
     )
@@ -47,12 +49,20 @@ async def test_the_request_names_the_alias_carries_the_key_and_the_tags() -> Non
     sent = route.calls.last.request
     body = json.loads(sent.content)
     assert body["model"] == "smart-local"
-    assert body["messages"] == [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    assert body["messages"] == [
+        {"role": "system", "content": "s"},
+        {"role": "user", "content": "u"},
+    ]
     assert body["temperature"] == 0.2 and body["max_tokens"] == 50
     assert body["metadata"] == {"tags": ["service:enricher", "task:x"]}
     assert "response_format" not in body and "tools" not in body
     assert sent.headers["authorization"] == "Bearer sekret-key"
-    assert (response.text, response.model, response.prompt_tokens, response.completion_tokens) == ("hello", "gpt-test", 7, 3)
+    assert (response.text, response.model, response.prompt_tokens, response.completion_tokens) == (
+        "hello",
+        "gpt-test",
+        7,
+        3,
+    )
 
 
 @respx.mock
@@ -68,7 +78,9 @@ async def test_json_mode_strips_a_markdown_fence() -> None:
     route = respx.post(URL).mock(return_value=reply('```json\n{"label": "банки"}\n```'))
     data, _ = await client().chat_json(alias(), ChatRequest(messages=[ChatMessage.user("u")]))
     assert data == {"label": "банки"}
-    assert json.loads(route.calls.last.request.content)["response_format"] == {"type": "json_object"}
+    assert json.loads(route.calls.last.request.content)["response_format"] == {
+        "type": "json_object"
+    }
 
 
 @respx.mock
@@ -93,7 +105,11 @@ async def test_a_failed_call_says_nothing_about_the_prompt() -> None:
 @respx.mock
 @pytest.mark.parametrize(
     ("error", "fragment"),
-    [(httpx.ReadTimeout("t"), "in time"), (httpx.ConnectError("c"), "not reachable"), (httpx.ReadError("r"), "transport")],
+    [
+        (httpx.ReadTimeout("t"), "in time"),
+        (httpx.ConnectError("c"), "not reachable"),
+        (httpx.ReadError("r"), "transport"),
+    ],
 )
 async def test_transport_failures_become_llm_errors(error: Exception, fragment: str) -> None:
     respx.post(URL).mock(side_effect=error)
@@ -134,7 +150,12 @@ async def test_tools_are_sent_with_automatic_choice() -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("{}", "{}"), ('```json\n{"a":1}\n```', '{"a":1}'), ('```\n{"a":1}\n```', '{"a":1}'), ("  {}  ", "{}")],
+    [
+        ("{}", "{}"),
+        ('```json\n{"a":1}\n```', '{"a":1}'),
+        ('```\n{"a":1}\n```', '{"a":1}'),
+        ("  {}  ", "{}"),
+    ],
 )
 def test_fences_are_stripped(text: str, expected: str) -> None:
     assert strip_fence(text) == expected

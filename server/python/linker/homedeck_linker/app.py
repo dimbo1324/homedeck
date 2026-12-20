@@ -10,8 +10,7 @@ from homedeck_common.errors import CommonError
 from homedeck_common.health import ReadinessCheck, nats_check, serve
 from homedeck_common.logging import configure_logging, get_logger
 from homedeck_common.settings import ServerConfig, ServiceEnv
-from homedeck_common.subjects import STREAM_LINK, Consumers, LINK_FOUND
-
+from homedeck_common.subjects import LINK_FOUND, STREAM_LINK, Consumers
 from homedeck_linker import SERVICE
 from homedeck_linker.browser import Renderer
 from homedeck_linker.fetcher import SafeFetcher
@@ -61,7 +60,9 @@ async def main() -> int:
         return await shutdown.run_until_stopped(
             stop,
             {
-                "consumer": run_consumer(bus, spec, LinkHandler(bus, processor), FailedSink(bus), stop),
+                "consumer": run_consumer(
+                    bus, spec, LinkHandler(bus, processor), FailedSink(bus), stop
+                ),
                 "heartbeat": heartbeat.run(heartbeat.BusHeartbeat(bus, _version()), SERVICE, stop),
                 "health": serve(env.http_addr, checks, stop),
             },

@@ -4,12 +4,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from common_helpers import LINK_RESULT, MEDIA_REF, NOW, NOW_TEXT, SHA, envelope_bytes
 from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 from ulid import ULID
 
-from common_helpers import LINK_RESULT, MEDIA_REF, NOW, NOW_TEXT, SHA, envelope_bytes
 from homedeck_common import events, subjects
 from homedeck_common.events import (
     ENRICH_DONE_ADAPTER,
@@ -58,9 +58,7 @@ def schema_for(name: str) -> dict[str, Any]:
 
 
 def validator(name: str) -> Any:
-    return jsonschema.Draft202012Validator(
-        {"$ref": f"#/$defs/{name}", "$defs": PAYLOADS["$defs"]}
-    )
+    return jsonschema.Draft202012Validator({"$ref": f"#/$defs/{name}", "$defs": PAYLOADS["$defs"]})
 
 
 def check_against_schema(name: str, model: Any, branch: dict[str, Any] | None = None) -> None:
@@ -172,7 +170,9 @@ SAMPLES: list[tuple[str, Any]] = [
 
 
 class TestPayloadContracts:
-    @pytest.mark.parametrize(("name", "model"), SAMPLES, ids=[f"{n}-{i}" for i, (n, _) in enumerate(SAMPLES)])
+    @pytest.mark.parametrize(
+        ("name", "model"), SAMPLES, ids=[f"{n}-{i}" for i, (n, _) in enumerate(SAMPLES)]
+    )
     def test_the_dump_is_what_the_schema_describes(self, name: str, model: Any) -> None:
         check_against_schema(name, model)
 
@@ -181,13 +181,22 @@ class TestPayloadContracts:
         check_against_schema("linkResult", LinkResult.model_validate(LINK_RESULT))
 
     ENRICH = [
-        TranscriptDone(media=MediaRef.model_validate(MEDIA_REF), model="whisper", lang="es", chars=10),
+        TranscriptDone(
+            media=MediaRef.model_validate(MEDIA_REF), model="whisper", lang="es", chars=10
+        ),
         OcrDone(media=MediaRef.model_validate(MEDIA_REF), model="tesseract", chars=3),
         events.VisionDone(media=MediaRef.model_validate(MEDIA_REF), model="qwen", chars=3),
-        events.DocumentDone(media=MediaRef.model_validate(MEDIA_REF), model="pypdf", pages=2, chars=9),
-        LinkDone(link=LinkResult.model_validate(LINK_RESULT), internal=events.InternalLink(chat_id=1, msg_id=2)),
+        events.DocumentDone(
+            media=MediaRef.model_validate(MEDIA_REF), model="pypdf", pages=2, chars=9
+        ),
+        LinkDone(
+            link=LinkResult.model_validate(LINK_RESULT),
+            internal=events.InternalLink(chat_id=1, msg_id=2),
+        ),
         LinkDone(link=LinkResult.model_validate(LINK_RESULT), internal=None),
-        events.EmbeddingDone(chat_id=1, msg_id=2, target=events.EmbeddingTarget.LINK, model="bge-m3"),
+        events.EmbeddingDone(
+            chat_id=1, msg_id=2, target=events.EmbeddingTarget.LINK, model="bge-m3"
+        ),
         events.RelevanceDone(
             chat_id=1, msg_id=2, date=NOW, topic="banks", score=0.75, decided_by="embed"
         ),
@@ -198,7 +207,9 @@ class TestPayloadContracts:
     @pytest.mark.parametrize("done", ENRICH, ids=[d.kind for d in ENRICH])
     def test_every_enrich_variant_matches_its_schema_branch(self, done: Any) -> None:
         branch = next(
-            b for b in schema_for("enrich.done")["oneOf"] if b["properties"]["kind"]["const"] == done.kind
+            b
+            for b in schema_for("enrich.done")["oneOf"]
+            if b["properties"]["kind"]["const"] == done.kind
         )
         check_against_schema("enrich.done", done, branch)
 
@@ -235,11 +246,15 @@ class TestModelRules:
     def test_optional_fields_default_to_none_and_flags_to_false(self) -> None:
         parsed = MsgIngested.model_validate({"chat_id": 1, "msg_id": 2, "date": NOW_TEXT})
         assert parsed.text is None and parsed.media_type is None
-        assert parsed.forwarded is False and parsed.url_count == 0 and parsed.text_truncated is False
+        assert (
+            parsed.forwarded is False and parsed.url_count == 0 and parsed.text_truncated is False
+        )
 
     def test_a_timestamp_needs_a_zone(self) -> None:
         with pytest.raises(ValidationError):
-            MsgDeleted.model_validate({"chat_id": 1, "msg_ids": [], "deleted_at": "2026-12-20T15:04:05"})
+            MsgDeleted.model_validate(
+                {"chat_id": 1, "msg_ids": [], "deleted_at": "2026-12-20T15:04:05"}
+            )
 
     def test_offsets_are_accepted_and_serialised_as_instants(self) -> None:
         parsed = MsgDeleted.model_validate(
@@ -249,7 +264,9 @@ class TestModelRules:
 
     def test_unsigned_fields_reject_negatives(self) -> None:
         with pytest.raises(ValidationError):
-            MsgIngested.model_validate({"chat_id": 1, "msg_id": 2, "date": NOW_TEXT, "url_count": -1})
+            MsgIngested.model_validate(
+                {"chat_id": 1, "msg_id": 2, "date": NOW_TEXT, "url_count": -1}
+            )
 
     def test_from_is_the_wire_name_and_from_underscore_the_python_one(self) -> None:
         assert ReindexJob(from_=NOW, requested_by="x").to_json_dict()["from"] == NOW_TEXT
@@ -301,9 +318,13 @@ class TestEnvelope:
         assert envelope.kind == "msg.ingested"
 
     def test_decode_round_trip_with_a_model(self) -> None:
-        original = Envelope.new("digest.draft", "ctl", DigestEvent(
-            digest_id=1, status=DigestStatus.DRAFT, target="@c", period_from=NOW, period_to=NOW
-        ))
+        original = Envelope.new(
+            "digest.draft",
+            "ctl",
+            DigestEvent(
+                digest_id=1, status=DigestStatus.DRAFT, target="@c", period_from=NOW, period_to=NOW
+            ),
+        )
         decoded = decode_envelope(original.encode(), DigestEvent)
         assert decoded.payload == original.payload
         assert (decoded.id, decoded.kind, decoded.source, decoded.v) == (
@@ -314,7 +335,9 @@ class TestEnvelope:
         )
 
     def test_decode_with_a_union_adapter(self) -> None:
-        data = envelope_bytes(OcrDone(media=MediaRef.model_validate(MEDIA_REF), model="t", chars=1).to_json_dict())
+        data = envelope_bytes(
+            OcrDone(media=MediaRef.model_validate(MEDIA_REF), model="t", chars=1).to_json_dict()
+        )
         decoded = decode_envelope(data, ENRICH_DONE_ADAPTER)
         assert isinstance(decoded.payload, OcrDone)
 
@@ -338,7 +361,9 @@ class TestIds:
         assert str(ULID.from_str(first)) == first
 
     def test_deterministic_ids_use_the_rust_format(self) -> None:
-        assert message_event_id("msg.edited", -1001, 5, 1700000000) == "msg.edited:-1001:5:1700000000"
+        assert (
+            message_event_id("msg.edited", -1001, 5, 1700000000) == "msg.edited:-1001:5:1700000000"
+        )
         assert blob_event_id("transcript", "abc") == "transcript:abc"
 
 

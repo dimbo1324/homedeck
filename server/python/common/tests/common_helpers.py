@@ -91,7 +91,9 @@ def captured_logs(monkeypatch: Any, module: Any) -> Iterator[list[dict[str, Any]
         yield entries
 
 
-def envelope_bytes(payload: dict[str, Any], kind: str = "digest.draft", event_id: str = "01TEST") -> bytes:
+def envelope_bytes(
+    payload: dict[str, Any], kind: str = "digest.draft", event_id: str = "01TEST"
+) -> bytes:
     return json.dumps(
         {"v": 1, "id": event_id, "type": kind, "ts": NOW_TEXT, "source": "test", "payload": payload}
     ).encode()
@@ -170,7 +172,15 @@ STATUS_REPORT = {
     "services": [{"service": "bot", "last_heartbeat": NOW_TEXT, "state": "up"}],
     "collector": COLLECTOR_STATUS,
     "collector_seen_at": NOW_TEXT,
-    "queues": [{"stream": "MSG", "consumer": "enricher-msg", "pending": 3, "ack_pending": 1, "redelivered": 0}],
+    "queues": [
+        {
+            "stream": "MSG",
+            "consumer": "enricher-msg",
+            "pending": 3,
+            "ack_pending": 1,
+            "redelivered": 0,
+        }
+    ],
     "disk": {"path": "/data", "total_bytes": 1000, "free_bytes": 400},
     "gpu": {"holder": None, "night_window": "01:00-07:00", "in_night_window": False},
     "last_wake": {
@@ -178,7 +188,9 @@ STATUS_REPORT = {
         "down_since": NOW_TEXT,
         "downtime_s": 60,
         "chats_catching_up": 2,
-        "missed_jobs": [{"name": "digest", "missed_runs": 1, "misfire": "run_once", "action": "ran"}],
+        "missed_jobs": [
+            {"name": "digest", "missed_runs": 1, "misfire": "run_once", "action": "ran"}
+        ],
     },
     "failed_jobs_24h": 2,
 }

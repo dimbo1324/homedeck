@@ -67,7 +67,11 @@ def is_forbidden(address: Address) -> bool:
     are refused outright; a NAT64 address is judged by the IPv4 address inside it.
     """
     if isinstance(address, ipaddress.IPv6Address):
-        if address.ipv4_mapped is not None or address.sixtofour is not None or address.teredo is not None:
+        if (
+            address.ipv4_mapped is not None
+            or address.sixtofour is not None
+            or address.teredo is not None
+        ):
             return True
         if address in _NAT64:
             return is_forbidden(ipaddress.IPv4Address(int(address) & 0xFFFFFFFF))
@@ -81,7 +85,9 @@ def is_forbidden(address: Address) -> bool:
         or not address.is_global
     ):
         return True
-    return any(address in network for network in _BLOCKED_NETWORKS if network.version == address.version)
+    return any(
+        address in network for network in _BLOCKED_NETWORKS if network.version == address.version
+    )
 
 
 def _literal(host: str) -> Address | None:

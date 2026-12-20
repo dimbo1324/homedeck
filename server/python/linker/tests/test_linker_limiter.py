@@ -88,7 +88,9 @@ async def test_concurrent_requests_to_one_host_are_spaced_one_interval_apart(clo
     assert clock.now == pytest.approx(1004.0)
 
 
-async def test_old_entries_are_pruned_when_too_many_hosts_are_tracked(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_old_entries_are_pruned_when_too_many_hosts_are_tracked(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(limiter, "MAX_TRACKED", 3)
     gate = DomainLimiter(1.0)
     for number in range(4):

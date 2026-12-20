@@ -144,7 +144,9 @@ class RelevanceStage:
         if data.get("relevant") is False:
             score = min(score, NOT_RELEVANT_CAP)
         summary = data.get("summary")
-        summary_text = summary.strip()[:600] if isinstance(summary, str) and summary.strip() else None
+        summary_text = (
+            summary.strip()[:600] if isinstance(summary, str) and summary.strip() else None
+        )
         await self._pool.execute(
             "INSERT INTO relevance (chat_id, msg_id, profile_topic, score, model, decided_by, summary) "
             "VALUES ($1, $2, $3, $4, $5, 'llm', $6) "
@@ -161,7 +163,9 @@ class RelevanceStage:
         )
         return score
 
-    async def _publish(self, item: RelevanceItem, topic: str, score: float, decided_by: str) -> None:
+    async def _publish(
+        self, item: RelevanceItem, topic: str, score: float, decided_by: str
+    ) -> None:
         done = RelevanceDone(
             chat_id=item.chat_id,
             msg_id=item.msg_id,

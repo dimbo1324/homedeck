@@ -87,7 +87,11 @@ def recognize(path: Path, config: VisionConfig) -> OcrResult:
             continue
         if confidence < config.min_word_confidence:
             continue
-        key = (int(data["block_num"][index]), int(data["par_num"][index]), int(data["line_num"][index]))
+        key = (
+            int(data["block_num"][index]),
+            int(data["par_num"][index]),
+            int(data["line_num"][index]),
+        )
         lines.setdefault(key, []).append(word)
         confidences.append(confidence)
     text = "\n".join(" ".join(words) for _key, words in sorted(lines.items())).replace("\x00", "")

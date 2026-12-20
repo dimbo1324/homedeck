@@ -49,9 +49,7 @@ def build_app(checks: Sequence[ReadinessCheck]) -> web.Application:
     async def readyz(_request: web.Request) -> web.Response:
         results = list(await asyncio.gather(*(_run_check(item) for item in checks)))
         ready = all(result["ok"] for result in results)
-        return web.json_response(
-            {"ready": ready, "checks": results}, status=200 if ready else 503
-        )
+        return web.json_response({"ready": ready, "checks": results}, status=200 if ready else 503)
 
     app = web.Application()
     app.router.add_get("/healthz", healthz)

@@ -49,10 +49,16 @@ async def logs(message: Message, command: CommandObject, ctx: BotContext) -> Non
     if service is None:
         await reply(message, texts.LOGS_USAGE)
         return
-    count = parse_count(arguments[1], DEFAULT_LOG_LINES, 1, MAX_LOG_LINES) if len(arguments) > 1 else DEFAULT_LOG_LINES
+    count = (
+        parse_count(arguments[1], DEFAULT_LOG_LINES, 1, MAX_LOG_LINES)
+        if len(arguments) > 1
+        else DEFAULT_LOG_LINES
+    )
     result = await ctx.api(_user_id(message)).logs(service, count)
     if not result.lines:
         await reply(message, texts.LOGS_EMPTY)
         return
-    body = "\n".join(escape(truncate(line, MAX_LOG_LINE_CHARS), quote=False) for line in result.lines)
+    body = "\n".join(
+        escape(truncate(line, MAX_LOG_LINE_CHARS), quote=False) for line in result.lines
+    )
     await reply(message, f"<b>{escape(service)}</b>\n<pre>{body}</pre>")

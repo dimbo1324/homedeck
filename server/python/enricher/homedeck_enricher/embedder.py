@@ -43,8 +43,8 @@ class Embedder:
         log.info("embedding model loaded", model=MODEL_TAG, threads=self._threads)
 
     def _load_blocking(self) -> None:
-        import torch  # noqa: PLC0415
-        from sentence_transformers import SentenceTransformer  # noqa: PLC0415
+        import torch
+        from sentence_transformers import SentenceTransformer
 
         torch.set_num_threads(self._threads)
         model = SentenceTransformer(self._model_id, device="cpu")

@@ -8,7 +8,6 @@ import asyncpg
 
 from homedeck_common.events import MediaJob
 
-
 _UPSERT_STATE = """
 INSERT INTO message_media
     (chat_id, msg_id, date, type, mime, file_path, sha256, size, status, text, description,
@@ -114,9 +113,7 @@ async def finish(
         await _set_state(conn, job, "done", text, description, model, None)
 
 
-async def mark(
-    pool: "asyncpg.Pool[Any]", job: MediaJob, status: str, reason: str
-) -> None:
+async def mark(pool: "asyncpg.Pool[Any]", job: MediaJob, status: str, reason: str) -> None:
     """`failed` or `skipped`, with the reason (never a text from the file)."""
     await _set_state(pool, job, status, None, None, None, reason[:500])
 
@@ -130,9 +127,7 @@ async def description_of(pool: "asyncpg.Pool[Any]", chat_id: int, msg_id: int) -
     return value if isinstance(value, str) and value.strip() else None
 
 
-async def album(
-    pool: "asyncpg.Pool[Any]", chat_id: int, grouped_id: int
-) -> list[AlbumMember]:
+async def album(pool: "asyncpg.Pool[Any]", chat_id: int, grouped_id: int) -> list[AlbumMember]:
     """The saved photos of one album, in message order."""
     rows = await pool.fetch(
         "SELECT mm.msg_id, mm.file_path, mm.description FROM messages m "

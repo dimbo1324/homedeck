@@ -3,10 +3,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from common_helpers import FakeBus
 from nats.errors import Error as NatsError
 from nats.js.errors import KeyNotFoundError, KeyWrongLastSequenceError
 
-from common_helpers import FakeBus
 from homedeck_common import gpu_lock, subjects
 from homedeck_common.errors import BusError, GpuBusyError
 

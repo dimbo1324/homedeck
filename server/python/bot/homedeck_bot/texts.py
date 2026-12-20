@@ -76,7 +76,9 @@ RESUME_ALL: Final = "Сбор продолжен для всех чатов."
 PAUSE_ONE: Final = "Пауза: чат поставлен на паузу."
 RESUME_ONE: Final = "Сбор по чату продолжен."
 RECHECK_STARTED: Final = "Перепроверка запущена."
-TAGS_PROMPT: Final = "Пришлите теги через запятую (пустое сообщение «-» очистит теги). /cancel — отмена."
+TAGS_PROMPT: Final = (
+    "Пришлите теги через запятую (пустое сообщение «-» очистит теги). /cancel — отмена."
+)
 TAGS_SAVED: Final = "Теги сохранены."
 LOCAL_ON: Final = "Чат помечен local_only: его тексты не уходят в облачные модели."
 LOCAL_OFF_ASK: Final = (
@@ -114,7 +116,9 @@ DIGEST_REWRITE_PROMPT: Final = (
 )
 DIGEST_REWRITE_NO_WISHES: Final = "Переписать без пожеланий"
 DIGEST_REWRITE_STARTED: Final = "Переписываю, пришлю новый черновик."
-DIGEST_EDIT_PROMPT: Final = "Пришлите новый текст дайджеста в Markdown одним сообщением. /cancel — отмена."
+DIGEST_EDIT_PROMPT: Final = (
+    "Пришлите новый текст дайджеста в Markdown одним сообщением. /cancel — отмена."
+)
 DIGEST_EDIT_TOO_LONG: Final = "Текст слишком длинный (лимит 20000 символов)."
 DIGEST_EDITED: Final = "Текст обновлён."
 DIGEST_FEEDBACK_THANKS: Final = "Спасибо, учту"
@@ -131,9 +135,7 @@ DIGEST_REJECTED_NOTICE: Final = "Дайджест №{id} отклонён."
 DIGEST_AUTO_NOTICE: Final = (
     "⏱ Дайджест №{id} будет опубликован в {when} в {target}, если вы не отклоните его."
 )
-DIGEST_PUBLISH_FAILED: Final = (
-    "❌ Не удалось опубликовать дайджест №{id} в {target}: {reason}"
-)
+DIGEST_PUBLISH_FAILED: Final = "❌ Не удалось опубликовать дайджест №{id} в {target}: {reason}"
 DIGEST_MODE_AUTO_ASK: Final = (
     "Включить автопубликацию? Дайджесты будут выходить в канал сами через {hours} ч, "
     "если вы их не отклоните."
@@ -189,7 +191,9 @@ TRIM_DONE: Final = "Архив урезан."
 LOGS_USAGE: Final = "Использование: /logs &lt;сервис&gt; [N]"
 LOGS_EMPTY: Final = "Логов нет."
 SETTINGS_TITLE: Final = "<b>Настройки</b>"
-SETTINGS_TARGET_PROMPT: Final = "Пришлите канал для публикации: @username или числовой id. /cancel — отмена."
+SETTINGS_TARGET_PROMPT: Final = (
+    "Пришлите канал для публикации: @username или числовой id. /cancel — отмена."
+)
 SETTINGS_TARGET_BAD: Final = "Нужен @username канала или числовой id."
 SETTINGS_SAVED: Final = "Сохранено."
 

@@ -7,13 +7,13 @@ from typing import Any
 
 import nats
 import pytest
+from common_helpers import NOW, FakeBus, FakeNatsMsg, RecordingSink, captured_logs, envelope_bytes
 from nats.errors import Error as NatsError
 from nats.errors import NoRespondersError
 from nats.js.api import AckPolicy
 from nats.js.errors import NotFoundError
 from pydantic import BaseModel
 
-from common_helpers import NOW, FakeBus, FakeNatsMsg, RecordingSink, captured_logs, envelope_bytes
 from homedeck_common import bus as bus_module
 from homedeck_common import subjects
 from homedeck_common.bus import (
@@ -28,8 +28,8 @@ from homedeck_common.bus import (
 )
 from homedeck_common.errors import BusError, RequestError
 from homedeck_common.events import Alert, AlertLevel, DigestEvent, DigestStatus, Heartbeat
-from homedeck_common.settings import NatsEnv
 from homedeck_common.secrets import SecretStr
+from homedeck_common.settings import NatsEnv
 
 
 def digest_payload() -> dict[str, Any]:
@@ -44,9 +44,12 @@ def digest_payload() -> dict[str, Any]:
 
 class TestBackoff:
     @pytest.mark.parametrize(
-        ("attempt", "seconds"), [(0, 10.0), (1, 10.0), (2, 60.0), (3, 300.0), (4, 1800.0), (5, 1800.0), (99, 1800.0)]
+        ("attempt", "seconds"),
+        [(0, 10.0), (1, 10.0), (2, 60.0), (3, 300.0), (4, 1800.0), (5, 1800.0), (99, 1800.0)],
     )
-    def test_grows_with_the_attempt_and_stops_at_the_last_step(self, attempt: int, seconds: float) -> None:
+    def test_grows_with_the_attempt_and_stops_at_the_last_step(
+        self, attempt: int, seconds: float
+    ) -> None:
         assert backoff_for(attempt) == seconds
 
 
@@ -87,7 +90,9 @@ class TestProcess:
         assert msg.names == ["ack"]
 
     @pytest.mark.parametrize(("attempt", "delay"), [(1, 10.0), (2, 60.0), (3, 300.0), (4, 1800.0)])
-    async def test_retry_naks_with_the_delay_of_the_attempt(self, attempt: int, delay: float) -> None:
+    async def test_retry_naks_with_the_delay_of_the_attempt(
+        self, attempt: int, delay: float
+    ) -> None:
         async def handler(delivery: Delivery) -> None:
             raise HandlerRetry("database restarting")
 
@@ -117,7 +122,9 @@ class TestProcess:
         assert sink.records[0][3:] == ("payload does not parse", 1)
         assert bus.alerts[0][1] == "job_failed"
 
-    async def test_an_unexpected_exception_is_retried_and_its_text_is_not_kept(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_an_unexpected_exception_is_retried_and_its_text_is_not_kept(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         async def handler(delivery: Delivery) -> None:
             raise ValueError("message text SECRET")
 
@@ -272,7 +279,9 @@ class TestRunConsumer:
     def setup_method(self) -> None:
         self.stop = asyncio.Event()
 
-    def make(self, count: int, exists: bool = True) -> tuple[FakeBus, FakeSub, FakeJS, list[FakeNatsMsg]]:
+    def make(
+        self, count: int, exists: bool = True
+    ) -> tuple[FakeBus, FakeSub, FakeJS, list[FakeNatsMsg]]:
         msgs = [FakeNatsMsg(envelope_bytes(digest_payload()), delivered=1) for _ in range(count)]
         sub = FakeSub(msgs, self.stop)
         js = FakeJS(sub, exists)
@@ -285,7 +294,9 @@ class TestRunConsumer:
         async def handler(delivery: Delivery) -> None:
             handled.append(delivery.subject)
 
-        await run_consumer(bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(
+            bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop
+        )  # type: ignore[arg-type]
         assert len(handled) == 3
         assert all(m.names == ["ack"] for m in msgs)
         assert sub.unsubscribed
@@ -316,7 +327,9 @@ class TestRunConsumer:
             if calls == 1:
                 raise HandlerRetry("later")
 
-        await run_consumer(bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(
+            bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop
+        )  # type: ignore[arg-type]
         assert msgs[0].calls == [("nak", 10.0)]
         assert msgs[1].names == ["ack"]
 
@@ -355,7 +368,9 @@ class TestRunConsumer:
         async def handler(delivery: Delivery) -> None:
             return None
 
-        await run_consumer(bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(
+            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )  # type: ignore[arg-type]
         assert js.added == []
 
     async def test_a_lookup_failure_is_a_bus_error(self) -> None:
@@ -366,9 +381,13 @@ class TestRunConsumer:
             return None
 
         with pytest.raises(BusError):
-            await run_consumer(bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+            await run_consumer(
+                bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+            )  # type: ignore[arg-type]
 
-    async def test_a_fetch_error_on_a_live_connection_is_survived(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_a_fetch_error_on_a_live_connection_is_survived(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         bus, sub, _, msgs = self.make(1)
         sub.script = [NatsError()]
 
@@ -380,7 +399,9 @@ class TestRunConsumer:
         async def handler(delivery: Delivery) -> None:
             return None
 
-        await run_consumer(bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(
+            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )  # type: ignore[arg-type]
         assert msgs[0].names == ["ack"]
 
     async def test_a_fetch_error_on_a_dead_connection_raises(self) -> None:
@@ -392,7 +413,9 @@ class TestRunConsumer:
             return None
 
         with pytest.raises(BusError):
-            await run_consumer(bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+            await run_consumer(
+                bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+            )  # type: ignore[arg-type]
         assert sub.unsubscribed
 
     async def test_messages_in_hand_finish_after_stop(self) -> None:
@@ -404,7 +427,9 @@ class TestRunConsumer:
             self.stop.set()
             await asyncio.sleep(0.03)
 
-        await run_consumer(bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(
+            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )  # type: ignore[arg-type]
         assert msgs[0].names == ["ack"]
 
 
@@ -414,7 +439,13 @@ class FakeJetStreamForBus:
         self.error: Exception | None = None
         self.duplicate = False
 
-    async def publish(self, subject: str, payload: bytes, timeout: float | None = None, headers: dict[str, str] | None = None) -> Any:
+    async def publish(
+        self,
+        subject: str,
+        payload: bytes,
+        timeout: float | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
         if self.error is not None:
             raise self.error
         self.published.append((subject, payload, headers))
@@ -455,7 +486,9 @@ class TestBus:
 
     async def test_publish_sends_the_envelope_id_as_nats_msg_id(self) -> None:
         bus, client = self.make()
-        envelope = bus_module.Envelope.new("digest.draft", "svc", Alert(level=AlertLevel.INFO, code="c", service="s", message="m"))
+        envelope = bus_module.Envelope.new(
+            "digest.draft", "svc", Alert(level=AlertLevel.INFO, code="c", service="s", message="m")
+        )
         await bus.publish("digest.draft", envelope)
         subject, payload, headers = client.js.published[0]
         assert subject == "digest.draft"
@@ -516,13 +549,19 @@ class TestBus:
 
     async def test_request_parses_the_reply(self) -> None:
         bus, client = self.make()
-        client.reply = SimpleNamespace(data=json.dumps({"model": "m", "dim": 1, "vectors": [[0.5]]}).encode())
+        client.reply = SimpleNamespace(
+            data=json.dumps({"model": "m", "dim": 1, "vectors": [[0.5]]}).encode()
+        )
         reply = await bus.request("rpc.embed", bus_module_request(), bus_module_reply(), 1.0)
         assert reply.vectors == [[0.5]] and reply.error is None
 
     async def test_request_timeout_nobody_listening_and_garbage(self) -> None:
         bus, client = self.make()
-        for error, text in ((TimeoutError(), "no reply"), (NoRespondersError(), "nobody"), (NatsError(), "NatsError")):
+        for error, text in (
+            (TimeoutError(), "no reply"),
+            (NoRespondersError(), "nobody"),
+            (NatsError(), "NatsError"),
+        ):
             client.request_error = error
             with pytest.raises(RequestError) as raised:
                 await bus.request("rpc.embed", bus_module_request(), bus_module_reply(), 1.0)
@@ -560,7 +599,9 @@ def bus_module_reply() -> Any:
 class TestConnect:
     ENV = NatsEnv("nats://n:4222", "svc", SecretStr("pw"))
 
-    async def test_it_retries_the_first_connection_and_passes_credentials(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_it_retries_the_first_connection_and_passes_credentials(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         attempts: list[dict[str, Any]] = []
         client = FakeClient()
 
@@ -605,7 +646,9 @@ class TestConnect:
         with pytest.raises(BusError, match="stopped"):
             await Bus.connect(self.ENV, "bot", asyncio.Event())
 
-    async def test_without_a_stop_event_it_sleeps_and_retries(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_without_a_stop_event_it_sleeps_and_retries(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         calls = 0
         slept: list[float] = []
 

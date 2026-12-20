@@ -1,7 +1,6 @@
 from zoneinfo import ZoneInfo
 
 import pytest
-
 from bot_helpers import (
     NOW_TEXT,
     ask_response,
@@ -11,6 +10,7 @@ from bot_helpers import (
     settings_view,
     status_report,
 )
+
 from homedeck_bot import texts, views
 from homedeck_bot.fmt import is_balanced
 from homedeck_common.api import (
@@ -46,14 +46,24 @@ class TestStatus:
         assert "20.12.2026 15:04:05 UTC" in text
 
     def test_no_collector_and_quiet_queues(self) -> None:
-        report = status_report().model_copy(update={"collector": None, "queues": [], "disk": None, "failed_jobs_24h": 0, "last_wake": None})
+        report = status_report().model_copy(
+            update={
+                "collector": None,
+                "queues": [],
+                "disk": None,
+                "failed_jobs_24h": 0,
+                "last_wake": None,
+            }
+        )
         text = views.status(report, TZ)
         assert texts.STATUS_NO_COLLECTOR in text
         assert "<b>Очереди</b>: пусто" in text
         assert "Диск" not in text and "Упавших" not in text and "пробуждение" not in text
 
     def test_the_last_wake_is_reported_with_its_downtime(self) -> None:
-        assert "Последнее пробуждение: 20.12.2026 15:04:05 UTC, простой 1 мин" in views.status(status_report(), TZ)
+        assert "Последнее пробуждение: 20.12.2026 15:04:05 UTC, простой 1 мин" in views.status(
+            status_report(), TZ
+        )
 
 
 class TestChats:
@@ -70,8 +80,25 @@ class TestChats:
         assert "на паузе" in views.chat_card(chat_view(paused=True), TZ)
         assert "выключен" in views.chat_card(chat_view(enabled=False), TZ)
         assert "local_only: да" in views.chat_card(chat_view(local_only=True), TZ)
-        bare = views.chat_card(chat_view(title=None, name=None, username=None, chat_id=None, tags=[], lag_s=None, kind=None, resolution="pending"), TZ)
-        assert "<b>@example_chat</b>" in bare and "Теги: —" in bare and "id: —" in bare and "pending" in bare
+        bare = views.chat_card(
+            chat_view(
+                title=None,
+                name=None,
+                username=None,
+                chat_id=None,
+                tags=[],
+                lag_s=None,
+                kind=None,
+                resolution="pending",
+            ),
+            TZ,
+        )
+        assert (
+            "<b>@example_chat</b>" in bare
+            and "Теги: —" in bare
+            and "id: —" in bare
+            and "pending" in bare
+        )
 
     def test_overview_counts_active_chats(self) -> None:
         text = views.chats_overview([chat_view(), chat_view(paused=True), chat_view(enabled=False)])
@@ -80,12 +107,25 @@ class TestChats:
 
 class TestSearch:
     HIT = SearchHit.model_validate(
-        {"chat_id": 1, "chat_title": "T <x>", "msg_id": 5, "date": NOW_TEXT, "snippet": "a «match» <b>", "link": "https://t.me/c/5", "kind": "voice", "copies": 3, "copy_chats": 2, "score": 1.0}
+        {
+            "chat_id": 1,
+            "chat_title": "T <x>",
+            "msg_id": 5,
+            "date": NOW_TEXT,
+            "snippet": "a «match» <b>",
+            "link": "https://t.me/c/5",
+            "kind": "voice",
+            "copies": 3,
+            "copy_chats": 2,
+            "score": 1.0,
+        }
     )
 
     def test_a_hit_highlights_matches_and_links(self) -> None:
         text = views.search_hit(7, self.HIT, TZ)
-        assert text.startswith("<b>7. T &lt;x&gt;</b> [voice] · 20.12.2026 15:04:05 UTC · копий: 3 в 2 чатах")
+        assert text.startswith(
+            "<b>7. T &lt;x&gt;</b> [voice] · 20.12.2026 15:04:05 UTC · копий: 3 в 2 чатах"
+        )
         assert "a <b>match</b> &lt;b&gt;" in text
         assert '<a href="https://t.me/c/5">открыть</a>' in text
         assert is_balanced(text)
@@ -107,8 +147,17 @@ class TestHot:
 
     def test_items(self) -> None:
         topic = HotItem.model_validate(
-            {"item_type": "thread", "item_id": "1", "title": "Fees <up>", "score": 3.14159, "messages": 20, "authors": 7,
-             "chats": ["One", "Two", "Three", "Four"], "z_trend": 2.5, "sample_links": ["https://t.me/a/1", "https://t.me/a/2"]}
+            {
+                "item_type": "thread",
+                "item_id": "1",
+                "title": "Fees <up>",
+                "score": 3.14159,
+                "messages": 20,
+                "authors": 7,
+                "chats": ["One", "Two", "Three", "Four"],
+                "z_trend": 2.5,
+                "sample_links": ["https://t.me/a/1", "https://t.me/a/2"],
+            }
         )
         text = views.hot([topic])
         assert "<b>1. Fees &lt;up&gt;</b>" in text
@@ -140,22 +189,42 @@ class TestAsk:
         assert "из кэша" not in views.ask_answer(ask_response(), TZ)
 
     def test_no_citations_no_sources_block(self) -> None:
-        text = views.ask_answer(ask_response(citations=[], unverified_citations=[], answer_md="plain"), TZ)
+        text = views.ask_answer(
+            ask_response(citations=[], unverified_citations=[], answer_md="plain"), TZ
+        )
         assert texts.ASK_SOURCES not in text and "⚠️" not in text and text.startswith("plain")
 
     def test_a_link_the_model_wrote_itself_is_never_clickable(self) -> None:
-        response = ask_response(answer_md="[click](https://phish.example/x) [1]", unverified_citations=[])
+        response = ask_response(
+            answer_md="[click](https://phish.example/x) [1]", unverified_citations=[]
+        )
         text = views.ask_answer(response, TZ)
         assert "phish.example/x" not in text and "click (phish.example)" in text
 
     def test_markup_in_a_title_cannot_break_the_message(self) -> None:
-        response = ask_response(citations=[{"n": 1, "chat_id": 1, "msg_id": 1, "chat_title": "<i>x", "date": NOW_TEXT, "link": "https://t.me/a/1", "snippet": ""}])
+        response = ask_response(
+            citations=[
+                {
+                    "n": 1,
+                    "chat_id": 1,
+                    "msg_id": 1,
+                    "chat_title": "<i>x",
+                    "date": NOW_TEXT,
+                    "link": "https://t.me/a/1",
+                    "snippet": "",
+                }
+            ]
+        )
         assert is_balanced(views.ask_answer(response, TZ))
 
 
 class TestDigests:
     def test_card(self) -> None:
-        view = digest_view(publish_at=NOW_TEXT, telegraph_url="https://telegra.ph/x", items=[item(1), item(2, removed=True)])
+        view = digest_view(
+            publish_at=NOW_TEXT,
+            telegraph_url="https://telegra.ph/x",
+            items=[item(1), item(2, removed=True)],
+        )
         text = views.digest_card(view, TZ)
         assert "<b>Дайджест №12</b> — черновик" in text
         assert "Канал: @digest_channel" in text and "Пунктов: 1" in text
@@ -174,19 +243,46 @@ class TestDigests:
 class TestMisc:
     def test_jobs(self) -> None:
         job = JobView.model_validate(
-            {"name": "digest_weekly", "cron": "0 0 10 * * Sun", "timezone": "America/Montevideo", "enabled": False, "misfire": "run_once",
-             "last_run_at": None, "next_run_at": NOW_TEXT, "last_result": "ok <1>"}
+            {
+                "name": "digest_weekly",
+                "cron": "0 0 10 * * Sun",
+                "timezone": "America/Montevideo",
+                "enabled": False,
+                "misfire": "run_once",
+                "last_run_at": None,
+                "next_run_at": NOW_TEXT,
+                "last_result": "ok <1>",
+            }
         )
         text = views.jobs([job], TZ)
-        assert "<b>digest_weekly</b> (выключена)" in text and "прошлый: —" in text and "ok &lt;1&gt;" in text
+        assert (
+            "<b>digest_weekly</b> (выключена)" in text
+            and "прошлый: —" in text
+            and "ok &lt;1&gt;" in text
+        )
         assert views.jobs([], TZ) == texts.JOBS_EMPTY
 
     def test_media(self) -> None:
         queues = MediaQueues.model_validate(
-            {"queues": [{"stream": "MEDIA", "consumer": "transcriber", "pending": 4, "ack_pending": 0, "redelivered": 0}],
-             "by_status": [{"kind": "voice", "status": "done", "count": 3}, {"kind": "voice", "status": "failed", "count": 1}],
-             "links_by_status": [{"kind": "link", "status": "ok", "count": 2}],
-             "recent_errors": [{"at": NOW_TEXT, "stage": "ocr", "key": "k" * 50, "error": "bad <e>"}]}
+            {
+                "queues": [
+                    {
+                        "stream": "MEDIA",
+                        "consumer": "transcriber",
+                        "pending": 4,
+                        "ack_pending": 0,
+                        "redelivered": 0,
+                    }
+                ],
+                "by_status": [
+                    {"kind": "voice", "status": "done", "count": 3},
+                    {"kind": "voice", "status": "failed", "count": 1},
+                ],
+                "links_by_status": [{"kind": "link", "status": "ok", "count": 2}],
+                "recent_errors": [
+                    {"at": NOW_TEXT, "stage": "ocr", "key": "k" * 50, "error": "bad <e>"}
+                ],
+            }
         )
         text = views.media(queues, TZ)
         assert "transcriber (MEDIA): ждут 4" in text
@@ -198,31 +294,71 @@ class TestMisc:
         assert "пусто" in text and "Последние ошибки" not in text
 
     def test_usage(self) -> None:
-        day = UsageReport.model_validate({"from": NOW_TEXT, "to": NOW_TEXT, "rows": [
-            {"provider": "gemini", "model_group": "smart", "requests": 3, "prompt_tokens": 10, "completion_tokens": 5, "failures": 1}]})
+        day = UsageReport.model_validate(
+            {
+                "from": NOW_TEXT,
+                "to": NOW_TEXT,
+                "rows": [
+                    {
+                        "provider": "gemini",
+                        "model_group": "smart",
+                        "requests": 3,
+                        "prompt_tokens": 10,
+                        "completion_tokens": 5,
+                        "failures": 1,
+                    }
+                ],
+            }
+        )
         week = UsageReport.model_validate({"from": NOW_TEXT, "to": NOW_TEXT, "rows": []})
         text = views.usage(day, week)
         assert "gemini / smart: 3 запр., 10+5 ток., ошибок 1" in text
         assert texts.USAGE_EMPTY in text
 
     def test_interests(self) -> None:
-        view = InterestsView.model_validate({"threshold": 0.45, "topics": [
-            {"name": "banks", "description": "d" * 300, "positive": ["a"], "negative": ["b", "c"], "learned_positive": 4, "learned_negative": 5}]})
+        view = InterestsView.model_validate(
+            {
+                "threshold": 0.45,
+                "topics": [
+                    {
+                        "name": "banks",
+                        "description": "d" * 300,
+                        "positive": ["a"],
+                        "negative": ["b", "c"],
+                        "learned_positive": 4,
+                        "learned_negative": 5,
+                    }
+                ],
+            }
+        )
         text = views.interests(view)
-        assert "Порог релевантности: 0.45" in text and "+1 / −2" in text and "+4 / −5" in text and "…" in text
+        assert (
+            "Порог релевантности: 0.45" in text
+            and "+1 / −2" in text
+            and "+4 / −5" in text
+            and "…" in text
+        )
         assert views.interests(InterestsView(threshold=0.5, topics=[])) == texts.INTERESTS_EMPTY
 
     def test_settings(self) -> None:
         text = views.settings(settings_view(DigestMode.AUTO, 8, 0.5), TZ)
-        assert "Режим дайджестов: <b>auto</b>" in text and "через: 8 ч" in text and "Порог релевантности: 0.50" in text
+        assert (
+            "Режим дайджестов: <b>auto</b>" in text
+            and "через: 8 ч" in text
+            and "Порог релевантности: 0.50" in text
+        )
         assert "Канал по умолчанию: @digest_channel" in text
 
     def test_alert(self) -> None:
-        alert = Alert(level=AlertLevel.CRITICAL, code="disk_high", service="collector", message="disk <full>")
+        alert = Alert(
+            level=AlertLevel.CRITICAL, code="disk_high", service="collector", message="disk <full>"
+        )
         assert views.alert(alert, 0) == "🚨 <b>collector</b> · disk_high\ndisk &lt;full&gt;"
         assert views.alert(alert, 3).endswith("(повторялось ещё 3 р.)")
 
-    @pytest.mark.parametrize(("level", "emoji"), [(AlertLevel.INFO, "ℹ️"), (AlertLevel.WARNING, "⚠️")])
+    @pytest.mark.parametrize(
+        ("level", "emoji"), [(AlertLevel.INFO, "ℹ️"), (AlertLevel.WARNING, "⚠️")]
+    )
     def test_alert_levels(self, level: AlertLevel, emoji: str) -> None:
         alert = Alert(level=level, code="c", service="s", message="m")
         assert views.alert(alert, 0).startswith(emoji)

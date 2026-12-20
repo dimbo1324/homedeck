@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
+from enricher_fakes import DIM, vector_for
 from hypothesis import given
 from hypothesis import strategies as st
 from redis.exceptions import RedisError
 
-from enricher_fakes import DIM, vector_for
 from homedeck_common import cache_keys
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.vectors import (
@@ -50,11 +50,15 @@ def test_a_cache_value_of_the_wrong_size_is_a_miss() -> None:
 
 
 def test_normalising_gives_unit_length_and_keeps_zero() -> None:
-    assert float(np.linalg.norm(normalise(np.array([3.0, 4.0], dtype=np.float32)))) == pytest.approx(1.0)
+    assert float(
+        np.linalg.norm(normalise(np.array([3.0, 4.0], dtype=np.float32)))
+    ) == pytest.approx(1.0)
     assert normalise(np.zeros(3, dtype=np.float32)).tolist() == [0.0, 0.0, 0.0]
 
 
-async def test_a_vector_is_cached_under_the_documented_key_for_ninety_days(cache: EmbeddingCache) -> None:
+async def test_a_vector_is_cached_under_the_documented_key_for_ninety_days(
+    cache: EmbeddingCache,
+) -> None:
     await cache.put_many({"abc": vector_for("a")})
     client = cache._client
     assert await client.exists("emb:bge-m3:abc") == 1
@@ -71,13 +75,17 @@ async def test_hits_come_back_and_misses_are_absent(cache: EmbeddingCache) -> No
     assert await cache.get_many([]) == {}
 
 
-async def test_an_unreachable_cache_is_a_miss_not_an_error(cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_unreachable_cache_is_a_miss_not_an_error(
+    cache: EmbeddingCache, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def broken(*_args: object, **_kwargs: object) -> None:
         raise RedisError("down")
 
     monkeypatch.setattr(cache._client, "mget", broken)
     assert await cache.get_many(["a"]) == {}
-    monkeypatch.setattr(cache._client, "pipeline", lambda **_: (_ for _ in ()).throw(RedisError("down")))
+    monkeypatch.setattr(
+        cache._client, "pipeline", lambda **_: (_ for _ in ()).throw(RedisError("down"))
+    )
     await cache.put_many({"a": vector_for("a")})
 
 

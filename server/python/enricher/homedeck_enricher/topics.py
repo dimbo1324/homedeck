@@ -29,16 +29,169 @@ SAMPLES_PER_TOPIC: Final = 5
 SAMPLE_CHARS: Final = 200
 LABEL_CHARS: Final = 80
 
-_STOP_WORDS: Final = (
-    "и в во не что он на я с со как а то все она так его но да ты к у же вы за бы по только ее мне "
-    "было вот от меня еще нет о из ему когда даже ну ли если уже или ни быть был до вас там тут "
-    "для мы их чем без это этот эти очень можно просто спасибо пожалуйста привет здравствуйте "
-    "de la que el en y a los del se las por un para con no una su al lo como mas pero sus le ya "
-    "o este si porque esta entre cuando muy sin sobre tambien me hasta hay donde quien desde todo "
-    "nos hola gracias buenas buenos dias "
-    "the and or but if of to in on at by for with about from up out over under it is are was were "
-    "be been have has had do does did this that these those hi hello thanks thank please you your"
-).split()
+_STOP_WORDS: Final = [
+    "и",
+    "в",
+    "во",
+    "не",
+    "что",
+    "он",
+    "на",
+    "я",
+    "с",
+    "со",
+    "как",
+    "а",
+    "то",
+    "все",
+    "она",
+    "так",
+    "его",
+    "но",
+    "да",
+    "ты",
+    "к",
+    "у",
+    "же",
+    "вы",
+    "за",
+    "бы",
+    "по",
+    "только",
+    "ее",
+    "мне",
+    "было",
+    "вот",
+    "от",
+    "меня",
+    "еще",
+    "нет",
+    "о",
+    "из",
+    "ему",
+    "когда",
+    "даже",
+    "ну",
+    "ли",
+    "если",
+    "уже",
+    "или",
+    "ни",
+    "быть",
+    "был",
+    "до",
+    "вас",
+    "там",
+    "тут",
+    "для",
+    "мы",
+    "их",
+    "чем",
+    "без",
+    "это",
+    "этот",
+    "эти",
+    "очень",
+    "можно",
+    "просто",
+    "спасибо",
+    "пожалуйста",
+    "привет",
+    "здравствуйте",
+    "de",
+    "la",
+    "que",
+    "el",
+    "en",
+    "y",
+    "a",
+    "los",
+    "del",
+    "se",
+    "las",
+    "por",
+    "un",
+    "para",
+    "con",
+    "no",
+    "una",
+    "su",
+    "al",
+    "lo",
+    "como",
+    "mas",
+    "pero",
+    "sus",
+    "le",
+    "ya",
+    "o",
+    "este",
+    "si",
+    "porque",
+    "esta",
+    "entre",
+    "cuando",
+    "muy",
+    "sin",
+    "sobre",
+    "tambien",
+    "me",
+    "hasta",
+    "hay",
+    "donde",
+    "quien",
+    "desde",
+    "todo",
+    "nos",
+    "hola",
+    "gracias",
+    "buenas",
+    "buenos",
+    "dias",
+    "the",
+    "and",
+    "or",
+    "but",
+    "if",
+    "of",
+    "to",
+    "in",
+    "on",
+    "at",
+    "by",
+    "for",
+    "with",
+    "about",
+    "from",
+    "up",
+    "out",
+    "over",
+    "under",
+    "it",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "have",
+    "has",
+    "had",
+    "do",
+    "does",
+    "did",
+    "this",
+    "that",
+    "these",
+    "those",
+    "hi",
+    "hello",
+    "thanks",
+    "thank",
+    "please",
+    "you",
+    "your",
+]
 
 
 @dataclass(slots=True)
@@ -64,7 +217,9 @@ async def load_corpus(
 ) -> Corpus | None:
     total = await pool.fetchval(
         "SELECT count(*) FROM embeddings WHERE kind = 'text' AND model = $1 AND date >= $2 AND date < $3",
-        model, start, end,
+        model,
+        start,
+        end,
     )
     if not total or total < MIN_DOCS:
         return None
@@ -79,7 +234,10 @@ async def load_corpus(
             "WHERE e.kind = 'text' AND e.model = $1 AND e.date >= $2 AND e.date < $3 "
             "AND m.deleted_at IS NULL AND m.text IS NOT NULL "
             "AND (hashtext(e.chat_id::text || ':' || e.msg_id::text)::bigint & 2147483647) % $4::bigint = 0",
-            model, start, end, step,
+            model,
+            start,
+            end,
+            step,
             prefetch=500,
         )
         async for row in cursor:
@@ -102,25 +260,35 @@ async def load_corpus(
 
 def fit_clusters(corpus: Corpus) -> list[Cluster]:
     """UMAP, HDBSCAN and c-TF-IDF through BERTopic. Blocking: run it in a thread."""
-    from bertopic import BERTopic  # noqa: PLC0415
-    from bertopic.vectorizers import ClassTfidfTransformer  # noqa: PLC0415
-    from hdbscan import HDBSCAN  # noqa: PLC0415
-    from sklearn.feature_extraction.text import CountVectorizer  # noqa: PLC0415
-    from umap import UMAP  # noqa: PLC0415
+    from bertopic import BERTopic
+    from bertopic.vectorizers import ClassTfidfTransformer
+    from hdbscan import HDBSCAN
+    from sklearn.feature_extraction.text import CountVectorizer
+    from umap import UMAP
 
     count = len(corpus.texts)
     min_cluster = max(8, min(50, count // 500))
     model = BERTopic(
         embedding_model=None,
         umap_model=UMAP(
-            n_neighbors=15, n_components=5, min_dist=0.0, metric="cosine",
-            random_state=42, low_memory=True,
+            n_neighbors=15,
+            n_components=5,
+            min_dist=0.0,
+            metric="cosine",
+            random_state=42,
+            low_memory=True,
         ),
         hdbscan_model=HDBSCAN(
-            min_cluster_size=min_cluster, metric="euclidean", cluster_selection_method="eom",
+            min_cluster_size=min_cluster,
+            metric="euclidean",
+            cluster_selection_method="eom",
         ),
         vectorizer_model=CountVectorizer(
-            stop_words=_STOP_WORDS, ngram_range=(1, 2), min_df=2, max_df=0.5, max_features=20_000,
+            stop_words=_STOP_WORDS,
+            ngram_range=(1, 2),
+            min_df=2,
+            max_df=0.5,
+            max_features=20_000,
         ),
         ctfidf_model=ClassTfidfTransformer(reduce_frequent_words=True),
         calculate_probabilities=False,
@@ -144,7 +312,9 @@ def fit_clusters(corpus: Corpus) -> list[Cluster]:
                 members=[int(index) for index in members.tolist()],
                 scores=[float(value) for value in similarity.tolist()],
                 centroid=centroid,
-                samples=[corpus.texts[int(members[i])][:SAMPLE_CHARS] for i in order[:SAMPLES_PER_TOPIC]],
+                samples=[
+                    corpus.texts[int(members[i])][:SAMPLE_CHARS] for i in order[:SAMPLES_PER_TOPIC]
+                ],
             )
         )
     clusters.sort(key=lambda cluster: len(cluster.members), reverse=True)
@@ -209,14 +379,21 @@ async def store_clusters(
             "OR (period_to < $2 AND period_to > $2 - interval '3 days' "
             "AND abs(extract(epoch FROM (period_to - period_from)) - $3::float8) < 3600) "
             "OR created_at < now() - interval '60 days'",
-            start, end, length,
+            start,
+            end,
+            length,
         )
         for cluster in clusters:
             topic_id = await connection.fetchval(
                 "INSERT INTO topics (period_from, period_to, label, keywords, size, centroid, model) "
                 "VALUES ($1, $2, $3, $4, $5, $6::text::halfvec, $7) RETURNING topic_id",
-                start, end, cluster.label, cluster.keywords, len(cluster.members),
-                to_literal(cluster.centroid), model,
+                start,
+                end,
+                cluster.label,
+                cluster.keywords,
+                len(cluster.members),
+                to_literal(cluster.centroid),
+                model,
             )
             await connection.copy_records_to_table(
                 "message_topics",
@@ -251,7 +428,9 @@ async def run_topics(
     return len(clusters)
 
 
-async def _fit_with_keepalive(corpus: Corpus, progress: Callable[[], Awaitable[None]]) -> list[Cluster]:
+async def _fit_with_keepalive(
+    corpus: Corpus, progress: Callable[[], Awaitable[None]]
+) -> list[Cluster]:
     task = asyncio.ensure_future(asyncio.to_thread(fit_clusters, corpus))
     while not task.done():
         await asyncio.wait({task}, timeout=60.0)

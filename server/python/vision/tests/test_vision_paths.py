@@ -46,7 +46,9 @@ def test_paths_that_could_leave_the_archive_or_are_not_files_are_refused(
 
 
 @pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
-def test_a_link_as_the_file_or_on_the_way_is_never_followed(root: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+def test_a_link_as_the_file_or_on_the_way_is_never_followed(
+    root: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     outside = tmp_path_factory.mktemp("outside")
     (outside / "stolen.jpg").write_bytes(b"s")
     (root / "chat/media/6.jpg").symlink_to(outside / "stolen.jpg")

@@ -55,7 +55,7 @@ class FakeConnection:
         self._pool = pool
 
     @asynccontextmanager
-    async def transaction(self):  # noqa: ANN201
+    async def transaction(self):
         yield self
 
     async def executemany(self, sql: str, records: list[tuple[Any, ...]]) -> None:
@@ -86,7 +86,7 @@ class FakePool:
         return None
 
     @asynccontextmanager
-    async def acquire(self):  # noqa: ANN201
+    async def acquire(self):
         yield FakeConnection(self)
 
     async def fetchval(self, sql: str, *args: Any) -> Any:
@@ -134,7 +134,7 @@ class FakeLookup:
 
 
 def fake_service(embedder: FakeEmbedder, cache: Any) -> Any:
-    from homedeck_enricher.service import EmbeddingService  # noqa: PLC0415
+    from homedeck_enricher.service import EmbeddingService
 
     return EmbeddingService(embedder, cache)  # type: ignore[arg-type]
 

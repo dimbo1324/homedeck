@@ -15,8 +15,8 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-from homedeck_common.settings import LinkerConfig
 
+from homedeck_common.settings import LinkerConfig
 from homedeck_linker import USER_AGENT
 from homedeck_linker.errors import (
     Blocked,
@@ -133,9 +133,7 @@ class SafeFetcher:
             target = httpx.URL(url).copy_with(host=str(address))
             try:
                 async with asyncio.timeout(self._deadline):
-                    return await self._send(
-                        method, target, url, request_headers, host, limit, gate
-                    )
+                    return await self._send(method, target, url, request_headers, host, limit, gate)
             except (httpx.ConnectError, httpx.ConnectTimeout) as error:
                 failure = error
             except TimeoutError as error:

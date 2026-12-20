@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 import respx
 import structlog
-
 from common_helpers import Recorder
 
 

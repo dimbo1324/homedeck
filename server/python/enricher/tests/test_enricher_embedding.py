@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-
 from enricher_fakes import DIM, FakeEmbedder, fake_service, vector_for
+
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.embedder import CHUNK, Embedder
 from homedeck_enricher.textrules import MAX_EMBED_CHARS, text_sha256
@@ -41,7 +41,9 @@ async def test_long_lists_are_chunked_in_order_and_texts_are_clipped() -> None:
     assert vectors[0].shape == (DIM,)
 
 
-async def test_the_service_asks_the_cache_before_the_model(cache: EmbeddingCache, embedder: FakeEmbedder) -> None:
+async def test_the_service_asks_the_cache_before_the_model(
+    cache: EmbeddingCache, embedder: FakeEmbedder
+) -> None:
     service = fake_service(embedder, cache)
     await cache.put_many({text_sha256("кэшированный"): vector_for("кэшированный")})
     vectors = await service.vectors(["кэшированный", "новый"])
@@ -58,6 +60,8 @@ async def test_equal_texts_are_embedded_once(cache: EmbeddingCache, embedder: Fa
     assert np.allclose(vectors[0], vectors[1])
 
 
-async def test_the_service_reports_the_models_tag_and_state(cache: EmbeddingCache, embedder: FakeEmbedder) -> None:
+async def test_the_service_reports_the_models_tag_and_state(
+    cache: EmbeddingCache, embedder: FakeEmbedder
+) -> None:
     service = fake_service(embedder, cache)
     assert service.tag == "bge-m3" and service.loaded

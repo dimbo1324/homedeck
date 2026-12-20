@@ -29,7 +29,7 @@ from homedeck_bot.stores import (
     ConversationStore,
     TokenStore,
 )
-from homedeck_common import db, heartbeat, health
+from homedeck_common import db, health, heartbeat
 from homedeck_common.bus import Bus, run_consumer
 from homedeck_common.clients import AgentClient, ControlApiClient
 from homedeck_common.errors import CommonError
@@ -125,7 +125,9 @@ async def run() -> int:
                 "digest-consumer": run_consumer(
                     bus, DIGEST_SPEC, DigestHandler(ctx, publisher, pool), sink, stop
                 ),
-                "alert-consumer": run_consumer(bus, ALERT_SPEC, AlertHandler(ctx, pool), sink, stop),
+                "alert-consumer": run_consumer(
+                    bus, ALERT_SPEC, AlertHandler(ctx, pool), sink, stop
+                ),
                 "scheduled-publisher": publisher.run_scheduler(stop),
                 "polling": _poll(dispatcher, bot, stop),
             },

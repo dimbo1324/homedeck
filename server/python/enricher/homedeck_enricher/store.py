@@ -48,7 +48,9 @@ async def existing(
     return {(r["chat_id"], r["msg_id"]): (r["text_sha256"], r["model"]) for r in rows}
 
 
-async def vector_of_same_text(pool: "asyncpg.Pool[Any]", text_hash: int, model: str) -> Vector | None:
+async def vector_of_same_text(
+    pool: "asyncpg.Pool[Any]", text_hash: int, model: str
+) -> Vector | None:
     """The text embedding of any message with the same exact-copy hash: an exact duplicate
     takes its vector instead of computing one."""
     literal = await pool.fetchval(
@@ -65,8 +67,7 @@ async def upsert(pool: "asyncpg.Pool[Any]", rows: list[EmbeddingRow]) -> None:
     if not rows:
         return
     records = [
-        (r.chat_id, r.msg_id, r.kind, r.date, r.model, r.sha256, to_literal(r.vector))
-        for r in rows
+        (r.chat_id, r.msg_id, r.kind, r.date, r.model, r.sha256, to_literal(r.vector)) for r in rows
     ]
     async with pool.acquire() as connection, connection.transaction():
         await connection.executemany(_UPSERT, records)

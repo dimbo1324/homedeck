@@ -93,7 +93,11 @@ class FakeStore:
         self.finishes.append({"msg_id": job.msg_id, **fields})
         if fields["save_blob"]:
             self.blobs[job.sha256] = store.Blob(
-                fields["kind"], fields["text"], fields["description"], fields["pages"], fields["model"]
+                fields["kind"],
+                fields["text"],
+                fields["description"],
+                fields["pages"],
+                fields["model"],
             )
         self.rows[(job.chat_id, job.msg_id)] = {"status": "done", **fields}
 

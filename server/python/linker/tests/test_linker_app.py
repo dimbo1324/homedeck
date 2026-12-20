@@ -1,7 +1,7 @@
 import pytest
+
 from homedeck_common.errors import ConfigError
 from homedeck_common.settings import ServiceEnv
-
 from homedeck_linker import ROBOTS_TOKEN, SERVICE, USER_AGENT, app
 
 
@@ -16,7 +16,9 @@ def test_the_user_agent_names_the_program_and_no_person() -> None:
     assert "@" not in USER_AGENT and "http" not in lowered
 
 
-def test_the_version_comes_from_the_package_or_is_a_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_version_comes_from_the_package_or_is_a_placeholder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert app._version()
     from importlib import metadata
 
@@ -31,7 +33,9 @@ def test_the_consumer_is_the_linker_durable_with_modest_concurrency() -> None:
     assert app.CONCURRENCY == 4
 
 
-async def test_an_unusable_configuration_ends_the_process_with_code_two(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_an_unusable_configuration_ends_the_process_with_code_two(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def broken(service: str, environ: object = None) -> ServiceEnv:
         raise ConfigError("bad")
 

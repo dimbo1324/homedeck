@@ -109,7 +109,9 @@ class ProfileManager:
             try:
                 await self.refresh()
             except (asyncpg.PostgresError, OSError, RuntimeError) as error:
-                log.warning("refreshing the interests profile failed", error_type=type(error).__name__)
+                log.warning(
+                    "refreshing the interests profile failed", error_type=type(error).__name__
+                )
 
     async def _sync_file(self) -> None:
         try:
@@ -127,7 +129,10 @@ class ProfileManager:
             desired = set(parse_config(decoded))
             self._descriptions = parse_descriptions(decoded)
         except (tomllib.TOMLDecodeError, UnicodeDecodeError, AttributeError, TypeError) as error:
-            log.warning("interests.toml does not parse; the profile keeps its last state", error_type=type(error).__name__)
+            log.warning(
+                "interests.toml does not parse; the profile keeps its last state",
+                error_type=type(error).__name__,
+            )
             self._file_digest = digest
             return
         async with self._pool.acquire() as connection, connection.transaction():
@@ -195,7 +200,9 @@ class ProfileManager:
         self.profile = InterestProfile(topics)
 
     async def _load_threshold(self) -> None:
-        value = await self._pool.fetchval("SELECT value FROM settings WHERE key = $1", THRESHOLD_KEY)
+        value = await self._pool.fetchval(
+            "SELECT value FROM settings WHERE key = $1", THRESHOLD_KEY
+        )
         if isinstance(value, int | float) and not isinstance(value, bool) and 0.0 <= value <= 1.0:
             self.threshold = float(value)
         else:

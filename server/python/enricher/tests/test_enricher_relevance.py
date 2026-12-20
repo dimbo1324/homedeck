@@ -6,8 +6,8 @@ import httpx
 import numpy as np
 import pytest
 import respx
-
 from enricher_fakes import FakeBus, FakeLookup, FakePool, basis, mix, profile_stub
+
 from homedeck_common.llm import LlmClient
 from homedeck_common.secrets import SecretStr
 from homedeck_enricher.interests import InterestProfile, TopicProfile
@@ -49,7 +49,9 @@ def test_scores_are_clamped_and_topics_without_positives_are_skipped() -> None:
     assert scores == {"banks": 0.0}
 
 
-def stage(pool: FakePool, bus: FakeBus, lookup: FakeLookup | None = None, threshold: float = 0.45) -> RelevanceStage:
+def stage(
+    pool: FakePool, bus: FakeBus, lookup: FakeLookup | None = None, threshold: float = 0.45
+) -> RelevanceStage:
     profile = InterestProfile({"banks": topic([basis(0)], [basis(1)])})
     return RelevanceStage(
         pool,  # type: ignore[arg-type]
@@ -62,12 +64,21 @@ def stage(pool: FakePool, bus: FakeBus, lookup: FakeLookup | None = None, thresh
 
 
 def candidate(cosine: float) -> RelevanceItem:
-    return RelevanceItem(5, 9, datetime(2026, 12, 20, tzinfo=UTC), "Открыли счёт без ВНЖ, нужен паспорт", mix(cosine, 0))
+    return RelevanceItem(
+        5,
+        9,
+        datetime(2026, 12, 20, tzinfo=UTC),
+        "Открыли счёт без ВНЖ, нужен паспорт",
+        mix(cosine, 0),
+    )
 
 
 def llm_answer(payload: dict[str, Any] | str) -> httpx.Response:
     content = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
-    return httpx.Response(200, json={"model": "m-1", "choices": [{"message": {"role": "assistant", "content": content}}]})
+    return httpx.Response(
+        200,
+        json={"model": "m-1", "choices": [{"message": {"role": "assistant", "content": content}}]},
+    )
 
 
 GOOD = {"topic": "banks", "relevant": True, "score": 0.9, "summary": "Открытие счёта нерезидентом."}
@@ -101,7 +112,11 @@ async def test_above_the_threshold_the_model_is_asked_once_and_decides() -> None
     body = json.loads(route.calls.last.request.content)
     assert body["model"] == "smart"
     (write,) = pool.with_prefix("execute", "decided_by = 'llm'")
-    assert write[2][2] == "banks" and write[2][3] == 0.9 and write[2][5] == "Открытие счёта нерезидентом."
+    assert (
+        write[2][2] == "banks"
+        and write[2][3] == 0.9
+        and write[2][5] == "Открытие счёта нерезидентом."
+    )
     payload = bus.published[-1][1].payload
     assert (payload.decided_by, payload.score, payload.topic) == ("llm", 0.9, "banks")
     assert bus.published[-1][1].id == "relevance:5:9:1"
@@ -132,7 +147,9 @@ async def test_a_not_relevant_verdict_caps_the_score() -> None:
 
 
 @respx.mock
-@pytest.mark.parametrize("reply", ["not json", {"topic": "banks", "relevant": True}, {"score": "high"}])
+@pytest.mark.parametrize(
+    "reply", ["not json", {"topic": "banks", "relevant": True}, {"score": "high"}]
+)
 async def test_an_unusable_answer_keeps_the_embedding_decision(reply: Any) -> None:
     respx.post(URL).mock(return_value=llm_answer(reply))
     pool, bus = FakePool(), FakeBus()

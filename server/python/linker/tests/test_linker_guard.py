@@ -12,19 +12,70 @@ from homedeck_linker.errors import Blocked, PermanentError, TransientError
 from homedeck_linker.guard import ALLOWED_PORTS, is_forbidden, resolve_public
 
 BLOCKED = [
-    "0.0.0.0", "0.1.2.3", "10.0.0.1", "10.255.255.255", "100.64.0.1", "100.100.100.100", "100.127.255.255",
-    "127.0.0.1", "127.255.255.254", "169.254.0.1", "169.254.169.254", "172.16.0.1", "172.31.255.255",
-    "192.0.0.1", "192.0.2.1", "192.88.99.1", "192.168.0.1", "192.168.255.255", "198.18.0.1", "198.19.255.255",
-    "198.51.100.1", "203.0.113.1", "224.0.0.1", "239.255.255.255", "240.0.0.1", "255.255.255.255",
-    "::", "::1", "fc00::1", "fd12:3456:789a::1", "fe80::1", "febf::1", "fec0::1", "ff02::1", "ff00::",
-    "::ffff:127.0.0.1", "::ffff:10.1.2.3", "::ffff:8.8.8.8",
-    "2002:7f00:1::1", "2002:0a00:1::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
-    "64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::1", "100::1", "2001:db8::1",
+    "0.0.0.0",
+    "0.1.2.3",
+    "10.0.0.1",
+    "10.255.255.255",
+    "100.64.0.1",
+    "100.100.100.100",
+    "100.127.255.255",
+    "127.0.0.1",
+    "127.255.255.254",
+    "169.254.0.1",
+    "169.254.169.254",
+    "172.16.0.1",
+    "172.31.255.255",
+    "192.0.0.1",
+    "192.0.2.1",
+    "192.88.99.1",
+    "192.168.0.1",
+    "192.168.255.255",
+    "198.18.0.1",
+    "198.19.255.255",
+    "198.51.100.1",
+    "203.0.113.1",
+    "224.0.0.1",
+    "239.255.255.255",
+    "240.0.0.1",
+    "255.255.255.255",
+    "::",
+    "::1",
+    "fc00::1",
+    "fd12:3456:789a::1",
+    "fe80::1",
+    "febf::1",
+    "fec0::1",
+    "ff02::1",
+    "ff00::",
+    "::ffff:127.0.0.1",
+    "::ffff:10.1.2.3",
+    "::ffff:8.8.8.8",
+    "2002:7f00:1::1",
+    "2002:0a00:1::1",
+    "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+    "64:ff9b::7f00:1",
+    "64:ff9b::a00:1",
+    "64:ff9b:1::1",
+    "100::1",
+    "2001:db8::1",
 ]
 PUBLIC = [
-    "1.1.1.1", "8.8.8.8", "93.184.216.34", "104.16.0.1", "172.15.255.255", "172.32.0.1", "100.63.255.255",
-    "100.128.0.1", "169.253.0.1", "192.0.3.1", "198.17.0.1", "198.20.0.1", "223.255.255.255",
-    "2606:4700:4700::1111", "2a00:1450:4001:81c::200e", "2620:fe::fe",
+    "1.1.1.1",
+    "8.8.8.8",
+    "93.184.216.34",
+    "104.16.0.1",
+    "172.15.255.255",
+    "172.32.0.1",
+    "100.63.255.255",
+    "100.128.0.1",
+    "169.253.0.1",
+    "192.0.3.1",
+    "198.17.0.1",
+    "198.20.0.1",
+    "223.255.255.255",
+    "2606:4700:4700::1111",
+    "2a00:1450:4001:81c::200e",
+    "2620:fe::fe",
 ]
 
 
@@ -48,7 +99,9 @@ def test_every_network_of_the_block_list_is_forbidden_at_both_ends() -> None:
     network=st.sampled_from([n for n in guard._BLOCKED_NETWORKS if n.version == 4]),
     data=st.data(),
 )
-def test_any_address_in_a_blocked_ipv4_network_is_forbidden(network: Any, data: st.DataObject) -> None:
+def test_any_address_in_a_blocked_ipv4_network_is_forbidden(
+    network: Any, data: st.DataObject
+) -> None:
     number = data.draw(st.integers(int(network.network_address), int(network.broadcast_address)))
     assert is_forbidden(ipaddress.IPv4Address(number))
 
@@ -57,7 +110,9 @@ def test_any_address_in_a_blocked_ipv4_network_is_forbidden(network: Any, data: 
     network=st.sampled_from([n for n in guard._BLOCKED_NETWORKS if n.version == 6]),
     data=st.data(),
 )
-def test_any_address_in_a_blocked_ipv6_network_is_forbidden(network: Any, data: st.DataObject) -> None:
+def test_any_address_in_a_blocked_ipv6_network_is_forbidden(
+    network: Any, data: st.DataObject
+) -> None:
     low, high = int(network.network_address), int(network.broadcast_address)
     number = data.draw(st.integers(low, min(high, low + 2**64)))
     assert is_forbidden(ipaddress.IPv6Address(number))
@@ -93,7 +148,9 @@ async def test_one_private_address_among_public_ones_blocks_the_host(dns: Any) -
         await resolve_public("rebind.example", 443)
 
 
-@pytest.mark.parametrize("answer", ["127.0.0.1", "169.254.169.254", "100.64.0.9", "::1", "fd00::1", "::ffff:192.168.0.1"])
+@pytest.mark.parametrize(
+    "answer", ["127.0.0.1", "169.254.169.254", "100.64.0.9", "::1", "fd00::1", "::ffff:192.168.0.1"]
+)
 async def test_a_host_resolving_to_a_non_public_address_is_blocked(dns: Any, answer: str) -> None:
     dns({"internal.example": [answer]})
     with pytest.raises(Blocked):
@@ -114,7 +171,22 @@ async def test_other_ports_are_blocked_before_any_lookup(dns: Any, port: int) ->
     assert asked == []
 
 
-@pytest.mark.parametrize("host", ["localhost", "LOCALHOST", "localhost.", "app.localhost", "printer.local", "db.internal", "nas.lan", "x.home.arpa", "host.localdomain", "abc.onion", ""])
+@pytest.mark.parametrize(
+    "host",
+    [
+        "localhost",
+        "LOCALHOST",
+        "localhost.",
+        "app.localhost",
+        "printer.local",
+        "db.internal",
+        "nas.lan",
+        "x.home.arpa",
+        "host.localdomain",
+        "abc.onion",
+        "",
+    ],
+)
 async def test_local_names_are_blocked_without_a_lookup(dns: Any, host: str) -> None:
     asked = dns({})
     with pytest.raises(Blocked):
@@ -125,11 +197,15 @@ async def test_local_names_are_blocked_without_a_lookup(dns: Any, host: str) -> 
 async def test_a_public_literal_needs_no_lookup(dns: Any) -> None:
     asked = dns({})
     assert [str(a) for a in await resolve_public("93.184.216.34", 443)] == ["93.184.216.34"]
-    assert [str(a) for a in await resolve_public("[2606:4700:4700::1111]", 443)] == ["2606:4700:4700::1111"]
+    assert [str(a) for a in await resolve_public("[2606:4700:4700::1111]", 443)] == [
+        "2606:4700:4700::1111"
+    ]
     assert asked == []
 
 
-@pytest.mark.parametrize("literal", ["127.0.0.1", "10.1.1.1", "[::1]", "::1", "[fe80::1]", "169.254.169.254", "0.0.0.0"])
+@pytest.mark.parametrize(
+    "literal", ["127.0.0.1", "10.1.1.1", "[::1]", "::1", "[fe80::1]", "169.254.169.254", "0.0.0.0"]
+)
 async def test_a_private_literal_is_blocked(dns: Any, literal: str) -> None:
     dns({})
     with pytest.raises(Blocked):
@@ -137,7 +213,9 @@ async def test_a_private_literal_is_blocked(dns: Any, literal: str) -> None:
 
 
 @pytest.mark.parametrize("host", ["2130706433", "0x7f.0.0.1", "017700000001", "127.1"])
-async def test_tricky_spellings_of_loopback_are_judged_by_what_they_resolve_to(dns: Any, host: str) -> None:
+async def test_tricky_spellings_of_loopback_are_judged_by_what_they_resolve_to(
+    dns: Any, host: str
+) -> None:
     dns({host: ["127.0.0.1"]})
     with pytest.raises(Blocked):
         await resolve_public(host, 80)
@@ -150,7 +228,9 @@ async def test_a_name_that_does_not_exist_is_permanent(dns: Any) -> None:
 
 
 @pytest.mark.parametrize("code", [socket.EAI_AGAIN])
-async def test_a_failing_name_server_is_transient(monkeypatch: pytest.MonkeyPatch, code: int) -> None:
+async def test_a_failing_name_server_is_transient(
+    monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
     async def lookup(name: str, port: int) -> list[Any]:
         raise socket.gaierror(code, "try again")
 

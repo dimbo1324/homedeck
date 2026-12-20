@@ -1,7 +1,7 @@
 """The aiogram dispatcher: owner-only access, the routers in their order, and the error
 handlers. The plain-text catch-all (`ask`) must be included last."""
 
-from aiogram import F, Dispatcher, Router
+from aiogram import Dispatcher, F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import ExceptionTypeFilter
 from aiogram.fsm.storage.base import BaseStorage
@@ -55,9 +55,7 @@ def build_dispatcher(
     ctx: BotContext, storage: BaseStorage, control: ControlApiClient, redis: Redis
 ) -> Dispatcher:
     dispatcher = Dispatcher(storage=storage, ctx=ctx)
-    dispatcher.update.outer_middleware(
-        OwnerOnlyMiddleware(frozenset(ctx.owners), control, redis)
-    )
+    dispatcher.update.outer_middleware(OwnerOnlyMiddleware(frozenset(ctx.owners), control, redis))
     routers: list[Router] = [
         common.router,
         login.router,

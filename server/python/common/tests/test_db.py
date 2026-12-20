@@ -4,8 +4,8 @@ from typing import Any
 
 import asyncpg
 import pytest
-
 from common_helpers import captured_logs
+
 from homedeck_common import db
 from homedeck_common.errors import DatabaseError
 from homedeck_common.secrets import SecretStr
@@ -36,7 +36,9 @@ class FakePool:
 
 
 class TestConnectPool:
-    async def test_it_passes_the_environment_to_asyncpg(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_it_passes_the_environment_to_asyncpg(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         seen: dict[str, Any] = {}
         sentinel = object()
 
@@ -98,7 +100,9 @@ class TestConnectPool:
         with pytest.raises(DatabaseError, match="stopped"):
             await db.connect_pool(PG, asyncio.Event())
 
-    async def test_without_a_stop_event_it_sleeps_between_attempts(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_without_a_stop_event_it_sleeps_between_attempts(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         calls, slept = 0, []
 
         async def create_pool(**kwargs: Any) -> object:
@@ -165,7 +169,9 @@ class TestFailedJobs:
         await db.FailedJobs(pool).record("S", "s", b"{}", "x" * 5000, 1)  # type: ignore[arg-type]
         assert len(pool.executed[0][1][3]) == db.MAX_ERROR_CHARS
 
-    async def test_a_database_error_is_logged_not_raised(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_a_database_error_is_logged_not_raised(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         pool = FakePool()
         pool.error = asyncpg.PostgresError()
         with captured_logs(monkeypatch, db) as entries:

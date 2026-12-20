@@ -41,7 +41,9 @@ async def login_command(message: Message, state: FSMContext) -> None:
 
 @router.message(Command("logout"))
 async def logout_command(message: Message, ctx: BotContext) -> None:
-    await confirm.ask_confirmation(ctx, message, _uid(message), confirm.LOGOUT, {}, texts.LOGOUT_ASK)
+    await confirm.ask_confirmation(
+        ctx, message, _uid(message), confirm.LOGOUT, {}, texts.LOGOUT_ASK
+    )
 
 
 async def _report(message: Message, state: FSMContext, result: LoginState) -> None:

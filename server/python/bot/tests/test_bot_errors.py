@@ -1,7 +1,7 @@
 import pytest
 from aiogram.types import ErrorEvent
-
 from bot_helpers import FakeBot, make_callback, make_message, make_update
+
 from homedeck_bot import texts
 from homedeck_bot.errors import api_error_text, on_api_error, on_unexpected_error
 from homedeck_common.errors import ApiError
@@ -27,29 +27,47 @@ class TestText:
 
 
 class TestHandlers:
-    async def test_an_api_error_in_a_message_handler_is_answered_briefly(self, bot: FakeBot) -> None:
-        event = ErrorEvent(update=make_update(message=make_message(bot, "/status")), exception=ApiError(503, "collector_unavailable", "x"))
+    async def test_an_api_error_in_a_message_handler_is_answered_briefly(
+        self, bot: FakeBot
+    ) -> None:
+        event = ErrorEvent(
+            update=make_update(message=make_message(bot, "/status")),
+            exception=ApiError(503, "collector_unavailable", "x"),
+        )
         assert await on_api_error(event, bot) is True
         assert bot.texts == [texts.API_ERRORS["collector_unavailable"]]
 
     async def test_the_message_is_escaped(self, bot: FakeBot) -> None:
-        event = ErrorEvent(update=make_update(message=make_message(bot, "/x")), exception=ApiError(400, "bad_request", "<b>&"))
+        event = ErrorEvent(
+            update=make_update(message=make_message(bot, "/x")),
+            exception=ApiError(400, "bad_request", "<b>&"),
+        )
         await on_api_error(event, bot)
         assert "&lt;b&gt;&amp;" in bot.texts[0]
 
     async def test_in_a_callback_it_is_an_alert_toast(self, bot: FakeBot) -> None:
-        event = ErrorEvent(update=make_update(callback=make_callback(bot, "x")), exception=ApiError(404, "not_found", "x"))
+        event = ErrorEvent(
+            update=make_update(callback=make_callback(bot, "x")),
+            exception=ApiError(404, "not_found", "x"),
+        )
         await on_api_error(event, bot)
         assert bot.sent == []
-        assert bot.answers[0].show_alert is True and bot.answers[0].text == texts.API_ERRORS["not_found"]
+        assert (
+            bot.answers[0].show_alert is True
+            and bot.answers[0].text == texts.API_ERRORS["not_found"]
+        )
 
     async def test_other_exceptions_are_not_its_business(self, bot: FakeBot) -> None:
         event = ErrorEvent(update=make_update(message=make_message(bot)), exception=ValueError("x"))
         assert await on_api_error(event, bot) is False
         assert bot.calls == []
 
-    async def test_an_unexpected_error_says_internal_error_and_nothing_else(self, bot: FakeBot) -> None:
-        event = ErrorEvent(update=make_update(message=make_message(bot)), exception=RuntimeError("token=SECRET"))
+    async def test_an_unexpected_error_says_internal_error_and_nothing_else(
+        self, bot: FakeBot
+    ) -> None:
+        event = ErrorEvent(
+            update=make_update(message=make_message(bot)), exception=RuntimeError("token=SECRET")
+        )
         assert await on_unexpected_error(event, bot) is True
         assert bot.texts == [texts.INTERNAL_ERROR]
         assert "SECRET" not in bot.texts[0]

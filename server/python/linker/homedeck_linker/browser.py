@@ -14,18 +14,18 @@ from typing import Any
 from playwright.async_api import (
     Browser,
     BrowserContext,
-    Error as PlaywrightError,
     Playwright,
     Request,
     Route,
     WebSocketRoute,
     async_playwright,
 )
+from playwright.async_api import Error as PlaywrightError
 
+from homedeck_common.logging import get_logger
 from homedeck_linker import USER_AGENT
 from homedeck_linker.errors import FetchProblem
 from homedeck_linker.fetcher import SafeFetcher
-from homedeck_common.logging import get_logger
 
 log = get_logger(__name__)
 
@@ -182,7 +182,10 @@ class Renderer:
         }
         try:
             raw = await self._fetcher.request_once(
-                target, headers=headers, max_bytes=min(budget.bytes_left, self._fetcher.config.max_bytes), polite=False
+                target,
+                headers=headers,
+                max_bytes=min(budget.bytes_left, self._fetcher.config.max_bytes),
+                polite=False,
             )
         except FetchProblem:
             await self._abort(route)

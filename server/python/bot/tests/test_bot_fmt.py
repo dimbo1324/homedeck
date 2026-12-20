@@ -42,7 +42,14 @@ class TestNumbers:
 
     @pytest.mark.parametrize(
         ("seconds", "expected"),
-        [(0, "0 с"), (59, "59 с"), (60, "1 мин"), (3700, "1 ч 1 мин"), (90000, "1 д 1 ч"), (-5, "0 с")],
+        [
+            (0, "0 с"),
+            (59, "59 с"),
+            (60, "1 мин"),
+            (3700, "1 ч 1 мин"),
+            (90000, "1 д 1 ч"),
+            (-5, "0 с"),
+        ],
     )
     def test_duration(self, seconds: int, expected: str) -> None:
         assert fmt_duration(seconds) == expected
@@ -53,7 +60,14 @@ class TestNumbers:
 
     @pytest.mark.parametrize(
         ("count", "expected"),
-        [(0, "0 Б"), (1023, "1023 Б"), (1024, "1.0 КБ"), (1536, "1.5 КБ"), (5 * 1024**3, "5.0 ГБ"), (3 * 1024**5, "3072.0 ТБ")],
+        [
+            (0, "0 Б"),
+            (1023, "1023 Б"),
+            (1024, "1.0 КБ"),
+            (1536, "1.5 КБ"),
+            (5 * 1024**3, "5.0 ГБ"),
+            (3 * 1024**5, "3072.0 ТБ"),
+        ],
     )
     def test_bytes(self, count: int, expected: str) -> None:
         assert fmt_bytes(count) == expected
@@ -133,7 +147,12 @@ class TestMarkdown:
 
     def test_html_in_the_input_is_escaped(self) -> None:
         out = markdown_to_html("<script>alert(1)</script> & **ok**")
-        assert "<script>" not in out and "&lt;script&gt;" in out and "&amp;" in out and "<b>ok</b>" in out
+        assert (
+            "<script>" not in out
+            and "&lt;script&gt;" in out
+            and "&amp;" in out
+            and "<b>ok</b>" in out
+        )
 
     def test_headings_bullets_and_quotes(self) -> None:
         out = markdown_to_html("# Title\n- one\n* two\n> quoted")

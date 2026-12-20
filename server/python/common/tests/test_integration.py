@@ -114,9 +114,15 @@ class TestPostgres:
         await pool.execute("INSERT INTO chats VALUES (1, false), (2, true)")
         lookup = PgLocalOnly(pool)
         assert (await check(ModelAlias.SMART, Scope.chats([1]), lookup)).alias is ModelAlias.SMART
-        assert (await check(ModelAlias.SMART, Scope.chats([1, 2]), lookup)).alias is ModelAlias.SMART_LOCAL
-        assert (await check(ModelAlias.SMART, Scope.chats([1, 99]), lookup)).alias is ModelAlias.SMART_LOCAL
-        assert (await check(ModelAlias.SMART, Scope.all_chats(), lookup)).alias is ModelAlias.SMART_LOCAL
+        assert (
+            await check(ModelAlias.SMART, Scope.chats([1, 2]), lookup)
+        ).alias is ModelAlias.SMART_LOCAL
+        assert (
+            await check(ModelAlias.SMART, Scope.chats([1, 99]), lookup)
+        ).alias is ModelAlias.SMART_LOCAL
+        assert (
+            await check(ModelAlias.SMART, Scope.all_chats(), lookup)
+        ).alias is ModelAlias.SMART_LOCAL
 
 
 class TestNats:
@@ -128,7 +134,11 @@ class TestNats:
             seen.append(delivery.subject)
             stop.set()
 
-        await bus.emit("digest.draft", "digest.draft", Alert(level=AlertLevel.INFO, code="c", service="s", message="m"))
+        await bus.emit(
+            "digest.draft",
+            "digest.draft",
+            Alert(level=AlertLevel.INFO, code="c", service="s", message="m"),
+        )
         spec = ConsumerSpec.new("DIGEST", "it-digest", "digest.>")
         await asyncio.wait_for(run_consumer(bus, spec, handler, db_sink(), stop), timeout=20)
         assert seen == ["digest.draft"]
@@ -163,7 +173,11 @@ class TestNats:
                 await asyncio.sleep(0.05)
             stop.set()
 
-        await bus.emit("digest.draft", "digest.draft", Alert(level=AlertLevel.INFO, code="c", service="s", message="m"))
+        await bus.emit(
+            "digest.draft",
+            "digest.draft",
+            Alert(level=AlertLevel.INFO, code="c", service="s", message="m"),
+        )
         spec = ConsumerSpec.new("DIGEST", "it-retry", "digest.>")
         watcher = asyncio.create_task(watch())
         await asyncio.wait_for(run_consumer(bus, spec, handler, sink, stop), timeout=30)
@@ -197,7 +211,9 @@ class _Sink:
     def __init__(self) -> None:
         self.records: list[tuple[str, str, bytes, str, int]] = []
 
-    async def record(self, stream: str, subject: str, payload: bytes, error: str, attempts: int) -> None:
+    async def record(
+        self, stream: str, subject: str, payload: bytes, error: str, attempts: int
+    ) -> None:
         self.records.append((stream, subject, payload, error, attempts))
 
 

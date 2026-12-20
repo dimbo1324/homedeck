@@ -57,9 +57,7 @@ class TestLookupOrder:
         assert read_secret("token", environ=env, secrets_dir=tmp_path).expose() == "from-file"
 
     def test_plain_variable_is_last_and_trimmed(self, tmp_path: Path) -> None:
-        assert (
-            read_secret("token", environ={"TOKEN": "  v "}, secrets_dir=tmp_path).expose() == "v"
-        )
+        assert read_secret("token", environ={"TOKEN": "  v "}, secrets_dir=tmp_path).expose() == "v"
 
     def test_nothing_configured_is_none_for_optional(self, tmp_path: Path) -> None:
         assert read_optional_secret("token", environ={}, secrets_dir=tmp_path) is None

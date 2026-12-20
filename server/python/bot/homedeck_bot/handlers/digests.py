@@ -90,7 +90,8 @@ async def on_digest_button(
         await state.update_data(digest_id=digest_id)
         builder = InlineKeyboardBuilder()
         builder.button(
-            text=texts.DIGEST_REWRITE_NO_WISHES, callback_data=DigestCb(action="rewrite0", id=digest_id)
+            text=texts.DIGEST_REWRITE_NO_WISHES,
+            callback_data=DigestCb(action="rewrite0", id=digest_id),
         )
         await toast(query)
         await reply(message, texts.DIGEST_REWRITE_PROMPT, builder.as_markup())

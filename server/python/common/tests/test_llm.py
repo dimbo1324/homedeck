@@ -3,8 +3,8 @@ from typing import Any
 
 import httpx
 import pytest
-
 from common_helpers import Recorder, captured_logs
+
 from homedeck_common import llm as llm_module
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient, LlmError, strip_fence
 from homedeck_common.privacy import CheckedAlias, ModelAlias
@@ -40,9 +40,13 @@ def body_of(recorder: Recorder) -> dict[str, Any]:
 
 
 class TestChat:
-    async def test_the_request_names_the_alias_and_carries_the_key(self, client: LlmClient, http: Recorder) -> None:
+    async def test_the_request_names_the_alias_and_carries_the_key(
+        self, client: LlmClient, http: Recorder
+    ) -> None:
         http.add(json=completion())
-        response = await client.chat(SMART, ChatRequest([ChatMessage.system("s"), ChatMessage.user("u")]))
+        response = await client.chat(
+            SMART, ChatRequest([ChatMessage.system("s"), ChatMessage.user("u")])
+        )
         request = http.last
         assert str(request.url) == f"{URL}/v1/chat/completions"
         assert request.headers["authorization"] == "Bearer sk-test"
@@ -56,7 +60,9 @@ class TestChat:
         assert response.finish_reason == "stop"
         assert response.elapsed >= 0
 
-    async def test_the_local_alias_is_what_goes_on_the_wire(self, client: LlmClient, http: Recorder) -> None:
+    async def test_the_local_alias_is_what_goes_on_the_wire(
+        self, client: LlmClient, http: Recorder
+    ) -> None:
         http.add(json=completion())
         await client.chat(LOCAL, ChatRequest([ChatMessage.user("u")]))
         assert body_of(http)["model"] == "smart-local"
@@ -102,13 +108,17 @@ class TestChat:
         response = await client.chat(SMART, ChatRequest([ChatMessage.user("u")]))
         assert (response.prompt_tokens, response.completion_tokens, response.model) == (0, 0, "")
 
-    async def test_a_non_checked_alias_is_a_type_error_and_sends_nothing(self, client: LlmClient) -> None:
+    async def test_a_non_checked_alias_is_a_type_error_and_sends_nothing(
+        self, client: LlmClient
+    ) -> None:
         with pytest.raises(TypeError):
             await client.chat("smart", ChatRequest([ChatMessage.user("u")]))  # type: ignore[arg-type]
         with pytest.raises(TypeError):
             await client.chat(ModelAlias.SMART, ChatRequest([ChatMessage.user("u")]))  # type: ignore[arg-type]
 
-    async def test_a_bad_status_is_an_error_naming_the_alias_but_no_body(self, client: LlmClient, http: Recorder) -> None:
+    async def test_a_bad_status_is_an_error_naming_the_alias_but_no_body(
+        self, client: LlmClient, http: Recorder
+    ) -> None:
         http.add(500, json={"error": "the prompt was: SECRET PROMPT"})
         with pytest.raises(LlmError) as raised:
             await client.chat(SMART, ChatRequest([ChatMessage.user("SECRET PROMPT")]))
@@ -123,13 +133,17 @@ class TestChat:
             (httpx.ReadError("r"), "transport"),
         ],
     )
-    async def test_transport_failures(self, client: LlmClient, http: Recorder, error: Exception, text: str) -> None:
+    async def test_transport_failures(
+        self, client: LlmClient, http: Recorder, error: Exception, text: str
+    ) -> None:
         http.fail(error)
         with pytest.raises(LlmError, match=text):
             await client.chat(SMART, ChatRequest([ChatMessage.user("u")]))
 
     @pytest.mark.parametrize("content", [b"not json", b'{"choices": []}', b'{"nope": 1}'])
-    async def test_unusable_answers(self, client: LlmClient, http: Recorder, content: bytes) -> None:
+    async def test_unusable_answers(
+        self, client: LlmClient, http: Recorder, content: bytes
+    ) -> None:
         http.add(200, content=content)
         with pytest.raises(LlmError):
             await client.chat(SMART, ChatRequest([ChatMessage.user("u")]))
@@ -142,14 +156,20 @@ class TestChat:
             await client.chat(SMART, ChatRequest([ChatMessage.user("PROMPT-TEXT")]))
         assert len(entries) == 1
         event = entries[0]
-        assert (event["event"], event["alias"], event["model"]) == ("model call", "smart", "gemini/flash")
+        assert (event["event"], event["alias"], event["model"]) == (
+            "model call",
+            "smart",
+            "gemini/flash",
+        )
         assert (event["prompt_tokens"], event["completion_tokens"]) == (11, 4)
         assert "PROMPT-TEXT" not in str(entries) and "ANSWER-TEXT" not in str(entries)
         assert "sk-test" not in str(entries)
 
 
 class TestChatJson:
-    async def test_it_forces_json_mode_and_returns_the_object_and_the_response(self, client: LlmClient, http: Recorder) -> None:
+    async def test_it_forces_json_mode_and_returns_the_object_and_the_response(
+        self, client: LlmClient, http: Recorder
+    ) -> None:
         http.add(json=completion('{"a": 1}'))
         value, response = await client.chat_json(SMART, ChatRequest([ChatMessage.user("u")]))
         assert value == {"a": 1} and response.text == '{"a": 1}'
@@ -160,8 +180,12 @@ class TestChatJson:
         value, _ = await client.chat_json(SMART, ChatRequest([ChatMessage.user("u")]))
         assert value == {"a": [1, 2]}
 
-    @pytest.mark.parametrize("answer", ["not json at all", "[1, 2]", '"text"', "```json\n{broken\n```"])
-    async def test_anything_else_is_an_error(self, client: LlmClient, http: Recorder, answer: str) -> None:
+    @pytest.mark.parametrize(
+        "answer", ["not json at all", "[1, 2]", '"text"', "```json\n{broken\n```"]
+    )
+    async def test_anything_else_is_an_error(
+        self, client: LlmClient, http: Recorder, answer: str
+    ) -> None:
         http.add(json=completion(answer))
         with pytest.raises(LlmError):
             await client.chat_json(SMART, ChatRequest([ChatMessage.user("u")]))

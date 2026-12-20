@@ -22,7 +22,9 @@ FORMATTED = {name: fields for name, fields in FORMATTED.items() if fields}
 
 def source_without_texts() -> str:
     return "\n".join(
-        path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.py") if path.name != "texts.py"
+        path.read_text(encoding="utf-8")
+        for path in PACKAGE.rglob("*.py")
+        if path.name != "texts.py"
     )
 
 

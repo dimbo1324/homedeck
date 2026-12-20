@@ -49,5 +49,3 @@ class VisionHandler:
             await self._pipeline.run(job, attempt)
         except (asyncpg.PostgresError, OSError, BusError) as error:
             raise HandlerRetry(type(error).__name__) from error
-
-
