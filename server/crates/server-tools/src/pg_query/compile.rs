@@ -69,6 +69,22 @@ struct Compiler<'a> {
     mode: Mode,
     periods: Vec<String>,
     has_text: bool,
+    /// The query has a word that is not a stop word: stop words beside it restrict nothing.
+    has_content_word: bool,
+}
+
+/// A single word that every language's index drops ("de", "и", "the"). Required as a word, it
+/// would miss every message indexed in the language that drops it.
+fn is_stop_word(key: &str) -> bool {
+    !key.contains(char::is_whitespace) && knowledge_core::terms::is_stop_word(&knowledge_core::text::search_key(key))
+}
+
+fn has_content_word(expr: &Expr) -> bool {
+    match expr {
+        Expr::Text(key) => !is_stop_word(key),
+        Expr::And(items) | Expr::Or(items) => items.iter().any(has_content_word),
+        Expr::Not(_) | Expr::Filter { .. } => false,
+    }
 }
 
 fn visibility(expr: &Expr, deleted: &mut bool, service: &mut bool) {
@@ -129,10 +145,12 @@ impl<'a> Compiler<'a> {
             mode,
             periods: Vec::new(),
             has_text: false,
+            has_content_word: false,
         }
     }
 
     fn run(mut self, query: &Query) -> Result<(Fragment, bool, Vec<String>), CompileError> {
+        self.has_content_word = query.terms.iter().any(has_content_word);
         let (mut deleted, mut service) = (false, false);
         let mut parts = Vec::new();
         for term in &query.terms {
@@ -153,6 +171,10 @@ impl<'a> Compiler<'a> {
             Expr::Text(key) => {
                 if !negated {
                     self.has_text = true;
+                }
+                if self.has_content_word && is_stop_word(key) {
+                    // Neither required nor excluded: under a negation FALSE becomes TRUE.
+                    return Ok(Fragment::sql(if negated { "FALSE" } else { "TRUE" }));
                 }
                 if self.mode == Mode::FiltersOnly && !negated {
                     Ok(Fragment::truth())

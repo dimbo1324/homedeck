@@ -190,3 +190,30 @@ fn bind_numbers_are_dense() {
         assert!(sql.contains(&format!("${number}")), "${number} missing in {sql}");
     }
 }
+
+#[test]
+fn a_stop_word_beside_real_words_restricts_nothing() {
+    let sql = strict("tasa de interés");
+    assert_eq!(sql.matches("hd_query").count(), 2, "only tasa and interés are required: {sql}");
+    let russian = strict("счёт в банке");
+    assert_eq!(russian.matches("hd_query").count(), 2, "{russian}");
+}
+
+#[test]
+fn an_excluded_stop_word_excludes_nothing() {
+    let sql = strict("banco -de");
+    assert_eq!(sql.matches("hd_query").count(), 1, "{sql}");
+    assert!(sql.contains("NOT"), "the negation stays, over FALSE: {sql}");
+}
+
+#[test]
+fn a_query_of_stop_words_only_still_searches_for_them() {
+    assert_eq!(strict("de").matches("hd_query").count(), 1);
+    assert_eq!(strict("the and").matches("hd_query").count(), 2);
+}
+
+#[test]
+fn a_quoted_phrase_keeps_its_stop_words() {
+    let sql = strict("\"tasa de interés\"");
+    assert_eq!(sql.matches("hd_query").count(), 1, "{sql}");
+}
