@@ -1,0 +1,42 @@
+[package]
+name = "agent"
+description = "The HomeDeck Server agent: the question-answering loop over the archive with checked citations, the MCP server (Streamable HTTP), the tools over HTTP, and the digest job consumer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "agent"
+path = "src/main.rs"
+
+[dependencies]
+server-common.workspace = true
+server-db.workspace = true
+server-tools.workspace = true
+server-digest.workspace = true
+knowledge-core.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+sqlx.workspace = true
+redis.workspace = true
+reqwest.workspace = true
+rmcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+jiff-sqlx.workspace = true
+sha2.workspace = true
+hex.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

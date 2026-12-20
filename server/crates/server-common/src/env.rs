@@ -164,6 +164,10 @@ impl ServiceEnv {
     pub fn litellm_key(&self) -> Result<SecretString> {
         read_secret(secret_names::LITELLM_KEY)
     }
+
+    pub fn mcp_token(&self) -> Result<SecretString> {
+        read_secret(secret_names::MCP_TOKEN)
+    }
 }
 
 fn string_var(name: &str, default: &str) -> String {

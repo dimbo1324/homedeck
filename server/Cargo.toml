@@ -107,6 +107,17 @@ lingua = { version = "1.7", default-features = false, features = [
 ] }
 unicode-normalization = "0.1"
 
+# --- Tests (dev-dependencies only) ---
+# Integration tests against real Postgres (pgvector image) and NATS in containers.
+testcontainers = "0.25"
+testcontainers-modules = { version = "0.13", features = ["postgres", "nats"] }
+# Property tests for the pure logic: hashes, sketches, cron, URL normalisation.
+proptest = "1"
+# An HTTP server double for LiteLLM, the Docker socket proxy and the control API.
+wiremock = "0.6"
+pretty_assertions = "1"
+tempfile = "3"
+
 # --- Errors, logs, command line ---
 thiserror = "2"
 anyhow = "1"
