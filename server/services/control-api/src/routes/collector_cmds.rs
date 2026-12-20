@@ -237,3 +237,6 @@ pub(crate) async fn dialogs(
         _ => Err(unexpected()),
     }
 }
+
+#[cfg(test)]
+mod tests;

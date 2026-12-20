@@ -65,7 +65,7 @@ pub(crate) async fn run_publish_loop(state: AppState) {
     }
 }
 
-async fn publish_due(state: &AppState) -> Result<(), server_db::DbError> {
+pub(crate) async fn publish_due(state: &AppState) -> Result<(), server_db::DbError> {
     if effective::load(state).await?.digest_mode != DigestMode::Auto {
         return Ok(());
     }

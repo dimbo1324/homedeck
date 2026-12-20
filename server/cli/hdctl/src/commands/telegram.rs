@@ -101,3 +101,6 @@ async fn login(context: &Context) -> Result<(), CliError> {
         ))),
     }
 }
+
+#[cfg(test)]
+mod tests;

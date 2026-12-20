@@ -104,3 +104,6 @@ impl Client {
 pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, CliError> {
     serde_json::from_value(value).map_err(|_| CliError::other("the answer has an unexpected shape"))
 }
+
+#[cfg(test)]
+mod tests;

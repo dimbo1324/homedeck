@@ -99,29 +99,15 @@ async fn apply_misfire(state: &AppState, down_since: Timestamp, now: Timestamp) 
         };
         let zone = row.zone(&state.zone);
         let missed = cron.occurrences(down_since, now, &zone, MISSED_COUNT_CAP);
-        let Some(latest) = missed.last().copied() else {
+        if missed.is_empty() {
             continue;
-        };
+        }
         let policy = row.misfire();
-        let action = match policy {
-            Misfire::Skip => "skipped",
-            Misfire::RunOnce => {
-                let age = u64::try_from(now.as_second() - latest.as_second()).unwrap_or(0);
-                if row.max_catchup().is_some_and(|limit| age > limit.as_secs()) {
-                    "too_old"
-                } else {
-                    start(state, &row, latest);
-                    "ran"
-                }
-            }
-            Misfire::RunAll => {
-                let from = missed.len().saturating_sub(RUN_ALL_CAP);
-                for occurrence in &missed[from..] {
-                    start(state, &row, *occurrence);
-                }
-                "ran"
-            }
-        };
+        let decision = decide(policy, &missed, now, row.max_catchup());
+        for occurrence in &decision.runs {
+            start(state, &row, *occurrence);
+        }
+        let action = decision.action;
         if let Err(error) = schedules::set_next(&state.pool, &row.name, cron.next_after(now, &zone)).await {
             tracing::error!(job = %row.name, %error, "could not move a schedule on after a wake-up");
         }
@@ -138,6 +124,40 @@ async fn apply_misfire(state: &AppState, down_since: Timestamp, now: Timestamp) 
         });
     }
     report
+}
+
+/// What to do about the runs a schedule missed while the system was down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Decision {
+    pub(crate) action: &'static str,
+    pub(crate) runs: Vec<Timestamp>,
+}
+
+/// Applies a misfire policy to the occurrences in `missed` (oldest first, never empty).
+pub(crate) fn decide(
+    policy: Misfire,
+    missed: &[Timestamp],
+    now: Timestamp,
+    max_catchup: Option<Duration>,
+) -> Decision {
+    let Some(latest) = missed.last().copied() else {
+        return Decision { action: "skipped", runs: Vec::new() };
+    };
+    match policy {
+        Misfire::Skip => Decision { action: "skipped", runs: Vec::new() },
+        Misfire::RunOnce => {
+            let age = u64::try_from(now.as_second() - latest.as_second()).unwrap_or(0);
+            if max_catchup.is_some_and(|limit| age > limit.as_secs()) {
+                Decision { action: "too_old", runs: Vec::new() }
+            } else {
+                Decision { action: "ran", runs: vec![latest] }
+            }
+        }
+        Misfire::RunAll => {
+            let from = missed.len().saturating_sub(RUN_ALL_CAP);
+            Decision { action: "ran", runs: missed[from..].to_vec() }
+        }
+    }
 }
 
 fn start(state: &AppState, row: &schedules::ScheduleRow, scheduled_for: Timestamp) {
@@ -219,3 +239,6 @@ fn action_ru(action: &str) -> &'static str {
         _ => "слишком давно, не запускалась",
     }
 }
+
+#[cfg(test)]
+mod tests;

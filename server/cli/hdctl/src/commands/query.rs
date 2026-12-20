@@ -144,3 +144,6 @@ pub(crate) async fn hot(context: &Context, period: &str) -> Result<(), CliError>
         table(&["score", "type", "title", "msgs", "authors", "chats"], &rows)
     })
 }
+
+#[cfg(test)]
+mod tests;

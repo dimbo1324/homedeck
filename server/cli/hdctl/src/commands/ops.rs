@@ -159,3 +159,6 @@ pub(crate) async fn backup_now(context: &Context) -> Result<(), CliError> {
         )
     })
 }
+
+#[cfg(test)]
+mod tests;

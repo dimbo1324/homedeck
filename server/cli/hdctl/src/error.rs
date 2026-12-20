@@ -29,3 +29,6 @@ impl CliError {
         Self::Other(message.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests;

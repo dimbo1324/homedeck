@@ -47,12 +47,16 @@ pub(crate) async fn authenticate(State(state): State<AppState>, mut request: Req
 }
 
 fn identify(state: &AppState, headers: &HeaderMap) -> Result<Caller, ApiFailure> {
+    check_headers(state.token.expose(), headers)
+}
+
+fn check_headers(expected_token: &str, headers: &HeaderMap) -> Result<Caller, ApiFailure> {
     let given = headers
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(bearer)
         .ok_or_else(|| ApiFailure::unauthorized("a bearer token is required"))?;
-    if state.token.is_empty() || !tokens_match(state.token.expose(), given) {
+    if expected_token.is_empty() || !tokens_match(expected_token, given) {
         return Err(ApiFailure::unauthorized("the token is not accepted"));
     }
     let actor = headers
@@ -96,6 +100,9 @@ fn tokens_match(expected: &str, given: &str) -> bool {
         .fold(0u8, |difference, (a, b)| difference | (a ^ b))
         == 0
 }
+
+#[cfg(test)]
+mod tests;
 
 async fn audited(state: AppState, caller: Caller, request: Request, next: Next) -> Response {
     let route = request

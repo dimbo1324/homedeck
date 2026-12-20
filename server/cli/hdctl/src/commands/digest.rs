@@ -85,3 +85,6 @@ async fn act(context: &Context, id: i64, action: &str) -> Result<(), CliError> {
         format!("Digest {} is now {}.", digest.id, status_word(&digest))
     })
 }
+
+#[cfg(test)]
+mod tests;

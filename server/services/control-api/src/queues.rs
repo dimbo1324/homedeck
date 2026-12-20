@@ -56,3 +56,6 @@ pub(crate) async fn depths(bus: &Bus, wanted: &[(&str, &str)]) -> Vec<QueueDepth
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

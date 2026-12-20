@@ -87,8 +87,9 @@ pub(crate) fn table(headers: &[&str], rows: &[Vec<String>]) -> String {
     out
 }
 
-pub(crate) fn print_json<T: Serialize>(value: &T) -> Result<(), CliError> {
-    let text = serde_json::to_string_pretty(value).map_err(CliError::other)?;
-    println!("{text}");
-    Ok(())
+pub(crate) fn pretty_json<T: Serialize>(value: &T) -> Result<String, CliError> {
+    serde_json::to_string_pretty(value).map_err(CliError::other)
 }
+
+#[cfg(test)]
+mod tests;

@@ -168,3 +168,6 @@ fn sanitize_text(text: &str) -> String {
     }
     clip(text, MAX_AUDIT_STRING_CHARS)
 }
+
+#[cfg(test)]
+mod tests;

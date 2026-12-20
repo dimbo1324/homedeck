@@ -178,3 +178,6 @@ pub(crate) fn mark_removed(items: &mut Value, no: u32) -> bool {
     }
     false
 }
+
+#[cfg(test)]
+mod tests;

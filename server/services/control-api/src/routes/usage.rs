@@ -26,24 +26,7 @@ struct Row {
     failures: i64,
 }
 
-/// LiteLLM's spend log, per provider and model group. The column names are LiteLLM's own
-/// (`"LiteLLM_SpendLogs"`, `"startTime"`, `custom_llm_provider`, `model_group`) and are the part
-/// most likely to change between its releases.
-pub(crate) async fn get_usage(
-    State(state): State<AppState>,
-    ApiQuery(query): ApiQuery<UsageQuery>,
-) -> ApiResult<UsageReport> {
-    let hours = match query.period.as_deref().unwrap_or("day") {
-        "day" => 24,
-        "week" => 24 * 7,
-        _ => return Err(ApiFailure::bad_request("period is `day` or `week`")),
-    };
-    let to = Timestamp::now();
-    let from = to
-        .checked_sub(SignedDuration::from_hours(hours))
-        .map_err(ApiFailure::internal)?;
-    let rows: Vec<Row> = sqlx::query_as(
-        "SELECT COALESCE(custom_llm_provider, '') AS provider,
+pub(crate) const USAGE_SQL: &str = "SELECT COALESCE(custom_llm_provider, '') AS provider,
                 COALESCE(model_group, model, '') AS model_group,
                 count(*)::bigint AS requests,
                 COALESCE(sum(prompt_tokens), 0)::bigint AS prompt_tokens,
@@ -52,8 +35,30 @@ pub(crate) async fn get_usage(
          FROM \"LiteLLM_SpendLogs\"
          WHERE \"startTime\" >= ($1::timestamptz AT TIME ZONE 'UTC')
            AND \"startTime\" < ($2::timestamptz AT TIME ZONE 'UTC')
-         GROUP BY 1, 2 ORDER BY requests DESC",
-    )
+         GROUP BY 1, 2 ORDER BY requests DESC";
+
+pub(crate) fn hours_for(period: &str) -> Option<i64> {
+    match period {
+        "day" => Some(24),
+        "week" => Some(24 * 7),
+        _ => None,
+    }
+}
+
+/// LiteLLM's spend log, per provider and model group. The column names are LiteLLM's own
+/// (`"LiteLLM_SpendLogs"`, `"startTime"`, `custom_llm_provider`, `model_group`) and are the part
+/// most likely to change between its releases.
+pub(crate) async fn get_usage(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<UsageQuery>,
+) -> ApiResult<UsageReport> {
+    let hours = hours_for(query.period.as_deref().unwrap_or("day"))
+        .ok_or_else(|| ApiFailure::bad_request("period is `day` or `week`"))?;
+    let to = Timestamp::now();
+    let from = to
+        .checked_sub(SignedDuration::from_hours(hours))
+        .map_err(ApiFailure::internal)?;
+    let rows: Vec<Row> = sqlx::query_as(USAGE_SQL)
     .bind(to_db(from))
     .bind(to_db(to))
     .fetch_all(&state.litellm)
@@ -78,3 +83,6 @@ pub(crate) async fn get_usage(
             .collect(),
     }))
 }
+
+#[cfg(test)]
+mod tests;

@@ -83,7 +83,7 @@ pub(crate) async fn run_service_monitor(state: AppState) {
     }
 }
 
-async fn check(state: &AppState) {
+pub(crate) async fn check(state: &AppState) {
     let beats = match heartbeat::all(&state.pool).await {
         Ok(beats) => beats,
         Err(error) => {
@@ -138,3 +138,6 @@ async fn raise(state: &AppState, level: AlertLevel, code: &str, message: String,
         tracing::warn!(%error, code, "could not raise an alert");
     }
 }
+
+#[cfg(test)]
+mod tests;

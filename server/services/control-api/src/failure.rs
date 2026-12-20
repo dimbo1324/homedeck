@@ -130,3 +130,21 @@ impl From<tokio::task::JoinError> for ApiFailure {
         Self::internal(error)
     }
 }
+
+#[cfg(test)]
+impl ApiFailure {
+    pub(crate) fn status(&self) -> StatusCode {
+        self.status
+    }
+
+    pub(crate) fn code(&self) -> &'static str {
+        self.code
+    }
+
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+#[cfg(test)]
+mod tests;

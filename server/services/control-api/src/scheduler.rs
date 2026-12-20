@@ -30,8 +30,7 @@ pub(crate) async fn run(state: AppState, startup_gap: Option<Timestamp>) {
             _ = ticker.tick() => {}
         }
         let now = Timestamp::now();
-        let gap = now.as_second() - last_tick.as_second();
-        if u64::try_from(gap).is_ok_and(|gap| gap > SLEEP_GAP.as_secs()) {
+        if is_sleep_gap(last_tick, now) {
             wake::handle(&state, last_tick).await;
             last_tick = Timestamp::now();
             continue;
@@ -41,7 +40,7 @@ pub(crate) async fn run(state: AppState, startup_gap: Option<Timestamp>) {
     }
 }
 
-async fn run_due(state: &AppState, now: Timestamp) {
+pub(crate) async fn run_due(state: &AppState, now: Timestamp) {
     let due = match schedules::due(&state.pool, now).await {
         Ok(due) => due,
         Err(error) => {
@@ -70,3 +69,12 @@ async fn run_due(state: &AppState, now: Timestamp) {
         jobs::spawn(state, row, event_id, "scheduler".to_string());
     }
 }
+
+/// Whether the time between two ticks is longer than the sleep gap: the machine slept with
+/// this process frozen.
+pub(crate) fn is_sleep_gap(last_tick: Timestamp, now: Timestamp) -> bool {
+    u64::try_from(now.as_second() - last_tick.as_second()).is_ok_and(|gap| gap > SLEEP_GAP.as_secs())
+}
+
+#[cfg(test)]
+mod tests;

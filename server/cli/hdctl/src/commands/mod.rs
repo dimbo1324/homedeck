@@ -13,44 +13,77 @@ use serde_json::Value;
 use crate::args::{BackupCommand, Command, JobsCommand};
 use crate::client::{Client, decode};
 use crate::error::CliError;
-use crate::output::print_json;
+use crate::output::pretty_json;
 
 pub(crate) struct Context {
     pub(crate) client: Client,
     pub(crate) json: bool,
+    #[cfg(test)]
+    pub(crate) captured: std::sync::Mutex<String>,
 }
 
 impl Context {
+    pub(crate) fn new(client: Client, json: bool) -> Self {
+        Self {
+            client,
+            json,
+            #[cfg(test)]
+            captured: std::sync::Mutex::default(),
+        }
+    }
+
+    /// Writes one answer to standard output (and, in tests, to a buffer).
+    pub(crate) fn emit(&self, text: &str) {
+        #[cfg(test)]
+        {
+            let mut captured = self.captured.lock().expect("a lock");
+            captured.push_str(text);
+            captured.push('\n');
+        }
+        println!("{text}");
+    }
+
     /// With `--json` prints the answer as it came; otherwise decodes it and prints `human`.
     pub(crate) fn show<T>(&self, value: Value, human: impl FnOnce(T) -> String) -> Result<(), CliError>
     where
         T: DeserializeOwned,
     {
         if self.json {
-            return print_json(&value);
+            self.emit(&pretty_json(&value)?);
+            return Ok(());
         }
-        println!("{}", human(decode(value)?));
+        self.emit(&human(decode(value)?));
         Ok(())
     }
 
     pub(crate) fn show_as_json<T: Serialize>(&self, value: &T) -> Result<(), CliError> {
-        print_json(value)
+        self.emit(&pretty_json(value)?);
+        Ok(())
     }
 }
 
 /// Asks `question [y/N]` on the terminal. Without `--yes` and without a terminal there is no
 /// one to ask, which is a usage error rather than a silent yes.
 pub(crate) fn confirm(question: &str, yes: bool) -> Result<(), CliError> {
+    confirm_with(question, yes, std::io::stdin().is_terminal(), &mut std::io::stdin().lock())
+}
+
+pub(crate) fn confirm_with(
+    question: &str,
+    yes: bool,
+    terminal: bool,
+    input: &mut impl BufRead,
+) -> Result<(), CliError> {
     if yes {
         return Ok(());
     }
-    if !std::io::stdin().is_terminal() {
+    if !terminal {
         return Err(CliError::usage("this needs confirmation: run it in a terminal or pass --yes"));
     }
     eprint!("{question} [y/N] ");
     std::io::stderr().flush().map_err(CliError::other)?;
     let mut answer = String::new();
-    std::io::stdin().lock().read_line(&mut answer).map_err(CliError::other)?;
+    input.read_line(&mut answer).map_err(CliError::other)?;
     if matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
         Ok(())
     } else {
@@ -73,3 +106,6 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Backup(BackupCommand::Now) => ops::backup_now(context).await,
     }
 }
+
+#[cfg(test)]
+mod tests;

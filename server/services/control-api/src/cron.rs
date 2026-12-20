@@ -239,3 +239,6 @@ fn parse_field(
     }
     Ok(mask)
 }
+
+#[cfg(test)]
+mod tests;

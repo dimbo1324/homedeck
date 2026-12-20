@@ -265,3 +265,6 @@ pub(crate) async fn remove(
         job_id: None,
     }))
 }
+
+#[cfg(test)]
+mod tests;

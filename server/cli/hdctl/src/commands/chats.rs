@@ -139,3 +139,6 @@ async fn set(context: &Context, reference: &str, assignments: &[String]) -> Resu
         .await?;
     context.show(value, |chat: ChatView| format!("updated {}", describe(&chat)))
 }
+
+#[cfg(test)]
+mod tests;

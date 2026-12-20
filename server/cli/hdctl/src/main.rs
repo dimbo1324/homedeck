@@ -40,10 +40,7 @@ fn resolve_token(cli: &Cli) -> Result<String, CliError> {
 async fn run(cli: Cli) -> Result<(), CliError> {
     let token = resolve_token(&cli)?;
     let client = Client::new(cli.api.clone(), cli.agent.clone(), token)?;
-    let context = Context {
-        client,
-        json: cli.json,
-    };
+    let context = Context::new(client, cli.json);
     commands::dispatch(&context, cli.command).await
 }
 
@@ -58,3 +55,8 @@ async fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod testkit;
+#[cfg(test)]
+mod tests;

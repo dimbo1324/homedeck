@@ -150,3 +150,6 @@ pub(crate) enum BackupCommand {
     /// Dump Postgres now.
     Now,
 }
+
+#[cfg(test)]
+mod tests;

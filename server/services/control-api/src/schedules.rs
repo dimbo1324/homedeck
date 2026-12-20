@@ -297,3 +297,6 @@ pub(crate) async fn note_result(pool: &PgPool, name: &str, result: &str) -> Resu
         .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

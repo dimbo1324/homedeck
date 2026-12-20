@@ -95,3 +95,6 @@ async fn prune(directory: &std::path::Path) -> Result<usize, BackupError> {
     }
     Ok(names.len().min(KEEP))
 }
+
+#[cfg(test)]
+mod tests;

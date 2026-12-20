@@ -128,3 +128,6 @@ async fn store(state: &AppState, status: CollectorStatus) {
     }
     crate::library_sync::on_status(state, &cached.status).await;
 }
+
+#[cfg(test)]
+mod tests;

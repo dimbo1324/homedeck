@@ -25,3 +25,6 @@ fn measure(path: &std::path::Path) -> Option<DiskUsage> {
 fn measure(_path: &std::path::Path) -> Option<DiskUsage> {
     None
 }
+
+#[cfg(test)]
+mod tests;

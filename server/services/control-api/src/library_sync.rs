@@ -99,3 +99,6 @@ fn pair<'a>(entries: &'a [ChatEntry], wire: &'a [LibraryEntryWire]) -> Vec<(&'a 
     }
     pairs
 }
+
+#[cfg(test)]
+mod tests;

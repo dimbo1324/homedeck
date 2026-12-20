@@ -240,3 +240,6 @@ pub(crate) async fn upsert_feedback(pool: &PgPool, id: i64, item_no: i32, verdic
     .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

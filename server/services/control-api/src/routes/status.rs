@@ -99,3 +99,6 @@ async fn last_wake(state: &AppState) -> Result<Option<WakeSummary>, ApiFailure> 
             .await?;
     Ok(row.and_then(|(summary,)| serde_json::from_value(summary).ok()))
 }
+
+#[cfg(test)]
+mod tests;

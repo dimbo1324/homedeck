@@ -171,3 +171,6 @@ async fn digest_job(
 pub(crate) fn scheduled_event_id(name: &str, scheduled_for: Timestamp) -> String {
     format!("sched:{name}:{}", scheduled_for.as_second())
 }
+
+#[cfg(test)]
+mod tests;

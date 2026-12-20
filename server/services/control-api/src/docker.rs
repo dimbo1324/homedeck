@@ -48,7 +48,11 @@ pub(crate) const RESTART_SERVICES: [&str; 11] = [
 ];
 
 fn container(state: &AppState, service: &str) -> String {
-    format!("{}-{service}-1", state.docker.project)
+    container_name(&state.docker.project, service)
+}
+
+fn container_name(project: &str, service: &str) -> String {
+    format!("{project}-{service}-1")
 }
 
 pub(crate) async fn logs(state: &AppState, service: &str, tail: usize) -> Result<Vec<String>, ApiFailure> {
@@ -132,3 +136,6 @@ fn demultiplex(raw: &[u8]) -> String {
     }
     String::from_utf8_lossy(&out).into_owned()
 }
+
+#[cfg(test)]
+mod tests;
