@@ -10,6 +10,8 @@ use async_trait::async_trait;
 use jiff::Timestamp;
 use server_common::bus::{Delivery, Handler, HandlerError, HandlerResult};
 use server_common::events::{PeriodJob, ReindexJob};
+use server_common::logging::{note, observe};
+use server_common::process;
 use server_common::subjects;
 
 use crate::engine::Engine;
@@ -26,33 +28,37 @@ impl JobsHandler {
     }
 
     pub(crate) async fn reindex(&self, job: ReindexJob) -> HandlerResult {
-        let month = job.from.map(|at: Timestamp| at.strftime("%Y-%m").to_string());
-        let _guard = self.engine.exclusive().await;
-        let parts = progress::reset_scope(&self.engine.pool, job.chat_id, month.as_deref())
-            .await
-            .map_err(HandlerError::retry)?;
-        drop(_guard);
-        tracing::info!(chat_id = job.chat_id, parts, requested_by = %job.requested_by, "reindex scheduled");
-        self.engine.wake();
-        Ok(())
+        let span = process!("indexer.reindex", chat_id = job.chat_id, requested_by = %job.requested_by);
+        observe(span, async {
+            let month = job.from.map(|at: Timestamp| at.strftime("%Y-%m").to_string());
+            let _guard = self.engine.exclusive().await;
+            let parts = progress::reset_scope(&self.engine.pool, job.chat_id, month.as_deref())
+                .await
+                .map_err(HandlerError::retry)?;
+            drop(_guard);
+            note("parts", parts);
+            self.engine.wake();
+            Ok(())
+        })
+        .await
     }
 
     pub(crate) async fn reconcile(&self) -> HandlerResult {
-        let _guard = self.engine.exclusive().await;
-        let report = reconcile::run(&self.engine)
-            .await
-            .map_err(HandlerError::retry)?;
-        drop(_guard);
-        tracing::info!(
-            chats = report.chats,
-            mismatched_parts = report.mismatched_parts,
-            lagging_parts = report.lagging_parts,
-            "reconcile finished"
-        );
-        if report.mismatched_parts > 0 {
-            self.engine.wake();
-        }
-        Ok(())
+        observe(process!("indexer.reconcile"), async {
+            let _guard = self.engine.exclusive().await;
+            let report = reconcile::run(&self.engine)
+                .await
+                .map_err(HandlerError::retry)?;
+            drop(_guard);
+            note("chats", report.chats);
+            note("mismatched_parts", report.mismatched_parts);
+            note("lagging_parts", report.lagging_parts);
+            if report.mismatched_parts > 0 {
+                self.engine.wake();
+            }
+            Ok(())
+        })
+        .await
     }
 }
 

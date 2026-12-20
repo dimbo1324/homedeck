@@ -24,6 +24,8 @@ use std::time::Duration;
 
 pub use error::{DbError, Result};
 use server_common::env::PostgresEnv;
+use server_common::logging::{note, observe};
+use server_common::process;
 pub use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
@@ -32,6 +34,11 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 /// Opens the pool, waiting for Postgres to accept connections (at boot it may start after
 /// the service).
 pub async fn connect(env: &PostgresEnv, application: &str) -> Result<PgPool> {
+    let span = process!("db.connect", host = %env.host, database = %env.database, application);
+    observe(span, open(env, application)).await
+}
+
+async fn open(env: &PostgresEnv, application: &str) -> Result<PgPool> {
     let url = env.url();
     let options: sqlx::postgres::PgConnectOptions = url
         .expose()
@@ -39,7 +46,9 @@ pub async fn connect(env: &PostgresEnv, application: &str) -> Result<PgPool> {
         .map_err(|error| DbError::Config(error.to_string()))?
         .application_name(application);
     let mut delay = Duration::from_secs(1);
+    let mut attempts = 0_u32;
     loop {
+        attempts += 1;
         match PgPoolOptions::new()
             .max_connections(env.max_connections)
             .acquire_timeout(Duration::from_secs(10))
@@ -47,7 +56,7 @@ pub async fn connect(env: &PostgresEnv, application: &str) -> Result<PgPool> {
             .await
         {
             Ok(pool) => {
-                tracing::info!(host = %env.host, database = %env.database, "connected to Postgres");
+                note("attempts", attempts);
                 return Ok(pool);
             }
             Err(error) if delay <= Duration::from_secs(30) => {
@@ -63,9 +72,11 @@ pub async fn connect(env: &PostgresEnv, application: &str) -> Result<PgPool> {
 /// Applies pending migrations. Run by the control API at start (one migrator, no race);
 /// the other services wait for its `/readyz` through the compose dependency.
 pub async fn migrate(pool: &PgPool) -> Result<()> {
-    MIGRATOR.run(pool).await?;
-    tracing::info!("migrations applied");
-    Ok(())
+    observe(process!("db.migrate"), async {
+        MIGRATOR.run(pool).await?;
+        Ok(())
+    })
+    .await
 }
 
 pub fn to_db(at: jiff::Timestamp) -> jiff_sqlx::Timestamp {

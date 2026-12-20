@@ -1,4 +1,3 @@
-use std::io::Write;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -204,33 +203,26 @@ async fn a_command_while_the_facade_is_down_says_so_and_a_bad_one_is_refused_fir
     assert_eq!(error_code(&reply), "unknown_command");
 }
 
-#[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
+#[derive(Default)]
+struct Captured(Mutex<Vec<u8>>);
 
-impl Write for Captured {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Captured {
-    type Writer = Captured;
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
+impl server_common::logging::Sink for Captured {
+    fn line(&self, line: &[u8]) {
+        self.0.lock().unwrap().extend_from_slice(line);
     }
 }
 
 #[tokio::test]
 async fn running_login_commands_logs_the_command_and_never_the_secrets() {
-    let captured = Captured::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(captured.clone())
-        .with_max_level(tracing::Level::TRACE)
-        .finish();
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let captured = Arc::new(Captured::default());
+    let layer = server_common::logging::JsonLayer::new(
+        "collector",
+        captured.clone(),
+        Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    );
+    let subscriber = tracing_subscriber::registry().with(layer);
     let _guard = tracing::subscriber::set_default(subscriber);
     let dispatcher = dispatcher();
     for (command, body) in [
@@ -243,7 +235,8 @@ async fn running_login_commands_logs_the_command_and_never_the_secrets() {
         assert!(!format!("{reply:?}").contains("hunter2"));
     }
     let logged = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
-    assert!(logged.contains("login_start") && logged.contains("tg:1"));
+    assert!(logged.contains("collector.command") && logged.contains("login_start") && logged.contains("tg:1"));
+    assert!(logged.contains("\"outcome\":\"failed\""));
     for secret in ["59899123456", "98765", "9 8 7 6 5", "hunter2"] {
         assert!(!logged.contains(secret), "{secret}");
     }

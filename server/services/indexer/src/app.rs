@@ -99,6 +99,5 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     join_within_grace(jobs_task, "jobs consumer").await;
     join_within_grace(heartbeat_task, "heartbeat").await;
     join_within_grace(health_task, "health").await;
-    tracing::info!("indexer stopped");
     Ok(())
 }

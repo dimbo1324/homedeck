@@ -7,6 +7,8 @@ use async_trait::async_trait;
 use server_common::bus::{Delivery, Handler, HandlerError, HandlerResult};
 use server_common::config::HotConfig;
 use server_common::events::PeriodJob;
+use server_common::logging::observe;
+use server_common::process;
 use server_common::subjects::{JOB_HOT, JOB_ROLLUPS};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -38,11 +40,12 @@ impl Handler for JobsHandler {
         }
         let envelope = delivery.envelope::<PeriodJob>()?;
         let job = envelope.payload;
-        tracing::info!(subject, requested_by = %job.requested_by, "job started");
         let outcome = if subject == JOB_ROLLUPS {
-            rollups::run(&self.pool, job.from, job.to).await
+            let span = process!("analytics.rollups", requested_by = %job.requested_by);
+            observe(span, rollups::run(&self.pool, job.from, job.to)).await
         } else {
-            hot::run(&self.pool, &self.hot, &job, &self.cancel, delivery).await
+            let span = process!("analytics.hot", requested_by = %job.requested_by);
+            observe(span, hot::run(&self.pool, &self.hot, &job, &self.cancel, delivery)).await
         };
         match outcome {
             Ok(()) => Ok(()),

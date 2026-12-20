@@ -16,6 +16,8 @@ use knowledge_core::hot::{self as formula, Penalties, Weights};
 use server_common::bus::Delivery;
 use server_common::config::HotConfig;
 use server_common::events::PeriodJob;
+use server_common::logging::{note, observe, skipped};
+use server_common::process;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 
@@ -36,10 +38,23 @@ pub async fn run(
     let now = calendar::whole_seconds(Timestamp::now());
     let windows = windows_for(job, now);
 
-    match fit::refit(pool, &config.weights).await {
-        Ok(fit::Outcome::Updated(verdicts)) => tracing::info!(verdicts, "hot weights refitted from feedback"),
-        Ok(fit::Outcome::TooFewVerdicts(verdicts)) => tracing::debug!(verdicts, "too little feedback to fit weights"),
+    let fitted = observe(process!(debug, "analytics.hot_fit"), async {
+        let outcome = fit::refit(pool, &config.weights).await?;
+        match outcome {
+            fit::Outcome::Updated(verdicts) => note("verdicts", verdicts),
+            fit::Outcome::TooFewVerdicts(verdicts) => {
+                note("verdicts", verdicts);
+                skipped();
+            }
+            fit::Outcome::NotFitted => note("converged", false),
+        }
+        Ok::<_, AnalyticsError>(outcome)
+    })
+    .await;
+    match fitted {
+        Ok(fit::Outcome::Updated(verdicts)) => note("refit_verdicts", verdicts),
         Ok(fit::Outcome::NotFitted) => tracing::info!("the weight fit did not converge; keeping the current weights"),
+        Ok(fit::Outcome::TooFewVerdicts(_)) => {}
         Err(error) => tracing::warn!(%error, "fitting the hot weights failed; keeping the current weights"),
     }
     let (weights, penalties) = store::resolve(pool, config).await?;
@@ -48,16 +63,21 @@ pub async fn run(
         weeks => usize::try_from(weeks).unwrap_or(DEFAULT_TREND_PERIODS),
     };
 
+    let mut items = 0_usize;
     for window in windows {
-        let scored = score_window(pool, window, periods, &weights, &penalties, cancel).await?;
-        store::replace(pool, window, &scored).await?;
-        tracing::info!(items = scored.len(), days = window.days(), "hot items stored");
+        let span = process!(debug, "analytics.hot_window", days = window.days());
+        items += observe(span, async {
+            let scored = score_window(pool, window, periods, &weights, &penalties, cancel).await?;
+            store::replace(pool, window, &scored).await?;
+            note("items", scored.len());
+            Ok::<_, AnalyticsError>(scored.len())
+        })
+        .await?;
         delivery.in_progress().await;
     }
     let pruned = store::prune(pool).await?;
-    if pruned > 0 {
-        tracing::debug!(pruned, "old hot items dropped");
-    }
+    note("items", items);
+    note("pruned", pruned);
     Ok(())
 }
 

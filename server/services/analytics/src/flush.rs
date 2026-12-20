@@ -7,6 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use jiff::civil::Date;
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
@@ -70,7 +72,7 @@ impl Flusher {
             tokio::select! {
                 () = cancel.cancelled() => return,
                 _ = ticker.tick() => {
-                    if let Err(error) = self.flush().await {
+                    if let Err(error) = trace_id::scope(trace_id::current_or_new(), self.flush()).await {
                         tracing::warn!(%error, "flushing the counters failed; the deltas stay in memory");
                     }
                 }
@@ -90,6 +92,19 @@ impl Flusher {
     pub async fn flush(&self) -> Result<usize> {
         let _gate = self.gate.lock().await;
         let deltas = self.counters.take_all();
+        let span = if deltas.is_empty() {
+            process!(debug, "analytics.flush")
+        } else {
+            process!("analytics.flush")
+        };
+        observe(span, self.write(deltas)).await
+    }
+
+    async fn write(&self, deltas: Vec<((Date, i64), DayDelta)>) -> Result<usize> {
+        if deltas.is_empty() {
+            skipped();
+            return Ok(0);
+        }
         let mut written = 0usize;
         let mut first_error = None;
         for ((day, chat_id), delta) in deltas {
@@ -102,9 +117,7 @@ impl Flusher {
                 }
             }
         }
-        if written > 0 {
-            tracing::info!(written, "counters flushed");
-        }
+        note("deltas", written);
         match first_error {
             Some(error) => Err(error),
             None => Ok(written),

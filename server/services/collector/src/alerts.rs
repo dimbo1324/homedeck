@@ -173,6 +173,13 @@ impl StatusWatch {
                 cooldown: COOLDOWN_DISK,
             });
         }
+        if self.previous != Some(status.state) {
+            tracing::info!(
+                from = self.previous.map_or("none", RunState::as_str),
+                to = status.state.as_str(),
+                "collector state changed"
+            );
+        }
         self.previous = Some(status.state);
         found
     }
@@ -221,7 +228,7 @@ impl Alerts {
 
     pub(crate) async fn raise(&self, candidate: Candidate) {
         if !self.cooldowns.allow(&candidate, Instant::now()) {
-            tracing::debug!(code = candidate.code, "alert suppressed by its cooldown");
+            tracing::debug!(alert = candidate.code, "alert suppressed by its cooldown");
             return;
         }
         let details = json!({ "chat_id": candidate.chat_id });
@@ -230,7 +237,7 @@ impl Alerts {
             .alert(candidate.level, candidate.code, candidate.message, details)
             .await
         {
-            tracing::warn!(code = candidate.code, %error, "could not raise an alert");
+            tracing::warn!(alert = candidate.code, %error, "could not raise an alert");
         }
     }
 }

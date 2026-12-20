@@ -12,7 +12,8 @@ use serde_json::Value;
 use server_common::bus::Bus;
 use server_common::ctl::{CollectorReply, CollectorRequest, commands};
 use server_common::error::CommonError;
-use server_common::subjects;
+use server_common::logging::{observe, trace_id};
+use server_common::{process, subjects};
 use tokio_util::sync::CancellationToken;
 
 use crate::convert::{error_reply, reply_from, telegram_error};
@@ -22,6 +23,17 @@ use crate::status::StatusCache;
 const MAX_ACTOR_CHARS: usize = 64;
 const MAX_PHONE_CHARS: usize = 32;
 const MAX_CODE_DIGITS: usize = 12;
+
+struct Refused(CollectorReply);
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.0 {
+            CollectorReply::Error { code, .. } => f.write_str(code),
+            _ => f.write_str("refused"),
+        }
+    }
+}
 
 pub(crate) struct CommandServer {
     bus: Bus,
@@ -143,7 +155,16 @@ impl CommandServer {
                 },
             };
             let server = Arc::clone(&self);
-            tokio::spawn(async move { server.answer(message).await });
+            tokio::spawn(async move {
+                let trace = trace_id::accept(
+                    message
+                        .headers
+                        .as_ref()
+                        .and_then(|headers| headers.get(trace_id::EVENT_HEADER))
+                        .map(|value| value.as_str()),
+                );
+                trace_id::scope(trace, server.answer(message)).await;
+            });
         }
     }
 
@@ -190,26 +211,24 @@ impl Dispatcher {
                 status: Box::new(self.cache.snapshot()),
             };
         }
-        let actor = actor_of(&request);
-        let service_command = match build(command, request) {
-            Ok(service_command) => service_command,
-            Err(reply) => return reply,
-        };
+        let span = process!("collector.command", command, actor = %actor_of(&request));
+        match observe(span, self.execute(command, request)).await {
+            Ok(reply) | Err(Refused(reply)) => reply,
+        }
+    }
+
+    async fn execute(&self, command: &str, request: CollectorRequest) -> Result<CollectorReply, Refused> {
+        let service_command = build(command, request).map_err(Refused)?;
         let Some(service) = self.host.current() else {
-            tracing::info!(command, %actor, "command refused: the collector is not running");
-            return self.host.not_running();
+            return Err(Refused(self.host.not_running()));
         };
-        tracing::info!(command, %actor, "command");
         let outcome = tokio::task::spawn_blocking(move || service.command(service_command)).await;
         match outcome {
-            Ok(Ok(reply)) => reply_from(&reply),
-            Ok(Err(error)) => {
-                tracing::warn!(command, code = error.code(), "command failed");
-                telegram_error(&error)
-            }
+            Ok(Ok(reply)) => Ok(reply_from(&reply)),
+            Ok(Err(error)) => Err(Refused(telegram_error(&error))),
             Err(error) => {
-                tracing::error!(command, %error, "the command task failed");
-                error_reply("internal", "the command could not be run")
+                tracing::error!(%error, "the command task failed");
+                Err(Refused(error_reply("internal", "the command could not be run")))
             }
         }
     }

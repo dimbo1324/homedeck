@@ -4,6 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
 use tokio_util::sync::CancellationToken;
 
 use crate::store;
@@ -16,6 +18,26 @@ const FINAL_ATTEMPT: i64 = i64::MAX;
 /// Takes deferred recordings one by one while the window is open and any are left. Returns
 /// the number processed.
 pub(crate) async fn drain(worker: &Arc<Worker>, cancel: &CancellationToken) -> usize {
+    let waiting = worker.in_night_window(&worker.server_config())
+        && store::next_deferred(&worker.pool).await.is_ok_and(|job| job.is_some());
+    let span = if waiting {
+        process!("transcriber.night_drain")
+    } else {
+        process!(debug, "transcriber.night_drain")
+    };
+    let drained = observe(span, async {
+        let processed = take_deferred(worker, cancel).await;
+        note("jobs", processed);
+        if processed == 0 {
+            skipped();
+        }
+        Ok::<_, std::convert::Infallible>(processed)
+    })
+    .await;
+    drained.unwrap_or_default()
+}
+
+async fn take_deferred(worker: &Arc<Worker>, cancel: &CancellationToken) -> usize {
     let mut processed = 0;
     while !cancel.is_cancelled() && worker.in_night_window(&worker.server_config()) {
         let job = match store::next_deferred(&worker.pool).await {
@@ -43,6 +65,6 @@ pub(crate) async fn run(worker: Arc<Worker>, cancel: CancellationToken) {
             () = cancel.cancelled() => return,
             () = tokio::time::sleep(CHECK_EVERY) => {}
         }
-        drain(&worker, &cancel).await;
+        trace_id::scope(trace_id::current_or_new(), drain(&worker, &cancel)).await;
     }
 }

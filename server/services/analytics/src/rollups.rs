@@ -5,6 +5,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use server_common::logging::{note, skipped};
 use server_db::settings;
 use sqlx::PgPool;
 
@@ -25,6 +26,7 @@ pub async fn run(pool: &PgPool, from: Option<Timestamp>, to: Option<Timestamp>) 
             .unwrap_or(calendar::day_start(calendar::add_days(calendar::utc_day(to), -DEFAULT_LOOKBACK_DAYS)?)?),
     };
     if from >= to {
+        skipped();
         return Ok(());
     }
     let (first_day, last_day) = (calendar::utc_day(from), calendar::utc_day(to));
@@ -48,7 +50,9 @@ pub async fn run(pool: &PgPool, from: Option<Timestamp>, to: Option<Timestamp>) 
     }
 
     settings::set(pool, SETTING_LAST_RUN, &to).await?;
-    tracing::info!(weeks, months, refreshed_chat_days = refreshed, "roll-ups done");
+    note("weeks", weeks);
+    note("months", months);
+    note("refreshed_chat_days", refreshed);
     Ok(())
 }
 

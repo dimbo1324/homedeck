@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use server_common::bus::{Delivery, Handler, HandlerError, HandlerResult};
 use server_common::events::MediaJob;
 
-use crate::worker::{Done, JobError, Worker};
+use crate::worker::{JobError, Worker};
 
 const KEEP_ALIVE: Duration = Duration::from_secs(60);
 
@@ -36,10 +36,6 @@ impl Handler for MediaHandler {
             }
         };
         match outcome {
-            Ok(Done::Deferred) => {
-                tracing::info!(chat_id = job.chat_id, msg_id = job.msg_id, "recording deferred to the night window");
-                Ok(())
-            }
             Ok(_) => Ok(()),
             Err(JobError::Retry(reason)) => Err(HandlerError::Retry(reason)),
             Err(JobError::Fatal(reason)) => Err(HandlerError::Fatal(reason)),

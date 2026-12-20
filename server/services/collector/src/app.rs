@@ -85,6 +85,5 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     join_within_grace(heartbeat_task, "heartbeat").await;
     publish_final(&bus, &cache).await;
     join_within_grace(health_task, "health").await;
-    tracing::info!("collector stopped");
     Ok(())
 }

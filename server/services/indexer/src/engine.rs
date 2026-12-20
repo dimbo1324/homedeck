@@ -13,9 +13,12 @@ use std::time::Instant;
 
 use homedeck_chats::UtcSeconds;
 use server_common::bus::Bus;
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
 use server_db::chats::{self, ArchiveChat};
 use server_db::partitions::PartitionCache;
 use sqlx::PgPool;
+use tracing::Span;
 use tokio::sync::{Mutex, MutexGuard, Notify};
 use tokio_util::sync::CancellationToken;
 
@@ -48,13 +51,54 @@ enum Plan {
 
 enum PartResult {
     Interrupted,
-    Done { changed: bool },
+    Done { changed: bool, events: usize, dropped: i64 },
 }
 
 pub(crate) enum ChatOutcome {
-    Done,
+    Done { changed: bool, events: usize, dropped: i64 },
     Postponed,
     Interrupted,
+}
+
+fn chat_span(chat_id: i64, state_changed: bool) -> Span {
+    if state_changed {
+        process!("indexer.chat_sync", chat_id)
+    } else {
+        process!(debug, "indexer.chat_sync", chat_id)
+    }
+}
+
+fn pass_span(any_changed: bool, sweep: bool) -> Span {
+    if any_changed {
+        process!("indexer.pass", sweep)
+    } else {
+        process!(debug, "indexer.pass", sweep)
+    }
+}
+
+async fn observe_chat<F>(chat_id: i64, state_changed: bool, work: F) -> Result<ChatOutcome>
+where
+    F: std::future::Future<Output = Result<ChatOutcome>>,
+{
+    observe(chat_span(chat_id, state_changed), async {
+        let outcome = work.await?;
+        match &outcome {
+            ChatOutcome::Done { changed: true, events, dropped } => {
+                note("events", *events);
+                if *dropped > 0 {
+                    note("dropped", *dropped);
+                }
+            }
+            ChatOutcome::Done { .. } => skipped(),
+            ChatOutcome::Postponed => {
+                note("postponed", true);
+                skipped();
+            }
+            ChatOutcome::Interrupted => note("interrupted", true),
+        }
+        Ok(outcome)
+    })
+    .await
 }
 
 pub(crate) struct Engine {
@@ -128,7 +172,7 @@ impl Engine {
         let mut last_sweep: Option<Instant> = None;
         while !cancel.is_cancelled() {
             let sweep = last_sweep.is_none_or(|at| at.elapsed() >= self.config.sweep);
-            match self.pass(sweep, &cancel).await {
+            match trace_id::scope(trace_id::current_or_new(), self.pass(sweep, &cancel)).await {
                 Ok(()) => {
                     if sweep {
                         last_sweep = Some(Instant::now());
@@ -151,22 +195,46 @@ impl Engine {
             return Ok(());
         }
         let root = self.root.clone();
-        let scanned = tokio::task::spawn_blocking(move || scan::scan(&root)).await??;
-        if scanned.unreadable > 0 {
-            tracing::debug!(count = scanned.unreadable, "chat folders skipped: state not readable now");
-        }
+        let scanned = observe(process!(debug, "indexer.scan"), async {
+            let scanned = tokio::task::spawn_blocking(move || scan::scan(&root)).await??;
+            note("chats", scanned.chats.len());
+            note("unreadable", scanned.unreadable);
+            Ok::<_, crate::error::IndexError>(scanned)
+        })
+        .await?;
         let hashes = progress::state_hashes(&self.pool).await?;
-        for snapshot in scanned.chats {
+        let any_changed = scanned
+            .chats
+            .iter()
+            .any(|snapshot| hashes.get(&snapshot.state.chat_id) != Some(&snapshot.state_hash));
+        observe(pass_span(any_changed, force), self.sync_changed(scanned.chats, &hashes, force, cancel)).await
+    }
+
+    async fn sync_changed(
+        &self,
+        chats: Vec<ChatSnapshot>,
+        hashes: &HashMap<i64, String>,
+        force: bool,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let mut looked_at = 0_usize;
+        let mut indexed = 0_usize;
+        let mut failed = 0_usize;
+        for snapshot in chats {
             if cancel.is_cancelled() {
                 break;
             }
             let chat_id = snapshot.state.chat_id;
-            if !force && hashes.get(&chat_id) == Some(&snapshot.state_hash) {
+            let state_changed = hashes.get(&chat_id) != Some(&snapshot.state_hash);
+            if !force && !state_changed {
                 continue;
             }
+            looked_at += 1;
             let _guard = self.lock.lock().await;
-            match self.sync_chat(&snapshot, cancel).await {
-                Ok(ChatOutcome::Done) => {
+            let outcome = observe_chat(chat_id, state_changed, self.sync_chat(&snapshot, cancel)).await;
+            match outcome {
+                Ok(ChatOutcome::Done { changed, .. }) => {
+                    indexed += usize::from(changed);
                     let saved = progress::save_state(
                         &self.pool,
                         chat_id,
@@ -179,12 +247,20 @@ impl Engine {
                         tracing::warn!(chat_id, %error, "could not record the archive state");
                     }
                 }
-                Ok(ChatOutcome::Postponed) => {
-                    tracing::debug!(chat_id, "chat postponed: its month is being rewritten");
-                }
+                Ok(ChatOutcome::Postponed) => {}
                 Ok(ChatOutcome::Interrupted) => break,
-                Err(error) => tracing::warn!(chat_id, %error, "a chat could not be indexed; it will be tried again"),
+                Err(error) => {
+                    failed += 1;
+                    tracing::warn!(chat_id, %error, "a chat could not be indexed; it will be tried again");
+                }
             }
+        }
+        note("chats", looked_at);
+        note("indexed", indexed);
+        if failed > 0 {
+            note("failed", failed);
+        } else if indexed == 0 {
+            skipped();
         }
         Ok(())
     }
@@ -243,6 +319,8 @@ impl Engine {
             .map(|row| (row.part.as_str(), row))
             .collect();
         let mut changed = false;
+        let mut events = 0_usize;
+        let mut dropped = 0_i64;
         for part in &parts {
             if cancel.is_cancelled() {
                 return Ok(ChatOutcome::Interrupted);
@@ -254,20 +332,36 @@ impl Engine {
                 plan_part(&part_for_plan, row.as_ref(), is_forced)
             })
             .await??;
-            match self.read_part(snapshot, part, plan, cancel).await? {
+            let read = match plan {
+                Plan::UpToDate => PartResult::Done { changed: false, events: 0, dropped: 0 },
+                plan => {
+                    let span = process!(debug, "indexer.part_read", part = %part.key);
+                    observe(span, self.read_part(snapshot, part, plan, cancel)).await?
+                }
+            };
+            match read {
                 PartResult::Interrupted => return Ok(ChatOutcome::Interrupted),
-                PartResult::Done { changed: part_changed } => changed |= part_changed,
+                PartResult::Done {
+                    changed: part_changed,
+                    events: part_events,
+                    dropped: part_dropped,
+                } => {
+                    changed |= part_changed;
+                    events += part_events;
+                    dropped += part_dropped;
+                }
             }
         }
 
         if !gone_names.is_empty() {
-            self.forget_parts(chat_id, gone_keys, gone_names, &listed).await?;
+            let span = process!(debug, "indexer.forget_parts", parts = gone_names.len());
+            dropped += observe(span, self.forget_parts(chat_id, gone_keys, gone_names, &listed)).await?;
             changed = true;
         }
         if changed {
             chats::refresh_counters(&self.pool, chat_id).await?;
         }
-        Ok(ChatOutcome::Done)
+        Ok(ChatOutcome::Done { changed, events, dropped })
     }
 
     /// Drops what parts that left the archive (a trim) held; a month with no part left loses
@@ -278,7 +372,7 @@ impl Engine {
         keys: Vec<String>,
         names: Vec<String>,
         listed: &HashSet<&str>,
-    ) -> Result<()> {
+    ) -> Result<i64> {
         let listed_months: HashSet<&str> = listed.iter().filter_map(|name| month_of(name)).collect();
         let mut tx = self.pool.begin().await?;
         let dropped = prune::drop_parts(&mut tx, chat_id, keys).await?;
@@ -292,8 +386,9 @@ impl Engine {
         }
         tx.commit().await?;
         progress::delete_parts(&self.pool, chat_id, names).await?;
-        tracing::info!(chat_id, dropped, dropped_months, "rows of parts removed from the archive were dropped");
-        Ok(())
+        note("dropped", dropped);
+        note("dropped_months", dropped_months);
+        Ok(dropped + dropped_months)
     }
 
     async fn read_part(
@@ -310,24 +405,25 @@ impl Engine {
             existed,
         } = plan
         else {
-            return Ok(PartResult::Done { changed: false });
+            return Ok(PartResult::Done { changed: false, events: 0, dropped: 0 });
         };
         let chat_id = snapshot.state.chat_id;
+        let mut dropped = 0;
         if rewrite && existed {
             let path = part.path.clone();
             let ids = tokio::task::spawn_blocking(move || prepare::message_ids(&path)).await??;
             let mut tx = self.pool.begin().await?;
-            let dropped = prune::drop_unlisted(&mut tx, chat_id, &part.key, ids).await?;
+            dropped = prune::drop_unlisted(&mut tx, chat_id, &part.key, ids).await?;
             tx.commit().await?;
-            if dropped > 0 {
-                tracing::info!(chat_id, part = %part.key, dropped, "rows a rewritten part no longer holds were dropped");
-            }
+            note("dropped", dropped);
         }
         let mut records = base_records;
         let mut wrote = false;
         let mut batches = 0u32;
+        let mut events = 0_usize;
         loop {
             if cancel.is_cancelled() {
+                note("interrupted", true);
                 return Ok(PartResult::Interrupted);
             }
             let max = self.config.batch_records;
@@ -358,13 +454,20 @@ impl Engine {
                     "lines or files skipped"
                 );
             }
-            let pending = batch::apply(&self.pool, &self.partitions, self.bus.source(), chat_id, prepared).await?;
-            let count = pending.len();
-            events::publish_all(&self.bus, pending, self.config.publish_concurrency).await?;
-            progress::save(&self.pool, chat_id, &part.name, cursor.mark(), records).await?;
+            let span = process!(trace, "indexer.batch", batch = batches + 1);
+            let count = observe(span, async {
+                let pending =
+                    batch::apply(&self.pool, &self.partitions, self.bus.source(), chat_id, prepared).await?;
+                let count = pending.len();
+                events::publish_all(&self.bus, pending, self.config.publish_concurrency).await?;
+                progress::save(&self.pool, chat_id, &part.name, cursor.mark(), records).await?;
+                note("events", count);
+                Ok::<_, crate::error::IndexError>(count)
+            })
+            .await?;
             wrote = true;
             batches += 1;
-            tracing::debug!(chat_id, part = %part.key, events = count, "batch indexed");
+            events += count;
             if batches % COUNTER_EVERY_BATCHES == 0 {
                 chats::refresh_counters(&self.pool, chat_id).await?;
             }
@@ -372,7 +475,10 @@ impl Engine {
         if !wrote && (!existed || rewrite) {
             progress::save(&self.pool, chat_id, &part.name, cursor.mark(), records).await?;
         }
-        Ok(PartResult::Done { changed: wrote })
+        note("batches", batches);
+        note("events", events);
+        note("records", records);
+        Ok(PartResult::Done { changed: wrote, events, dropped })
     }
 }
 

@@ -116,7 +116,7 @@ impl Host {
     }
 
     fn record(&self, failure: Failure) {
-        tracing::warn!(code = %failure.code, retry_in_s = RETRY.as_secs(), "the collector cannot start");
+        tracing::warn!(reason = %failure.code, retry_in_s = RETRY.as_secs(), "the collector cannot start");
         self.cache
             .set(blank(failure.state, vec![failure.message.clone()]));
         *self.failure.write().unwrap_or_else(PoisonError::into_inner) = Some(failure);

@@ -82,3 +82,91 @@ fn only_basic_groups_get_a_kind_from_their_id() {
     assert_eq!(infer_kind(-1_001_234_567_890), None);
     assert_eq!(infer_kind(5), None);
 }
+
+mod logging {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::Value;
+    use server_common::logging::{JsonLayer, Sink};
+    use tracing_subscriber::EnvFilter;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use crate::engine::{ChatOutcome, observe_chat};
+    use crate::error::IndexError;
+
+    #[derive(Default)]
+    struct Buffer(Mutex<Vec<u8>>);
+
+    impl Sink for Buffer {
+        fn line(&self, line: &[u8]) {
+            self.0.lock().unwrap().extend_from_slice(line);
+        }
+    }
+
+    fn capture(filter: &str, state_changed: bool, outcome: Result<ChatOutcome, IndexError>) -> Vec<Value> {
+        let buffer = Arc::new(Buffer::default());
+        let layer = JsonLayer::new("indexer", buffer.clone(), Arc::new(AtomicBool::new(false)));
+        let subscriber = tracing_subscriber::registry().with(EnvFilter::new(filter)).with(layer);
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        tracing::subscriber::with_default(subscriber, || {
+            let _ = runtime.block_on(observe_chat(-1001234567890, state_changed, async { outcome }));
+        });
+        let bytes = buffer.0.lock().unwrap().clone();
+        String::from_utf8(bytes).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    }
+
+    const ALLOWED: [&str; 11] = [
+        "ts", "level", "service", "target", "msg", "process", "chat_id", "outcome", "elapsed_ms", "events",
+        "error",
+    ];
+
+    #[test]
+    fn a_chat_that_took_rows_ends_ok_with_its_id_and_count_and_nothing_else() {
+        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: true, events: 42, dropped: 0 }));
+        assert_eq!(lines.len(), 1);
+        let line = lines[0].as_object().unwrap();
+        assert_eq!(line["process"], "indexer.chat_sync");
+        assert_eq!(line["outcome"], "ok");
+        assert_eq!(line["chat_id"], -1001234567890_i64);
+        assert_eq!(line["events"], 42);
+        assert_eq!(line["level"], "info");
+        for key in line.keys() {
+            assert!(ALLOWED.contains(&key.as_str()), "unexpected field {key}");
+        }
+    }
+
+    #[test]
+    fn a_chat_with_nothing_new_is_skipped_and_postponed_too() {
+        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 }));
+        assert_eq!(lines[0]["outcome"], "skipped");
+        assert!(lines[0].get("postponed").is_none());
+        let lines = capture("info", true, Ok(ChatOutcome::Postponed));
+        assert_eq!(lines[0]["outcome"], "skipped");
+        assert_eq!(lines[0]["postponed"], true);
+    }
+
+    #[test]
+    fn a_chat_whose_rows_left_the_archive_says_how_many_were_dropped() {
+        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: true, events: 0, dropped: 7 }));
+        assert_eq!(lines[0]["outcome"], "ok");
+        assert_eq!(lines[0]["dropped"], 7);
+        assert_eq!(lines[0]["events"], 0);
+    }
+
+    #[test]
+    fn a_chat_whose_state_did_not_change_is_only_a_debug_line() {
+        assert!(capture("info", false, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 })).is_empty());
+        let lines = capture("debug", false, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 }));
+        assert_eq!(lines[0]["level"], "debug");
+        assert_eq!(lines[0]["outcome"], "skipped");
+    }
+
+    #[test]
+    fn a_chat_that_failed_says_so_with_the_reason() {
+        let failure = IndexError::Io(std::io::Error::other("part vanished"));
+        let lines = capture("info", true, Err(failure));
+        assert_eq!(lines[0]["outcome"], "failed");
+        assert_eq!(lines[0]["error"], "file system: part vanished");
+    }
+}
