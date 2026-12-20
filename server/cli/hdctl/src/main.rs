@@ -16,12 +16,18 @@ use crate::commands::Context;
 use crate::error::CliError;
 
 fn resolve_token(cli: &Cli) -> Result<String, CliError> {
-    if let Some(token) = cli.token.as_deref().map(str::trim).filter(|token| !token.is_empty()) {
+    if let Some(token) = cli
+        .token
+        .as_deref()
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+    {
         return Ok(token.to_string());
     }
     if let Some(path) = &cli.token_file {
-        let text = std::fs::read_to_string(path)
-            .map_err(|error| CliError::usage(format!("cannot read the token file: {}", error.kind())))?;
+        let text = std::fs::read_to_string(path).map_err(|error| {
+            CliError::usage(format!("cannot read the token file: {}", error.kind()))
+        })?;
         let token = text.trim();
         if token.is_empty() {
             return Err(CliError::usage("the token file is empty"));

@@ -7,7 +7,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jiff::Timestamp;
 use serde_json::json;
-use server_common::bus::{ConsumerSpec, Delivery, Handler, HandlerError, HandlerResult, run_consumer};
+use server_common::bus::{
+    ConsumerSpec, Delivery, Handler, HandlerError, HandlerResult, run_consumer,
+};
 use server_common::config::DigestMode;
 use server_common::events::DigestEvent;
 use server_common::subjects;
@@ -30,23 +32,36 @@ struct DraftHandler {
 impl Handler for DraftHandler {
     async fn handle(&self, delivery: &Delivery) -> HandlerResult {
         let envelope = delivery.envelope::<DigestEvent>()?;
-        let settings = effective::load(&self.state).await.map_err(HandlerError::retry)?;
+        let settings = effective::load(&self.state)
+            .await
+            .map_err(HandlerError::retry)?;
         if settings.digest_mode != DigestMode::Auto {
             return Ok(());
         }
-        store::schedule_auto_publish(&self.state.pool, envelope.payload.digest_id, settings.auto_publish_after_hours)
-            .await
-            .map_err(HandlerError::retry)?;
+        store::schedule_auto_publish(
+            &self.state.pool,
+            envelope.payload.digest_id,
+            settings.auto_publish_after_hours,
+        )
+        .await
+        .map_err(HandlerError::retry)?;
         Ok(())
     }
 }
 
 /// Sets `publish_at` on every new draft while the mode is auto.
 pub(crate) async fn run_draft_consumer(state: AppState) {
-    let spec = ConsumerSpec::new(subjects::STREAM_DIGEST.name, CONSUMER, &[subjects::DIGEST_DRAFT]);
-    let handler = Arc::new(DraftHandler { state: state.clone() });
+    let spec = ConsumerSpec::new(
+        subjects::STREAM_DIGEST.name,
+        CONSUMER,
+        &[subjects::DIGEST_DRAFT],
+    );
+    let handler = Arc::new(DraftHandler {
+        state: state.clone(),
+    });
     let failed = Arc::new(PgFailedJobs(state.pool.clone()));
-    if let Err(error) = run_consumer(&state.bus, spec, handler, failed, state.cancel.clone()).await {
+    if let Err(error) = run_consumer(&state.bus, spec, handler, failed, state.cancel.clone()).await
+    {
         tracing::error!(%error, "the draft consumer stopped");
     }
 }
@@ -89,7 +104,11 @@ pub(crate) async fn publish_due(state: &AppState) -> Result<(), server_db::DbErr
             tracing::warn!(%error, "could not audit an automatic approval");
         }
         if let Err(failure) = routes::emit_approved(state, &row).await {
-            tracing::error!(digest_id = id, ?failure, "an auto-approved digest could not be announced; publish it by hand");
+            tracing::error!(
+                digest_id = id,
+                ?failure,
+                "an auto-approved digest could not be announced; publish it by hand"
+            );
         }
     }
     Ok(())

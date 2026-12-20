@@ -133,7 +133,10 @@ fn system_memory_mb() -> Option<u64> {
 /// to it (`compose.gpu.yaml`), which is exactly when the card can be used.
 fn nvidia_smi() -> Option<Gpu> {
     let mut child = Command::new("nvidia-smi")
-        .args(["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])
+        .args([
+            "--query-gpu=name,memory.total",
+            "--format=csv,noheader,nounits",
+        ])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()

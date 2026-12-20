@@ -28,22 +28,48 @@ fn lines(buffer: &Buffer) -> Vec<Value> {
         .collect()
 }
 
-fn subscriber(buffer: &Arc<Buffer>, starts: bool, filter: &str) -> impl tracing::Subscriber + Send + Sync {
-    let layer = JsonLayer::new("test-svc", buffer.clone(), Arc::new(AtomicBool::new(starts)));
-    tracing_subscriber::registry().with(EnvFilter::new(filter)).with(layer)
+fn subscriber(
+    buffer: &Arc<Buffer>,
+    starts: bool,
+    filter: &str,
+) -> impl tracing::Subscriber + Send + Sync {
+    let layer = JsonLayer::new(
+        "test-svc",
+        buffer.clone(),
+        Arc::new(AtomicBool::new(starts)),
+    );
+    tracing_subscriber::registry()
+        .with(EnvFilter::new(filter))
+        .with(layer)
 }
 
 /// Runs `work` on a current-thread runtime under a capturing subscriber.
-fn capture<F: std::future::Future>(starts: bool, filter: &str, work: impl FnOnce() -> F) -> Vec<Value> {
+fn capture<F: std::future::Future>(
+    starts: bool,
+    filter: &str,
+    work: impl FnOnce() -> F,
+) -> Vec<Value> {
     let buffer = Arc::new(Buffer::default());
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    with_default(subscriber(&buffer, starts, filter), || runtime.block_on(work()));
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    with_default(subscriber(&buffer, starts, filter), || {
+        runtime.block_on(work())
+    });
     lines(&buffer)
 }
 
 fn without_clock(mut line: Value) -> Value {
     let object = line.as_object_mut().unwrap();
-    assert!(object.remove("ts").unwrap().as_str().unwrap().ends_with('Z'));
+    assert!(
+        object
+            .remove("ts")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .ends_with('Z')
+    );
     if let Some(elapsed) = object.remove("elapsed_ms") {
         assert!(elapsed.is_u64());
     }
@@ -88,9 +114,12 @@ fn a_process_ends_with_one_line_carrying_its_outcome_and_duration() {
 #[test]
 fn every_way_a_process_can_end_is_named() {
     let lines = capture(false, "info", || async {
-        let _: Result<(), String> = observe(process!("a.fails"), async { Err("disk full".to_string()) }).await;
-        let _: Result<(), HandlerError> =
-            observe(process!("a.retries"), async { Err(HandlerError::Retry("busy".into())) }).await;
+        let _: Result<(), String> =
+            observe(process!("a.fails"), async { Err("disk full".to_string()) }).await;
+        let _: Result<(), HandlerError> = observe(process!("a.retries"), async {
+            Err(HandlerError::Retry("busy".into()))
+        })
+        .await;
         let _: Result<(), String> = observe(process!("a.skips"), async {
             skipped();
             Ok(())
@@ -102,7 +131,11 @@ fn every_way_a_process_can_end_is_named() {
     let ends: Vec<(&str, &str, Option<&str>)> = lines
         .iter()
         .map(|line| {
-            (line["process"].as_str().unwrap(), line["outcome"].as_str().unwrap(), line["error"].as_str())
+            (
+                line["process"].as_str().unwrap(),
+                line["outcome"].as_str().unwrap(),
+                line["error"].as_str(),
+            )
         })
         .collect();
     assert_eq!(
@@ -152,7 +185,11 @@ fn a_process_does_not_carry_its_work_inline_however_large() {
     }
     assert!(std::mem::size_of_val(&large()) >= 64 * 1024);
     let observed = observe(process!("test.large"), large());
-    assert!(std::mem::size_of_val(&observed) < 1024, "{} bytes", std::mem::size_of_val(&observed));
+    assert!(
+        std::mem::size_of_val(&observed) < 1024,
+        "{} bytes",
+        std::mem::size_of_val(&observed)
+    );
 }
 
 #[test]
@@ -160,12 +197,16 @@ fn depth_is_a_filter_a_deeper_process_is_silent_at_info() {
     let lines = capture(false, "info", || async {
         let outer = process!("digest.build");
         let _: Result<(), String> = observe(outer, async {
-            let _: Result<(), String> = observe(process!(debug, "digest.compose"), async { Ok(()) }).await;
+            let _: Result<(), String> =
+                observe(process!(debug, "digest.compose"), async { Ok(()) }).await;
             Ok(())
         })
         .await;
     });
-    let names: Vec<&str> = lines.iter().map(|line| line["process"].as_str().unwrap()).collect();
+    let names: Vec<&str> = lines
+        .iter()
+        .map(|line| line["process"].as_str().unwrap())
+        .collect();
     assert_eq!(names, vec!["digest.build"]);
 }
 
@@ -212,7 +253,13 @@ fn a_received_trace_is_accepted_only_if_it_looks_like_one() {
 #[test]
 fn forbidden_fields_never_reach_a_line_whatever_their_case() {
     let lines = capture(false, "info", || async {
-        tracing::info!(text = "Привет, это личное", Phone = "+59899123456", token = "abc", chat_id = 1_i64, "oops");
+        tracing::info!(
+            text = "Привет, это личное",
+            Phone = "+59899123456",
+            token = "abc",
+            chat_id = 1_i64,
+            "oops"
+        );
         let _: Result<(), String> = observe(process!("x.run"), async {
             note("password", "hunter2");
             Ok(())
@@ -242,7 +289,10 @@ fn credentials_inside_values_are_cut_out() {
     for secret in ["eyJhbGci", "AAHdqTcv", "AbCdEf123456", "pa55w0rd"] {
         assert!(!error.contains(secret), "{secret} leaked: {error}");
     }
-    assert!(error.contains("postgres:5432/homedeck"), "the rest stays readable: {error}");
+    assert!(
+        error.contains("postgres:5432/homedeck"),
+        "the rest stays readable: {error}"
+    );
 }
 
 #[test]
@@ -260,8 +310,12 @@ fn the_forbidden_list_is_sorted_and_is_the_contract() {
     assert_eq!(sorted, guard::FORBIDDEN_FIELDS);
     let contract: Value =
         serde_json::from_str(include_str!("../../../../contracts/logging/guard.json")).unwrap();
-    let names: Vec<&str> =
-        contract["forbidden_fields"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    let names: Vec<&str> = contract["forbidden_fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
     assert_eq!(names, guard::FORBIDDEN_FIELDS.to_vec());
     assert_eq!(contract["redacted"], guard::REDACTED);
     assert_eq!(contract["max_value_chars"], guard::MAX_VALUE_CHARS);
@@ -298,15 +352,26 @@ fn an_area_can_name_a_library_it_otherwise_silences() {
     let directives = config.directives("x");
     let quiet = directives.find("sqlx=warn").unwrap();
     let loud = directives.find("sqlx=debug").unwrap();
-    assert!(loud > quiet, "the later directive for the same target wins: {directives}");
+    assert!(
+        loud > quiet,
+        "the later directive for the same target wins: {directives}"
+    );
 }
 
 #[test]
 fn only_the_logging_section_is_read_and_a_broken_one_keeps_the_last() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("server.toml");
-    assert_eq!(read(&path), Some(LoggingConfig::default()), "no file: the defaults");
-    std::fs::write(&path, "[owner]\ntimezone = 7\n[logging]\nlevel = \"debug\"\nstarts = true\n").unwrap();
+    assert_eq!(
+        read(&path),
+        Some(LoggingConfig::default()),
+        "no file: the defaults"
+    );
+    std::fs::write(
+        &path,
+        "[owner]\ntimezone = 7\n[logging]\nlevel = \"debug\"\nstarts = true\n",
+    )
+    .unwrap();
     let read_back = read(&path).unwrap();
     assert_eq!(read_back.level, LogLevel::Debug);
     assert!(read_back.starts);

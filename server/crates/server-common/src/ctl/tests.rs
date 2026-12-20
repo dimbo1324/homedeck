@@ -9,9 +9,18 @@ fn a_reply_is_tagged_by_its_outcome() {
     let chats = serde_json::to_value(CollectorReply::Chats { count: 3 }).unwrap();
     assert_eq!(chats["outcome"], "chats");
     assert_eq!(chats["count"], 3);
-    let error = serde_json::to_value(CollectorReply::Error { code: "c".into(), message: "m".into() }).unwrap();
+    let error = serde_json::to_value(CollectorReply::Error {
+        code: "c".into(),
+        message: "m".into(),
+    })
+    .unwrap();
     assert_eq!(error["outcome"], "error");
-    let trimmed = serde_json::to_value(CollectorReply::Trimmed { parts_deleted: 1, records_trimmed: 2, freed_bytes: 3 }).unwrap();
+    let trimmed = serde_json::to_value(CollectorReply::Trimmed {
+        parts_deleted: 1,
+        records_trimmed: 2,
+        freed_bytes: 3,
+    })
+    .unwrap();
     assert_eq!(trimmed["outcome"], "trimmed");
 }
 
@@ -21,9 +30,15 @@ fn every_reply_round_trips() {
         CollectorReply::Done,
         CollectorReply::Chats { count: 1 },
         CollectorReply::Checked { issues: vec![] },
-        CollectorReply::Login { step: "code_sent".into(), problem: None },
+        CollectorReply::Login {
+            step: "code_sent".into(),
+            problem: None,
+        },
         CollectorReply::Dialogs { dialogs: vec![] },
-        CollectorReply::Error { code: "x".into(), message: "y".into() },
+        CollectorReply::Error {
+            code: "x".into(),
+            message: "y".into(),
+        },
     ];
     for reply in replies {
         let value = serde_json::to_value(&reply).unwrap();
@@ -48,7 +63,10 @@ fn a_request_needs_only_its_actor() {
 #[test]
 fn the_command_names_are_the_subject_suffixes() {
     assert_eq!(commands::LOGIN_PASSWORD, "login_password");
-    assert_eq!(crate::subjects::ctl_collector(commands::BACKFILL_DEEPER), "ctl.collector.backfill_deeper");
+    assert_eq!(
+        crate::subjects::ctl_collector(commands::BACKFILL_DEEPER),
+        "ctl.collector.backfill_deeper"
+    );
 }
 
 #[test]

@@ -35,7 +35,9 @@ impl Env {
     pub(super) async fn start(engine_body: &str) -> Self {
         let postgres = GenericImage::new("pgvector/pgvector", "pg17")
             .with_exposed_port(5432.tcp())
-            .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
+            .with_wait_for(WaitFor::message_on_stderr(
+                "database system is ready to accept connections",
+            ))
             .with_env_var("POSTGRES_PASSWORD", "postgres")
             .start()
             .await
@@ -63,7 +65,11 @@ impl Env {
         server_db::migrate(&pool).await.unwrap();
         let nats_port = nats.get_host_port_ipv4(4222).await.unwrap();
         let bus = Bus::connect(
-            &NatsEnv { url: format!("nats://127.0.0.1:{nats_port}"), user: None, password: None },
+            &NatsEnv {
+                url: format!("nats://127.0.0.1:{nats_port}"),
+                user: None,
+                password: None,
+            },
             "transcriber",
         )
         .await
@@ -75,7 +81,11 @@ impl Env {
         let archive = dir.path().join("archive");
         std::fs::create_dir_all(&models).unwrap();
         std::fs::create_dir_all(archive.join("chat/media")).unwrap();
-        for model in ["gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf", "ggml-large-v3-q5_0.bin", "ggml-silero-v6.2.0.bin"] {
+        for model in [
+            "gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf",
+            "ggml-large-v3-q5_0.bin",
+            "ggml-silero-v6.2.0.bin",
+        ] {
             std::fs::write(models.join(model), b"model").unwrap();
         }
         let ffmpeg = dir.path().join("ffmpeg");
@@ -83,7 +93,13 @@ impl Env {
         let ffprobe = dir.path().join("ffprobe");
         script(&ffprobe, r#"echo '{"format":{"duration":"30"}}'"#);
         let crispasr = dir.path().join("crispasr");
-        script(&crispasr, &format!("echo ran >> {}/engine-runs\n{engine_body}", dir.path().display()));
+        script(
+            &crispasr,
+            &format!(
+                "echo ran >> {}/engine-runs\n{engine_body}",
+                dir.path().display()
+            ),
+        );
         let tmp = dir.path().join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
         let engine = EngineConfig {
@@ -105,7 +121,14 @@ impl Env {
             server_toml: dir.path().join("server.toml"),
             cancel: CancellationToken::new(),
         });
-        Self { _postgres: postgres, _nats: nats, pool, bus, dir, worker }
+        Self {
+            _postgres: postgres,
+            _nats: nats,
+            pool,
+            bus,
+            dir,
+            worker,
+        }
     }
 
     /// The fake engine's result: the text it "hears".
@@ -115,13 +138,16 @@ printf '{"result":{"language":"ru"},"transcription":[{"text":" привет ми
     pub(super) fn server_toml(&self, window: &str, max_minutes: u32) {
         std::fs::write(
             self.dir.path().join("server.toml"),
-            format!("[gpu]\nnight_window = \"{window}\"\nvoice_max_minutes_daytime = {max_minutes}\n"),
+            format!(
+                "[gpu]\nnight_window = \"{window}\"\nvoice_max_minutes_daytime = {max_minutes}\n"
+            ),
         )
         .unwrap();
     }
 
     pub(super) fn engine_runs(&self) -> usize {
-        std::fs::read_to_string(self.dir.path().join("engine-runs")).map_or(0, |text| text.lines().count())
+        std::fs::read_to_string(self.dir.path().join("engine-runs"))
+            .map_or(0, |text| text.lines().count())
     }
 
     pub(super) fn recording(&self, msg_id: i64, content: &[u8]) -> MediaJob {
@@ -130,7 +156,9 @@ printf '{"result":{"language":"ru"},"transcription":[{"text":" привет ми
         MediaJob {
             chat_id: -1001,
             msg_id,
-            date: format!("2026-12-{:02}T10:00:00Z", 1 + msg_id % 20).parse().unwrap(),
+            date: format!("2026-12-{:02}T10:00:00Z", 1 + msg_id % 20)
+                .parse()
+                .unwrap(),
             media_type: MediaType::Voice,
             file_path: relative,
             sha256: format!("{:064x}", msg_id * 7919 + content.len() as i64),
@@ -156,7 +184,10 @@ printf '{"result":{"language":"ru"},"transcription":[{"text":" привет ми
         let mut seen = Vec::new();
         for sequence in state.first_sequence..=state.last_sequence {
             if let Ok(raw) = stream.get_raw_message(sequence).await {
-                seen.push((raw.subject.to_string(), serde_json::from_slice(&raw.payload).unwrap()));
+                seen.push((
+                    raw.subject.to_string(),
+                    serde_json::from_slice(&raw.payload).unwrap(),
+                ));
             }
         }
         seen

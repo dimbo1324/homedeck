@@ -120,7 +120,9 @@ pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<Se
     let keyword_list = lists::keyword(pool, &built.strict, order, LIST_LIMIT);
     let trigram_list = async {
         if use_trigram {
-            lists::trigram(pool, &built.relaxed, &semantic).await.map(Some)
+            lists::trigram(pool, &built.relaxed, &semantic)
+                .await
+                .map(Some)
         } else {
             Ok(None)
         }
@@ -266,9 +268,15 @@ fn pick_body<'a>(row: &'a MessageRow, needles: &[String]) -> &'a str {
     }
     let found_in = |haystack: &str| {
         let key = search_key(haystack);
-        needles.iter().any(|needle| !needle.is_empty() && key.contains(needle.as_str()))
+        needles
+            .iter()
+            .any(|needle| !needle.is_empty() && key.contains(needle.as_str()))
     };
-    if !found_in(text) && found_in(aux) { aux } else { text }
+    if !found_in(text) && found_in(aux) {
+        aux
+    } else {
+        text
+    }
 }
 
 async fn present(
@@ -285,7 +293,12 @@ async fn present(
         .collect();
     let rows = fetch_messages(&ctx.env.pool, &keys).await?;
     let needles = built.needles();
-    let length = ctx.env.config.search.max_chars_per_result.min(SNIPPET_LENGTH);
+    let length = ctx
+        .env
+        .config
+        .search
+        .max_chars_per_result
+        .min(SNIPPET_LENGTH);
     let mut hits = Vec::new();
     let mut sources = Vec::new();
     for entry in page {
@@ -310,9 +323,15 @@ async fn present(
         };
         let mut value = serde_json::to_value(&hit)?;
         if let Some(map) = value.as_object_mut() {
-            map.insert("ref".to_string(), json!(crate::context::marker(row.chat_id, row.msg_id)));
+            map.insert(
+                "ref".to_string(),
+                json!(crate::context::marker(row.chat_id, row.msg_id)),
+            );
             map.insert("link_public".to_string(), json!(public));
-            map.insert("date_local".to_string(), json!(display(date, &ctx.env.zone)));
+            map.insert(
+                "date_local".to_string(),
+                json!(display(date, &ctx.env.zone)),
+            );
             map.insert(SENDER_FIELD.to_string(), json!(row.sender_id));
         }
         hits.push(value);
@@ -351,7 +370,9 @@ fn from_cache(ctx: &ToolContext, page: CachedPage) -> SearchResult {
     let mut value = page.value;
     if let Some(hits) = value.get_mut("hits").and_then(Value::as_array_mut) {
         for hit in hits {
-            let Some(map) = hit.as_object_mut() else { continue };
+            let Some(map) = hit.as_object_mut() else {
+                continue;
+            };
             let sender = map.remove(SENDER_FIELD).and_then(|id| id.as_i64());
             map.insert("author".to_string(), json!(ctx.alias_of(sender)));
         }

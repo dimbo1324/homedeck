@@ -81,7 +81,10 @@ fn build(command: &str, request: CollectorRequest) -> Result<ServiceCommand, Col
         commands::TRIM => {
             let percent = request.percent.ok_or_else(|| missing("percent"))?;
             if !(1..=100).contains(&percent) {
-                return Err(error_reply("bad_request", "percent must be between 1 and 100"));
+                return Err(error_reply(
+                    "bad_request",
+                    "percent must be between 1 and 100",
+                ));
             }
             Ok(ServiceCommand::Trim { percent, chat })
         }
@@ -101,7 +104,10 @@ fn build(command: &str, request: CollectorRequest) -> Result<ServiceCommand, Col
         commands::LOGIN_CODE => {
             let code = digits_only(&request.code.ok_or_else(|| missing("code"))?);
             if code.is_empty() || code.len() > MAX_CODE_DIGITS {
-                return Err(error_reply("bad_request", "the code must be 1 to 12 digits"));
+                return Err(error_reply(
+                    "bad_request",
+                    "the code must be 1 to 12 digits",
+                ));
             }
             Ok(ServiceCommand::LoginCode { code })
         }
@@ -217,7 +223,11 @@ impl Dispatcher {
         }
     }
 
-    async fn execute(&self, command: &str, request: CollectorRequest) -> Result<CollectorReply, Refused> {
+    async fn execute(
+        &self,
+        command: &str,
+        request: CollectorRequest,
+    ) -> Result<CollectorReply, Refused> {
         let service_command = build(command, request).map_err(Refused)?;
         let Some(service) = self.host.current() else {
             return Err(Refused(self.host.not_running()));
@@ -228,7 +238,10 @@ impl Dispatcher {
             Ok(Err(error)) => Err(Refused(telegram_error(&error))),
             Err(error) => {
                 tracing::error!(%error, "the command task failed");
-                Err(Refused(error_reply("internal", "the command could not be run")))
+                Err(Refused(error_reply(
+                    "internal",
+                    "the command could not be run",
+                )))
             }
         }
     }

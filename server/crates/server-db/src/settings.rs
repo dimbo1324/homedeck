@@ -27,7 +27,8 @@ pub async fn get<T: DeserializeOwned>(pool: &PgPool, key: &str) -> Result<Option
 }
 
 pub async fn set<T: Serialize>(pool: &PgPool, key: &str, value: &T) -> Result<()> {
-    let value = serde_json::to_value(value).map_err(|error| crate::DbError::Invalid(error.to_string()))?;
+    let value =
+        serde_json::to_value(value).map_err(|error| crate::DbError::Invalid(error.to_string()))?;
     sqlx::query(
         "INSERT INTO settings (key, value) VALUES ($1, $2)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",

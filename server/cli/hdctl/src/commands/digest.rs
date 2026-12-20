@@ -16,18 +16,28 @@ pub(crate) async fn run(context: &Context, command: DigestCommand) -> Result<(),
             };
             let value = context
                 .client
-                .post(&["v1", "digests"], Some(to_value(&body).map_err(CliError::other)?))
+                .post(
+                    &["v1", "digests"],
+                    Some(to_value(&body).map_err(CliError::other)?),
+                )
                 .await?;
             context.show(value, |done: Accepted| {
                 format!(
                     "Digest build requested{}{}.",
-                    done.detail.map(|period| format!(" for {period}")).unwrap_or_default(),
-                    done.job_id.map(|id| format!(" (job {id})")).unwrap_or_default()
+                    done.detail
+                        .map(|period| format!(" for {period}"))
+                        .unwrap_or_default(),
+                    done.job_id
+                        .map(|id| format!(" (job {id})"))
+                        .unwrap_or_default()
                 )
             })
         }
         DigestCommand::List { status } => {
-            let query: Vec<(&str, String)> = status.into_iter().map(|status| ("status", status)).collect();
+            let query: Vec<(&str, String)> = status
+                .into_iter()
+                .map(|status| ("status", status))
+                .collect();
             let value = context.client.get(&["v1", "digests"], &query).await?;
             context.show(value, |digests: Vec<DigestView>| {
                 if digests.is_empty() {
@@ -46,11 +56,24 @@ pub(crate) async fn run(context: &Context, command: DigestCommand) -> Result<(),
                         ]
                     })
                     .collect();
-                table(&["id", "status", "target", "period", "created", "publishes at"], &rows)
+                table(
+                    &[
+                        "id",
+                        "status",
+                        "target",
+                        "period",
+                        "created",
+                        "publishes at",
+                    ],
+                    &rows,
+                )
             })
         }
         DigestCommand::Show { id } => {
-            let value = context.client.get(&["v1", "digests", &id.to_string()], &[]).await?;
+            let value = context
+                .client
+                .get(&["v1", "digests", &id.to_string()], &[])
+                .await?;
             context.show(value, |digest: DigestView| {
                 format!(
                     "Digest {} ({}), target {}\nperiod {} .. {}\n\n{}",
@@ -59,7 +82,9 @@ pub(crate) async fn run(context: &Context, command: DigestCommand) -> Result<(),
                     digest.target,
                     time(digest.period_from),
                     time(digest.period_to),
-                    digest.content_md.unwrap_or_else(|| "(no text yet)".to_string())
+                    digest
+                        .content_md
+                        .unwrap_or_else(|| "(no text yet)".to_string())
                 )
             })
         }

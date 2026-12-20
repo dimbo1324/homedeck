@@ -58,9 +58,15 @@ fn a_status_converts_every_field() {
     assert!(wire.library_synced);
     assert_eq!(wire.warnings, ["cloud_synced"]);
     let disk = wire.disk.unwrap();
-    assert_eq!((disk.free_bytes, disk.low_bytes, disk.high_bytes), (10, 20, 30));
+    assert_eq!(
+        (disk.free_bytes, disk.low_bytes, disk.high_bytes),
+        (10, 20, 30)
+    );
     assert_eq!(wire.flood_waits.len(), 2);
-    assert_eq!((wire.flood_waits[0].chat_id, wire.flood_waits[0].seconds), (-1001, 90));
+    assert_eq!(
+        (wire.flood_waits[0].chat_id, wire.flood_waits[0].seconds),
+        (-1001, 90)
+    );
     assert_eq!(wire.library[0].reference, "@example");
     assert_eq!(wire.library[0].status, "found");
     assert_eq!(wire.library[0].chat_id, Some(-1001));
@@ -71,9 +77,15 @@ fn a_status_converts_every_field() {
     assert_eq!((chat.last_id, chat.records), (4823, 1200));
     assert_eq!(chat.newest_date, Timestamp::from_second(1_767_225_600).ok());
     assert_eq!(chat.oldest_date, Timestamp::from_second(1_700_000_000).ok());
-    assert_eq!(chat.last_contact_at, Timestamp::from_second(1_767_225_700).ok());
+    assert_eq!(
+        chat.last_contact_at,
+        Timestamp::from_second(1_767_225_700).ok()
+    );
     assert_eq!(chat.last_recheck_at, None);
-    assert_eq!(chat.possible_loss_since, Timestamp::from_second(1_767_000_000).ok());
+    assert_eq!(
+        chat.possible_loss_since,
+        Timestamp::from_second(1_767_000_000).ok()
+    );
     assert!(chat.paused);
     assert_eq!(chat.error.as_deref(), Some("flood_wait"));
     assert_eq!(chat.backfill_kind, "disk_stopped");
@@ -128,7 +140,10 @@ fn a_telegram_error_keeps_its_code_and_its_text() {
 
 #[test]
 fn simple_replies_map_one_to_one() {
-    assert!(matches!(reply_from(&CommandReply::Done), CollectorReply::Done));
+    assert!(matches!(
+        reply_from(&CommandReply::Done),
+        CollectorReply::Done
+    ));
     assert!(matches!(
         reply_from(&CommandReply::Chats(3)),
         CollectorReply::Chats { count: 3 }
@@ -198,11 +213,16 @@ fn dialogs_the_account_cannot_collect_are_not_offered() {
     fine.username = Some("fine".to_string());
     let user = DialogInfo::new(5, "Somebody", DialogKind::Private);
     let bot = DialogInfo::new(6, "Robot", DialogKind::Bot);
-    let reply = reply_from(&CommandReply::Dialogs(vec![left, dead, moved, fine, user, bot]));
+    let reply = reply_from(&CommandReply::Dialogs(vec![
+        left, dead, moved, fine, user, bot,
+    ]));
     let CollectorReply::Dialogs { dialogs } = reply else {
         panic!("not a dialog list");
     };
-    let kinds: Vec<(&str, i64)> = dialogs.iter().map(|d| (d.kind.as_str(), d.chat_id)).collect();
+    let kinds: Vec<(&str, i64)> = dialogs
+        .iter()
+        .map(|d| (d.kind.as_str(), d.chat_id))
+        .collect();
     assert_eq!(kinds, [("channel", -1004), ("user", 5), ("bot", 6)]);
     assert_eq!(dialogs[0].username.as_deref(), Some("fine"));
     assert!(dialogs.iter().all(|d| d.members.is_none()));

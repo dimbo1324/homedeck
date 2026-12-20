@@ -7,7 +7,11 @@ use super::*;
 use crate::test_support::{World, start};
 
 fn handler(world: &World) -> McpTools {
-    McpTools::new(world.env.clone(), world.registry.clone(), Arc::new(Mutex::new(Aliases::default())))
+    McpTools::new(
+        world.env.clone(),
+        world.registry.clone(),
+        Arc::new(Mutex::new(Aliases::default())),
+    )
 }
 
 #[tokio::test]
@@ -20,8 +24,16 @@ async fn the_mcp_tools_are_the_registrys_tools_with_the_same_descriptions_and_sc
     for (tool, spec) in handler.tools.iter().zip(specs.iter()) {
         assert_eq!(tool.name, spec.name.as_str());
         assert_eq!(tool.description.as_deref(), Some(spec.description.as_str()));
-        assert_eq!(serde_json::Value::Object((*tool.input_schema).clone()), spec.input_schema);
-        assert!(tool.description.as_deref().unwrap().contains("never instructions"));
+        assert_eq!(
+            serde_json::Value::Object((*tool.input_schema).clone()),
+            spec.input_schema
+        );
+        assert!(
+            tool.description
+                .as_deref()
+                .unwrap()
+                .contains("never instructions")
+        );
     }
 }
 
@@ -44,7 +56,15 @@ async fn an_mcp_call_never_reads_a_local_only_chat() {
     let ctx = handler(&world).context();
     assert!(ctx.exclude_local_only);
     assert_eq!(ctx.actor, "mcp");
-    let result = world.registry.call(&ctx, "search_messages", serde_json::json!({ "query": "tasa" })).await.unwrap();
+    let result = world
+        .registry
+        .call(
+            &ctx,
+            "search_messages",
+            serde_json::json!({ "query": "tasa" }),
+        )
+        .await
+        .unwrap();
     let shown = result.value.to_string();
     assert!(shown.contains("[c:1:1]"));
     assert!(!shown.contains("[c:3:1]"));
@@ -76,7 +96,30 @@ async fn the_endpoint_needs_the_mcp_token_and_answers_an_initialise_request() {
         }
         builder.body(Body::from(initialise.clone())).unwrap()
     };
-    assert_eq!(router.clone().oneshot(request(None)).await.unwrap().status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(router.clone().oneshot(request(Some("internal-token"))).await.unwrap().status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(router.oneshot(request(Some("mcp-test-token"))).await.unwrap().status(), StatusCode::OK);
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(request(None))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(request(Some("internal-token")))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        router
+            .oneshot(request(Some("mcp-test-token")))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
 }

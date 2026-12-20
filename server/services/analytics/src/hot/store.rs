@@ -25,7 +25,11 @@ pub async fn replace(pool: &PgPool, window: Window, scored: &[Scored]) -> Result
     let mut tx = pool.begin().await?;
     for item in scored {
         let candidate = &item.candidate;
-        let members: Vec<[i64; 2]> = candidate.members.iter().map(|(chat, msg)| [*chat, *msg]).collect();
+        let members: Vec<[i64; 2]> = candidate
+            .members
+            .iter()
+            .map(|(chat, msg)| [*chat, *msg])
+            .collect();
         let features = json!({
             "features": candidate.features,
             "chat_ids": candidate.chat_ids,
@@ -48,20 +52,24 @@ pub async fn replace(pool: &PgPool, window: Window, scored: &[Scored]) -> Result
         .execute(&mut *tx)
         .await?;
     }
-    sqlx::query("DELETE FROM hot_items WHERE period_from = $1 AND period_to = $2 AND computed_at < now()")
-        .bind(from)
-        .bind(to)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "DELETE FROM hot_items WHERE period_from = $1 AND period_to = $2 AND computed_at < now()",
+    )
+    .bind(from)
+    .bind(to)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }
 
 /// Windows end at the moment a run started, so every run adds its own; old ones go.
 pub async fn prune(pool: &PgPool) -> Result<u64> {
-    Ok(sqlx::query("DELETE FROM hot_items WHERE computed_at < now() - make_interval(days => $1)")
-        .bind(KEEP_DAYS)
-        .execute(pool)
-        .await?
-        .rows_affected())
+    Ok(
+        sqlx::query("DELETE FROM hot_items WHERE computed_at < now() - make_interval(days => $1)")
+            .bind(KEEP_DAYS)
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
 }

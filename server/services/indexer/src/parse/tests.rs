@@ -14,7 +14,10 @@ fn a_message_line_is_a_message_record() {
     let Record::Message(record) = parsed.record else {
         panic!("not a message");
     };
-    assert_eq!((record.chat_id, record.msg_id, record.text.as_str()), (-1001, 5, "hello"));
+    assert_eq!(
+        (record.chat_id, record.msg_id, record.text.as_str()),
+        (-1001, 5, "hello")
+    );
     assert!(parsed.extras.views.is_none() && parsed.extras.urls.is_empty());
 }
 
@@ -26,7 +29,9 @@ fn the_other_kinds_parse_and_carry_no_extras() {
     assert!(matches!(parse_line(edit).unwrap().record, Record::Edit(_)));
     assert!(parse_line(edit).unwrap().extras.views.is_none());
     assert!(matches!(parse_line(delete).unwrap().record, Record::Delete(d) if d.msg_ids == [5, 6]));
-    assert!(matches!(parse_line(saved).unwrap().record, Record::MediaSaved(s) if s.file == "media/2026-11/5.ogg"));
+    assert!(
+        matches!(parse_line(saved).unwrap().record, Record::MediaSaved(s) if s.file == "media/2026-11/5.ogg")
+    );
 }
 
 #[test]
@@ -41,7 +46,11 @@ fn unknown_kinds_garbled_and_blank_lines_are_skipped_never_fatal() {
         b"   ",
         b"",
     ] {
-        assert!(parse_line(line).is_none(), "{:?}", String::from_utf8_lossy(line));
+        assert!(
+            parse_line(line).is_none(),
+            "{:?}",
+            String::from_utf8_lossy(line)
+        );
     }
 }
 
@@ -55,14 +64,22 @@ fn white_space_around_a_line_is_ignored() {
 fn the_stage_four_fields_are_read_when_present() {
     let extra = r#","views":1500,"forwards":12,"reactions":{"total":30,"top":[["👍",20],["🔥",10]]},"urls":["https://example.org/a"," ","https://example.org/b"]"#;
     let extras = parse_line(message(extra).as_bytes()).unwrap().extras;
-    assert_eq!((extras.views, extras.forwards, extras.reactions_total), (Some(1500), Some(12), Some(30)));
-    assert_eq!(extras.urls, ["https://example.org/a", "https://example.org/b"]);
+    assert_eq!(
+        (extras.views, extras.forwards, extras.reactions_total),
+        (Some(1500), Some(12), Some(30))
+    );
+    assert_eq!(
+        extras.urls,
+        ["https://example.org/a", "https://example.org/b"]
+    );
     assert_eq!(extras.reactions.unwrap()["top"][0][1], 20);
 }
 
 #[test]
 fn a_reactions_total_is_summed_from_the_top_when_missing() {
-    let extras = parse_line(message(r#","reactions":{"top":[["a",3],["b",4]]}"#).as_bytes()).unwrap().extras;
+    let extras = parse_line(message(r#","reactions":{"top":[["a",3],["b",4]]}"#).as_bytes())
+        .unwrap()
+        .extras;
     assert_eq!(extras.reactions_total, Some(7));
 }
 
@@ -79,7 +96,14 @@ fn fields_of_the_wrong_type_are_ignored() {
 fn hidden_urls_are_capped() {
     let urls: Vec<String> = (0..300).map(|i| format!("https://e.org/{i}")).collect();
     let extra = format!(r#","urls":{}"#, serde_json::to_string(&urls).unwrap());
-    assert_eq!(parse_line(message(&extra).as_bytes()).unwrap().extras.urls.len(), MAX_HIDDEN_URLS);
+    assert_eq!(
+        parse_line(message(&extra).as_bytes())
+            .unwrap()
+            .extras
+            .urls
+            .len(),
+        MAX_HIDDEN_URLS
+    );
 }
 
 #[test]
@@ -89,6 +113,8 @@ fn nul_characters_are_removed_everywhere_postgres_would_refuse_them() {
     let mut value = json!({"a": ["x\u{0}y", {"b": "z\u{0}"}], "n": 1});
     clean_value(&mut value);
     assert_eq!(value, json!({"a": ["xy", {"b": "z"}], "n": 1}));
-    let extras = parse_line(message(r#","urls":["https://e.org/\u0000a"]"#).as_bytes()).unwrap().extras;
+    let extras = parse_line(message(r#","urls":["https://e.org/\u0000a"]"#).as_bytes())
+        .unwrap()
+        .extras;
     assert_eq!(extras.urls, ["https://e.org/a"]);
 }

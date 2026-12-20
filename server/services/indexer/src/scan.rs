@@ -112,7 +112,10 @@ pub(crate) fn list_parts(folder: &Path) -> std::io::Result<Listing> {
             continue;
         }
         let size = fs::metadata(entry.path())?.len();
-        let key = name.strip_suffix(PART_EXTENSION).unwrap_or(&name).to_string();
+        let key = name
+            .strip_suffix(PART_EXTENSION)
+            .unwrap_or(&name)
+            .to_string();
         parts.push(PartFile {
             name,
             key,

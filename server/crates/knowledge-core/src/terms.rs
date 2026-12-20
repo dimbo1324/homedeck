@@ -33,7 +33,11 @@ pub fn words(text: &str) -> Vec<String> {
     crate::text::search_key(text)
         .split_whitespace()
         .filter(|token| !crate::urls::looks_like_url(token))
-        .map(|token| token.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .map(|token| {
+            token
+                .trim_matches(|c: char| !c.is_alphanumeric())
+                .to_string()
+        })
         .filter(|word| word.chars().count() >= MIN_WORD_CHARS)
         .filter(|word| !word.chars().all(|c| c.is_ascii_digit()))
         .collect()

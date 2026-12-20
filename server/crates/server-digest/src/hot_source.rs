@@ -31,8 +31,12 @@ impl Kind {
                     thread_id: thread.parse().ok()?,
                 })
             }
-            "dup_cluster" => Some(Self::Cluster { cluster_id: item_id.parse().ok()? }),
-            "topic" => Some(Self::Topic { topic_id: item_id.parse().ok()? }),
+            "dup_cluster" => Some(Self::Cluster {
+                cluster_id: item_id.parse().ok()?,
+            }),
+            "topic" => Some(Self::Topic {
+                topic_id: item_id.parse().ok()?,
+            }),
             _ => None,
         }
     }
@@ -121,7 +125,12 @@ pub async fn load(
     compute::candidates(pool, from, to, scope, &weights, &penalties).await
 }
 
-async fn from_hot_items(pool: &PgPool, from: Timestamp, to: Timestamp, scope: &[i64]) -> Result<Vec<Candidate>> {
+async fn from_hot_items(
+    pool: &PgPool,
+    from: Timestamp,
+    to: Timestamp,
+    scope: &[i64],
+) -> Result<Vec<Candidate>> {
     let length = (to.as_second() - from.as_second()).max(1);
     let tolerance = SignedDuration::from_secs((length / 24).clamp(600, 6 * 3600));
     let bounds = |at: Timestamp| {
@@ -142,7 +151,8 @@ async fn from_hot_items(pool: &PgPool, from: Timestamp, to: Timestamp, scope: &[
     .fetch_all(pool)
     .await?;
     let distance = |(start, end): &(jiff_sqlx::Timestamp, jiff_sqlx::Timestamp)| {
-        (start.to_jiff().as_second() - from.as_second()).abs() + (end.to_jiff().as_second() - to.as_second()).abs()
+        (start.to_jiff().as_second() - from.as_second()).abs()
+            + (end.to_jiff().as_second() - to.as_second()).abs()
     };
     let Some(best) = periods.iter().min_by_key(|period| distance(period)) else {
         return Ok(Vec::new());
@@ -161,7 +171,11 @@ async fn from_hot_items(pool: &PgPool, from: Timestamp, to: Timestamp, scope: &[
         .filter_map(|row| {
             let kind = Kind::parse(&row.item_type, &row.item_id)?;
             let payload: Payload = serde_json::from_value(row.features).ok()?;
-            let chat_ids: Vec<i64> = payload.chat_ids.into_iter().filter(|chat| allowed.contains(chat)).collect();
+            let chat_ids: Vec<i64> = payload
+                .chat_ids
+                .into_iter()
+                .filter(|chat| allowed.contains(chat))
+                .collect();
             if chat_ids.is_empty() {
                 return None;
             }

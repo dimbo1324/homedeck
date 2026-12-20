@@ -38,7 +38,12 @@ const COLUMNS: &str = "chat_id, msg_id, date, text, sender_id, reply_to, topic_i
      text_hash, simhash, views, forwards, reactions_total, deleted_at";
 
 /// With the message's date the query is pruned to one monthly partition.
-pub async fn fetch(pool: &PgPool, chat_id: i64, msg_id: i64, date: Option<Timestamp>) -> Result<Option<MessageRow>> {
+pub async fn fetch(
+    pool: &PgPool,
+    chat_id: i64,
+    msg_id: i64,
+    date: Option<Timestamp>,
+) -> Result<Option<MessageRow>> {
     let row = match date {
         Some(date) => {
             sqlx::query_as(sqlx::AssertSqlSafe(format!(

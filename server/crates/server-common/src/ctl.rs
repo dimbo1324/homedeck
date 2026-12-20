@@ -46,17 +46,31 @@ pub struct CollectorRequest {
 #[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum CollectorReply {
     Done,
-    Chats { count: usize },
+    Chats {
+        count: usize,
+    },
     Trimmed {
         parts_deleted: usize,
         records_trimmed: u64,
         freed_bytes: u64,
     },
-    Checked { issues: Vec<CheckIssueWire> },
-    Login { step: String, problem: Option<String> },
-    Dialogs { dialogs: Vec<DialogWire> },
-    Status { status: Box<CollectorStatus> },
-    Error { code: String, message: String },
+    Checked {
+        issues: Vec<CheckIssueWire>,
+    },
+    Login {
+        step: String,
+        problem: Option<String>,
+    },
+    Dialogs {
+        dialogs: Vec<DialogWire>,
+    },
+    Status {
+        status: Box<CollectorStatus>,
+    },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

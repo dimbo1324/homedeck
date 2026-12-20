@@ -29,22 +29,45 @@ async fn search_calls_the_agents_tool_with_its_arguments() {
         .expect(1)
         .mount(&agent).await;
     let context = context(&api.uri(), &agent.uri(), false);
-    let args = SearchArgs { query: "cuenta".into(), period: Some("last week".into()), chat: Some("@uy_bancos".into()), limit: 5 };
+    let args = SearchArgs {
+        query: "cuenta".into(),
+        period: Some("last week".into()),
+        chat: Some("@uy_bancos".into()),
+        limit: 5,
+    };
     super::search(&context, args).await.expect("ok");
     let text = output(&context);
-    assert!(text.contains("Bancos") && text.contains("https://t.me/uy_bancos/9") && text.contains("about 40"), "{text}");
+    assert!(
+        text.contains("Bancos")
+            && text.contains("https://t.me/uy_bancos/9")
+            && text.contains("about 40"),
+        "{text}"
+    );
     assert!(api.received_requests().await.expect("recorded").is_empty());
 }
 
 #[tokio::test]
 async fn an_empty_search_says_nothing_was_found() {
     let agent = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(json!({
-        "tool": "search_messages", "truncated": false, "took_ms": 1,
-        "result": { "hits": [], "total_estimate": 0, "period": null, "took_ms": 1 }
-    }))).mount(&agent).await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "tool": "search_messages", "truncated": false, "took_ms": 1,
+            "result": { "hits": [], "total_estimate": 0, "period": null, "took_ms": 1 }
+        })))
+        .mount(&agent)
+        .await;
     let context = context(&agent.uri(), &agent.uri(), false);
-    super::search(&context, SearchArgs { query: "x".into(), period: None, chat: None, limit: 10 }).await.expect("ok");
+    super::search(
+        &context,
+        SearchArgs {
+            query: "x".into(),
+            period: None,
+            chat: None,
+            limit: 10,
+        },
+    )
+    .await
+    .expect("ok");
     assert!(output(&context).contains("Nothing found"));
 }
 
@@ -60,10 +83,28 @@ async fn ask_prints_the_answer_its_sources_and_a_warning_for_unverified_ones() {
         .expect(1)
         .mount(&agent).await;
     let context = context(&agent.uri(), &agent.uri(), false);
-    super::ask(&context, AskArgs { question: "¿Cuánto?".into(), period: Some("month".into()), chat: Some("@x".into()) }).await.expect("ok");
+    super::ask(
+        &context,
+        AskArgs {
+            question: "¿Cuánto?".into(),
+            period: Some("month".into()),
+            chat: Some("@x".into()),
+        },
+    )
+    .await
+    .expect("ok");
     let text = output(&context);
-    assert!(text.contains("Unos 30 días [1].") && text.contains("Sources:") && text.contains("[1] Docs"));
-    assert!(text.contains("https://t.me/docs/3") && text.contains("cites [7]") && text.contains("cached"), "{text}");
+    assert!(
+        text.contains("Unos 30 días [1].")
+            && text.contains("Sources:")
+            && text.contains("[1] Docs")
+    );
+    assert!(
+        text.contains("https://t.me/docs/3")
+            && text.contains("cites [7]")
+            && text.contains("cached"),
+        "{text}"
+    );
 }
 
 #[tokio::test]
@@ -71,10 +112,15 @@ async fn hot_accepts_an_array_or_an_items_object() {
     let item = json!({ "item_type": "thread", "item_id": "1", "title": "Cédula", "score": 4.5, "messages": 30, "authors": 9, "chats": ["Docs"], "z_trend": null, "sample_links": [] });
     for result in [json!([item.clone()]), json!({ "items": [item.clone()] })] {
         let agent = MockServer::start().await;
-        Mock::given(method("POST")).and(path("/v1/tools/hot_topics")).and(body_json(json!({ "args": { "period": "day" } })))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "tool": "hot_topics", "result": result, "truncated": false, "took_ms": 3 })))
+        Mock::given(method("POST"))
+            .and(path("/v1/tools/hot_topics"))
+            .and(body_json(json!({ "args": { "period": "day" } })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                json!({ "tool": "hot_topics", "result": result, "truncated": false, "took_ms": 3 }),
+            ))
             .expect(1)
-            .mount(&agent).await;
+            .mount(&agent)
+            .await;
         let context = context(&agent.uri(), &agent.uri(), false);
         super::hot(&context, "day").await.expect("ok");
         let text = output(&context);
@@ -85,7 +131,12 @@ async fn hot_accepts_an_array_or_an_items_object() {
 #[tokio::test]
 async fn hot_with_nothing_or_a_bad_period() {
     let agent = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "tool": "hot_topics", "result": [], "truncated": false, "took_ms": 1 }))).mount(&agent).await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({ "tool": "hot_topics", "result": [], "truncated": false, "took_ms": 1 }),
+        ))
+        .mount(&agent)
+        .await;
     let context = context(&agent.uri(), &agent.uri(), false);
     super::hot(&context, "week").await.expect("ok");
     assert!(output(&context).contains("No hot topics"));
@@ -97,8 +148,21 @@ async fn hot_with_nothing_or_a_bad_period() {
 #[tokio::test]
 async fn json_mode_keeps_the_whole_tool_envelope() {
     let agent = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(search_answer())).mount(&agent).await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(search_answer()))
+        .mount(&agent)
+        .await;
     let context = context(&agent.uri(), &agent.uri(), true);
-    super::search(&context, SearchArgs { query: "x".into(), period: None, chat: None, limit: 1 }).await.expect("ok");
+    super::search(
+        &context,
+        SearchArgs {
+            query: "x".into(),
+            period: None,
+            chat: None,
+            limit: 1,
+        },
+    )
+    .await
+    .expect("ok");
     assert!(output(&context).contains("\"tool\": \"search_messages\""));
 }

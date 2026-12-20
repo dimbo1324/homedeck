@@ -8,7 +8,9 @@ use axum::http::HeaderMap;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use server_common::api::{AskRequest, AskResponse, HEADER_ACTOR, HEADER_CHANNEL, ToolCallRequest, ToolCallResponse};
+use server_common::api::{
+    AskRequest, AskResponse, HEADER_ACTOR, HEADER_CHANNEL, ToolCallRequest, ToolCallResponse,
+};
 use server_tools::privacy::Aliases;
 use server_tools::{ToolContext, ToolEnv, ToolRegistry, ToolSpec};
 
@@ -34,7 +36,9 @@ pub(crate) fn router(state: ApiState, bearer: Bearer) -> Router {
         .route("/v1/ask", post(ask))
         .route("/v1/tools", get(list_tools))
         .route("/v1/tools/{name}", post(call_tool))
-        .route_layer(tower_http::limit::RequestBodyLimitLayer::new(MAX_BODY_BYTES))
+        .route_layer(tower_http::limit::RequestBodyLimitLayer::new(
+            MAX_BODY_BYTES,
+        ))
         .route_layer(from_fn_with_state(bearer, require))
         .with_state(state)
 }

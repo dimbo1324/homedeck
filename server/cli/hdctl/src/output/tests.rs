@@ -5,7 +5,10 @@ use super::{bytes, clip, duration, opt, opt_time, pretty_json, table, time, yes_
 
 #[test]
 fn a_table_aligns_columns_and_rules_the_header() {
-    let rows = vec![vec!["a".to_string(), "long value".to_string()], vec!["bbb".to_string(), "x".to_string()]];
+    let rows = vec![
+        vec!["a".to_string(), "long value".to_string()],
+        vec!["bbb".to_string(), "x".to_string()],
+    ];
     let text = table(&["name", "value"], &rows);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "name  value");
@@ -17,7 +20,10 @@ fn a_table_aligns_columns_and_rules_the_header() {
 #[test]
 fn a_table_pads_by_characters_not_bytes() {
     let rows = vec![vec!["чат".to_string(), "1".to_string()]];
-    let lines: Vec<String> = table(&["name", "n"], &rows).lines().map(str::to_string).collect();
+    let lines: Vec<String> = table(&["name", "n"], &rows)
+        .lines()
+        .map(str::to_string)
+        .collect();
     assert_eq!(lines[2], "чат   1");
 }
 
@@ -35,7 +41,11 @@ fn a_row_with_extra_cells_does_not_panic() {
 
 #[test]
 fn times_carry_their_zone_offset() {
-    let text = time("2026-12-20T13:00:00Z".parse::<Timestamp>().expect("an instant"));
+    let text = time(
+        "2026-12-20T13:00:00Z"
+            .parse::<Timestamp>()
+            .expect("an instant"),
+    );
     let bytes = text.as_bytes();
     assert_eq!(text.len(), 26, "{text}");
     assert_eq!(bytes[4], b'-');

@@ -8,8 +8,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use homedeck_telegram::{
-    ForeignWriterProbe, SecretString as TelegramSecret, ServiceConfig, ServiceEvent,
-    TelegramError, TelegramService,
+    ForeignWriterProbe, SecretString as TelegramSecret, ServiceConfig, ServiceEvent, TelegramError,
+    TelegramService,
 };
 use server_common::ctl::CollectorReply;
 use server_common::env::{ServiceEnv, secret_names};

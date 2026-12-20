@@ -81,7 +81,10 @@ fn media_json(media: &MediaInfo) -> Value {
     let mut fields = Map::new();
     fields.insert("type".to_string(), Value::from(clean(&media.kind)));
     let optional = [
-        ("mime", media.mime.as_deref().map(|mime| Value::from(clean(mime)))),
+        (
+            "mime",
+            media.mime.as_deref().map(|mime| Value::from(clean(mime))),
+        ),
         ("size", media.size.map(Value::from)),
         ("duration", media.duration.map(Value::from)),
         ("width", media.width.map(Value::from)),
@@ -170,7 +173,8 @@ fn delete_row(record: DeleteRecord) -> Option<DeleteRow> {
 /// Every `/`-separated part is a name: no empty part, no `.` (which `Path::components` would
 /// silently drop) and no `..`.
 fn plain_names(path: &str) -> bool {
-    path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+    path.split('/')
+        .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
 /// A path from the archive is data: it must be a relative path of plain names, and none of
@@ -185,7 +189,11 @@ fn safe_media_path(root: &Path, folder: &str, file: &str) -> Option<PathBuf> {
             Component::Normal(name) => full.push(name),
             _ => return None,
         }
-        if std::fs::symlink_metadata(&full).ok()?.file_type().is_symlink() {
+        if std::fs::symlink_metadata(&full)
+            .ok()?
+            .file_type()
+            .is_symlink()
+        {
             return None;
         }
     }

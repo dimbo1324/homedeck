@@ -55,7 +55,12 @@ tokio::task_local! {
 
 /// Adds a field to the line the current process ends with: what it counted, what it chose.
 pub fn note(name: &'static str, value: impl Into<serde_json::Value>) {
-    let _ = NOTES.try_with(|notes| notes.borrow_mut().fields.insert(name.to_string(), value.into()));
+    let _ = NOTES.try_with(|notes| {
+        notes
+            .borrow_mut()
+            .fields
+            .insert(name.to_string(), value.into())
+    });
 }
 
 /// Says the current process had nothing to do: its outcome is `skipped`, not `ok`.
@@ -109,7 +114,10 @@ fn settle<R: Outcome>(span: &Span, result: &R, notes: Notes) {
         span.record(ERROR, reason.as_str());
     }
     if !notes.fields.is_empty() {
-        span.record(NOTES_FIELD, serde_json::Value::Object(notes.fields).to_string().as_str());
+        span.record(
+            NOTES_FIELD,
+            serde_json::Value::Object(notes.fields).to_string().as_str(),
+        );
     }
 }
 

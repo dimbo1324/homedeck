@@ -47,8 +47,7 @@ struct LinkRow {
     fetched_at: Option<jiff_sqlx::Timestamp>,
 }
 
-const LINK_COLUMNS: &str =
-    "l.url_hash, l.url, l.final_url, l.domain, l.status, l.title, l.text, l.lang, l.summary, l.fetched_at";
+const LINK_COLUMNS: &str = "l.url_hash, l.url, l.final_url, l.domain, l.status, l.title, l.text, l.lang, l.summary, l.fetched_at";
 
 async fn linking_chats(ctx: &ToolContext, url_hash: &str) -> Result<Vec<i64>> {
     let rows: Vec<(i64,)> =
@@ -151,7 +150,9 @@ impl Tool for GetLinkContent {
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutcome> {
         let args: Args = parse(args)?;
         let access = ctx.access().await?;
-        let rows: Vec<LinkRow> = if let Some(url) = args.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        let rows: Vec<LinkRow> = if let Some(url) =
+            args.url.as_deref().map(str::trim).filter(|u| !u.is_empty())
+        {
             let normalized = urls::normalize(url)
                 .ok_or_else(|| ToolError::invalid("`url` is not an http(s) address"))?;
             let sql = format!(
@@ -182,7 +183,12 @@ impl Tool for GetLinkContent {
             ));
         }
 
-        let page_chars = (ctx.env.config.search.max_chars_per_result.saturating_sub(300)
+        let page_chars = (ctx
+            .env
+            .config
+            .search
+            .max_chars_per_result
+            .saturating_sub(300)
             / rows.len().max(1))
         .max(200);
         let offset = args.offset.unwrap_or(0);
@@ -202,7 +208,11 @@ impl Tool for GetLinkContent {
                 }
                 None => None,
             };
-            let text = row.text.as_deref().map(privacy::sanitize).unwrap_or_default();
+            let text = row
+                .text
+                .as_deref()
+                .map(privacy::sanitize)
+                .unwrap_or_default();
             let (shown, next_offset, total_chars) = page_of(&text, offset, page_chars);
             items.push(json!({
                 "url": row.url,

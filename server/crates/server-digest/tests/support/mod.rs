@@ -6,12 +6,12 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde_json::{Value, json};
+use server_common::SecretString;
 use server_common::bus::Bus;
 use server_common::config::ServerConfig;
 use server_common::env::NatsEnv;
 use server_common::events::DigestBuildJob;
 use server_common::llm::LlmClient;
-use server_common::SecretString;
 use server_db::chats::PgLocalOnly;
 use server_digest::DigestDeps;
 use sqlx::PgPool;
@@ -37,7 +37,9 @@ pub(crate) fn at(text: &str) -> Timestamp {
 pub(crate) async fn world() -> World {
     let postgres = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
-        .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
+        .with_wait_for(WaitFor::message_on_stderr(
+            "database system is ready to accept connections",
+        ))
         .with_env_var("POSTGRES_PASSWORD", "postgres")
         .start()
         .await
@@ -63,12 +65,21 @@ pub(crate) async fn world() -> World {
         .await
         .expect("NATS starts");
     let nats_port = nats.get_host_port_ipv4(4222).await.expect("a port");
-    let env = NatsEnv { url: format!("nats://127.0.0.1:{nats_port}"), user: None, password: None };
+    let env = NatsEnv {
+        url: format!("nats://127.0.0.1:{nats_port}"),
+        user: None,
+        password: None,
+    };
     let bus = Bus::connect(&env, "digest-test").await.expect("the bus");
     bus.ensure_streams().await.expect("streams");
 
     let llm = MockServer::start().await;
-    let client = LlmClient::new(&llm.uri(), SecretString::new("test-key"), Duration::from_secs(10)).expect("a client");
+    let client = LlmClient::new(
+        &llm.uri(),
+        SecretString::new("test-key"),
+        Duration::from_secs(10),
+    )
+    .expect("a client");
     let deps = DigestDeps {
         pool: pool.clone(),
         bus,
@@ -77,7 +88,13 @@ pub(crate) async fn world() -> World {
         config: ServerConfig::default(),
         zone: TimeZone::UTC,
     };
-    World { pool, deps, llm, _postgres: postgres, _nats: nats }
+    World {
+        pool,
+        deps,
+        llm,
+        _postgres: postgres,
+        _nats: nats,
+    }
 }
 
 pub(crate) fn job() -> DigestBuildJob {
@@ -93,14 +110,21 @@ pub(crate) fn job() -> DigestBuildJob {
     }
 }
 
-pub(crate) async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
-    sqlx::query("INSERT INTO chats (chat_id, title, username, local_only) VALUES ($1, 'test', $2, $3)")
-        .bind(chat_id)
-        .bind(username)
-        .bind(local_only)
-        .execute(pool)
-        .await
-        .expect("a chat");
+pub(crate) async fn add_chat(
+    pool: &PgPool,
+    chat_id: i64,
+    username: Option<&str>,
+    local_only: bool,
+) {
+    sqlx::query(
+        "INSERT INTO chats (chat_id, title, username, local_only) VALUES ($1, 'test', $2, $3)",
+    )
+    .bind(chat_id)
+    .bind(username)
+    .bind(local_only)
+    .execute(pool)
+    .await
+    .expect("a chat");
 }
 
 /// A discussion of `texts` in one chat: the messages, the `threads` row and `thread_id`s.
@@ -202,10 +226,22 @@ pub(crate) fn vec_literal(points: &[(usize, f32)]) -> String {
     for (index, value) in points {
         values[*index] = *value;
     }
-    format!("[{}]", values.iter().map(|v| format!("{v}")).collect::<Vec<_>>().join(","))
+    format!(
+        "[{}]",
+        values
+            .iter()
+            .map(|v| format!("{v}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
 }
 
-pub(crate) async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, points: &[(usize, f32)]) {
+pub(crate) async fn add_embedding(
+    pool: &PgPool,
+    chat_id: i64,
+    msg_id: i64,
+    points: &[(usize, f32)],
+) {
     sqlx::query(
         "INSERT INTO embeddings (chat_id, msg_id, kind, date, model, text_sha256, vec)
          VALUES ($1, $2, 'text', $3, 'bge-m3', 'x', $4::text::halfvec)",
@@ -221,7 +257,16 @@ pub(crate) async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, poin
 
 /// The newest envelope the bus holds for `subject` on `stream`.
 pub(crate) async fn last_envelope(world: &World, stream: &str, subject: &str) -> Value {
-    let stream = world.deps.bus.jetstream().get_stream(stream).await.expect("the stream");
-    let message = stream.get_last_raw_message_by_subject(subject).await.expect("a message on the subject");
+    let stream = world
+        .deps
+        .bus
+        .jetstream()
+        .get_stream(stream)
+        .await
+        .expect("the stream");
+    let message = stream
+        .get_last_raw_message_by_subject(subject)
+        .await
+        .expect("a message on the subject");
     serde_json::from_slice(&message.payload).expect("an envelope")
 }

@@ -72,7 +72,10 @@ impl TopK {
             return;
         }
         let slot = if self.slots.len() < self.capacity {
-            Slot { count: by, error: 0 }
+            Slot {
+                count: by,
+                error: 0,
+            }
         } else {
             let Some((smallest, evicted)) = self.order.pop_first() else {
                 return;

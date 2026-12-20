@@ -4,7 +4,8 @@ use sqlx::PgConnection;
 
 use crate::error::Result;
 
-const CASCADE: &str = "m AS (DELETE FROM message_media WHERE chat_id = $1 AND msg_id IN (SELECT msg_id FROM gone)),
+const CASCADE: &str =
+    "m AS (DELETE FROM message_media WHERE chat_id = $1 AND msg_id IN (SELECT msg_id FROM gone)),
      l AS (DELETE FROM message_links WHERE chat_id = $1 AND msg_id IN (SELECT msg_id FROM gone)),
      e AS (DELETE FROM embeddings WHERE chat_id = $1 AND msg_id IN (SELECT msg_id FROM gone))
      SELECT count(*) FROM gone";

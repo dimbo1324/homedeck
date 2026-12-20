@@ -114,7 +114,10 @@ fn an_unreadable_path_is_a_read_error() {
 #[test]
 fn merging_is_deep_for_objects_and_replacing_for_everything_else() {
     let mut base = json!({"a": {"b": 1, "c": 2}, "d": [1, 2], "e": 5});
-    merge(&mut base, json!({"a": {"b": 9}, "d": [3], "e": {"x": 1}, "f": true}));
+    merge(
+        &mut base,
+        json!({"a": {"b": 9}, "d": [3], "e": {"x": 1}, "f": true}),
+    );
     assert_eq!(
         base,
         json!({"a": {"b": 9, "c": 2}, "d": [3], "e": {"x": 1}, "f": true})

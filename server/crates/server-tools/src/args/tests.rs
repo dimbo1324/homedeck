@@ -49,7 +49,10 @@ fn a_count_is_never_negative() {
 
 #[test]
 fn a_number_is_accepted_where_a_string_is_asked() {
-    assert_eq!(probe(json!({ "c": -1001 })).unwrap().c.as_deref(), Some("-1001"));
+    assert_eq!(
+        probe(json!({ "c": -1001 })).unwrap().c.as_deref(),
+        Some("-1001")
+    );
     assert_eq!(probe(json!({ "c": "x" })).unwrap().c.as_deref(), Some("x"));
     assert!(probe(json!({ "c": true })).is_err());
 }
@@ -91,9 +94,15 @@ fn target(value: serde_json::Value) -> Result<Target> {
 
 #[test]
 fn a_message_is_named_by_its_marker_in_any_of_its_written_forms() {
-    for written in ["c:-1001234567890:4821", "[c:-1001234567890:4821]", "-1001234567890:4821"] {
+    for written in [
+        "c:-1001234567890:4821",
+        "[c:-1001234567890:4821]",
+        "-1001234567890:4821",
+    ] {
         match target(json!({ "ref": written })).unwrap() {
-            Target::Marker { chat_id, msg_id } => assert_eq!((chat_id, msg_id), (-1001234567890, 4821), "{written}"),
+            Target::Marker { chat_id, msg_id } => {
+                assert_eq!((chat_id, msg_id), (-1001234567890, 4821), "{written}")
+            }
             Target::Named { .. } => panic!("{written}"),
         }
     }
@@ -105,7 +114,10 @@ fn a_message_is_named_by_chat_and_id_as_text_or_number() {
         Target::Named { chat, msg_id } => assert_eq!((chat.as_str(), msg_id), ("@uy_bancos", 12)),
         Target::Marker { .. } => panic!("expected a named target"),
     }
-    assert!(matches!(target(json!({ "chat": -1001, "msg_id": 3 })).unwrap(), Target::Named { .. }));
+    assert!(matches!(
+        target(json!({ "chat": -1001, "msg_id": 3 })).unwrap(),
+        Target::Named { .. }
+    ));
 }
 
 #[test]

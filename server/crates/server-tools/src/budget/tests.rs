@@ -16,8 +16,14 @@ fn source(chat_id: i64, msg_id: i64) -> SourceInfo {
 
 fn config(tokens: usize, max_chars: usize) -> (SearchConfig, AgentConfig) {
     (
-        SearchConfig { max_chars_per_result: max_chars, ..SearchConfig::default() },
-        AgentConfig { tool_output_token_budget: tokens, ..AgentConfig::default() },
+        SearchConfig {
+            max_chars_per_result: max_chars,
+            ..SearchConfig::default()
+        },
+        AgentConfig {
+            tool_output_token_budget: tokens,
+            ..AgentConfig::default()
+        },
     )
 }
 
@@ -60,7 +66,13 @@ fn an_answer_over_the_token_budget_loses_the_tail_of_its_longest_list() {
     assert!((1..100).contains(&kept), "{kept}");
     assert_eq!(outcome.value["notes"], json!(["keep", "me"]));
     assert_eq!(outcome.value["hits"][0]["ref"], "[c:1:1]");
-    assert!(serde_json::to_string(&outcome.value).unwrap().chars().count() <= 500 * 4 + 200);
+    assert!(
+        serde_json::to_string(&outcome.value)
+            .unwrap()
+            .chars()
+            .count()
+            <= 500 * 4 + 200
+    );
 }
 
 #[test]
@@ -78,9 +90,10 @@ fn sources_are_cut_down_to_the_messages_that_are_still_in_the_answer() {
 #[test]
 fn the_chats_of_the_answer_are_the_sources_and_the_tools_own_list_without_repeats() {
     let (search, agent) = config(6000, 1500);
-    let mut outcome = ToolOutcome::new(json!({ "hits": [{ "ref": "[c:7:1]" }, { "ref": "[c:3:2]" }] }))
-        .with_sources(vec![source(7, 1), source(3, 2), source(7, 9)])
-        .with_chats(vec![5, 3]);
+    let mut outcome =
+        ToolOutcome::new(json!({ "hits": [{ "ref": "[c:7:1]" }, { "ref": "[c:3:2]" }] }))
+            .with_sources(vec![source(7, 1), source(3, 2), source(7, 9)])
+            .with_chats(vec![5, 3]);
     finalize(&mut outcome, &search, &agent);
     assert_eq!(outcome.sources.len(), 2);
     assert_eq!(outcome.chats, [3, 5, 7]);
@@ -98,7 +111,8 @@ fn one_huge_string_is_shortened_when_there_is_no_list_to_trim() {
 #[test]
 fn what_cannot_be_shortened_becomes_an_explicit_error() {
     let (search, agent) = config(5, 1500);
-    let many: serde_json::Map<String, Value> = (0..50).map(|n| (format!("k{n}"), json!(n))).collect();
+    let many: serde_json::Map<String, Value> =
+        (0..50).map(|n| (format!("k{n}"), json!(n))).collect();
     let mut outcome = ToolOutcome::new(Value::Object(many));
     finalize(&mut outcome, &search, &agent);
     assert!(outcome.truncated);

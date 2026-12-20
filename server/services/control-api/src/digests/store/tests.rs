@@ -51,7 +51,11 @@ fn items_missing_optional_fields_get_defaults() {
 
 #[test]
 fn an_unreadable_item_is_skipped_and_the_rest_survive() {
-    let items = row("draft", json!([{ "title": "no number" }, { "no": 2, "title": "ok" }, "junk"])).items();
+    let items = row(
+        "draft",
+        json!([{ "title": "no number" }, { "no": 2, "title": "ok" }, "junk"]),
+    )
+    .items();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].no, 2);
 }
@@ -64,7 +68,9 @@ fn items_that_are_not_an_array_read_as_none() {
 
 #[test]
 fn the_view_carries_the_rows_fields() {
-    let view = row("draft", json!([{ "no": 1, "title": "T", "removed": true }])).view().expect("a view");
+    let view = row("draft", json!([{ "no": 1, "title": "T", "removed": true }]))
+        .view()
+        .expect("a view");
     assert_eq!(view.id, 7);
     assert_eq!(view.status, DigestStatus::Draft);
     assert_eq!(view.target, "@my_channel");

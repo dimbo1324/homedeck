@@ -33,12 +33,7 @@ pub(crate) enum JobError {
 }
 
 /// Starts the job in the background and records its outcome in `schedules.last_result`.
-pub(crate) fn spawn(
-    state: &AppState,
-    row: ScheduleRow,
-    event_id: String,
-    requested_by: String,
-) {
+pub(crate) fn spawn(state: &AppState, row: ScheduleRow, event_id: String, requested_by: String) {
     let state = state.clone();
     let tracker = state.tasks.clone();
     tracker.spawn(async move {
@@ -53,7 +48,8 @@ pub(crate) fn spawn(
                 format!("failed: {error}")
             }
         };
-        if let Err(error) = schedules::finish(&state.pool, &row.name, Timestamp::now(), &text).await {
+        if let Err(error) = schedules::finish(&state.pool, &row.name, Timestamp::now(), &text).await
+        {
             tracing::warn!(job = %row.name, %error, "could not record a job's outcome");
         }
     });
@@ -80,7 +76,11 @@ async fn execute(
     event_id: String,
     requested_by: &str,
 ) -> Result<String, JobError> {
-    let kind = row.payload.get("kind").and_then(Value::as_str).unwrap_or_default();
+    let kind = row
+        .payload
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     match kind {
         "period" => {
             let subject = row
@@ -88,7 +88,9 @@ async fn execute(
                 .get("subject")
                 .and_then(Value::as_str)
                 .filter(|subject| PERIOD_SUBJECTS.contains(subject))
-                .ok_or_else(|| JobError::Config(format!("job `{}` names no known subject", row.name)))?;
+                .ok_or_else(|| {
+                    JobError::Config(format!("job `{}` names no known subject", row.name))
+                })?;
             let job = PeriodJob {
                 from: None,
                 to: None,
@@ -107,14 +109,20 @@ async fn execute(
                     0
                 }
             };
-            Ok(format!("backup written, {} bytes; {pruned} dedup marks pruned", result.bytes))
+            Ok(format!(
+                "backup written, {} bytes; {pruned} dedup marks pruned",
+                result.bytes
+            ))
         }
         "digest" => {
             let job = digest_job(state, &row.payload, requested_by).await?;
             publish(state, subjects::JOB_DIGEST_BUILD, event_id, job).await?;
             Ok("digest build requested".to_string())
         }
-        other => Err(JobError::Config(format!("job `{}` has an unknown kind `{other}`", row.name))),
+        other => Err(JobError::Config(format!(
+            "job `{}` has an unknown kind `{other}`",
+            row.name
+        ))),
     }
 }
 
@@ -139,7 +147,11 @@ async fn digest_job(
         .and_then(Value::as_i64)
         .unwrap_or(7)
         .clamp(1, 366);
-    let configured = payload.get("target").and_then(Value::as_str).unwrap_or_default().trim();
+    let configured = payload
+        .get("target")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
     let target = if configured.is_empty() {
         effective::load(state).await?.default_target
     } else {
@@ -153,7 +165,12 @@ async fn digest_job(
     let chat_tags = payload
         .get("chat_tags")
         .and_then(Value::as_array)
-        .map(|tags| tags.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|tags| {
+            tags.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let period_to = Timestamp::now();
     Ok(DigestBuildJob {
@@ -164,7 +181,10 @@ async fn digest_job(
         chat_ids: Vec::new(),
         style: None,
         requested_by: requested_by.to_string(),
-        schedule: payload.get("schedule").and_then(Value::as_str).map(str::to_string),
+        schedule: payload
+            .get("schedule")
+            .and_then(Value::as_str)
+            .map(str::to_string),
     })
 }
 

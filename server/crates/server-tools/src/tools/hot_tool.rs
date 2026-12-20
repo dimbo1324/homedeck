@@ -68,16 +68,28 @@ fn allowed(access: &Access, item: &StoredItem) -> bool {
     }
 }
 
-async fn titles(ctx: &ToolContext, items: &[StoredItem]) -> Result<HashMap<(String, String), String>> {
+async fn titles(
+    ctx: &ToolContext,
+    items: &[StoredItem],
+) -> Result<HashMap<(String, String), String>> {
     let mut out = HashMap::new();
-    let of_type = |kind: &str| items.iter().filter(|item| item.item_type == kind).collect::<Vec<_>>();
+    let of_type = |kind: &str| {
+        items
+            .iter()
+            .filter(|item| item.item_type == kind)
+            .collect::<Vec<_>>()
+    };
 
-    let topics: Vec<i64> = of_type("topic").iter().filter_map(|item| item.item_id.parse().ok()).collect();
+    let topics: Vec<i64> = of_type("topic")
+        .iter()
+        .filter_map(|item| item.item_id.parse().ok())
+        .collect();
     if !topics.is_empty() {
-        let rows: Vec<(i64, String)> = sqlx::query_as("SELECT topic_id, label FROM topics WHERE topic_id = ANY($1)")
-            .bind(topics)
-            .fetch_all(&ctx.env.pool)
-            .await?;
+        let rows: Vec<(i64, String)> =
+            sqlx::query_as("SELECT topic_id, label FROM topics WHERE topic_id = ANY($1)")
+                .bind(topics)
+                .fetch_all(&ctx.env.pool)
+                .await?;
         for (id, label) in rows {
             out.insert(("topic".to_string(), id.to_string()), label);
         }
@@ -104,11 +116,17 @@ async fn titles(ctx: &ToolContext, items: &[StoredItem]) -> Result<HashMap<(Stri
         .fetch_all(&ctx.env.pool)
         .await?;
         for (chat, thread, text) in rows {
-            out.insert(("thread".to_string(), format!("{chat}:{thread}")), text.unwrap_or_default());
+            out.insert(
+                ("thread".to_string(), format!("{chat}:{thread}")),
+                text.unwrap_or_default(),
+            );
         }
     }
 
-    let clusters: Vec<i64> = of_type("dup_cluster").iter().filter_map(|item| item.item_id.parse().ok()).collect();
+    let clusters: Vec<i64> = of_type("dup_cluster")
+        .iter()
+        .filter_map(|item| item.item_id.parse().ok())
+        .collect();
     if !clusters.is_empty() {
         let rows: Vec<(i64, Option<String>)> = sqlx::query_as(
             "SELECT d.cluster_id, m.text FROM dup_clusters d
@@ -119,14 +137,20 @@ async fn titles(ctx: &ToolContext, items: &[StoredItem]) -> Result<HashMap<(Stri
         .fetch_all(&ctx.env.pool)
         .await?;
         for (id, text) in rows {
-            out.insert(("dup_cluster".to_string(), id.to_string()), text.unwrap_or_default());
+            out.insert(
+                ("dup_cluster".to_string(), id.to_string()),
+                text.unwrap_or_default(),
+            );
         }
     }
     Ok(out)
 }
 
 fn number(features: &Value, key: &str) -> i64 {
-    features.get(key).and_then(Value::as_f64).map_or(0, |value| value.round() as i64)
+    features
+        .get(key)
+        .and_then(Value::as_f64)
+        .map_or(0, |value| value.round() as i64)
 }
 
 #[async_trait]
@@ -156,7 +180,8 @@ impl Tool for HotTopics {
 
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutcome> {
         let args: Args = parse(args)?;
-        let access = narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
+        let access =
+            narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
         let period = match ctx.period(args.period.as_deref())? {
             Some(period) => period,
             None => ctx.resolve_period("week")?,
@@ -193,19 +218,26 @@ impl Tool for HotTopics {
         .bind(i64::try_from(k).unwrap_or(7) * FETCH_FACTOR)
         .fetch_all(&ctx.env.pool)
         .await?;
-        let kept: Vec<StoredItem> = fetched.into_iter().filter(|item| allowed(&access, item)).take(k).collect();
+        let kept: Vec<StoredItem> = fetched
+            .into_iter()
+            .filter(|item| allowed(&access, item))
+            .take(k)
+            .collect();
         let titles = titles(ctx, &kept).await?;
 
         let mut chat_titles: HashMap<i64, String> = HashMap::new();
         let all_chats: Vec<i64> = kept.iter().filter_map(chat_ids_of).flatten().collect();
         if !all_chats.is_empty() {
-            let rows: Vec<(i64, Option<String>, Option<String>)> =
-                sqlx::query_as("SELECT chat_id, title, username FROM chats WHERE chat_id = ANY($1)")
-                    .bind(all_chats.clone())
-                    .fetch_all(&ctx.env.pool)
-                    .await?;
+            let rows: Vec<(i64, Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT chat_id, title, username FROM chats WHERE chat_id = ANY($1)",
+            )
+            .bind(all_chats.clone())
+            .fetch_all(&ctx.env.pool)
+            .await?;
             for (id, title, username) in rows {
-                let name = title.or(username.map(|u| format!("@{u}"))).unwrap_or_else(|| id.to_string());
+                let name = title
+                    .or(username.map(|u| format!("@{u}")))
+                    .unwrap_or_else(|| id.to_string());
                 chat_titles.insert(id, privacy::label(&name));
             }
         }
@@ -218,7 +250,11 @@ impl Tool for HotTopics {
                     .get("title")
                     .and_then(Value::as_str)
                     .map(str::to_string)
-                    .or_else(|| titles.get(&(item.item_type.clone(), item.item_id.clone())).cloned())
+                    .or_else(|| {
+                        titles
+                            .get(&(item.item_type.clone(), item.item_id.clone()))
+                            .cloned()
+                    })
                     .map(|text| privacy::line(&text, TITLE_CHARS))
                     .unwrap_or_default();
                 let chats = chat_ids_of(item)

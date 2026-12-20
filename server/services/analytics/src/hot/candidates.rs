@@ -54,7 +54,15 @@ pub async fn threads(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
     Ok(rows
         .into_iter()
         .map(|row| {
-            let mut features = base_features(row.msgs, row.authors, row.replies, row.views, row.forwards, row.reactions, 1);
+            let mut features = base_features(
+                row.msgs,
+                row.authors,
+                row.replies,
+                row.views,
+                row.forwards,
+                row.reactions,
+                1,
+            );
             features.spam = row.authors <= 1 && row.repeats >= 3;
             features.stickers_only = row.msgs > 0 && row.stickers == row.msgs;
             Candidate {
@@ -112,10 +120,20 @@ pub async fn clusters(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
     Ok(rows
         .into_iter()
         .map(|row| {
-            let mut features = base_features(row.msgs, row.authors, 0, row.views, row.forwards, row.reactions, row.chat_ids.len());
+            let mut features = base_features(
+                row.msgs,
+                row.authors,
+                0,
+                row.views,
+                row.forwards,
+                row.reactions,
+                row.chat_ids.len(),
+            );
             features.spam = row.authors <= 1 && row.msgs >= 3;
             Candidate {
-                kind: ItemKind::Cluster { cluster_id: row.cluster_id },
+                kind: ItemKind::Cluster {
+                    cluster_id: row.cluster_id,
+                },
                 chat_ids: row.chat_ids,
                 features,
                 terms: Vec::new(),
@@ -172,14 +190,30 @@ pub async fn topics(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
     Ok(rows
         .into_iter()
         .map(|row| {
-            let mut features = base_features(row.msgs, 0, row.replies, row.views, row.forwards, row.reactions, row.chat_ids.len());
+            let mut features = base_features(
+                row.msgs,
+                0,
+                row.replies,
+                row.views,
+                row.forwards,
+                row.reactions,
+                row.chat_ids.len(),
+            );
             features.service = row.services * 2 > row.msgs;
             features.stickers_only = row.stickers == row.msgs;
             Candidate {
-                kind: ItemKind::Topic { topic_id: row.topic_id },
+                kind: ItemKind::Topic {
+                    topic_id: row.topic_id,
+                },
                 chat_ids: row.chat_ids,
                 features,
-                terms: row.keywords.iter().take(5).map(|keyword| knowledge_core::text::search_key(keyword)).filter(|k| !k.is_empty()).collect(),
+                terms: row
+                    .keywords
+                    .iter()
+                    .take(5)
+                    .map(|keyword| knowledge_core::text::search_key(keyword))
+                    .filter(|k| !k.is_empty())
+                    .collect(),
                 label: Some(row.label),
                 members: Vec::new(),
             }

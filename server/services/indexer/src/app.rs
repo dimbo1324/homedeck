@@ -4,15 +4,15 @@
 use std::sync::Arc;
 
 use anyhow::Context;
-use server_common::bus::{ConsumerSpec, run_consumer};
 use server_common::bus::Bus;
+use server_common::bus::{ConsumerSpec, run_consumer};
 use server_common::env::ServiceEnv;
 use server_common::health::{self, NatsReady};
 use server_common::shutdown::{self, join_within_grace};
 use server_common::{heartbeat, subjects};
+use server_db::PgReady;
 use server_db::failed_jobs::PgFailedJobs;
 use server_db::heartbeat::PgHeartbeat;
-use server_db::PgReady;
 use std::time::Duration;
 
 use crate::SERVICE;

@@ -42,7 +42,12 @@ fn the_rules_carry_the_safety_instructions() {
 #[test]
 fn the_unchanging_part_is_identical_for_two_moments() {
     let a = system_prompt(now(), &zone(), None, None);
-    let b = system_prompt("2027-01-01T00:00:00Z".parse().unwrap(), &zone(), Some(2), None);
+    let b = system_prompt(
+        "2027-01-01T00:00:00Z".parse().unwrap(),
+        &zone(),
+        Some(2),
+        None,
+    );
     let end = a.find("Current moment").unwrap();
     assert_eq!(a[..end], b[..end]);
     assert_ne!(a, b);

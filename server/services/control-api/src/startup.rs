@@ -71,7 +71,8 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     }
 
     let gap = startup_gap(&pool).await?;
-    if let Err(error) = settings::set(&pool, keys::CONTROL_API_STARTED_AT, &Timestamp::now()).await {
+    if let Err(error) = settings::set(&pool, keys::CONTROL_API_STARTED_AT, &Timestamp::now()).await
+    {
         tracing::warn!(%error, "could not record the start time");
     }
     start_loops(&state, gap);
@@ -80,7 +81,10 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     let served = health::serve(state.env.http_addr, router, cancel.clone()).await;
     cancel.cancel();
     state.tasks.close();
-    if tokio::time::timeout(shutdown::GRACE, state.tasks.wait()).await.is_err() {
+    if tokio::time::timeout(shutdown::GRACE, state.tasks.wait())
+        .await
+        .is_err()
+    {
         tracing::warn!("background tasks did not stop within the grace period");
     }
     served.map_err(Into::into)
@@ -105,11 +109,19 @@ fn start_loops(state: &AppState, gap: Option<Timestamp>) {
     state
         .tasks
         .spawn(async move { beat::run(&sink, SERVICE, cancel).await });
-    state.tasks.spawn(collector::run_status_listener(state.clone()));
+    state
+        .tasks
+        .spawn(collector::run_status_listener(state.clone()));
     state.tasks.spawn(monitor::run_relay(state.clone()));
-    state.tasks.spawn(monitor::run_service_monitor(state.clone()));
-    state.tasks.spawn(digests::auto::run_draft_consumer(state.clone()));
-    state.tasks.spawn(digests::auto::run_publish_loop(state.clone()));
+    state
+        .tasks
+        .spawn(monitor::run_service_monitor(state.clone()));
+    state
+        .tasks
+        .spawn(digests::auto::run_draft_consumer(state.clone()));
+    state
+        .tasks
+        .spawn(digests::auto::run_publish_loop(state.clone()));
     state.tasks.spawn(scheduler::run(state.clone(), gap));
 }
 

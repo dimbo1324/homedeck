@@ -18,12 +18,17 @@ pub struct Db {
 pub async fn start() -> Db {
     let container = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
-        .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
+        .with_wait_for(WaitFor::message_on_stderr(
+            "database system is ready to accept connections",
+        ))
         .with_env_var("POSTGRES_PASSWORD", "postgres")
         .start()
         .await
         .expect("a Postgres container (is Docker running?)");
-    let port = container.get_host_port_ipv4(5432).await.expect("the mapped Postgres port");
+    let port = container
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("the mapped Postgres port");
     let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
     let mut attempts = 0;
     let pool = loop {
@@ -37,7 +42,10 @@ pub async fn start() -> Db {
             Err(error) => panic!("Postgres did not come up: {error}"),
         }
     };
-    server_db::MIGRATOR.run(&pool).await.expect("the migrations apply");
+    server_db::MIGRATOR
+        .run(&pool)
+        .await
+        .expect("the migrations apply");
     Db {
         pool,
         _container: container,

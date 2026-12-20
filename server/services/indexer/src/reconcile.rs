@@ -73,7 +73,11 @@ pub(crate) async fn run(engine: &Engine) -> Result<Report> {
             }
         }
         if !bad.is_empty() {
-            tracing::warn!(chat_id, parts = bad.len(), "a part disagrees with the database; it will be read again");
+            tracing::warn!(
+                chat_id,
+                parts = bad.len(),
+                "a part disagrees with the database; it will be read again"
+            );
             report.mismatched_parts += bad.len();
             progress::reset_parts(&engine.pool, chat_id, bad).await?;
             progress::invalidate_state(&engine.pool, vec![chat_id]).await?;

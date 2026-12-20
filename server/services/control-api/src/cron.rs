@@ -40,7 +40,9 @@ const DST_RETRIES: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum CronError {
-    #[error("a cron expression has 6 fields (sec min hour day-of-month month day-of-week), found {0}")]
+    #[error(
+        "a cron expression has 6 fields (sec min hour day-of-month month day-of-week), found {0}"
+    )]
     FieldCount(usize),
     #[error("{field}: {reason}")]
     Field { field: &'static str, reason: String },
@@ -63,7 +65,8 @@ impl FromStr for CronSchedule {
 
     fn from_str(expression: &str) -> Result<Self, Self::Err> {
         let fields: Vec<&str> = expression.split_whitespace().collect();
-        let [seconds, minutes, hours, days_of_month, months, days_of_week] = fields.as_slice() else {
+        let [seconds, minutes, hours, days_of_month, months, days_of_week] = fields.as_slice()
+        else {
             return Err(CronError::FieldCount(fields.len()));
         };
         let mut week = parse_field(days_of_week, "day-of-week", 0, 7, &DAYS)?;
@@ -90,7 +93,11 @@ impl CronSchedule {
         let mut civil = start.to_zoned(zone.clone()).datetime();
         for _ in 0..DST_RETRIES {
             let candidate = self.next_civil(civil)?;
-            let instant = zone.to_ambiguous_zoned(candidate).compatible().ok()?.timestamp();
+            let instant = zone
+                .to_ambiguous_zoned(candidate)
+                .compatible()
+                .ok()?
+                .timestamp();
             if instant > after {
                 return Some(instant);
             }
@@ -132,7 +139,16 @@ impl CronSchedule {
                     (0, 0, 0)
                 };
                 if let Some((hour, minute, second)) = self.next_time(from) {
-                    return DateTime::new(date.year(), date.month(), date.day(), hour, minute, second, 0).ok();
+                    return DateTime::new(
+                        date.year(),
+                        date.month(),
+                        date.day(),
+                        hour,
+                        minute,
+                        second,
+                        0,
+                    )
+                    .ok();
                 }
             }
             date = date.tomorrow().ok()?;
@@ -164,7 +180,11 @@ impl CronSchedule {
                 if !has(self.minutes, minute) {
                     continue;
                 }
-                let first_second = if hour == from.0 && minute == from.1 { from.2 } else { 0 };
+                let first_second = if hour == from.0 && minute == from.1 {
+                    from.2
+                } else {
+                    0
+                };
                 for second in first_second..60 {
                     if has(self.seconds, second) {
                         return Some((hour, minute, second));
@@ -225,7 +245,11 @@ fn parse_field(
             (value_of(from)?, value_of(to)?)
         } else {
             let single = value_of(range)?;
-            if step.is_some() { (single, max) } else { (single, single) }
+            if step.is_some() {
+                (single, max)
+            } else {
+                (single, single)
+            }
         };
         if low < min || high > max || low > high {
             return Err(fail(format!("`{part}` is outside {min}-{max}")));

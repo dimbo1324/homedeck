@@ -18,9 +18,10 @@ pub(crate) struct Choice {
 impl Choice {
     /// The name stored with a transcript.
     pub(crate) fn model_name(&self) -> String {
-        std::path::Path::new(&self.file)
-            .file_stem()
-            .map_or_else(|| self.file.clone(), |stem| stem.to_string_lossy().into_owned())
+        std::path::Path::new(&self.file).file_stem().map_or_else(
+            || self.file.clone(),
+            |stem| stem.to_string_lossy().into_owned(),
+        )
     }
 
     pub(crate) fn path(&self, config: &EngineConfig) -> PathBuf {

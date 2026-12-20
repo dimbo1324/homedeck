@@ -54,7 +54,11 @@ pub(crate) async fn search(context: &Context, args: SearchArgs) -> Result<(), Cl
             .collect();
         let mut out = table(&["date", "chat", "kind", "snippet", "link"], &rows);
         if let Some(total) = page.total_estimate {
-            out.push_str(&format!("\n{} shown of about {total}, {} ms", page.hits.len(), page.took_ms));
+            out.push_str(&format!(
+                "\n{} shown of about {total}, {} ms",
+                page.hits.len(),
+                page.took_ms
+            ));
         }
         out
     })
@@ -90,7 +94,11 @@ pub(crate) async fn ask(context: &Context, args: AskArgs) -> Result<(), CliError
                     citation.n,
                     clip(&citation.chat_title, 40),
                     time(citation.date),
-                    citation.link.as_ref().map(|link| format!(" {link}")).unwrap_or_default()
+                    citation
+                        .link
+                        .as_ref()
+                        .map(|link| format!(" {link}"))
+                        .unwrap_or_default()
                 ));
             }
         }
@@ -141,7 +149,10 @@ pub(crate) async fn hot(context: &Context, period: &str) -> Result<(), CliError>
                 ]
             })
             .collect();
-        table(&["score", "type", "title", "msgs", "authors", "chats"], &rows)
+        table(
+            &["score", "type", "title", "msgs", "authors", "chats"],
+            &rows,
+        )
     })
 }
 

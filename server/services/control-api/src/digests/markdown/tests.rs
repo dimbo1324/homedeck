@@ -6,7 +6,14 @@ use server_common::digest_render;
 
 use super::{Header, apply_edit, header_of, mark_removed, render};
 
-fn view(no: u32, rubric: &str, title: &str, body: &str, links: &[&str], removed: bool) -> DigestItemView {
+fn view(
+    no: u32,
+    rubric: &str,
+    title: &str,
+    body: &str,
+    links: &[&str],
+    removed: bool,
+) -> DigestItemView {
     DigestItemView {
         no,
         rubric: rubric.into(),
@@ -24,9 +31,30 @@ fn stored(items: &[DigestItemView]) -> Value {
 
 fn sample() -> Vec<DigestItemView> {
     vec![
-        view(1, "Главное", "Новые правила для ВНЖ", "Срок ожидания вырос.\n\nДетали ниже.", &["https://t.me/uy_docs/10"], false),
-        view(2, "Банки и деньги", "Комиссии за перевод", "Wise снизил комиссию.", &[], false),
-        view(3, "Ваши чаты", "Спор про апостиль", "Обсуждают срок.", &["https://t.me/uy_docs/11", "https://t.me/uy_docs/12"], false),
+        view(
+            1,
+            "Главное",
+            "Новые правила для ВНЖ",
+            "Срок ожидания вырос.\n\nДетали ниже.",
+            &["https://t.me/uy_docs/10"],
+            false,
+        ),
+        view(
+            2,
+            "Банки и деньги",
+            "Комиссии за перевод",
+            "Wise снизил комиссию.",
+            &[],
+            false,
+        ),
+        view(
+            3,
+            "Ваши чаты",
+            "Спор про апостиль",
+            "Обсуждают срок.",
+            &["https://t.me/uy_docs/11", "https://t.me/uy_docs/12"],
+            false,
+        ),
     ]
 }
 
@@ -42,23 +70,39 @@ fn at(text: &str) -> jiff::Timestamp {
 fn the_header_is_read_back_from_the_rendered_text() {
     let items = sample();
     let text = digest_render::markdown("Дайджест недели", "8–14 декабря", &items);
-    let header = header_of(Some(&text), at("2026-12-08T00:00:00Z"), at("2026-12-14T00:00:00Z"), &zone());
+    let header = header_of(
+        Some(&text),
+        at("2026-12-08T00:00:00Z"),
+        at("2026-12-14T00:00:00Z"),
+        &zone(),
+    );
     assert_eq!(header.title, "Дайджест недели");
     assert_eq!(header.period_label, "8–14 декабря");
 }
 
 #[test]
 fn a_digest_without_a_readable_header_gets_defaults_with_dates_in_the_owners_zone() {
-    let header = header_of(None, at("2026-12-08T02:00:00Z"), at("2026-12-15T02:00:00Z"), &zone());
+    let header = header_of(
+        None,
+        at("2026-12-08T02:00:00Z"),
+        at("2026-12-15T02:00:00Z"),
+        &zone(),
+    );
     assert_eq!(header.title, "Дайджест");
     assert_eq!(header.period_label, "2026-12-07 – 2026-12-14");
 }
 
 #[test]
 fn rendering_matches_the_shared_renderer() {
-    let header = Header { title: "T".into(), period_label: "P".into() };
+    let header = Header {
+        title: "T".into(),
+        period_label: "P".into(),
+    };
     let items = sample();
-    assert_eq!(render(&header, &items), digest_render::markdown("T", "P", &items));
+    assert_eq!(
+        render(&header, &items),
+        digest_render::markdown("T", "P", &items)
+    );
 }
 
 #[test]
@@ -110,7 +154,11 @@ fn an_item_the_store_does_not_know_is_added_with_a_zero_score() {
     let mut text = digest_render::markdown("Д", "п", &sample());
     text.push_str("\n**9. Добавлено вручную**\n\nТекст.\n");
     let merged = apply_edit(&existing, &text).expect("parses");
-    let added = merged.as_array().expect("an array").last().expect("an item");
+    let added = merged
+        .as_array()
+        .expect("an array")
+        .last()
+        .expect("an item");
     assert_eq!(added["no"], 9);
     assert_eq!(added["score"], 0.0);
     assert_eq!(added["removed"], false);
@@ -126,7 +174,11 @@ fn items_before_any_rubric_go_to_the_first_rubric() {
 #[test]
 fn the_same_number_twice_is_refused() {
     let text = "**1. A**\n\nx\n\n**1. B**\n\ny\n";
-    assert!(apply_edit(&json!([]), text).expect_err("an error").contains("twice"));
+    assert!(
+        apply_edit(&json!([]), text)
+            .expect_err("an error")
+            .contains("twice")
+    );
 }
 
 #[test]
@@ -137,14 +189,19 @@ fn a_text_without_items_is_refused() {
 
 #[test]
 fn an_item_without_text_is_refused() {
-    let error = apply_edit(&json!([]), "**1. Пусто**\n\n**2. Есть**\n\nтекст\n").expect_err("an error");
+    let error =
+        apply_edit(&json!([]), "**1. Пусто**\n\n**2. Есть**\n\nтекст\n").expect_err("an error");
     assert!(error.contains("item 1"));
 }
 
 #[test]
 fn a_text_over_the_limit_is_refused() {
     let text = format!("**1. A**\n\n{}", "x".repeat(64 * 1024 + 1));
-    assert!(apply_edit(&json!([]), &text).expect_err("an error").contains("too long"));
+    assert!(
+        apply_edit(&json!([]), &text)
+            .expect_err("an error")
+            .contains("too long")
+    );
 }
 
 #[test]
@@ -155,7 +212,11 @@ fn bold_lines_that_are_not_numbered_headers_stay_in_the_body() {
 
 #[test]
 fn a_dash_line_that_is_not_a_link_stays_in_the_body() {
-    let merged = apply_edit(&json!([]), "**1. A**\n\n- первый пункт\n- https://x.org/a\n").expect("parses");
+    let merged = apply_edit(
+        &json!([]),
+        "**1. A**\n\n- первый пункт\n- https://x.org/a\n",
+    )
+    .expect("parses");
     assert_eq!(merged[0]["body"], "- первый пункт");
     assert_eq!(merged[0]["links"], json!(["https://x.org/a"]));
 }

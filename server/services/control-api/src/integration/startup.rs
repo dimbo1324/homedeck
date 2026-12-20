@@ -1,6 +1,6 @@
 use jiff::Timestamp;
-use server_common::subjects;
 use serde_json::json;
+use server_common::subjects;
 
 use super::harness::{Harness, eventually};
 use crate::schedules;
@@ -18,7 +18,10 @@ async fn startup_provisions_every_stream_the_locks_bucket_and_the_schedules() {
     assert!(js.get_key_value(subjects::LOCKS_BUCKET).await.is_ok());
     let rows = schedules::all(harness.pool()).await.expect("rows");
     assert_eq!(rows.len(), 7);
-    let enabled_without_next = rows.iter().filter(|row| row.enabled && row.next().is_none()).count();
+    let enabled_without_next = rows
+        .iter()
+        .filter(|row| row.enabled && row.next().is_none())
+        .count();
     assert_eq!(enabled_without_next, 0);
     let golden = rows.iter().find(|row| row.name == "golden").expect("a row");
     assert!(!golden.enabled);
@@ -28,14 +31,31 @@ async fn startup_provisions_every_stream_the_locks_bucket_and_the_schedules() {
 #[ignore = "needs Docker"]
 async fn migrating_and_seeding_again_changes_nothing_that_matters() {
     let harness = Harness::start().await;
-    server_db::migrate(harness.pool()).await.expect("a second migration is a no-op");
-    let before = schedules::get(harness.pool(), "topics").await.expect("read").expect("a row");
-    let specs = schedules::build_specs(&harness.state.config).expect("specs");
-    schedules::seed(harness.pool(), &specs, &harness.state.config.owner.timezone, &harness.state.zone)
+    server_db::migrate(harness.pool())
         .await
-        .expect("seeded again");
-    let after = schedules::get(harness.pool(), "topics").await.expect("read").expect("a row");
-    assert_eq!(before.next(), after.next(), "an unchanged schedule keeps its due time");
+        .expect("a second migration is a no-op");
+    let before = schedules::get(harness.pool(), "topics")
+        .await
+        .expect("read")
+        .expect("a row");
+    let specs = schedules::build_specs(&harness.state.config).expect("specs");
+    schedules::seed(
+        harness.pool(),
+        &specs,
+        &harness.state.config.owner.timezone,
+        &harness.state.zone,
+    )
+    .await
+    .expect("seeded again");
+    let after = schedules::get(harness.pool(), "topics")
+        .await
+        .expect("read")
+        .expect("a row");
+    assert_eq!(
+        before.next(),
+        after.next(),
+        "an unchanged schedule keeps its due time"
+    );
 }
 
 #[tokio::test]
@@ -53,14 +73,30 @@ async fn a_changed_cron_moves_the_due_time_and_a_removed_job_disappears() {
         enabled: None,
     }];
     let specs = schedules::build_specs(&config).expect("specs");
-    schedules::seed(harness.pool(), &specs, &config.owner.timezone, &harness.state.zone)
+    schedules::seed(
+        harness.pool(),
+        &specs,
+        &config.owner.timezone,
+        &harness.state.zone,
+    )
+    .await
+    .expect("seeded");
+    let topics = schedules::get(harness.pool(), "topics")
         .await
-        .expect("seeded");
-    let topics = schedules::get(harness.pool(), "topics").await.expect("read").expect("a row");
+        .expect("read")
+        .expect("a row");
     assert_eq!(topics.cron, "0 30 4 * * *");
-    let local = topics.next().expect("a due time").to_zoned(harness.state.zone.clone());
+    let local = topics
+        .next()
+        .expect("a due time")
+        .to_zoned(harness.state.zone.clone());
     assert_eq!((local.hour(), local.minute()), (4, 30));
-    assert!(schedules::get(harness.pool(), "stale").await.expect("read").is_none());
+    assert!(
+        schedules::get(harness.pool(), "stale")
+            .await
+            .expect("read")
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -91,23 +127,44 @@ async fn a_wake_up_applies_each_misfire_policy_records_the_gap_and_tells_the_own
         .expect("an instant");
     wake::handle(&harness.state, down_since).await;
 
-    let (downtime_s,): (i64,) = sqlx::query_as("SELECT downtime_s FROM wake_events ORDER BY id DESC LIMIT 1")
-        .fetch_one(harness.pool())
-        .await
-        .expect("a wake event");
+    let (downtime_s,): (i64,) =
+        sqlx::query_as("SELECT downtime_s FROM wake_events ORDER BY id DESC LIMIT 1")
+            .fetch_one(harness.pool())
+            .await
+            .expect("a wake event");
     assert!((5 * 3600 - 30..=5 * 3600 + 30).contains(&downtime_s));
 
-    let alert = harness.last_event("ALERT", "evt.alert.info").await.expect("an alert");
+    let alert = harness
+        .last_event("ALERT", "evt.alert.info")
+        .await
+        .expect("an alert");
     assert_eq!(alert["payload"]["code"], "wake");
     let message = alert["payload"]["message"].as_str().expect("a message");
-    assert!(message.starts_with("Сервер проснулся после 5 ч"), "{message}");
+    assert!(
+        message.starts_with("Сервер проснулся после 5 ч"),
+        "{message}"
+    );
     assert!(message.contains("догоняю 1 чат"));
 
     eventually(|| async { harness.last_event("JOBS", subjects::JOB_TOPICS).await }).await;
-    assert!(harness.last_event("JOBS", subjects::JOB_RECONCILE).await.is_none(), "skip never runs");
-    let reconcile = schedules::get(harness.pool(), "reconcile").await.expect("read").expect("a row");
+    assert!(
+        harness
+            .last_event("JOBS", subjects::JOB_RECONCILE)
+            .await
+            .is_none(),
+        "skip never runs"
+    );
+    let reconcile = schedules::get(harness.pool(), "reconcile")
+        .await
+        .expect("read")
+        .expect("a row");
     assert!(reconcile.next().expect("moved on") > Timestamp::now());
-    assert!(reconcile.last_result.as_deref().is_some_and(|text| text.contains("skipped")));
+    assert!(
+        reconcile
+            .last_result
+            .as_deref()
+            .is_some_and(|text| text.contains("skipped"))
+    );
 }
 
 #[tokio::test]
@@ -124,7 +181,18 @@ async fn a_wake_up_with_a_silent_collector_says_so() {
         .await
         .expect("the wake-up ends within its wait")
         .expect("no panic");
-    let alert = harness.last_event("ALERT", "evt.alert.info").await.expect("an alert");
-    assert!(alert["payload"]["message"].as_str().expect("a message").contains("сборщик пока не отвечает"));
-    assert!(harness.state.is_quiet(), "the service monitor is muted after a wake-up");
+    let alert = harness
+        .last_event("ALERT", "evt.alert.info")
+        .await
+        .expect("an alert");
+    assert!(
+        alert["payload"]["message"]
+            .as_str()
+            .expect("a message")
+            .contains("сборщик пока не отвечает")
+    );
+    assert!(
+        harness.state.is_quiet(),
+        "the service monitor is muted after a wake-up"
+    );
 }

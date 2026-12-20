@@ -3,8 +3,8 @@
 //! `merge`, so the counts of one chat-day can be written in pieces, and a compact binary form
 //! for the `sketches` table.
 
-mod codec;
 pub mod cms;
+mod codec;
 pub mod hll;
 pub mod topk;
 

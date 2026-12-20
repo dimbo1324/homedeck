@@ -16,7 +16,10 @@ pub(crate) async fn write_copy(
 ) -> std::io::Result<PathBuf> {
     let directory = state.env.paths.digests_dir();
     tokio::fs::create_dir_all(&directory).await?;
-    let date = Timestamp::now().to_zoned(state.zone.clone()).strftime("%Y-%m-%d").to_string();
+    let date = Timestamp::now()
+        .to_zoned(state.zone.clone())
+        .strftime("%Y-%m-%d")
+        .to_string();
     let name = format!("{date}_{digest_id}{suffix}.md");
     let target = directory.join(&name);
     let partial = directory.join(format!(".{name}.partial"));
@@ -25,7 +28,12 @@ pub(crate) async fn write_copy(
     Ok(target)
 }
 
-pub(crate) async fn write_copy_logged(state: &AppState, digest_id: i64, content_md: Option<&str>, suffix: &str) {
+pub(crate) async fn write_copy_logged(
+    state: &AppState,
+    digest_id: i64,
+    content_md: Option<&str>,
+    suffix: &str,
+) {
     let Some(content) = content_md else {
         return;
     };

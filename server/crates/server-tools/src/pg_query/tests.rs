@@ -25,16 +25,23 @@ fn all_and_any_join_in_brackets() {
 
 #[test]
 fn not_keeps_a_missing_value_in_the_result() {
-    assert_eq!(render(&Fragment::sql("x = 1").not()), "NOT COALESCE(x = 1, FALSE)");
+    assert_eq!(
+        render(&Fragment::sql("x = 1").not()),
+        "NOT COALESCE(x = 1, FALSE)"
+    );
 }
 
 #[test]
 fn binds_are_numbered_in_order_across_fragments_and_never_inlined() {
     let fragment = Fragment::all(vec![
-        Fragment::sql("m.chat_id = ANY(").bind(Bind::Ints(vec![1, 2])).text(")"),
+        Fragment::sql("m.chat_id = ANY(")
+            .bind(Bind::Ints(vec![1, 2]))
+            .text(")"),
         Fragment::sql("m.text ILIKE ").bind(Bind::Text("'; DROP TABLE messages; --".to_string())),
         Fragment::sql("m.date >= ").bind(Bind::Time(Timestamp::UNIX_EPOCH)),
-        Fragment::sql("m.lang = ANY(").bind(Bind::Texts(vec!["ru".to_string()])).text(")"),
+        Fragment::sql("m.lang = ANY(")
+            .bind(Bind::Texts(vec!["ru".to_string()]))
+            .text(")"),
         Fragment::sql("m.sender_id = ").bind(Bind::Int(7)),
     ]);
     let sql = render(&fragment);
@@ -49,8 +56,12 @@ fn binds_are_numbered_in_order_across_fragments_and_never_inlined() {
 #[test]
 fn a_prefix_in_the_builder_shifts_nothing_but_the_text() {
     let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("SELECT 1 WHERE ");
-    Fragment::sql("a = ").bind(Bind::Int(1)).push_into(&mut builder);
+    Fragment::sql("a = ")
+        .bind(Bind::Int(1))
+        .push_into(&mut builder);
     builder.push(" AND ");
-    Fragment::sql("b = ").bind(Bind::Int(2)).push_into(&mut builder);
+    Fragment::sql("b = ")
+        .bind(Bind::Int(2))
+        .push_into(&mut builder);
     assert_eq!(builder.sql(), "SELECT 1 WHERE a = $1 AND b = $2");
 }

@@ -5,10 +5,15 @@ use super::*;
 
 #[test]
 fn urls_are_found_in_order_without_trailing_punctuation() {
-    let found = extract("see https://a.example/x?utm_source=z, and t.me/chan/12. also www.b.example/p)");
+    let found =
+        extract("see https://a.example/x?utm_source=z, and t.me/chan/12. also www.b.example/p)");
     assert_eq!(
         found,
-        ["https://a.example/x?utm_source=z", "t.me/chan/12", "www.b.example/p"]
+        [
+            "https://a.example/x?utm_source=z",
+            "t.me/chan/12",
+            "www.b.example/p"
+        ]
     );
 }
 
@@ -31,8 +36,14 @@ fn tracking_parameters_the_fragment_the_default_port_and_the_host_case_go() {
 
 #[test]
 fn a_bare_host_gets_a_scheme_and_a_root_slash_goes() {
-    assert_eq!(normalize("example.com/x").as_deref(), Some("https://example.com/x"));
-    assert_eq!(normalize("https://example.com/").as_deref(), Some("https://example.com"));
+    assert_eq!(
+        normalize("example.com/x").as_deref(),
+        Some("https://example.com/x")
+    );
+    assert_eq!(
+        normalize("https://example.com/").as_deref(),
+        Some("https://example.com")
+    );
 }
 
 #[test]
@@ -59,7 +70,10 @@ fn the_hash_is_a_stable_sha256_of_the_normalised_url() {
 
 #[test]
 fn the_domain_is_lower_case_without_www() {
-    assert_eq!(domain("https://www.Example.com/x").as_deref(), Some("example.com"));
+    assert_eq!(
+        domain("https://www.Example.com/x").as_deref(),
+        Some("example.com")
+    );
     assert_eq!(domain("not a url"), None);
 }
 
@@ -67,11 +81,17 @@ fn the_domain_is_lower_case_without_www() {
 fn a_public_telegram_message_link_names_the_user_and_the_message() {
     assert_eq!(
         tme_message("https://t.me/Channel/123"),
-        Some(TmeMessage::Public { username: "channel".to_string(), msg_id: 123 })
+        Some(TmeMessage::Public {
+            username: "channel".to_string(),
+            msg_id: 123
+        })
     );
     assert_eq!(
         tme_message("https://t.me/s/channel/5"),
-        Some(TmeMessage::Public { username: "channel".to_string(), msg_id: 5 })
+        Some(TmeMessage::Public {
+            username: "channel".to_string(),
+            msg_id: 5
+        })
     );
 }
 
@@ -79,11 +99,17 @@ fn a_public_telegram_message_link_names_the_user_and_the_message() {
 fn a_private_telegram_link_names_the_channel_and_the_message_even_in_a_topic() {
     assert_eq!(
         tme_message("https://t.me/c/1234567890/55"),
-        Some(TmeMessage::Private { channel: 1234567890, msg_id: 55 })
+        Some(TmeMessage::Private {
+            channel: 1234567890,
+            msg_id: 55
+        })
     );
     assert_eq!(
         tme_message("https://t.me/c/1234567890/7/55"),
-        Some(TmeMessage::Private { channel: 1234567890, msg_id: 55 })
+        Some(TmeMessage::Private {
+            channel: 1234567890,
+            msg_id: 55
+        })
     );
 }
 
@@ -96,7 +122,10 @@ fn other_telegram_links_are_not_message_links() {
 
 #[test]
 fn the_private_chat_id_has_the_minus_100_prefix() {
-    assert_eq!(TmeMessage::private_chat_id(1234567890), Some(-1001234567890));
+    assert_eq!(
+        TmeMessage::private_chat_id(1234567890),
+        Some(-1001234567890)
+    );
 }
 
 #[test]

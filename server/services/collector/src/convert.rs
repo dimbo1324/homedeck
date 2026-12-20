@@ -142,7 +142,10 @@ pub(crate) fn reply_from(reply: &CommandReply) -> CollectorReply {
         CommandReply::Dialogs(dialogs) => CollectorReply::Dialogs {
             dialogs: dialogs.iter().filter_map(dialog_wire).collect(),
         },
-        _ => error_reply("unsupported", "the collector returned a reply this build does not know"),
+        _ => error_reply(
+            "unsupported",
+            "the collector returned a reply this build does not know",
+        ),
     }
 }
 

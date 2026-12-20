@@ -33,7 +33,13 @@ fn a_missing_actor_is_tolerated() {
 
 #[test]
 fn a_body_that_is_not_a_request_is_refused() {
-    for body in ["nope", "[1]", "\"x\"", "{\"chat_id\":\"x\"}", "{\"percent\":999}"] {
+    for body in [
+        "nope",
+        "[1]",
+        "\"x\"",
+        "{\"chat_id\":\"x\"}",
+        "{\"percent\":999}",
+    ] {
         let reply = parse_request(body.as_bytes()).unwrap_err();
         assert_eq!(error_code(&reply), "bad_request", "{body}");
     }
@@ -48,11 +54,18 @@ fn a_code_keeps_only_its_digits() {
 
 #[test]
 fn the_actor_is_reduced_to_a_safe_short_label() {
-    let req = request(&format!(r#"{{"actor":"tg:12 3\n{{evil}}{}"}}"#, "x".repeat(200)));
+    let req = request(&format!(
+        r#"{{"actor":"tg:12 3\n{{evil}}{}"}}"#,
+        "x".repeat(200)
+    ));
     let label = actor_of(&req);
     assert!(label.starts_with("tg:123evil"));
     assert_eq!(label.chars().count(), MAX_ACTOR_CHARS);
-    assert!(label.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '_' | '-')));
+    assert!(
+        label
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '_' | '-'))
+    );
 }
 
 #[test]
@@ -67,7 +80,10 @@ fn pause_resume_recheck_backfill_and_check_take_their_arguments() {
     ));
     assert!(matches!(
         build("recheck", request(r#"{"chat_id":7,"days":3}"#)),
-        Ok(ServiceCommand::Recheck { chat: Some(7), days: Some(3) })
+        Ok(ServiceCommand::Recheck {
+            chat: Some(7),
+            days: Some(3)
+        })
     ));
     assert!(matches!(
         build("backfill_deeper", request("{}")),
@@ -85,7 +101,10 @@ fn pause_resume_recheck_backfill_and_check_take_their_arguments() {
         build("reload_library", request("{}")),
         Ok(ServiceCommand::ReloadLibrary)
     ));
-    assert!(matches!(build("logout", request("{}")), Ok(ServiceCommand::Logout)));
+    assert!(matches!(
+        build("logout", request("{}")),
+        Ok(ServiceCommand::Logout)
+    ));
     assert!(matches!(
         build("list_dialogs", request("{}")),
         Ok(ServiceCommand::ListDialogs)
@@ -98,21 +117,34 @@ fn a_refetch_needs_a_chat() {
         build("refetch", request(r#"{"chat_id":9}"#)),
         Ok(ServiceCommand::Refetch { chat: 9 })
     ));
-    assert_eq!(error_code(&build("refetch", request("{}")).unwrap_err()), "bad_request");
+    assert_eq!(
+        error_code(&build("refetch", request("{}")).unwrap_err()),
+        "bad_request"
+    );
 }
 
 #[test]
 fn a_trim_needs_a_percent_between_one_and_a_hundred() {
     assert!(matches!(
         build("trim", request(r#"{"percent":100,"chat_id":4}"#)),
-        Ok(ServiceCommand::Trim { percent: 100, chat: Some(4) })
+        Ok(ServiceCommand::Trim {
+            percent: 100,
+            chat: Some(4)
+        })
     ));
     assert!(matches!(
         build("trim", request(r#"{"percent":1}"#)),
-        Ok(ServiceCommand::Trim { percent: 1, chat: None })
+        Ok(ServiceCommand::Trim {
+            percent: 1,
+            chat: None
+        })
     ));
     for body in ["{}", r#"{"percent":0}"#, r#"{"percent":101}"#] {
-        assert_eq!(error_code(&build("trim", request(body)).unwrap_err()), "bad_request", "{body}");
+        assert_eq!(
+            error_code(&build("trim", request(body)).unwrap_err()),
+            "bad_request",
+            "{body}"
+        );
     }
 }
 
@@ -122,7 +154,10 @@ fn a_login_start_needs_a_phone_of_sane_length() {
     assert!(matches!(ok, Ok(ServiceCommand::LoginStart { phone }) if phone == "+598 99 123 456"));
     let long = format!(r#"{{"phone":"{}"}}"#, "9".repeat(MAX_PHONE_CHARS + 1));
     for body in ["{}", r#"{"phone":""}"#, r#"{"phone":"   "}"#, long.as_str()] {
-        assert_eq!(error_code(&build("login_start", request(body)).unwrap_err()), "bad_request");
+        assert_eq!(
+            error_code(&build("login_start", request(body)).unwrap_err()),
+            "bad_request"
+        );
     }
 }
 
@@ -131,8 +166,16 @@ fn a_login_code_is_stripped_of_separators_and_checked() {
     let ok = build("login_code", request(r#"{"code":"1 2-3 4 5"}"#));
     assert!(matches!(ok, Ok(ServiceCommand::LoginCode { code }) if code == "12345"));
     let too_long = format!(r#"{{"code":"{}"}}"#, "1".repeat(MAX_CODE_DIGITS + 1));
-    for body in ["{}", r#"{"code":"abc"}"#, r#"{"code":""}"#, too_long.as_str()] {
-        assert_eq!(error_code(&build("login_code", request(body)).unwrap_err()), "bad_request");
+    for body in [
+        "{}",
+        r#"{"code":"abc"}"#,
+        r#"{"code":""}"#,
+        too_long.as_str(),
+    ] {
+        assert_eq!(
+            error_code(&build("login_code", request(body)).unwrap_err()),
+            "bad_request"
+        );
     }
 }
 
@@ -143,20 +186,30 @@ fn a_login_password_must_not_be_empty() {
         Ok(ServiceCommand::LoginPassword { .. })
     ));
     for body in ["{}", r#"{"password":""}"#] {
-        assert_eq!(error_code(&build("login_password", request(body)).unwrap_err()), "bad_request");
+        assert_eq!(
+            error_code(&build("login_password", request(body)).unwrap_err()),
+            "bad_request"
+        );
     }
 }
 
 #[test]
 fn an_unknown_command_is_named_as_such() {
-    assert_eq!(error_code(&build("explode", request("{}")).unwrap_err()), "unknown_command");
+    assert_eq!(
+        error_code(&build("explode", request("{}")).unwrap_err()),
+        "unknown_command"
+    );
 }
 
 #[test]
 fn a_built_command_never_shows_a_phone_a_code_or_a_password_when_formatted() {
     let phone = build("login_start", request(r#"{"phone":"+59899123456"}"#)).unwrap();
     let code = build("login_code", request(r#"{"code":"98765"}"#)).unwrap();
-    let password = build("login_password", request(r#"{"password":"hunter2-password"}"#)).unwrap();
+    let password = build(
+        "login_password",
+        request(r#"{"password":"hunter2-password"}"#),
+    )
+    .unwrap();
     let shown = format!("{phone:?} {code:?} {password:?}");
     for secret in ["59899123456", "98765", "hunter2"] {
         assert!(!shown.contains(secret), "{secret}");
@@ -228,14 +281,21 @@ async fn running_login_commands_logs_the_command_and_never_the_secrets() {
     for (command, body) in [
         ("login_start", r#"{"phone":"+59899123456","actor":"tg:1"}"#),
         ("login_code", r#"{"code":"9 8 7 6 5","actor":"tg:1"}"#),
-        ("login_password", r#"{"password":"hunter2-password","actor":"cli"}"#),
+        (
+            "login_password",
+            r#"{"password":"hunter2-password","actor":"cli"}"#,
+        ),
     ] {
         let reply = dispatcher.dispatch(command, body.as_bytes()).await;
         assert_eq!(error_code(&reply), "not_running");
         assert!(!format!("{reply:?}").contains("hunter2"));
     }
     let logged = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
-    assert!(logged.contains("collector.command") && logged.contains("login_start") && logged.contains("tg:1"));
+    assert!(
+        logged.contains("collector.command")
+            && logged.contains("login_start")
+            && logged.contains("tg:1")
+    );
     assert!(logged.contains("\"outcome\":\"failed\""));
     for secret in ["59899123456", "98765", "9 8 7 6 5", "hunter2"] {
         assert!(!logged.contains(secret), "{secret}");

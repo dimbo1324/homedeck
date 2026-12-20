@@ -67,11 +67,9 @@ async fn load_samples(pool: &PgPool) -> Result<Vec<Sample>> {
 }
 
 fn sample_of(row: &FeedbackRow) -> Option<Sample> {
-    let item = row
-        .items
-        .as_array()?
-        .iter()
-        .find(|item| item.get("no").and_then(serde_json::Value::as_i64) == Some(i64::from(row.item_no)))?;
+    let item = row.items.as_array()?.iter().find(|item| {
+        item.get("no").and_then(serde_json::Value::as_i64) == Some(i64::from(row.item_no))
+    })?;
     let features: Features = serde_json::from_value(item.get("features")?.clone()).ok()?;
     Some(Sample {
         x: feature_vector(&features),
@@ -104,7 +102,15 @@ pub fn fit(samples: &[Sample], target_total: f64) -> Option<Weights> {
 
     let standardised: Vec<[f64; DIM]> = samples
         .iter()
-        .map(|sample| std::array::from_fn(|j| if active[j] { (sample.x[j] - mean[j]) / deviation[j] } else { 0.0 }))
+        .map(|sample| {
+            std::array::from_fn(|j| {
+                if active[j] {
+                    (sample.x[j] - mean[j]) / deviation[j]
+                } else {
+                    0.0
+                }
+            })
+        })
         .collect();
 
     let mut weights = [0.0f64; DIM];
@@ -144,7 +150,13 @@ pub fn fit(samples: &[Sample], target_total: f64) -> Option<Weights> {
         return None;
     }
 
-    let raw: [f64; DIM] = std::array::from_fn(|j| if active[j] { (weights[j] / deviation[j]).max(0.0) } else { 0.0 });
+    let raw: [f64; DIM] = std::array::from_fn(|j| {
+        if active[j] {
+            (weights[j] / deviation[j]).max(0.0)
+        } else {
+            0.0
+        }
+    });
     let total: f64 = raw.iter().sum();
     if !total.is_finite() || total < 1e-9 {
         return None;

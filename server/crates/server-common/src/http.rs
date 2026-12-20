@@ -14,10 +14,16 @@ const QUIET: [&str; 2] = ["/healthz", "/readyz"];
 
 impl Outcome for Response {
     fn outcome(&self) -> &'static str {
-        if self.status().is_server_error() { "failed" } else { "ok" }
+        if self.status().is_server_error() {
+            "failed"
+        } else {
+            "ok"
+        }
     }
     fn reason(&self) -> Option<String> {
-        self.status().is_server_error().then(|| format!("HTTP {}", self.status().as_u16()))
+        self.status()
+            .is_server_error()
+            .then(|| format!("HTTP {}", self.status().as_u16()))
     }
 }
 

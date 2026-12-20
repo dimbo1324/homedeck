@@ -63,10 +63,11 @@ fn read_overlay(path: &Path) -> Result<Option<Value>, SettingsError> {
             });
         }
     };
-    let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|_| SettingsError::NotAnObject {
+    let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| {
+        SettingsError::NotAnObject {
             path: path.to_path_buf(),
-        })?;
+        }
+    })?;
     if value.is_object() {
         Ok(Some(value))
     } else {

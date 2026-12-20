@@ -12,21 +12,36 @@ fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
 
 #[test]
 fn the_actor_is_taken_from_the_header_or_defaults() {
-    assert_eq!(header_value(&headers(&[("x-actor", "tg:42")]), HEADER_ACTOR, "api"), "tg:42");
+    assert_eq!(
+        header_value(&headers(&[("x-actor", "tg:42")]), HEADER_ACTOR, "api"),
+        "tg:42"
+    );
     assert_eq!(header_value(&headers(&[]), HEADER_ACTOR, "api"), "api");
-    assert_eq!(header_value(&headers(&[("x-actor", "   ")]), HEADER_ACTOR, "api"), "api");
+    assert_eq!(
+        header_value(&headers(&[("x-actor", "   ")]), HEADER_ACTOR, "api"),
+        "api"
+    );
 }
 
 #[test]
 fn an_actor_is_printable_ascii_and_short() {
     let long = "a".repeat(200);
-    assert_eq!(header_value(&headers(&[("x-actor", &long)]), HEADER_ACTOR, "api").len(), MAX_ACTOR_CHARS);
-    assert_eq!(header_value(&headers(&[("x-actor", "a b\tc")]), HEADER_ACTOR, "api"), "abc");
+    assert_eq!(
+        header_value(&headers(&[("x-actor", &long)]), HEADER_ACTOR, "api").len(),
+        MAX_ACTOR_CHARS
+    );
+    assert_eq!(
+        header_value(&headers(&[("x-actor", "a b\tc")]), HEADER_ACTOR, "api"),
+        "abc"
+    );
 }
 
 #[test]
 fn the_channel_has_its_own_header() {
-    assert_eq!(header_value(&headers(&[("x-channel", "bot")]), HEADER_CHANNEL, "api"), "bot");
+    assert_eq!(
+        header_value(&headers(&[("x-channel", "bot")]), HEADER_CHANNEL, "api"),
+        "bot"
+    );
 }
 
 mod routes {
@@ -44,7 +59,11 @@ mod routes {
 
     fn app(world: &World) -> Router {
         let state = ApiState {
-            agent: Agent::new(world.env.clone(), world.registry.clone(), CancellationToken::new()),
+            agent: Agent::new(
+                world.env.clone(),
+                world.registry.clone(),
+                CancellationToken::new(),
+            ),
             env: world.env.clone(),
             registry: world.registry.clone(),
             aliases: Arc::new(Mutex::new(Aliases::default())),
@@ -52,7 +71,14 @@ mod routes {
         router(state, Bearer::new(SecretString::new(TOKEN)))
     }
 
-    async fn send(router: Router, method: &str, uri: &str, token: Option<&str>, actor: Option<&str>, body: Option<Value>) -> (StatusCode, Value) {
+    async fn send(
+        router: Router,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        actor: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
         let mut request = Request::builder().method(method).uri(uri);
         if let Some(token) = token {
             request = request.header("authorization", format!("Bearer {token}"));
@@ -70,7 +96,10 @@ mod routes {
         let response = router.oneshot(request.body(body).unwrap()).await.unwrap();
         let status = response.status();
         let bytes = to_bytes(response.into_body(), 1_000_000).await.unwrap();
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     #[tokio::test]
@@ -79,13 +108,26 @@ mod routes {
         let world = start().await;
         for (method, uri, payload) in [
             ("GET", "/v1/tools", None),
-            ("POST", "/v1/tools/resolve_period", Some(json!({ "args": { "text": "week" } }))),
+            (
+                "POST",
+                "/v1/tools/resolve_period",
+                Some(json!({ "args": { "text": "week" } })),
+            ),
             ("POST", "/v1/ask", Some(json!({ "question": "hola" }))),
         ] {
-            let (status, refusal) = send(app(&world), method, uri, None, None, payload.clone()).await;
+            let (status, refusal) =
+                send(app(&world), method, uri, None, None, payload.clone()).await;
             assert_eq!(status, StatusCode::UNAUTHORIZED, "{uri}");
             assert_eq!(refusal["code"], "unauthorized");
-            let (status, _) = send(app(&world), method, uri, Some("wrong"), None, payload.clone()).await;
+            let (status, _) = send(
+                app(&world),
+                method,
+                uri,
+                Some("wrong"),
+                None,
+                payload.clone(),
+            )
+            .await;
             assert_eq!(status, StatusCode::UNAUTHORIZED, "{uri}");
         }
     }
@@ -96,8 +138,18 @@ mod routes {
         let world = start().await;
         let (status, body) = send(app(&world), "GET", "/v1/tools", Some(TOKEN), None, None).await;
         assert_eq!(status, StatusCode::OK);
-        let listed: Vec<&str> = body.as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect();
-        let expected: Vec<String> = world.registry.specs().into_iter().map(|spec| spec.name).collect();
+        let listed: Vec<&str> = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        let expected: Vec<String> = world
+            .registry
+            .specs()
+            .into_iter()
+            .map(|spec| spec.name)
+            .collect();
         assert_eq!(listed, expected);
         assert_eq!(listed.len(), 13);
         assert!(body[0]["input_schema"].is_object());
@@ -127,8 +179,19 @@ mod routes {
     #[ignore = "needs Docker"]
     async fn tool_failures_have_the_matching_status_and_code() {
         let world = start().await;
-        let (status, body) = send(app(&world), "POST", "/v1/tools/publish_digest", Some(TOKEN), None, Some(json!({ "args": {} }))).await;
-        assert_eq!((status, body["code"].as_str()), (StatusCode::NOT_FOUND, Some("not_found")));
+        let (status, body) = send(
+            app(&world),
+            "POST",
+            "/v1/tools/publish_digest",
+            Some(TOKEN),
+            None,
+            Some(json!({ "args": {} })),
+        )
+        .await;
+        assert_eq!(
+            (status, body["code"].as_str()),
+            (StatusCode::NOT_FOUND, Some("not_found"))
+        );
         let (status, body) = send(
             app(&world),
             "POST",
@@ -138,7 +201,10 @@ mod routes {
             Some(json!({ "args": { "limit": "many" } })),
         )
         .await;
-        assert_eq!((status, body["code"].as_str()), (StatusCode::BAD_REQUEST, Some("bad_request")));
+        assert_eq!(
+            (status, body["code"].as_str()),
+            (StatusCode::BAD_REQUEST, Some("bad_request"))
+        );
     }
 
     #[tokio::test]
@@ -155,10 +221,11 @@ mod routes {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        let (actor,): (String,) = sqlx::query_as("SELECT actor FROM audit_log WHERE action = 'digest.draft'")
-            .fetch_one(&world.pool)
-            .await
-            .unwrap();
+        let (actor,): (String,) =
+            sqlx::query_as("SELECT actor FROM audit_log WHERE action = 'digest.draft'")
+                .fetch_one(&world.pool)
+                .await
+                .unwrap();
         assert_eq!(actor, "tg:42");
     }
 
@@ -166,7 +233,15 @@ mod routes {
     #[ignore = "needs Docker"]
     async fn an_empty_question_is_a_bad_request() {
         let world = start().await;
-        let (status, body) = send(app(&world), "POST", "/v1/ask", Some(TOKEN), None, Some(json!({ "question": "  " }))).await;
+        let (status, body) = send(
+            app(&world),
+            "POST",
+            "/v1/ask",
+            Some(TOKEN),
+            None,
+            Some(json!({ "question": "  " })),
+        )
+        .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "bad_request");
     }

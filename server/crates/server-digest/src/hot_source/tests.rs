@@ -3,7 +3,10 @@ use super::Kind;
 #[test]
 fn every_kind_survives_its_stored_id() {
     for kind in [
-        Kind::Thread { chat_id: -1001234, thread_id: 77 },
+        Kind::Thread {
+            chat_id: -1001234,
+            thread_id: 77,
+        },
         Kind::Cluster { cluster_id: 9 },
         Kind::Topic { topic_id: 3 },
     ] {

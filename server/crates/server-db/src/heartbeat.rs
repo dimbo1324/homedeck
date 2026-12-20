@@ -58,6 +58,8 @@ pub async fn all(pool: &PgPool) -> Result<Vec<Beat>> {
 /// The newest heartbeat of any service: when the system was last known to be running.
 pub async fn latest(pool: &PgPool) -> Result<Option<Timestamp>> {
     let row: Option<(Option<jiff_sqlx::Timestamp>,)> =
-        sqlx::query_as("SELECT max(at) FROM heartbeat").fetch_optional(pool).await?;
+        sqlx::query_as("SELECT max(at) FROM heartbeat")
+            .fetch_optional(pool)
+            .await?;
     Ok(row.and_then(|(at,)| at).map(from_db))
 }

@@ -20,9 +20,10 @@ impl ChatDirectory {
         for (chat_id, username) in chats {
             directory.ids.insert(chat_id);
             if let Some(username) = username.filter(|name| !name.is_empty()) {
-                directory
-                    .by_username
-                    .insert(username.trim_start_matches('@').to_ascii_lowercase(), chat_id);
+                directory.by_username.insert(
+                    username.trim_start_matches('@').to_ascii_lowercase(),
+                    chat_id,
+                );
             }
         }
         directory

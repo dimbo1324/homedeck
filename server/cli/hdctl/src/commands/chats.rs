@@ -24,11 +24,17 @@ pub(crate) async fn run(context: &Context, command: ChatsCommand) -> Result<(), 
                 local_only,
                 lang_hint: None,
             };
-            let value = context.client.post(&["v1", "chats"], Some(to_value(&body)?)).await?;
+            let value = context
+                .client
+                .post(&["v1", "chats"], Some(to_value(&body)?))
+                .await?;
             context.show(value, |chat: ChatView| format!("added {}", describe(&chat)))
         }
         ChatsCommand::Remove { reference, yes } => {
-            confirm(&format!("Remove {reference} from the library? Archived messages are kept."), yes)?;
+            confirm(
+                &format!("Remove {reference} from the library? Archived messages are kept."),
+                yes,
+            )?;
             let value = context
                 .client
                 .call(
@@ -40,11 +46,16 @@ pub(crate) async fn run(context: &Context, command: ChatsCommand) -> Result<(), 
                     SHORT,
                 )
                 .await?;
-            context.show(value, |done: Accepted| done.detail.unwrap_or_else(|| "removed".to_string()))
+            context.show(value, |done: Accepted| {
+                done.detail.unwrap_or_else(|| "removed".to_string())
+            })
         }
         ChatsCommand::Pause { reference } => toggle(context, reference, "pause").await,
         ChatsCommand::Resume { reference } => toggle(context, reference, "resume").await,
-        ChatsCommand::Set { reference, assignments } => set(context, &reference, &assignments).await,
+        ChatsCommand::Set {
+            reference,
+            assignments,
+        } => set(context, &reference, &assignments).await,
     }
 }
 
@@ -53,7 +64,11 @@ fn to_value<T: serde::Serialize>(body: &T) -> Result<Value, CliError> {
 }
 
 fn describe(chat: &ChatView) -> String {
-    format!("{} (local_only: {})", chat.reference, yes_no(chat.local_only))
+    format!(
+        "{} (local_only: {})",
+        chat.reference,
+        yes_no(chat.local_only)
+    )
 }
 
 async fn list(context: &Context) -> Result<(), CliError> {
@@ -67,9 +82,11 @@ async fn list(context: &Context) -> Result<(), CliError> {
             .map(|chat| {
                 vec![
                     clip(chat.name.as_deref().unwrap_or(&chat.reference), 28),
-                    chat.chat_id.map_or_else(|| "-".to_string(), |id| id.to_string()),
+                    chat.chat_id
+                        .map_or_else(|| "-".to_string(), |id| id.to_string()),
                     clip(&opt(&chat.title), 28),
-                    chat.phase.clone().unwrap_or_else(|| "-".to_string()) + if chat.paused { " (paused)" } else { "" },
+                    chat.phase.clone().unwrap_or_else(|| "-".to_string())
+                        + if chat.paused { " (paused)" } else { "" },
                     yes_no(chat.enabled),
                     yes_no(chat.local_only),
                     chat.tags.join(","),
@@ -79,16 +96,40 @@ async fn list(context: &Context) -> Result<(), CliError> {
             })
             .collect();
         table(
-            &["chat", "id", "title", "phase", "on", "local", "tags", "messages", "last message"],
+            &[
+                "chat",
+                "id",
+                "title",
+                "phase",
+                "on",
+                "local",
+                "tags",
+                "messages",
+                "last message",
+            ],
             &rows,
         )
     })
 }
 
-async fn toggle(context: &Context, reference: Option<String>, action: &str) -> Result<(), CliError> {
+async fn toggle(
+    context: &Context,
+    reference: Option<String>,
+    action: &str,
+) -> Result<(), CliError> {
     let value = match &reference {
-        Some(reference) => context.client.post(&["v1", "chats", reference, action], None).await?,
-        None => context.client.post(&["v1", "collector", action], None).await?,
+        Some(reference) => {
+            context
+                .client
+                .post(&["v1", "chats", reference, action], None)
+                .await?
+        }
+        None => {
+            context
+                .client
+                .post(&["v1", "collector", action], None)
+                .await?
+        }
     };
     let scope = reference.unwrap_or_else(|| "the collector".to_string());
     context.show(value, |_: Accepted| format!("{action}: {scope}"))
@@ -137,7 +178,9 @@ async fn set(context: &Context, reference: &str, assignments: &[String]) -> Resu
             SHORT,
         )
         .await?;
-    context.show(value, |chat: ChatView| format!("updated {}", describe(&chat)))
+    context.show(value, |chat: ChatView| {
+        format!("updated {}", describe(&chat))
+    })
 }
 
 #[cfg(test)]

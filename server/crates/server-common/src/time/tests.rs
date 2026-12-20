@@ -15,33 +15,76 @@ fn montevideo() -> TimeZone {
 #[test]
 fn a_window_inside_a_day() {
     let zone = TimeZone::UTC;
-    assert!(in_daily_window(at("2026-12-20T02:00:00Z"), "01:00-07:00", &zone));
-    assert!(in_daily_window(at("2026-12-20T01:00:00Z"), "01:00-07:00", &zone));
-    assert!(!in_daily_window(at("2026-12-20T07:00:00Z"), "01:00-07:00", &zone));
-    assert!(!in_daily_window(at("2026-12-20T00:59:59Z"), "01:00-07:00", &zone));
+    assert!(in_daily_window(
+        at("2026-12-20T02:00:00Z"),
+        "01:00-07:00",
+        &zone
+    ));
+    assert!(in_daily_window(
+        at("2026-12-20T01:00:00Z"),
+        "01:00-07:00",
+        &zone
+    ));
+    assert!(!in_daily_window(
+        at("2026-12-20T07:00:00Z"),
+        "01:00-07:00",
+        &zone
+    ));
+    assert!(!in_daily_window(
+        at("2026-12-20T00:59:59Z"),
+        "01:00-07:00",
+        &zone
+    ));
 }
 
 #[test]
 fn a_window_may_wrap_midnight() {
     let zone = TimeZone::UTC;
-    assert!(in_daily_window(at("2026-12-20T23:30:00Z"), "22:00-06:00", &zone));
-    assert!(in_daily_window(at("2026-12-20T05:59:00Z"), "22:00-06:00", &zone));
-    assert!(!in_daily_window(at("2026-12-20T06:00:00Z"), "22:00-06:00", &zone));
-    assert!(!in_daily_window(at("2026-12-20T12:00:00Z"), "22:00-06:00", &zone));
+    assert!(in_daily_window(
+        at("2026-12-20T23:30:00Z"),
+        "22:00-06:00",
+        &zone
+    ));
+    assert!(in_daily_window(
+        at("2026-12-20T05:59:00Z"),
+        "22:00-06:00",
+        &zone
+    ));
+    assert!(!in_daily_window(
+        at("2026-12-20T06:00:00Z"),
+        "22:00-06:00",
+        &zone
+    ));
+    assert!(!in_daily_window(
+        at("2026-12-20T12:00:00Z"),
+        "22:00-06:00",
+        &zone
+    ));
 }
 
 #[test]
 fn the_window_is_read_in_the_owners_zone() {
     let zone = montevideo();
-    assert!(in_daily_window(at("2026-12-20T04:00:00Z"), "01:00-07:00", &zone));
-    assert!(!in_daily_window(at("2026-12-20T03:59:00Z"), "01:00-07:00", &zone));
+    assert!(in_daily_window(
+        at("2026-12-20T04:00:00Z"),
+        "01:00-07:00",
+        &zone
+    ));
+    assert!(!in_daily_window(
+        at("2026-12-20T03:59:00Z"),
+        "01:00-07:00",
+        &zone
+    ));
 }
 
 #[test]
 fn a_malformed_window_is_never_inside() {
     let zone = TimeZone::UTC;
     for window in ["", "01:00", "25:00-07:00", "01:00-07:61", "a-b", "01-07"] {
-        assert!(!in_daily_window(at("2026-12-20T02:00:00Z"), window, &zone), "{window}");
+        assert!(
+            !in_daily_window(at("2026-12-20T02:00:00Z"), window, &zone),
+            "{window}"
+        );
     }
 }
 
@@ -64,12 +107,18 @@ fn a_rendered_instant_carries_its_zone() {
 
 #[test]
 fn the_local_day_starts_at_local_midnight() {
-    assert_eq!(local_day_start(at("2026-12-20T15:00:00Z"), &montevideo()), at("2026-12-20T03:00:00Z"));
+    assert_eq!(
+        local_day_start(at("2026-12-20T15:00:00Z"), &montevideo()),
+        at("2026-12-20T03:00:00Z")
+    );
 }
 
 #[test]
 fn days_before_counts_calendar_days() {
-    assert_eq!(days_before(at("2026-12-20T15:00:00Z"), 7, &montevideo()), at("2026-12-13T15:00:00Z"));
+    assert_eq!(
+        days_before(at("2026-12-20T15:00:00Z"), 7, &montevideo()),
+        at("2026-12-13T15:00:00Z")
+    );
 }
 
 #[test]

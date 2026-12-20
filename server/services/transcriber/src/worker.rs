@@ -9,7 +9,7 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use server_common::bus::Bus;
 use server_common::config::ServerConfig;
-use server_common::events::{Envelope, EnrichDone, MediaJob, MediaRef};
+use server_common::events::{EnrichDone, Envelope, MediaJob, MediaRef};
 use server_common::logging::{note, observe, skipped};
 use server_common::{gpu_lock, ids, process, time};
 use server_db::PgPool;
@@ -163,12 +163,25 @@ impl Worker {
         observed(job, night, self.run_unobserved(job, attempt, night)).await
     }
 
-    async fn run_unobserved(&self, job: &MediaJob, attempt: i64, night: bool) -> Result<Done, JobError> {
+    async fn run_unobserved(
+        &self,
+        job: &MediaJob,
+        attempt: i64,
+        night: bool,
+    ) -> Result<Done, JobError> {
         if let Some(blob) = store::blob(&self.pool, &job.sha256).await.map_err(retry)? {
-            store::finish(&self.pool, job, &blob.text, blob.lang.as_deref(), &blob.model, false)
-                .await
-                .map_err(retry)?;
-            self.publish_done(job, &blob.model, blob.lang, &blob.text).await?;
+            store::finish(
+                &self.pool,
+                job,
+                &blob.text,
+                blob.lang.as_deref(),
+                &blob.model,
+                false,
+            )
+            .await
+            .map_err(retry)?;
+            self.publish_done(job, &blob.model, blob.lang, &blob.text)
+                .await?;
             return Ok(Done::Reused);
         }
 
@@ -183,7 +196,11 @@ impl Worker {
 
         if !night {
             let config = self.server_config();
-            if should_defer(duration, config.gpu.voice_max_minutes_daytime, self.in_night_window(&config)) {
+            if should_defer(
+                duration,
+                config.gpu.voice_max_minutes_daytime,
+                self.in_night_window(&config),
+            ) {
                 store::mark_deferred(&self.pool, job, duration)
                     .await
                     .map_err(retry)?;
@@ -193,7 +210,9 @@ impl Worker {
 
         let hint = match job.lang_hint.clone() {
             Some(hint) => Some(hint),
-            None => store::lang_hint(&self.pool, job.chat_id).await.map_err(retry)?,
+            None => store::lang_hint(&self.pool, job.chat_id)
+                .await
+                .map_err(retry)?,
         };
         let choice = models::choose(hint.as_deref(), &self.engine);
         note("model", choice.model_name());
@@ -203,7 +222,9 @@ impl Worker {
             return Err(self.fail(job, reason).await);
         }
 
-        let work = WorkDir::create(&self.engine.temp_dir).await.map_err(retry)?;
+        let work = WorkDir::create(&self.engine.temp_dir)
+            .await
+            .map_err(retry)?;
         let wav = work.path().join("audio.wav");
         let convert = observe(process!(debug, "transcriber.convert"), async {
             media::to_wav(&self.engine, &source, &wav, &self.cancel).await
@@ -220,7 +241,14 @@ impl Worker {
             .map_err(retry)?;
         let outcome = observe(
             process!(debug, "transcriber.engine"),
-            engine::transcribe(&self.engine, &choice, &wav, work.path(), duration, &self.cancel),
+            engine::transcribe(
+                &self.engine,
+                &choice,
+                &wav,
+                work.path(),
+                duration,
+                &self.cancel,
+            ),
         )
         .await;
         guard.release().await;
@@ -239,10 +267,18 @@ impl Worker {
             .clone()
             .or_else(|| (choice.language != "auto").then(|| choice.language.clone()));
         let model = choice.model_name();
-        store::finish(&self.pool, job, &transcript.text, lang.as_deref(), &model, true)
-            .await
-            .map_err(retry)?;
-        self.publish_done(job, &model, lang, &transcript.text).await?;
+        store::finish(
+            &self.pool,
+            job,
+            &transcript.text,
+            lang.as_deref(),
+            &model,
+            true,
+        )
+        .await
+        .map_err(retry)?;
+        self.publish_done(job, &model, lang, &transcript.text)
+            .await?;
         note("chars", transcript.text.chars().count());
         Ok(Done::Transcribed)
     }

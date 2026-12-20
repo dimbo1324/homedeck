@@ -5,17 +5,28 @@ use pretty_assertions::assert_eq;
 use super::*;
 
 fn machine(vars: &[(&str, &str)], probes: &Probes) -> Machine {
-    let vars: HashMap<String, String> =
-        vars.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect();
+    let vars: HashMap<String, String> = vars
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect();
     Machine::from_sources(&|name| vars.get(name).cloned(), probes)
 }
 
 const LAPTOP: Probes = Probes {
     cpus: || 12,
     memory_mb: || Some(10_240),
-    gpu: || Some(Gpu { name: "NVIDIA GeForce RTX 3050 6GB Laptop GPU".into(), memory_mb: 6144 }),
+    gpu: || {
+        Some(Gpu {
+            name: "NVIDIA GeForce RTX 3050 6GB Laptop GPU".into(),
+            memory_mb: 6144,
+        })
+    },
 };
-const PC: Probes = Probes { cpus: || 22, memory_mb: || None, gpu: || None };
+const PC: Probes = Probes {
+    cpus: || 22,
+    memory_mb: || None,
+    gpu: || None,
+};
 
 #[test]
 fn detection_reports_what_the_machine_has() {
@@ -23,7 +34,10 @@ fn detection_reports_what_the_machine_has() {
     assert_eq!(found.cpus, 12);
     assert_eq!(found.memory_mb, Some(10_240));
     assert_eq!(found.gpu_memory_mb(), 6144);
-    assert!(!found.local_model, "a local model is declared, never guessed");
+    assert!(
+        !found.local_model,
+        "a local model is declared, never guessed"
+    );
     assert_eq!(machine(&[], &PC).gpu, None);
 }
 
@@ -38,24 +52,38 @@ fn every_value_can_be_set_by_hand() {
         ],
         &PC,
     );
-    assert_eq!(set, Machine {
-        cpus: 4,
-        memory_mb: Some(8000),
-        gpu: Some(Gpu { name: "RTX 3050".into(), memory_mb: 4096 }),
-        local_model: true,
-    });
+    assert_eq!(
+        set,
+        Machine {
+            cpus: 4,
+            memory_mb: Some(8000),
+            gpu: Some(Gpu {
+                name: "RTX 3050".into(),
+                memory_mb: 4096
+            }),
+            local_model: true,
+        }
+    );
     assert_eq!(machine(&[("HOMEDECK_GPU", "none")], &LAPTOP).gpu, None);
 }
 
 #[test]
 fn nonsense_settings_fall_back_to_detection() {
     let found = machine(
-        &[("HOMEDECK_CPUS", "0"), ("HOMEDECK_MEMORY_MB", "lots"), ("HOMEDECK_GPU", "fast"), ("HOMEDECK_LOCAL_MODEL", "yes")],
+        &[
+            ("HOMEDECK_CPUS", "0"),
+            ("HOMEDECK_MEMORY_MB", "lots"),
+            ("HOMEDECK_GPU", "fast"),
+            ("HOMEDECK_LOCAL_MODEL", "yes"),
+        ],
         &LAPTOP,
     );
     assert_eq!(found.cpus, 12);
     assert_eq!(found.memory_mb, Some(10_240));
-    assert_eq!(found.gpu, None, "a declared card that does not parse is no card");
+    assert_eq!(
+        found.gpu, None,
+        "a declared card that does not parse is no card"
+    );
     assert!(!found.local_model, "only `on` turns the local model on");
 }
 
@@ -63,7 +91,10 @@ fn nonsense_settings_fall_back_to_detection() {
 fn nvidia_smi_lines_parse() {
     assert_eq!(
         parse_gpu("NVIDIA GeForce RTX 3050 6GB Laptop GPU, 6144"),
-        Some(Gpu { name: "NVIDIA GeForce RTX 3050 6GB Laptop GPU".into(), memory_mb: 6144 })
+        Some(Gpu {
+            name: "NVIDIA GeForce RTX 3050 6GB Laptop GPU".into(),
+            memory_mb: 6144
+        })
     );
     assert_eq!(parse_gpu("no card here"), None);
     assert_eq!(parse_gpu(", 4096"), None);

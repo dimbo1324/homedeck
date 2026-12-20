@@ -66,7 +66,11 @@ impl Env {
         .unwrap();
         server_db::migrate(&pool).await.unwrap();
         let bus = Bus::connect(
-            &NatsEnv { url: format!("nats://127.0.0.1:{nats_port}"), user: None, password: None },
+            &NatsEnv {
+                url: format!("nats://127.0.0.1:{nats_port}"),
+                user: None,
+                password: None,
+            },
             "indexer",
         )
         .await
@@ -81,12 +85,27 @@ impl Env {
             batch_records: 10,
             publish_concurrency: 4,
         };
-        let engine = Arc::new(Engine::new(pool.clone(), bus.clone(), config, archive.path().to_path_buf()));
-        Self { _postgres: postgres, _nats: nats, pool, bus, archive, engine }
+        let engine = Arc::new(Engine::new(
+            pool.clone(),
+            bus.clone(),
+            config,
+            archive.path().to_path_buf(),
+        ));
+        Self {
+            _postgres: postgres,
+            _nats: nats,
+            pool,
+            bus,
+            archive,
+            engine,
+        }
     }
 
     pub(super) async fn pass(&self) {
-        self.engine.pass(true, &CancellationToken::new()).await.unwrap();
+        self.engine
+            .pass(true, &CancellationToken::new())
+            .await
+            .unwrap();
     }
 
     pub(super) fn folder(&self) -> PathBuf {
@@ -100,7 +119,9 @@ impl Env {
         std::fs::create_dir_all(&folder).unwrap();
         for entry in std::fs::read_dir(&folder).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            if name.ends_with(".jsonl") && !parts.iter().any(|(key, _)| format!("{key}.jsonl") == name) {
+            if name.ends_with(".jsonl")
+                && !parts.iter().any(|(key, _)| format!("{key}.jsonl") == name)
+            {
                 std::fs::remove_file(folder.join(&name)).unwrap();
             }
         }
@@ -131,7 +152,11 @@ impl Env {
             "backfill": {"done": true, "head_id": 0, "oldest_done_id": 0, "started_at": null},
             "chunks": chunks, "updated_at": "2026-12-01T00:00:00Z",
         });
-        std::fs::write(folder.join("state.json"), serde_json::to_string_pretty(&state).unwrap()).unwrap();
+        std::fs::write(
+            folder.join("state.json"),
+            serde_json::to_string_pretty(&state).unwrap(),
+        )
+        .unwrap();
     }
 
     pub(super) fn write_file(&self, relative: &str, content: &[u8]) {
@@ -157,7 +182,10 @@ impl Env {
                 continue;
             };
             let envelope: Value = serde_json::from_slice(&raw.payload).unwrap();
-            seen.push((raw.subject.to_string(), envelope["id"].as_str().unwrap().to_string()));
+            seen.push((
+                raw.subject.to_string(),
+                envelope["id"].as_str().unwrap().to_string(),
+            ));
         }
         seen
     }

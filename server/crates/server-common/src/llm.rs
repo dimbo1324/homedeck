@@ -123,7 +123,11 @@ impl LlmClient {
     }
 
     pub async fn chat(&self, alias: CheckedAlias, request: ChatRequest) -> Result<ChatResponse> {
-        let span = crate::process!("llm.chat", alias = alias.as_str(), messages = request.messages.len());
+        let span = crate::process!(
+            "llm.chat",
+            alias = alias.as_str(),
+            messages = request.messages.len()
+        );
         observe(span, self.send(alias, request)).await
     }
 
@@ -179,7 +183,10 @@ impl LlmClient {
         note("model", wire.model.as_str());
         note("prompt_tokens", usage.prompt_tokens);
         note("completion_tokens", usage.completion_tokens);
-        note("finish_reason", choice.finish_reason.as_deref().unwrap_or("unknown"));
+        note(
+            "finish_reason",
+            choice.finish_reason.as_deref().unwrap_or("unknown"),
+        );
         Ok(ChatResponse {
             message: choice.message,
             model: wire.model,
@@ -200,8 +207,9 @@ impl LlmClient {
         request.json = true;
         let response = self.chat(alias, request).await?;
         let text = strip_fence(response.text());
-        let value = serde_json::from_str(text)
-            .map_err(|error| CommonError::Llm(format!("the model's JSON did not parse: {error}")))?;
+        let value = serde_json::from_str(text).map_err(|error| {
+            CommonError::Llm(format!("the model's JSON did not parse: {error}"))
+        })?;
         Ok((value, response))
     }
 }

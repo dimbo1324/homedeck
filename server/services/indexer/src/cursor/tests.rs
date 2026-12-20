@@ -16,7 +16,10 @@ fn append(path: &Path, content: &[u8]) {
 }
 
 fn text(lines: &[Vec<u8>]) -> Vec<String> {
-    lines.iter().map(|l| String::from_utf8(l.clone()).unwrap()).collect()
+    lines
+        .iter()
+        .map(|l| String::from_utf8(l.clone()).unwrap())
+        .collect()
 }
 
 #[test]
@@ -24,7 +27,10 @@ fn whole_lines_are_read_without_their_newline() {
     let dir = tempfile::tempdir().unwrap();
     let path = file(&dir, b"one\ntwo\nthree\n");
     let mut cursor = PartCursor::start(&path);
-    assert_eq!(text(&cursor.read_lines(10).unwrap()), ["one", "two", "three"]);
+    assert_eq!(
+        text(&cursor.read_lines(10).unwrap()),
+        ["one", "two", "three"]
+    );
     assert_eq!(cursor.mark().offset, 14);
     assert!(cursor.read_lines(10).unwrap().is_empty());
 }
@@ -70,7 +76,9 @@ fn a_part_that_only_grew_resumes_where_it_stopped() {
     cursor.read_lines(10).unwrap();
     let mark = cursor.mark();
     append(&path, b"three\n");
-    let mut resumed = PartCursor::resume(&path, mark).unwrap().expect("unchanged so far");
+    let mut resumed = PartCursor::resume(&path, mark)
+        .unwrap()
+        .expect("unchanged so far");
     assert_eq!(text(&resumed.read_lines(10).unwrap()), ["three"]);
 }
 
@@ -126,7 +134,11 @@ fn the_checksums_of_a_resumed_cursor_equal_those_of_one_that_read_straight_throu
 fn a_missing_part_is_an_io_error() {
     let dir = tempfile::tempdir().unwrap();
     let missing = dir.path().join("2026-11_009.jsonl");
-    let mark = Mark { offset: 0, head_crc: 0, tail_crc: 0 };
+    let mark = Mark {
+        offset: 0,
+        head_crc: 0,
+        tail_crc: 0,
+    };
     assert!(PartCursor::resume(&missing, mark).is_err());
     assert!(PartCursor::start(&missing).read_lines(1).is_err());
 }
@@ -137,5 +149,12 @@ fn an_empty_part_has_the_checksum_of_nothing() {
     let path = file(&dir, b"");
     let mut cursor = PartCursor::start(&path);
     assert!(cursor.read_lines(5).unwrap().is_empty());
-    assert_eq!(cursor.mark(), Mark { offset: 0, head_crc: 0, tail_crc: 0 });
+    assert_eq!(
+        cursor.mark(),
+        Mark {
+            offset: 0,
+            head_crc: 0,
+            tail_crc: 0
+        }
+    );
 }

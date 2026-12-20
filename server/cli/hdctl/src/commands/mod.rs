@@ -44,7 +44,11 @@ impl Context {
     }
 
     /// With `--json` prints the answer as it came; otherwise decodes it and prints `human`.
-    pub(crate) fn show<T>(&self, value: Value, human: impl FnOnce(T) -> String) -> Result<(), CliError>
+    pub(crate) fn show<T>(
+        &self,
+        value: Value,
+        human: impl FnOnce(T) -> String,
+    ) -> Result<(), CliError>
     where
         T: DeserializeOwned,
     {
@@ -65,7 +69,12 @@ impl Context {
 /// Asks `question [y/N]` on the terminal. Without `--yes` and without a terminal there is no
 /// one to ask, which is a usage error rather than a silent yes.
 pub(crate) fn confirm(question: &str, yes: bool) -> Result<(), CliError> {
-    confirm_with(question, yes, std::io::stdin().is_terminal(), &mut std::io::stdin().lock())
+    confirm_with(
+        question,
+        yes,
+        std::io::stdin().is_terminal(),
+        &mut std::io::stdin().lock(),
+    )
 }
 
 pub(crate) fn confirm_with(
@@ -78,7 +87,9 @@ pub(crate) fn confirm_with(
         return Ok(());
     }
     if !terminal {
-        return Err(CliError::usage("this needs confirmation: run it in a terminal or pass --yes"));
+        return Err(CliError::usage(
+            "this needs confirmation: run it in a terminal or pass --yes",
+        ));
     }
     eprint!("{question} [y/N] ");
     std::io::stderr().flush().map_err(CliError::other)?;

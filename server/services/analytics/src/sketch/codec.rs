@@ -22,12 +22,18 @@ impl<'a> Reader<'a> {
     }
 
     pub(super) fn u32(&mut self) -> Result<u32, SketchError> {
-        let bytes: [u8; 4] = self.take(4)?.try_into().map_err(|_| SketchError::Truncated)?;
+        let bytes: [u8; 4] = self
+            .take(4)?
+            .try_into()
+            .map_err(|_| SketchError::Truncated)?;
         Ok(u32::from_le_bytes(bytes))
     }
 
     pub(super) fn u64(&mut self) -> Result<u64, SketchError> {
-        let bytes: [u8; 8] = self.take(8)?.try_into().map_err(|_| SketchError::Truncated)?;
+        let bytes: [u8; 8] = self
+            .take(8)?
+            .try_into()
+            .map_err(|_| SketchError::Truncated)?;
         Ok(u64::from_le_bytes(bytes))
     }
 
@@ -47,7 +53,12 @@ impl<'a> Reader<'a> {
         usize::try_from(self.varint()?).map_err(|_| SketchError::Malformed("a length beyond usize"))
     }
 
-    pub(super) fn expect_header(&mut self, magic: &'static [u8; 4], name: &'static str, version: u8) -> Result<(), SketchError> {
+    pub(super) fn expect_header(
+        &mut self,
+        magic: &'static [u8; 4],
+        name: &'static str,
+        version: u8,
+    ) -> Result<(), SketchError> {
         if self.take(4)? != magic {
             return Err(SketchError::BadMagic(name));
         }

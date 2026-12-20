@@ -85,7 +85,10 @@ pub(crate) async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext>
     .fetch_all(pool)
     .await?;
 
-    let mut by_id: HashMap<MemberId, MessageRow> = messages.into_iter().map(|row| ((row.chat_id, row.msg_id), row)).collect();
+    let mut by_id: HashMap<MemberId, MessageRow> = messages
+        .into_iter()
+        .map(|row| ((row.chat_id, row.msg_id), row))
+        .collect();
     let mut link_notes: HashMap<MemberId, Vec<String>> = HashMap::new();
     for row in links {
         let note = [row.title, row.summary]
@@ -95,13 +98,18 @@ pub(crate) async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext>
             .collect::<Vec<_>>()
             .join(" — ");
         if !note.is_empty() {
-            link_notes.entry((row.chat_id, row.msg_id)).or_default().push(format!("page: {note}"));
+            link_notes
+                .entry((row.chat_id, row.msg_id))
+                .or_default()
+                .push(format!("page: {note}"));
         }
     }
 
     let mut context = ItemContext::default();
     for id in ids {
-        let Some(row) = by_id.remove(id) else { continue };
+        let Some(row) = by_id.remove(id) else {
+            continue;
+        };
         let mut extras = Vec::new();
         if let Some(text) = row.media_text.as_deref().filter(|t| !t.trim().is_empty()) {
             extras.push(format!("media text: {}", guard::clip(text, EXTRA_CHARS)));
@@ -110,7 +118,11 @@ pub(crate) async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext>
             extras.push(format!("picture: {}", guard::clip(text, EXTRA_CHARS)));
         }
         extras.extend(link_notes.remove(id).unwrap_or_default());
-        let text = row.text.as_deref().map(|t| guard::clip(t.trim(), TEXT_CHARS)).unwrap_or_default();
+        let text = row
+            .text
+            .as_deref()
+            .map(|t| guard::clip(t.trim(), TEXT_CHARS))
+            .unwrap_or_default();
         if text.is_empty() && extras.is_empty() {
             continue;
         }

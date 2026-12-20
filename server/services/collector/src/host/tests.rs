@@ -37,18 +37,25 @@ fn a_start_refusal_maps_to_a_failure_of_the_right_kind() {
     let not_configured = Failure::from_start(&TelegramError::NotConfigured);
     assert_eq!(not_configured.state, run_state::NOT_CONFIGURED);
     let busy = Failure::from_start(&TelegramError::ArchiveBusy);
-    assert_eq!((busy.code.as_str(), busy.state), ("archive_busy", run_state::ERROR));
+    assert_eq!(
+        (busy.code.as_str(), busy.state),
+        ("archive_busy", run_state::ERROR)
+    );
 }
 
 #[test]
 fn recording_a_failure_shows_in_the_status_and_in_the_answers() {
     let dir = tempfile::tempdir().unwrap();
     let host = host(dir.path());
-    assert!(matches!(host.not_running(), CollectorReply::Error { ref code, .. } if code == "not_running"));
+    assert!(
+        matches!(host.not_running(), CollectorReply::Error { ref code, .. } if code == "not_running")
+    );
     host.record(Failure::not_configured("no credentials"));
     assert_eq!(host.cache.run_state(), "not_configured");
     assert_eq!(host.cache.snapshot().warnings, ["no credentials"]);
-    assert!(matches!(host.not_running(), CollectorReply::Error { ref code, .. } if code == "not_configured"));
+    assert!(
+        matches!(host.not_running(), CollectorReply::Error { ref code, .. } if code == "not_configured")
+    );
     assert!(host.current().is_none());
 }
 
@@ -82,5 +89,8 @@ async fn the_lifecycle_reports_not_configured_and_stops_on_cancel() {
     }
     assert_eq!(host.cache.run_state(), "not_configured");
     cancel.cancel();
-    tokio::time::timeout(Duration::from_secs(5), task).await.unwrap().unwrap();
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .unwrap()
+        .unwrap();
 }

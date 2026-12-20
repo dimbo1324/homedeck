@@ -118,10 +118,17 @@ pub struct MmrCandidate<'a> {
 /// `λ·relevance − (1−λ)·max similarity to those already picked`, never taking more than
 /// `max_per_chat` from one chat. Scores are min-max normalised first so λ means the same
 /// whatever the score scale. Returns indices into `candidates`, in pick order.
-pub fn mmr(candidates: &[MmrCandidate<'_>], lambda: f64, top_n: usize, max_per_chat: usize) -> Vec<usize> {
-    let (min, max) = candidates.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), c| {
-        (lo.min(c.score), hi.max(c.score))
-    });
+pub fn mmr(
+    candidates: &[MmrCandidate<'_>],
+    lambda: f64,
+    top_n: usize,
+    max_per_chat: usize,
+) -> Vec<usize> {
+    let (min, max) = candidates
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), c| {
+            (lo.min(c.score), hi.max(c.score))
+        });
     let range = if max > min { max - min } else { 1.0 };
     let relevance: Vec<f64> = candidates.iter().map(|c| (c.score - min) / range).collect();
 
@@ -142,7 +149,9 @@ pub fn mmr(candidates: &[MmrCandidate<'_>], lambda: f64, top_n: usize, max_per_c
             }
             let similarity = picked
                 .iter()
-                .filter_map(|&other| Some(cosine(candidate.embedding?, candidates[other].embedding?)))
+                .filter_map(|&other| {
+                    Some(cosine(candidate.embedding?, candidates[other].embedding?))
+                })
                 .fold(0.0f64, f64::max);
             let value = lambda * relevance[index] - (1.0 - lambda) * similarity;
             if best.is_none_or(|(_, best_value)| value > best_value) {
@@ -166,7 +175,11 @@ fn cosine(a: &[f32], b: &[f32]) -> f64 {
         na += x * x;
         nb += y * y;
     }
-    if na == 0.0 || nb == 0.0 { 0.0 } else { dot / (na.sqrt() * nb.sqrt()) }
+    if na == 0.0 || nb == 0.0 {
+        0.0
+    } else {
+        dot / (na.sqrt() * nb.sqrt())
+    }
 }
 
 #[cfg(test)]

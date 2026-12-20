@@ -9,7 +9,10 @@ fn values(text: &str) -> Vec<String> {
 
 #[test]
 fn every_chat_filter_is_found_even_inside_brackets_and_exclusions() {
-    assert_eq!(values("chat:@a bank (chat:@b OR chat:@c) -chat:@d"), ["@a", "@b", "@c", "@d"]);
+    assert_eq!(
+        values("chat:@a bank (chat:@b OR chat:@c) -chat:@d"),
+        ["@a", "@b", "@c", "@d"]
+    );
 }
 
 #[test]

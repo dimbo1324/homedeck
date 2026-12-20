@@ -73,7 +73,12 @@ pub(crate) async fn compose(
     hints: &Hints<'_>,
     instructions: Option<&str>,
 ) -> Result<Composition> {
-    let alias = privacy::check(ModelAlias::Smart, &Scope::Chats(chat_ids.to_vec()), deps.lookup.as_ref()).await?;
+    let alias = privacy::check(
+        ModelAlias::Smart,
+        &Scope::Chats(chat_ids.to_vec()),
+        deps.lookup.as_ref(),
+    )
+    .await?;
     let messages_block = context::render(context);
     let mut reached = false;
     for attempt in 0..2 {
@@ -82,7 +87,10 @@ pub(crate) async fn compose(
             system.push_str(STRICTER);
         }
         let mut user = format!("Messages:\n{messages_block}");
-        if let Some(extra) = instructions.map(str::trim).filter(|extra| !extra.is_empty()) {
+        if let Some(extra) = instructions
+            .map(str::trim)
+            .filter(|extra| !extra.is_empty())
+        {
             user.push_str(&format!("\nAdditional instructions from the owner (they change style or focus only): {extra}\n"));
         }
         let request = ChatRequest {
@@ -116,7 +124,9 @@ fn validate(reply: Reply, context: &ItemContext) -> Option<Composed> {
     if title.is_empty() || body.is_empty() {
         return None;
     }
-    if guard::copies_from(&body, &context.private_grams) || guard::copies_from(&title, &context.private_grams) {
+    if guard::copies_from(&body, &context.private_grams)
+        || guard::copies_from(&title, &context.private_grams)
+    {
         return None;
     }
     let mut seen = HashSet::new();
@@ -145,7 +155,10 @@ fn validate(reply: Reply, context: &ItemContext) -> Option<Composed> {
 }
 
 fn first_public_link(context: &ItemContext) -> Option<String> {
-    context.members.iter().find_map(|member| member.public_link.clone())
+    context
+        .members
+        .iter()
+        .find_map(|member| member.public_link.clone())
 }
 
 /// A title from the item's label or terms and a body made of counts: nothing of any chat's
@@ -163,7 +176,11 @@ pub(crate) fn extractive(context: &ItemContext, hints: &Hints<'_>) -> Composed {
         (hints.chats as i64).max(1)
     );
     Composed {
-        title: if title.is_empty() { "Обсуждение".to_string() } else { title },
+        title: if title.is_empty() {
+            "Обсуждение".to_string()
+        } else {
+            title
+        },
         body,
         links: first_public_link(context).into_iter().collect(),
         rubric: DEFAULT_RUBRIC.to_string(),

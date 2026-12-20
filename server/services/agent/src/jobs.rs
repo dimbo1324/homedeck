@@ -52,7 +52,9 @@ impl DigestJobs {
     }
 
     async fn mark_done(&self, event_id: &str) {
-        if let Err(error) = server_db::dedup::first_time(&self.pool, consumers::AGENT_JOBS, event_id).await {
+        if let Err(error) =
+            server_db::dedup::first_time(&self.pool, consumers::AGENT_JOBS, event_id).await
+        {
             tracing::warn!(%error, event_id, "could not record a finished job");
         }
     }
@@ -87,7 +89,11 @@ impl Handler for DigestJobs {
                 if self.already_done(&envelope.id).await? {
                     return Ok(());
                 }
-                let built = with_keepalive(delivery, server_digest::build(&self.deps, &envelope.payload)).await;
+                let built = with_keepalive(
+                    delivery,
+                    server_digest::build(&self.deps, &envelope.payload),
+                )
+                .await;
                 let id = built.map_err(classify)?;
                 tracing::info!(digest_id = id, requested_by = %envelope.payload.requested_by, "digest draft built");
                 self.mark_done(&envelope.id).await;
@@ -98,14 +104,19 @@ impl Handler for DigestJobs {
                 if self.already_done(&envelope.id).await? {
                     return Ok(());
                 }
-                let rewritten =
-                    with_keepalive(delivery, server_digest::rewrite(&self.deps, &envelope.payload)).await;
+                let rewritten = with_keepalive(
+                    delivery,
+                    server_digest::rewrite(&self.deps, &envelope.payload),
+                )
+                .await;
                 rewritten.map_err(classify)?;
                 tracing::info!(digest_id = envelope.payload.digest_id, "digest rewritten");
                 self.mark_done(&envelope.id).await;
                 Ok(())
             }
-            other => Err(HandlerError::fatal(format!("the agent does not handle {other}"))),
+            other => Err(HandlerError::fatal(format!(
+                "the agent does not handle {other}"
+            ))),
         }
     }
 }

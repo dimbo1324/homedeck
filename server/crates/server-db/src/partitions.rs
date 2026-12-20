@@ -19,7 +19,12 @@ pub struct PartitionCache {
 impl PartitionCache {
     pub async fn ensure(&self, pool: &PgPool, at: Timestamp) -> Result<()> {
         let month = month_key(at);
-        if self.known.lock().map(|known| known.contains(&month)).unwrap_or(false) {
+        if self
+            .known
+            .lock()
+            .map(|known| known.contains(&month))
+            .unwrap_or(false)
+        {
             return Ok(());
         }
         ensure(pool, at).await?;

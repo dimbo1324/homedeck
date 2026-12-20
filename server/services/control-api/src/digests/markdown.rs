@@ -20,7 +20,12 @@ pub(crate) struct Header {
 
 /// The title and period line of a digest, kept from its stored text so that re-rendering
 /// after an edit does not change them; defaults for a digest without a readable header.
-pub(crate) fn header_of(content_md: Option<&str>, from: Timestamp, to: Timestamp, zone: &TimeZone) -> Header {
+pub(crate) fn header_of(
+    content_md: Option<&str>,
+    from: Timestamp,
+    to: Timestamp,
+    zone: &TimeZone,
+) -> Header {
     let text = content_md.unwrap_or_default();
     let title = text
         .lines()
@@ -37,7 +42,10 @@ pub(crate) fn header_of(content_md: Option<&str>, from: Timestamp, to: Timestamp
             let day = |at: Timestamp| at.to_zoned(zone.clone()).strftime("%Y-%m-%d").to_string();
             format!("{} – {}", day(from), day(to))
         });
-    Header { title, period_label }
+    Header {
+        title,
+        period_label,
+    }
 }
 
 pub(crate) fn render(header: &Header, items: &[DigestItemView]) -> String {
@@ -94,7 +102,9 @@ fn parse(text: &str) -> Result<Vec<ParsedItem>, String> {
         };
         let trimmed = line.trim();
         match trimmed.strip_prefix("- ") {
-            Some(link) if link.trim_start().starts_with("http") => current.links.push(link.trim().to_string()),
+            Some(link) if link.trim_start().starts_with("http") => {
+                current.links.push(link.trim().to_string())
+            }
             _ => current.body_lines.push(line.to_string()),
         }
     }

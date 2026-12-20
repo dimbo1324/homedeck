@@ -32,7 +32,11 @@ struct MediaRow {
     lang: Option<String>,
 }
 
-pub(crate) fn page_of(text: &str, offset: usize, page_chars: usize) -> (String, Option<usize>, usize) {
+pub(crate) fn page_of(
+    text: &str,
+    offset: usize,
+    page_chars: usize,
+) -> (String, Option<usize>, usize) {
     let total = text.chars().count();
     let shown: String = text.chars().skip(offset).take(page_chars).collect();
     let next = (offset + page_chars < total).then_some(offset + page_chars);
@@ -81,15 +85,27 @@ impl Tool for GetMediaText {
         .await?
         .ok_or_else(|| ToolError::not_found("that message has no attachment in the archive"))?;
 
-        let page_chars = ctx.env.config.search.max_chars_per_result.saturating_sub(100).max(200);
+        let page_chars = ctx
+            .env
+            .config
+            .search
+            .max_chars_per_result
+            .saturating_sub(100)
+            .max(200);
         let offset = args.offset.unwrap_or(0);
-        let text = row.text.as_deref().map(privacy::sanitize).unwrap_or_default();
+        let text = row
+            .text
+            .as_deref()
+            .map(privacy::sanitize)
+            .unwrap_or_default();
         let (shown, next_offset, total_chars) = page_of(&text, offset, page_chars);
         let note = match row.status.as_str() {
             "pending" => Some("the attachment is still being processed; try again later"),
             "failed" => Some("the attachment could not be processed"),
             "skipped" => Some("this kind of attachment is not processed"),
-            _ if text.is_empty() && row.description.is_none() => Some("no text was found in the attachment"),
+            _ if text.is_empty() && row.description.is_none() => {
+                Some("no text was found in the attachment")
+            }
             _ => None,
         };
         let description = row

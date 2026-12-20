@@ -22,7 +22,12 @@ fn number_of(value: Value) -> std::result::Result<Option<i64>, String> {
         Value::Null => Ok(None),
         Value::Number(number) => number
             .as_i64()
-            .or_else(|| number.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+            .or_else(|| {
+                number
+                    .as_f64()
+                    .filter(|f| f.fract() == 0.0)
+                    .map(|f| f as i64)
+            })
             .map(Some)
             .ok_or_else(|| "expected a whole number".to_string()),
         Value::String(text) if text.trim().is_empty() => Ok(None),
@@ -124,10 +129,17 @@ pub(crate) enum Target {
 impl MessageRef {
     pub(crate) fn target(&self) -> Result<Target> {
         if let Some(reference) = &self.reference {
-            let inner = reference.trim().trim_start_matches('[').trim_end_matches(']');
+            let inner = reference
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']');
             let mut parts = inner.strip_prefix("c:").unwrap_or(inner).splitn(2, ':');
-            let chat_id = parts.next().and_then(|part| part.trim().parse::<i64>().ok());
-            let msg_id = parts.next().and_then(|part| part.trim().parse::<i64>().ok());
+            let chat_id = parts
+                .next()
+                .and_then(|part| part.trim().parse::<i64>().ok());
+            let msg_id = parts
+                .next()
+                .and_then(|part| part.trim().parse::<i64>().ok());
             return match (chat_id, msg_id) {
                 (Some(chat_id), Some(msg_id)) => Ok(Target::Marker { chat_id, msg_id }),
                 _ => Err(ToolError::invalid(

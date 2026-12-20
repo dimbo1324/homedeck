@@ -51,9 +51,13 @@ impl Lang {
 fn detector() -> &'static LanguageDetector {
     static DETECTOR: OnceLock<LanguageDetector> = OnceLock::new();
     DETECTOR.get_or_init(|| {
-        LanguageDetectorBuilder::from_languages(&[Language::Russian, Language::Spanish, Language::English])
-            .with_low_accuracy_mode()
-            .build()
+        LanguageDetectorBuilder::from_languages(&[
+            Language::Russian,
+            Language::Spanish,
+            Language::English,
+        ])
+        .with_low_accuracy_mode()
+        .build()
     })
 }
 

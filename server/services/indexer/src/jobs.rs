@@ -28,9 +28,12 @@ impl JobsHandler {
     }
 
     pub(crate) async fn reindex(&self, job: ReindexJob) -> HandlerResult {
-        let span = process!("indexer.reindex", chat_id = job.chat_id, requested_by = %job.requested_by);
+        let span =
+            process!("indexer.reindex", chat_id = job.chat_id, requested_by = %job.requested_by);
         observe(span, async {
-            let month = job.from.map(|at: Timestamp| at.strftime("%Y-%m").to_string());
+            let month = job
+                .from
+                .map(|at: Timestamp| at.strftime("%Y-%m").to_string());
             let _guard = self.engine.exclusive().await;
             let parts = progress::reset_scope(&self.engine.pool, job.chat_id, month.as_deref())
                 .await

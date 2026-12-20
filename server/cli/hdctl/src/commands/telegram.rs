@@ -17,7 +17,10 @@ pub(crate) async fn run(context: &Context, command: TelegramCommand) -> Result<(
     match command {
         TelegramCommand::Login => login(context).await,
         TelegramCommand::Logout { yes } => {
-            confirm("Sign the collector out of Telegram? Collection stops until you sign in again.", yes)?;
+            confirm(
+                "Sign the collector out of Telegram? Collection stops until you sign in again.",
+                yes,
+            )?;
             let value = context
                 .client
                 .call(
@@ -32,7 +35,10 @@ pub(crate) async fn run(context: &Context, command: TelegramCommand) -> Result<(
             context.show(value, |_: Accepted| "signed out".to_string())
         }
         TelegramCommand::Dialogs => {
-            let value = context.client.get(&["v1", "telegram", "dialogs"], &[]).await?;
+            let value = context
+                .client
+                .get(&["v1", "telegram", "dialogs"], &[])
+                .await?;
             context.show(value, |dialogs: Vec<DialogWire>| {
                 let rows: Vec<Vec<String>> = dialogs
                     .iter()
@@ -41,7 +47,9 @@ pub(crate) async fn run(context: &Context, command: TelegramCommand) -> Result<(
                             dialog.chat_id.to_string(),
                             dialog.kind.clone(),
                             opt(&dialog.username),
-                            dialog.members.map_or_else(|| "-".to_string(), |count| count.to_string()),
+                            dialog
+                                .members
+                                .map_or_else(|| "-".to_string(), |count| count.to_string()),
                             dialog.title.clone(),
                         ]
                     })
@@ -56,7 +64,9 @@ fn prompt_line(label: &str) -> Result<String, CliError> {
     eprint!("{label}");
     std::io::stderr().flush().map_err(CliError::other)?;
     let mut line = String::new();
-    std::io::stdin().read_line(&mut line).map_err(CliError::other)?;
+    std::io::stdin()
+        .read_line(&mut line)
+        .map_err(CliError::other)?;
     Ok(line.trim().to_string())
 }
 
@@ -65,7 +75,10 @@ fn prompt_hidden(label: &str) -> Result<String, CliError> {
 }
 
 async fn step(context: &Context, name: &str, body: Value) -> Result<LoginState, CliError> {
-    let value = context.client.post(&["v1", "telegram", "login", name], Some(body)).await?;
+    let value = context
+        .client
+        .post(&["v1", "telegram", "login", name], Some(body))
+        .await?;
     decode(value)
 }
 
@@ -97,7 +110,10 @@ async fn login(context: &Context) -> Result<(), CliError> {
         }
         other => Err(CliError::other(format!(
             "sign-in did not finish ({other}){}",
-            state.problem.map(|problem| format!(": {problem}")).unwrap_or_default()
+            state
+                .problem
+                .map(|problem| format!(": {problem}"))
+                .unwrap_or_default()
         ))),
     }
 }

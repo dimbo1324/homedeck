@@ -19,7 +19,9 @@ pub(crate) struct Bearer {
 
 impl Bearer {
     pub(crate) fn new(token: SecretString) -> Self {
-        Self { token: Arc::new(token) }
+        Self {
+            token: Arc::new(token),
+        }
     }
 
     fn accepts(&self, presented: &str) -> bool {
@@ -36,7 +38,11 @@ impl Bearer {
     }
 }
 
-pub(crate) async fn require(State(bearer): State<Bearer>, request: Request, next: Next) -> Response {
+pub(crate) async fn require(
+    State(bearer): State<Bearer>,
+    request: Request,
+    next: Next,
+) -> Response {
     let presented = request
         .headers()
         .get(header::AUTHORIZATION)

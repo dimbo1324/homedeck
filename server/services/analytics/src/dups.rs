@@ -27,7 +27,10 @@ pub fn keys_for(text: Option<&str>) -> Keys {
             text_hash: text::text_hash(body),
             simhash: simhash::simhash64(body),
         },
-        _ => Keys { text_hash: None, simhash: None },
+        _ => Keys {
+            text_hash: None,
+            simhash: None,
+        },
     }
 }
 
@@ -67,7 +70,14 @@ impl DupIndex {
 
     /// Brings a message's hashes, bands and cluster membership in line with its text.
     pub async fn sync(&self, row: &MessageRow) -> Result<()> {
-        let keys = if row.is_countable() { keys_for(row.text.as_deref()) } else { Keys { text_hash: None, simhash: None } };
+        let keys = if row.is_countable() {
+            keys_for(row.text.as_deref())
+        } else {
+            Keys {
+                text_hash: None,
+                simhash: None,
+            }
+        };
         let _gate = self.gate.lock().await;
         let mut tx = self.pool.begin().await?;
         if row.is_countable() {
@@ -105,7 +115,12 @@ fn band_arguments(fingerprint: i64) -> (Vec<i16>, Vec<i32>) {
     ((0..values.len() as i16).collect(), values.to_vec())
 }
 
-async fn delete_bands(conn: &mut PgConnection, chat_id: i64, msg_id: i64, fingerprint: i64) -> Result<()> {
+async fn delete_bands(
+    conn: &mut PgConnection,
+    chat_id: i64,
+    msg_id: i64,
+    fingerprint: i64,
+) -> Result<()> {
     let (bands, values) = band_arguments(fingerprint);
     sqlx::query(
         "DELETE FROM simhash_bands b USING unnest($1::int2[], $2::int4[]) AS q(band, value)
@@ -209,7 +224,10 @@ async fn reconcile(conn: &mut PgConnection, row: &MessageRow, keys: &Keys) -> Re
         && let Some(partner) = near_partner(conn, row, fingerprint).await?
     {
         let (cluster_id, exact) = match cluster_of(conn, &partner).await? {
-            Some(info) => (info.cluster_id, keys.text_hash.is_some() && info.text_hash == keys.text_hash),
+            Some(info) => (
+                info.cluster_id,
+                keys.text_hash.is_some() && info.text_hash == keys.text_hash,
+            ),
             None => (create_cluster(conn, &partner, None).await?, false),
         };
         join_partner(conn, cluster_id, &partner, false).await?;
@@ -219,10 +237,12 @@ async fn reconcile(conn: &mut PgConnection, row: &MessageRow, keys: &Keys) -> Re
 }
 
 async fn cluster_by_hash(conn: &mut PgConnection, hash: i64) -> Result<Option<ClusterInfo>> {
-    Ok(sqlx::query_as("SELECT cluster_id, text_hash FROM dup_clusters WHERE text_hash = $1")
-        .bind(hash)
-        .fetch_optional(&mut *conn)
-        .await?)
+    Ok(
+        sqlx::query_as("SELECT cluster_id, text_hash FROM dup_clusters WHERE text_hash = $1")
+            .bind(hash)
+            .fetch_optional(&mut *conn)
+            .await?,
+    )
 }
 
 async fn cluster_of(conn: &mut PgConnection, partner: &Partner) -> Result<Option<ClusterInfo>> {
@@ -237,7 +257,11 @@ async fn cluster_of(conn: &mut PgConnection, partner: &Partner) -> Result<Option
     .await?)
 }
 
-async fn exact_partner(conn: &mut PgConnection, row: &MessageRow, hash: i64) -> Result<Option<Partner>> {
+async fn exact_partner(
+    conn: &mut PgConnection,
+    row: &MessageRow,
+    hash: i64,
+) -> Result<Option<Partner>> {
     Ok(sqlx::query_as(
         "SELECT chat_id, msg_id, date, simhash FROM messages
          WHERE text_hash = $1 AND NOT (chat_id = $2 AND msg_id = $3)
@@ -253,7 +277,11 @@ async fn exact_partner(conn: &mut PgConnection, row: &MessageRow, hash: i64) -> 
 
 /// The earliest message within the window whose fingerprint is within the Hamming limit.
 /// A band row whose message has since changed its fingerprint is stale and ignored.
-async fn near_partner(conn: &mut PgConnection, row: &MessageRow, fingerprint: i64) -> Result<Option<Partner>> {
+async fn near_partner(
+    conn: &mut PgConnection,
+    row: &MessageRow,
+    fingerprint: i64,
+) -> Result<Option<Partner>> {
     let (bands, values) = band_arguments(fingerprint);
     let window = SignedDuration::from_hours(24 * NEAR_WINDOW_DAYS);
     let at = row.at();
@@ -278,12 +306,18 @@ async fn near_partner(conn: &mut PgConnection, row: &MessageRow, fingerprint: i6
     .bind(NEAR_CANDIDATES)
     .fetch_all(&mut *conn)
     .await?;
-    Ok(candidates
-        .into_iter()
-        .find(|candidate| candidate.simhash.is_some_and(|other| simhash::is_near_copy(other, fingerprint))))
+    Ok(candidates.into_iter().find(|candidate| {
+        candidate
+            .simhash
+            .is_some_and(|other| simhash::is_near_copy(other, fingerprint))
+    }))
 }
 
-async fn create_cluster(conn: &mut PgConnection, first: &Partner, text_hash: Option<i64>) -> Result<i64> {
+async fn create_cluster(
+    conn: &mut PgConnection,
+    first: &Partner,
+    text_hash: Option<i64>,
+) -> Result<i64> {
     let (cluster_id,): (i64,) = sqlx::query_as(
         "INSERT INTO dup_clusters (text_hash, simhash, first_chat_id, first_msg_id, first_at, last_at, copies, chats, chat_ids)
          VALUES ($1, $2, $3, $4, $5, $5, 0, 0, '{}')
@@ -300,12 +334,30 @@ async fn create_cluster(conn: &mut PgConnection, first: &Partner, text_hash: Opt
     Ok(cluster_id)
 }
 
-async fn join_partner(conn: &mut PgConnection, cluster_id: i64, partner: &Partner, exact: bool) -> Result<()> {
-    add_member(conn, cluster_id, partner.chat_id, partner.msg_id, partner.date.to_jiff(), exact).await?;
+async fn join_partner(
+    conn: &mut PgConnection,
+    cluster_id: i64,
+    partner: &Partner,
+    exact: bool,
+) -> Result<()> {
+    add_member(
+        conn,
+        cluster_id,
+        partner.chat_id,
+        partner.msg_id,
+        partner.date.to_jiff(),
+        exact,
+    )
+    .await?;
     Ok(())
 }
 
-async fn join(conn: &mut PgConnection, cluster_id: i64, row: &MessageRow, exact: bool) -> Result<()> {
+async fn join(
+    conn: &mut PgConnection,
+    cluster_id: i64,
+    row: &MessageRow,
+    exact: bool,
+) -> Result<()> {
     add_member(conn, cluster_id, row.chat_id, row.msg_id, row.at(), exact).await?;
     Ok(())
 }
@@ -357,12 +409,13 @@ async fn add_member(
 /// Removes a message from its cluster, if it is in one, and recomputes the cluster's counts
 /// from the members that remain. A cluster left without members is deleted.
 async fn leave_cluster(conn: &mut PgConnection, chat_id: i64, msg_id: i64) -> Result<()> {
-    let removed: Option<(i64,)> =
-        sqlx::query_as("DELETE FROM dup_members WHERE chat_id = $1 AND msg_id = $2 RETURNING cluster_id")
-            .bind(chat_id)
-            .bind(msg_id)
-            .fetch_optional(&mut *conn)
-            .await?;
+    let removed: Option<(i64,)> = sqlx::query_as(
+        "DELETE FROM dup_members WHERE chat_id = $1 AND msg_id = $2 RETURNING cluster_id",
+    )
+    .bind(chat_id)
+    .bind(msg_id)
+    .fetch_optional(&mut *conn)
+    .await?;
     let Some((cluster_id,)) = removed else {
         return Ok(());
     };

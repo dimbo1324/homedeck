@@ -22,7 +22,10 @@ fn stream_of(subject: &str) -> Vec<&'static str> {
 fn every_stream_and_subject_pattern_is_unique() {
     let names: HashSet<&str> = ALL_STREAMS.iter().map(|spec| spec.name).collect();
     assert_eq!(names.len(), ALL_STREAMS.len());
-    let patterns: Vec<&str> = ALL_STREAMS.iter().flat_map(|spec| spec.subjects.iter().copied()).collect();
+    let patterns: Vec<&str> = ALL_STREAMS
+        .iter()
+        .flat_map(|spec| spec.subjects.iter().copied())
+        .collect();
     let unique: HashSet<&str> = patterns.iter().copied().collect();
     assert_eq!(unique.len(), patterns.len());
 }
@@ -91,7 +94,12 @@ fn every_stream_subject_belongs_to_exactly_one_stream() {
 
 #[test]
 fn core_subjects_are_in_no_stream() {
-    for subject in [RPC_EMBED.to_string(), COLLECTOR_STATUS.to_string(), heartbeat("agent"), ctl_collector("status")] {
+    for subject in [
+        RPC_EMBED.to_string(),
+        COLLECTOR_STATUS.to_string(),
+        heartbeat("agent"),
+        ctl_collector("status"),
+    ] {
         assert!(stream_of(&subject).is_empty(), "{subject}");
     }
 }

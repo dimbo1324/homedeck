@@ -9,7 +9,11 @@ use super::{BACKUP_JOB, Misfire, ScheduleRow, build_specs};
 use crate::cron::CronSchedule;
 
 fn names(config: &ServerConfig) -> Vec<String> {
-    build_specs(config).expect("specs").into_iter().map(|spec| spec.name).collect()
+    build_specs(config)
+        .expect("specs")
+        .into_iter()
+        .map(|spec| spec.name)
+        .collect()
 }
 
 #[test]
@@ -18,7 +22,15 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
     let by_name = |name: &str| specs.iter().find(|spec| spec.name == name).expect("a job");
     assert_eq!(
         names(&ServerConfig::default()),
-        ["reconcile", "rollups", "hot", "topics", "backup", "golden", "digest.weekly"]
+        [
+            "reconcile",
+            "rollups",
+            "hot",
+            "topics",
+            "backup",
+            "golden",
+            "digest.weekly"
+        ]
     );
     assert_eq!(by_name("reconcile").misfire, Misfire::Skip);
     assert_eq!(by_name("rollups").misfire, Misfire::Skip);
@@ -27,21 +39,33 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
     assert_eq!(by_name("topics").misfire, Misfire::RunOnce);
     assert_eq!(by_name(BACKUP_JOB).cron, "0 0 3 * * *");
     assert_eq!(by_name(BACKUP_JOB).payload, json!({ "kind": "backup" }));
-    assert!(!by_name("golden").enabled, "the golden set waits for stage 5");
+    assert!(
+        !by_name("golden").enabled,
+        "the golden set waits for stage 5"
+    );
     assert_eq!(by_name("golden").misfire, Misfire::Skip);
 }
 
 #[test]
 fn period_jobs_name_the_subject_they_publish() {
     let specs = build_specs(&ServerConfig::default()).expect("specs");
-    let reconcile = specs.iter().find(|spec| spec.name == "reconcile").expect("a job");
-    assert_eq!(reconcile.payload, json!({ "kind": "period", "subject": "job.reconcile" }));
+    let reconcile = specs
+        .iter()
+        .find(|spec| spec.name == "reconcile")
+        .expect("a job");
+    assert_eq!(
+        reconcile.payload,
+        json!({ "kind": "period", "subject": "job.reconcile" })
+    );
 }
 
 #[test]
 fn the_weekly_digest_may_be_caught_up_for_three_days() {
     let specs = build_specs(&ServerConfig::default()).expect("specs");
-    let digest = specs.iter().find(|spec| spec.name == "digest.weekly").expect("a job");
+    let digest = specs
+        .iter()
+        .find(|spec| spec.name == "digest.weekly")
+        .expect("a job");
     assert_eq!(digest.misfire, Misfire::RunOnce);
     assert_eq!(digest.max_catchup, Some(Duration::from_secs(3 * 24 * 3600)));
     assert_eq!(digest.cron, "0 0 10 * * Sun");
@@ -52,12 +76,29 @@ fn the_weekly_digest_may_be_caught_up_for_three_days() {
 fn every_digest_schedule_becomes_a_job_and_nameless_ones_are_dropped() {
     let mut config = ServerConfig::default();
     config.digest.schedule = vec![
-        DigestSchedule { name: "daily".into(), cron: "0 0 8 * * *".into(), period_days: 1, ..DigestSchedule::default() },
-        DigestSchedule { name: "  ".into(), ..DigestSchedule::default() },
-        DigestSchedule { name: "tagged".into(), chats_tags: vec!["banks".into()], target: "@x".into(), enabled: false, ..DigestSchedule::default() },
+        DigestSchedule {
+            name: "daily".into(),
+            cron: "0 0 8 * * *".into(),
+            period_days: 1,
+            ..DigestSchedule::default()
+        },
+        DigestSchedule {
+            name: "  ".into(),
+            ..DigestSchedule::default()
+        },
+        DigestSchedule {
+            name: "tagged".into(),
+            chats_tags: vec!["banks".into()],
+            target: "@x".into(),
+            enabled: false,
+            ..DigestSchedule::default()
+        },
     ];
     let specs = build_specs(&config).expect("specs");
-    let digests: Vec<_> = specs.iter().filter(|spec| spec.name.starts_with("digest.")).collect();
+    let digests: Vec<_> = specs
+        .iter()
+        .filter(|spec| spec.name.starts_with("digest."))
+        .collect();
     assert_eq!(digests.len(), 2);
     assert_eq!(digests[0].payload["period_days"], 1);
     assert_eq!(digests[1].payload["chat_tags"], json!(["banks"]));
@@ -77,9 +118,21 @@ fn a_zero_period_is_raised_to_one_day() {
 fn overrides_change_the_time_and_the_switch_of_a_known_job() {
     let config = ServerConfig {
         schedules: vec![
-            ScheduleOverride { name: "backup".into(), cron: Some("0 30 4 * * *".into()), enabled: None },
-            ScheduleOverride { name: "golden".into(), cron: None, enabled: Some(true) },
-            ScheduleOverride { name: "digest.weekly".into(), cron: None, enabled: Some(false) },
+            ScheduleOverride {
+                name: "backup".into(),
+                cron: Some("0 30 4 * * *".into()),
+                enabled: None,
+            },
+            ScheduleOverride {
+                name: "golden".into(),
+                cron: None,
+                enabled: Some(true),
+            },
+            ScheduleOverride {
+                name: "digest.weekly".into(),
+                cron: None,
+                enabled: Some(false),
+            },
         ],
         ..ServerConfig::default()
     };
@@ -94,7 +147,11 @@ fn overrides_change_the_time_and_the_switch_of_a_known_job() {
 #[test]
 fn an_override_of_an_unknown_job_is_ignored() {
     let config = ServerConfig {
-        schedules: vec![ScheduleOverride { name: "nope".into(), cron: Some("* * * * * *".into()), enabled: Some(true) }],
+        schedules: vec![ScheduleOverride {
+            name: "nope".into(),
+            cron: Some("* * * * * *".into()),
+            enabled: Some(true),
+        }],
         ..ServerConfig::default()
     };
     assert_eq!(names(&config), names(&ServerConfig::default()));
@@ -103,7 +160,11 @@ fn an_override_of_an_unknown_job_is_ignored() {
 #[test]
 fn a_cron_expression_that_does_not_parse_is_an_error_naming_the_job() {
     let config = ServerConfig {
-        schedules: vec![ScheduleOverride { name: "hot".into(), cron: Some("every day".into()), enabled: None }],
+        schedules: vec![ScheduleOverride {
+            name: "hot".into(),
+            cron: Some("every day".into()),
+            enabled: None,
+        }],
         ..ServerConfig::default()
     };
     let error = build_specs(&config).expect_err("an error");

@@ -14,9 +14,9 @@ use server_common::ctl::{CollectorReply, CollectorRequest};
 use server_common::env::{DataPaths, NatsEnv, PostgresEnv, ServiceEnv};
 use server_common::secret::SecretString;
 use server_db::PgPool;
+use testcontainers::ImageExt;
 use testcontainers::core::ContainerAsync;
 use testcontainers::runners::AsyncRunner;
-use testcontainers::ImageExt;
 use testcontainers_modules::nats::Nats;
 use testcontainers_modules::postgres::Postgres;
 use tokio::sync::{Mutex, RwLock};
@@ -74,7 +74,9 @@ impl Harness {
             user: None,
             password: None,
         };
-        let pool = server_db::connect(&pg_env, "control-api-test").await.expect("a pool");
+        let pool = server_db::connect(&pg_env, "control-api-test")
+            .await
+            .expect("a pool");
         server_db::migrate(&pool).await.expect("migrations");
         let bus = Bus::connect(&nats_env, SERVICE).await.expect("a bus");
         bus.ensure_streams().await.expect("streams");
@@ -104,12 +106,17 @@ impl Harness {
             valkey_url: String::new(),
         };
         let specs = schedules::build_specs(&config).expect("specs");
-        schedules::seed(&pool, &specs, &config.owner.timezone, &zone).await.expect("seeded");
+        schedules::seed(&pool, &specs, &config.owner.timezone, &zone)
+            .await
+            .expect("seeded");
         let state = AppState::new(Inner {
             litellm: pool.clone(),
             valkey: None,
             http: reqwest::Client::new(),
-            docker: DockerConfig { base_url: docker.uri(), project: "homedeck-server".into() },
+            docker: DockerConfig {
+                base_url: docker.uri(),
+                project: "homedeck-server".into(),
+            },
             started: Instant::now(),
             collector: RwLock::new(None),
             library_seen: Mutex::new(None),
@@ -127,7 +134,14 @@ impl Harness {
             token: SecretString::new(TOKEN),
         });
         let router = routes::router(state.clone());
-        Self { state, router, dir, docker, _postgres: postgres, _nats: nats }
+        Self {
+            state,
+            router,
+            dir,
+            docker,
+            _postgres: postgres,
+            _nats: nats,
+        }
     }
 
     pub(crate) fn pool(&self) -> &PgPool {
@@ -161,9 +175,16 @@ impl Harness {
     }
 
     pub(crate) async fn send(&self, request: Request<Body>) -> (StatusCode, Value) {
-        let response = self.router.clone().oneshot(request).await.expect("a response");
+        let response = self
+            .router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("a response");
         let status = response.status();
-        let bytes = to_bytes(response.into_body(), 1 << 22).await.expect("a body");
+        let bytes = to_bytes(response.into_body(), 1 << 22)
+            .await
+            .expect("a body");
         let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         (status, value)
     }
@@ -173,7 +194,8 @@ impl Harness {
     }
 
     pub(crate) async fn post(&self, path: &str, body: Option<Value>) -> (StatusCode, Value) {
-        self.call(Method::POST, path, "tg:1", Some("bot"), body).await
+        self.call(Method::POST, path, "tg:1", Some("bot"), body)
+            .await
     }
 
     /// The newest event on `subject` of `stream`, decoded; `None` when there is none.
@@ -215,7 +237,10 @@ where
         if let Some(value) = check().await {
             return value;
         }
-        assert!(Instant::now() < deadline, "the condition was not met in time");
+        assert!(
+            Instant::now() < deadline,
+            "the condition was not met in time"
+        );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
@@ -231,13 +256,21 @@ impl Collector {
     pub(crate) async fn start(bus: &Bus, script: Script) -> Self {
         let seen: Arc<StdMutex<Vec<(String, CollectorRequest)>>> = Arc::default();
         let client = bus.client().clone();
-        let mut subscription = client.subscribe("ctl.collector.>").await.expect("a subscription");
+        let mut subscription = client
+            .subscribe("ctl.collector.>")
+            .await
+            .expect("a subscription");
         let record = seen.clone();
         let answers = client.clone();
         tokio::spawn(async move {
             while let Some(message) = subscription.next().await {
-                let command = message.subject.as_str().trim_start_matches("ctl.collector.").to_string();
-                let request: CollectorRequest = serde_json::from_slice(&message.payload).unwrap_or_default();
+                let command = message
+                    .subject
+                    .as_str()
+                    .trim_start_matches("ctl.collector.")
+                    .to_string();
+                let request: CollectorRequest =
+                    serde_json::from_slice(&message.payload).unwrap_or_default();
                 let reply = script(&command, &request);
                 record.lock().expect("a lock").push((command, request));
                 if let Some(to) = message.reply {

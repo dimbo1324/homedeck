@@ -22,7 +22,11 @@ async fn status(router: Router, header: Option<&str>) -> StatusCode {
     if let Some(value) = header {
         request = request.header("authorization", value);
     }
-    router.oneshot(request.body(Body::empty()).unwrap()).await.unwrap().status()
+    router
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+        .status()
 }
 
 #[test]
@@ -48,7 +52,11 @@ async fn a_request_without_the_header_is_refused() {
 #[tokio::test]
 async fn a_wrong_or_malformed_header_is_refused() {
     for header in ["Bearer wrong", "Basic t", "bearer t", "t", "Bearer "] {
-        assert_eq!(status(guarded("t"), Some(header)).await, StatusCode::UNAUTHORIZED, "{header}");
+        assert_eq!(
+            status(guarded("t"), Some(header)).await,
+            StatusCode::UNAUTHORIZED,
+            "{header}"
+        );
     }
 }
 
@@ -59,8 +67,19 @@ async fn the_right_token_passes() {
 
 #[tokio::test]
 async fn the_refusal_is_an_api_error_body_that_does_not_echo_the_token() {
-    let response = guarded("t").oneshot(Request::builder().uri("/x").header("authorization", "Bearer guess").body(Body::empty()).unwrap()).await.unwrap();
-    let bytes = axum::body::to_bytes(response.into_body(), 10_000).await.unwrap();
+    let response = guarded("t")
+        .oneshot(
+            Request::builder()
+                .uri("/x")
+                .header("authorization", "Bearer guess")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), 10_000)
+        .await
+        .unwrap();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
     assert!(text.contains("\"code\":\"unauthorized\""));
     assert!(!text.contains("guess"));

@@ -41,13 +41,27 @@ struct Pattern {
 static PATTERNS: LazyLock<Vec<Pattern>> = LazyLock::new(|| {
     [
         ("bot", r"\bbot\d{6,}:[A-Za-z0-9_-]{20,}", "bot<redacted>"),
-        ("earer", r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}", "Bearer <redacted>"),
-        ("t.me/", r"(?i)(t\.me/(?:\+|joinchat/))[A-Za-z0-9_-]+", "${1}<redacted>"),
-        ("://", r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]*:[^/\s@]+@", "${1}<redacted>@"),
+        (
+            "earer",
+            r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}",
+            "Bearer <redacted>",
+        ),
+        (
+            "t.me/",
+            r"(?i)(t\.me/(?:\+|joinchat/))[A-Za-z0-9_-]+",
+            "${1}<redacted>",
+        ),
+        (
+            "://",
+            r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]*:[^/\s@]+@",
+            "${1}<redacted>@",
+        ),
     ]
     .into_iter()
     .filter_map(|(hint, pattern, with)| {
-        Regex::new(pattern).ok().map(|regex| Pattern { hint, regex, with })
+        Regex::new(pattern)
+            .ok()
+            .map(|regex| Pattern { hint, regex, with })
     })
     .collect()
 });
@@ -69,7 +83,10 @@ pub fn scrub(value: &str) -> String {
 
 /// What a field may carry into a log line.
 pub fn guard(name: &str, value: Value) -> Value {
-    if FORBIDDEN_FIELDS.binary_search(&name.to_ascii_lowercase().as_str()).is_ok() {
+    if FORBIDDEN_FIELDS
+        .binary_search(&name.to_ascii_lowercase().as_str())
+        .is_ok()
+    {
         return Value::String(REDACTED.to_string());
     }
     match value {

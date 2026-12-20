@@ -37,12 +37,21 @@ pub struct World {
 
 impl World {
     pub fn ctx(&self) -> ToolContext {
-        ToolContext::new(self.env.clone(), "test", "agent", Arc::new(Mutex::new(Aliases::default())))
+        ToolContext::new(
+            self.env.clone(),
+            "test",
+            "agent",
+            Arc::new(Mutex::new(Aliases::default())),
+        )
     }
 
     /// The `model` of every request LiteLLM received, in order.
     pub async fn models_asked(&self) -> Vec<String> {
-        self.requests().await.iter().map(|body| body["model"].as_str().unwrap_or("").to_string()).collect()
+        self.requests()
+            .await
+            .iter()
+            .map(|body| body["model"].as_str().unwrap_or("").to_string())
+            .collect()
     }
 
     pub async fn requests(&self) -> Vec<Value> {
@@ -86,12 +95,17 @@ pub fn tool_answer(call_id: &str, name: &str, arguments: Value) -> ResponseTempl
 async fn postgres() -> (PgPool, ContainerAsync<GenericImage>) {
     let container = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
-        .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
+        .with_wait_for(WaitFor::message_on_stderr(
+            "database system is ready to accept connections",
+        ))
         .with_env_var("POSTGRES_PASSWORD", "postgres")
         .start()
         .await
         .expect("a Postgres container (is Docker running?)");
-    let port = container.get_host_port_ipv4(5432).await.expect("the mapped Postgres port");
+    let port = container
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("the mapped Postgres port");
     let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
     let mut attempts = 0;
     let pool = loop {
@@ -104,7 +118,10 @@ async fn postgres() -> (PgPool, ContainerAsync<GenericImage>) {
             Err(error) => panic!("Postgres did not come up: {error}"),
         }
     };
-    server_db::MIGRATOR.run(&pool).await.expect("the migrations apply");
+    server_db::MIGRATOR
+        .run(&pool)
+        .await
+        .expect("the migrations apply");
     (pool, container)
 }
 
@@ -116,8 +133,15 @@ async fn nats() -> (Bus, ContainerAsync<GenericImage>) {
         .start()
         .await
         .expect("a NATS container (is Docker running?)");
-    let port = container.get_host_port_ipv4(4222).await.expect("the mapped NATS port");
-    let env = NatsEnv { url: format!("nats://127.0.0.1:{port}"), user: None, password: None };
+    let port = container
+        .get_host_port_ipv4(4222)
+        .await
+        .expect("the mapped NATS port");
+    let env = NatsEnv {
+        url: format!("nats://127.0.0.1:{port}"),
+        user: None,
+        password: None,
+    };
     let bus = Bus::connect(&env, "test").await.expect("connect to NATS");
     bus.ensure_streams().await.expect("create the streams");
     (bus, container)
@@ -171,7 +195,9 @@ pub async fn start() -> World {
 }
 
 async fn seed(pool: &PgPool) {
-    server_db::partitions::ensure(pool, "2026-12-15T00:00:00Z".parse().unwrap()).await.unwrap();
+    server_db::partitions::ensure(pool, "2026-12-15T00:00:00Z".parse().unwrap())
+        .await
+        .unwrap();
     sqlx::query(
         "INSERT INTO chats (chat_id, title, username, kind, local_only, message_count) VALUES
          (1, 'Bancos UY', 'uy_bancos', 'supergroup', false, 1),
@@ -181,8 +207,18 @@ async fn seed(pool: &PgPool) {
     .await
     .unwrap();
     for (chat_id, msg_id, date, text) in [
-        (1i64, 1i64, "2026-12-10T10:00:00Z", "El banco central subió la tasa de interés hoy"),
-        (3, 1, "2026-12-14T10:00:00Z", "secreto de la tasa de interés"),
+        (
+            1i64,
+            1i64,
+            "2026-12-10T10:00:00Z",
+            "El banco central subió la tasa de interés hoy",
+        ),
+        (
+            3,
+            1,
+            "2026-12-14T10:00:00Z",
+            "secreto de la tasa de interés",
+        ),
     ] {
         sqlx::query(
             "INSERT INTO messages (chat_id, msg_id, date, text, lang, tsv, sender_id)

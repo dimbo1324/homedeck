@@ -59,7 +59,13 @@ pub async fn build(deps: &DigestDeps, job: &DigestBuildJob) -> Result<i64, Diges
     }
 }
 
-pub(crate) async fn emit_draft(deps: &DigestDeps, id: i64, target: &str, from: Timestamp, to: Timestamp) -> Result<()> {
+pub(crate) async fn emit_draft(
+    deps: &DigestDeps,
+    id: i64,
+    target: &str,
+    from: Timestamp,
+    to: Timestamp,
+) -> Result<()> {
     let mut last = None;
     for attempt in 0..EMIT_ATTEMPTS {
         let event = DigestEvent {
@@ -70,7 +76,11 @@ pub(crate) async fn emit_draft(deps: &DigestDeps, id: i64, target: &str, from: T
             period_to: to,
             publish_at: None,
         };
-        match deps.bus.emit(subjects::DIGEST_DRAFT, subjects::DIGEST_DRAFT, event).await {
+        match deps
+            .bus
+            .emit(subjects::DIGEST_DRAFT, subjects::DIGEST_DRAFT, event)
+            .await
+        {
             Ok(()) => return Ok(()),
             Err(error) => {
                 tracing::warn!(digest_id = id, attempt, %error, "digest.draft was not published");
@@ -79,7 +89,10 @@ pub(crate) async fn emit_draft(deps: &DigestDeps, id: i64, target: &str, from: T
             }
         }
     }
-    Err(last.map_or_else(|| DigestError::Bus("digest.draft was not published".to_string()), DigestError::from))
+    Err(last.map_or_else(
+        || DigestError::Bus("digest.draft was not published".to_string()),
+        DigestError::from,
+    ))
 }
 
 struct Profiled {
@@ -90,19 +103,37 @@ struct Profiled {
 
 async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()> {
     let scope = scope::resolve(&deps.pool, job).await?;
-    let mut candidates = hot_source::load(&deps.pool, &deps.config, job.period_from, job.period_to, &scope).await?;
+    let mut candidates = hot_source::load(
+        &deps.pool,
+        &deps.config,
+        job.period_from,
+        job.period_to,
+        &scope,
+    )
+    .await?;
     candidates.retain(|candidate| candidate.score.is_finite());
     candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
     candidates.truncate(POOL_SIZE);
 
     let mut profiled = Vec::with_capacity(candidates.len());
     for candidate in candidates {
-        let ids = profile::member_ids(&deps.pool, candidate.kind, job.period_from, job.period_to, &scope).await?;
+        let ids = profile::member_ids(
+            &deps.pool,
+            candidate.kind,
+            job.period_from,
+            job.period_to,
+            &scope,
+        )
+        .await?;
         if ids.is_empty() {
             continue;
         }
         let centroid = profile::centroid(&deps.pool, &ids).await?;
-        profiled.push(Profiled { candidate, ids, centroid });
+        profiled.push(Profiled {
+            candidate,
+            ids,
+            centroid,
+        });
     }
     if profiled.is_empty() {
         return Err(DigestError::NothingToReport);
@@ -118,7 +149,12 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
                 chat_ids: &entry.candidate.chat_ids,
             })
             .collect();
-        formula::mmr(&input, f64::from(digest_config.mmr_lambda), digest_config.top_n, digest_config.max_per_chat)
+        formula::mmr(
+            &input,
+            f64::from(digest_config.mmr_lambda),
+            digest_config.top_n,
+            digest_config.max_per_chat,
+        )
     };
 
     let mut items: Vec<StoredItem> = Vec::with_capacity(picked.len());
@@ -126,7 +162,13 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
     let mut model: Option<String> = None;
     for index in picked {
         let entry = &profiled[index];
-        let central = profile::central(&deps.pool, &entry.ids, entry.centroid.as_deref(), digest_config.central_messages).await?;
+        let central = profile::central(
+            &deps.pool,
+            &entry.ids,
+            entry.centroid.as_deref(),
+            digest_config.central_messages,
+        )
+        .await?;
         let context = context::load(&deps.pool, &central).await?;
         if context.members.is_empty() {
             continue;
@@ -137,7 +179,15 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
             msgs: entry.candidate.features.msgs,
             chats: entry.candidate.features.chats,
         };
-        let composed = match compose::compose(deps, &entry.candidate.chat_ids, &context, &hints, job.style.as_deref()).await? {
+        let composed = match compose::compose(
+            deps,
+            &entry.candidate.chat_ids,
+            &context,
+            &hints,
+            job.style.as_deref(),
+        )
+        .await?
+        {
             Composition::Written(composed) => composed,
             Composition::Extractive(composed) => composed,
             Composition::Unavailable => {
@@ -176,15 +226,25 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
         return Err(DigestError::NothingToReport);
     }
     if unavailable == items.len() {
-        return Err(DigestError::Llm("the model gateway could not be reached for any item".to_string()));
+        return Err(DigestError::Llm(
+            "the model gateway could not be reached for any item".to_string(),
+        ));
     }
 
     let fallback_title = editorial::default_title(job.period_from, job.period_to, &deps.zone);
-    let edited = editorial::edit(deps, &mut items, fallback_title, true, job.style.as_deref()).await?;
-    let model = edited.model.or(model).unwrap_or_else(|| DEFAULT_MODEL.to_string());
+    let edited =
+        editorial::edit(deps, &mut items, fallback_title, true, job.style.as_deref()).await?;
+    let model = edited
+        .model
+        .or(model)
+        .unwrap_or_else(|| DEFAULT_MODEL.to_string());
 
     let views: Vec<DigestItemView> = items.iter().map(|item| item.view.clone()).collect();
-    let label = format!("{} — {}", display(job.period_from, &deps.zone), display(job.period_to, &deps.zone));
+    let label = format!(
+        "{} — {}",
+        display(job.period_from, &deps.zone),
+        display(job.period_to, &deps.zone)
+    );
     let content = digest_render::markdown(&edited.title, &label, &views);
     store::finish_build(&deps.pool, id, &content, &items, &model).await
 }

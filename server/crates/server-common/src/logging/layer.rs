@@ -116,7 +116,10 @@ impl JsonLayer {
         S: Subscriber + for<'a> LookupSpan<'a>,
     {
         let mut line = Map::new();
-        line.insert("ts".into(), Value::from(format!("{:.6}", jiff::Timestamp::now())));
+        line.insert(
+            "ts".into(),
+            Value::from(format!("{:.6}", jiff::Timestamp::now())),
+        );
         line.insert("level".into(), Value::from(level(metadata.level())));
         line.insert("service".into(), Value::from(self.service.as_str()));
         line.insert("target".into(), Value::from(metadata.target()));
@@ -125,9 +128,14 @@ impl JsonLayer {
         let mut processes: Vec<&'static str> = Vec::new();
         let mut inherited = Map::new();
         let mut trace = None;
-        for span in scope.into_iter().flat_map(tracing_subscriber::registry::Scope::from_root) {
+        for span in scope
+            .into_iter()
+            .flat_map(tracing_subscriber::registry::Scope::from_root)
+        {
             let extensions = span.extensions();
-            let Some(data) = extensions.get::<SpanData>() else { continue };
+            let Some(data) = extensions.get::<SpanData>() else {
+                continue;
+            };
             if data.is_process {
                 processes.push(span.name());
             }
@@ -217,7 +225,10 @@ where
                 ("msg".to_string(), Value::from("finished")),
                 (
                     OUTCOME.to_string(),
-                    data.fields.get(OUTCOME).cloned().unwrap_or_else(|| UNFINISHED.into()),
+                    data.fields
+                        .get(OUTCOME)
+                        .cloned()
+                        .unwrap_or_else(|| UNFINISHED.into()),
                 ),
                 ("elapsed_ms".to_string(), Value::from(elapsed)),
             ]);

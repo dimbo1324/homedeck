@@ -64,7 +64,10 @@ pub(crate) async fn on_status(state: &AppState, status: &CollectorStatus) {
         *seen = Some(fingerprint);
     }
     if let Err(failure) = apply(state, &status.library).await {
-        tracing::warn!(?failure, "the library resolutions could not be stored; will retry");
+        tracing::warn!(
+            ?failure,
+            "the library resolutions could not be stored; will retry"
+        );
         *state.library_seen.lock().await = None;
     }
 }
@@ -81,7 +84,10 @@ async fn apply(state: &AppState, wire: &[LibraryEntryWire]) -> Result<(), ApiFai
 
 /// Pairs each entry with the collector's report of it: by `display_ref`, and by position
 /// among the entries that share one.
-fn pair<'a>(entries: &'a [ChatEntry], wire: &'a [LibraryEntryWire]) -> Vec<(&'a ChatEntry, &'a LibraryEntryWire)> {
+fn pair<'a>(
+    entries: &'a [ChatEntry],
+    wire: &'a [LibraryEntryWire],
+) -> Vec<(&'a ChatEntry, &'a LibraryEntryWire)> {
     let mut pairs = Vec::new();
     let mut shown: Vec<String> = Vec::new();
     for entry in entries {

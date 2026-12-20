@@ -76,7 +76,11 @@ impl ApiFailure {
     /// Logs the cause and answers with a message that leaks none of it.
     pub(crate) fn internal(error: impl Display) -> Self {
         tracing::error!(%error, "request failed");
-        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", "internal error")
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "internal error",
+        )
     }
 }
 

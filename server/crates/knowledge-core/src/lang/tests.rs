@@ -2,9 +2,18 @@ use super::*;
 
 #[test]
 fn clear_sentences_are_told_apart() {
-    assert_eq!(detect("Привет всем, сегодня очень хорошая погода в нашем городе"), Lang::Ru);
-    assert_eq!(detect("Hola a todos, hoy hace muy buen tiempo en la ciudad donde vivimos"), Lang::Es);
-    assert_eq!(detect("Hello everyone, the weather is really nice in the city today"), Lang::En);
+    assert_eq!(
+        detect("Привет всем, сегодня очень хорошая погода в нашем городе"),
+        Lang::Ru
+    );
+    assert_eq!(
+        detect("Hola a todos, hoy hace muy buen tiempo en la ciudad donde vivimos"),
+        Lang::Es
+    );
+    assert_eq!(
+        detect("Hello everyone, the weather is really nice in the city today"),
+        Lang::En
+    );
 }
 
 #[test]
@@ -16,7 +25,10 @@ fn a_short_text_is_other() {
 
 #[test]
 fn links_do_not_count_as_letters() {
-    assert_eq!(detect("https://example.com/a-very-long-address-with-many-letters"), Lang::Other);
+    assert_eq!(
+        detect("https://example.com/a-very-long-address-with-many-letters"),
+        Lang::Other
+    );
 }
 
 #[test]

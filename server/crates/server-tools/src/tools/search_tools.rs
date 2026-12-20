@@ -74,7 +74,8 @@ impl Tool for SearchMessages {
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutcome> {
         let args: SearchArgs = parse(args)?;
         let config = &ctx.env.config.search;
-        let access = narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
+        let access =
+            narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
         let params = SearchParams {
             query: args.query.unwrap_or_default(),
             period: ctx.period(args.period.as_deref())?,
@@ -142,7 +143,8 @@ impl Tool for SemanticSearch {
             .filter(|question| !question.is_empty())
             .ok_or_else(|| ToolError::invalid("`question` is required"))?
             .to_string();
-        let access = narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
+        let access =
+            narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
         let limit = bounded(args.k, 10, 1, ctx.env.config.search.max_results);
         let period = ctx.period(args.period.as_deref())?;
         let result = search::semantic(ctx, &question, period, access, limit).await?;

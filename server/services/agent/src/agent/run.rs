@@ -61,7 +61,12 @@ fn error_content(code: &str, message: &str) -> String {
     json!({ "error": code, "message": message }).to_string()
 }
 
-async fn execute(ctx: &ToolContext, registry: &ToolRegistry, call: &ToolCall, seen: &mut Seen) -> String {
+async fn execute(
+    ctx: &ToolContext,
+    registry: &ToolRegistry,
+    call: &ToolCall,
+    seen: &mut Seen,
+) -> String {
     let arguments = call.function.arguments.trim();
     let args: Value = if arguments.is_empty() {
         json!({})
@@ -96,7 +101,10 @@ async fn recheck(
         .await
         .map_err(|error| AgentError::Internal(error.to_string()))?;
     if rechecked.alias().is_local() {
-        tracing::info!(alias = rechecked.as_str(), "a local_only chat appeared; the rest runs locally");
+        tracing::info!(
+            alias = rechecked.as_str(),
+            "a local_only chat appeared; the rest runs locally"
+        );
         return Ok(rechecked);
     }
     Ok(alias)
@@ -175,7 +183,9 @@ fn finish(
 ) -> Result<RunOutput, AgentError> {
     let answer = text.trim().to_string();
     if answer.is_empty() {
-        return Err(AgentError::Upstream("the model returned an empty answer".to_string()));
+        return Err(AgentError::Upstream(
+            "the model returned an empty answer".to_string(),
+        ));
     }
     Ok(RunOutput {
         answer,

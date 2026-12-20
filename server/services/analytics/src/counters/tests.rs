@@ -7,7 +7,12 @@ fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
-fn observation(chat_id: i64, when: Timestamp, text: Option<&str>, sender: Option<i64>) -> Observation<'_> {
+fn observation(
+    chat_id: i64,
+    when: Timestamp,
+    text: Option<&str>,
+    sender: Option<i64>,
+) -> Observation<'_> {
     Observation {
         chat_id,
         at: when,
@@ -25,7 +30,12 @@ const TEXT: &str = "открытие счёта для нерезидентов 
 #[test]
 fn a_message_is_counted_into_its_chat_and_day() {
     let counters = Counters::default();
-    counters.observe(&observation(7, at("2026-12-20T10:00:00Z"), Some(TEXT), Some(1)));
+    counters.observe(&observation(
+        7,
+        at("2026-12-20T10:00:00Z"),
+        Some(TEXT),
+        Some(1),
+    ));
     counters.observe(&Observation {
         is_reply: true,
         ..observation(7, at("2026-12-20T11:00:00Z"), Some(TEXT), Some(2))
@@ -64,7 +74,12 @@ fn a_message_without_text_or_sender_still_counts_but_adds_no_terms_or_authors() 
 #[test]
 fn taking_empties_the_counters() {
     let counters = Counters::default();
-    counters.observe(&observation(1, at("2026-12-20T10:00:00Z"), Some(TEXT), Some(1)));
+    counters.observe(&observation(
+        1,
+        at("2026-12-20T10:00:00Z"),
+        Some(TEXT),
+        Some(1),
+    ));
     assert_eq!(counters.take_all().len(), 1);
     assert_eq!(counters.live(), 0);
     assert!(counters.take_all().is_empty());
@@ -87,7 +102,12 @@ fn a_delta_put_back_merges_with_what_arrived_meanwhile() {
 #[test]
 fn a_delta_put_back_into_an_empty_slot_is_kept_as_it_was() {
     let counters = Counters::default();
-    counters.observe(&observation(1, at("2026-12-20T10:00:00Z"), Some(TEXT), Some(1)));
+    counters.observe(&observation(
+        1,
+        at("2026-12-20T10:00:00Z"),
+        Some(TEXT),
+        Some(1),
+    ));
     let (key, delta) = counters.take_all().remove(0);
     counters.restore(key, delta);
     assert_eq!(counters.live(), 1);

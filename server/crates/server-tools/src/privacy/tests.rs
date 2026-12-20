@@ -36,7 +36,10 @@ fn text_is_folded_to_one_line_and_clipped_with_a_mark() {
 
 #[test]
 fn a_label_is_one_short_clean_line() {
-    let shown = label(&format!("Chat\nwith token = abcdef123456 {}", "x".repeat(200)));
+    let shown = label(&format!(
+        "Chat\nwith token = abcdef123456 {}",
+        "x".repeat(200)
+    ));
     assert!(!shown.contains('\n'));
     assert!(shown.chars().count() <= LABEL_CHARS + 1);
     assert!(!shown.contains("abcdef123456"));

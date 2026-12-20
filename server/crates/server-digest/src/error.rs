@@ -27,7 +27,11 @@ impl DigestError {
     pub fn is_transient(&self) -> bool {
         matches!(
             self,
-            Self::Database(_) | Self::Repository(_) | Self::Llm(_) | Self::Bus(_) | Self::Privacy(_)
+            Self::Database(_)
+                | Self::Repository(_)
+                | Self::Llm(_)
+                | Self::Bus(_)
+                | Self::Privacy(_)
         )
     }
 }

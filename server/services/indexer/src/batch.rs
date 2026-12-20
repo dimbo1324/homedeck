@@ -103,7 +103,12 @@ pub(crate) async fn apply(
     for deletion in &deletes {
         let found = messages::apply_delete(&mut tx, deletion).await?;
         if !found.is_empty() {
-            out.push(events::deleted(source, deletion.chat_id, found, deletion.deleted_at));
+            out.push(events::deleted(
+                source,
+                deletion.chat_id,
+                found,
+                deletion.deleted_at,
+            ));
         }
     }
 
@@ -158,7 +163,10 @@ async fn apply_saved(
     saved: &[crate::rows::SavedMedia],
     aux_pairs: &mut HashSet<(i64, i64)>,
 ) -> Result<Vec<PendingEvent>> {
-    let keys: Vec<(i64, i64)> = saved.iter().map(|file| (file.chat_id, file.msg_id)).collect();
+    let keys: Vec<(i64, i64)> = saved
+        .iter()
+        .map(|file| (file.chat_id, file.msg_id))
+        .collect();
     let context = media::message_context(conn, &keys).await?;
     let mut upserts = Vec::new();
     for file in saved {
@@ -186,11 +194,12 @@ async fn apply_saved(
         return Ok(Vec::new());
     }
     let statuses = media::upsert_saved(conn, &upserts).await?;
-    let lang_hint: Option<String> = sqlx::query_scalar("SELECT lang_hint FROM chats WHERE chat_id = $1")
-        .bind(chat_id)
-        .fetch_optional(&mut *conn)
-        .await?
-        .flatten();
+    let lang_hint: Option<String> =
+        sqlx::query_scalar("SELECT lang_hint FROM chats WHERE chat_id = $1")
+            .bind(chat_id)
+            .fetch_optional(&mut *conn)
+            .await?
+            .flatten();
     let mut out = Vec::new();
     for upsert in &upserts {
         aux_pairs.insert((upsert.chat_id, upsert.msg_id));

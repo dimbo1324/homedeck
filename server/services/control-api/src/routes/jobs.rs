@@ -17,7 +17,9 @@ use crate::state::AppState;
 
 pub(crate) async fn list(State(state): State<AppState>) -> ApiResult<Vec<JobView>> {
     let rows = schedules::all(&state.pool).await?;
-    Ok(Json(rows.iter().map(schedules::ScheduleRow::view).collect()))
+    Ok(Json(
+        rows.iter().map(schedules::ScheduleRow::view).collect(),
+    ))
 }
 
 pub(crate) async fn run(
@@ -46,7 +48,9 @@ fn parse_from(text: &str, state: &AppState) -> Result<Timestamp, ApiFailure> {
         .ok()
         .and_then(|date| date.to_zoned(state.zone.clone()).ok())
         .map(|zoned| zoned.timestamp())
-        .ok_or_else(|| ApiFailure::bad_request("`from` is a date (2026-12-01) or an RFC 3339 instant"))
+        .ok_or_else(|| {
+            ApiFailure::bad_request("`from` is a date (2026-12-01) or an RFC 3339 instant")
+        })
 }
 
 pub(crate) async fn reindex(
@@ -58,7 +62,11 @@ pub(crate) async fn reindex(
         Some(key) => Some(chat_key::resolve(&state, key).await?.require_chat_id()?),
         None => None,
     };
-    let from = body.from.as_deref().map(|text| parse_from(text, &state)).transpose()?;
+    let from = body
+        .from
+        .as_deref()
+        .map(|text| parse_from(text, &state))
+        .transpose()?;
     let job = ReindexJob {
         chat_id,
         from,

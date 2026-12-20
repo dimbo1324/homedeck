@@ -95,12 +95,21 @@ mod count_min {
     #[test]
     fn a_wrong_magic_a_wrong_version_and_a_cut_are_refused() {
         let mut bytes = CountMin::new().encode();
-        assert!(matches!(CountMin::decode(&bytes[..6]), Err(SketchError::Truncated)));
+        assert!(matches!(
+            CountMin::decode(&bytes[..6]),
+            Err(SketchError::Truncated)
+        ));
         bytes[4] = 9;
-        assert!(matches!(CountMin::decode(&bytes), Err(SketchError::Version(9))));
+        assert!(matches!(
+            CountMin::decode(&bytes),
+            Err(SketchError::Version(9))
+        ));
         bytes[4] = 1;
         bytes[0] = b'X';
-        assert!(matches!(CountMin::decode(&bytes), Err(SketchError::BadMagic(_))));
+        assert!(matches!(
+            CountMin::decode(&bytes),
+            Err(SketchError::BadMagic(_))
+        ));
     }
 
     #[test]
@@ -114,7 +123,10 @@ mod count_min {
     fn a_huge_declared_shape_is_malformed() {
         let mut bytes = CountMin::with_shape(2, 2).encode();
         bytes[5..9].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert!(matches!(CountMin::decode(&bytes), Err(SketchError::Malformed(_))));
+        assert!(matches!(
+            CountMin::decode(&bytes),
+            Err(SketchError::Malformed(_))
+        ));
     }
 
     #[test]
@@ -195,7 +207,10 @@ mod top_k {
         let top = summary.top();
         assert_eq!(top.len(), 2);
         assert_eq!((top[0].term.as_str(), top[0].count), ("a", 5));
-        assert_eq!((top[1].term.as_str(), top[1].count, top[1].error), ("c", 3, 2));
+        assert_eq!(
+            (top[1].term.as_str(), top[1].count, top[1].error),
+            ("c", 3, 2)
+        );
     }
 
     #[test]
@@ -213,7 +228,10 @@ mod top_k {
         summary.add("a", 1);
         let mut bytes = summary.encode();
         bytes[1] = b'Z';
-        assert!(matches!(TopK::decode(&bytes), Err(SketchError::BadMagic(_))));
+        assert!(matches!(
+            TopK::decode(&bytes),
+            Err(SketchError::BadMagic(_))
+        ));
         assert!(matches!(TopK::decode(&[]), Err(SketchError::Truncated)));
         let mut bad = TopK::with_capacity(4).encode();
         bad[5] = 0;
@@ -284,14 +302,26 @@ mod hyper_log_log {
     #[test]
     fn a_wrong_magic_version_precision_and_a_cut_are_refused() {
         let mut bytes = filled(10).encode();
-        assert!(matches!(HyperLogLog::decode(&bytes[..3]), Err(SketchError::Truncated)));
+        assert!(matches!(
+            HyperLogLog::decode(&bytes[..3]),
+            Err(SketchError::Truncated)
+        ));
         bytes[5] = 11;
-        assert!(matches!(HyperLogLog::decode(&bytes), Err(SketchError::Shape(_))));
+        assert!(matches!(
+            HyperLogLog::decode(&bytes),
+            Err(SketchError::Shape(_))
+        ));
         bytes[5] = 12;
         bytes[4] = 2;
-        assert!(matches!(HyperLogLog::decode(&bytes), Err(SketchError::Version(2))));
+        assert!(matches!(
+            HyperLogLog::decode(&bytes),
+            Err(SketchError::Version(2))
+        ));
         bytes[4] = 1;
         bytes[2] = b'?';
-        assert!(matches!(HyperLogLog::decode(&bytes), Err(SketchError::BadMagic(_))));
+        assert!(matches!(
+            HyperLogLog::decode(&bytes),
+            Err(SketchError::BadMagic(_))
+        ));
     }
 }

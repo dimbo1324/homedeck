@@ -23,7 +23,10 @@ pub async fn run(pool: &PgPool, from: Option<Timestamp>, to: Option<Timestamp>) 
         Some(from) => from,
         None => settings::get::<Timestamp>(pool, SETTING_LAST_RUN)
             .await?
-            .unwrap_or(calendar::day_start(calendar::add_days(calendar::utc_day(to), -DEFAULT_LOOKBACK_DAYS)?)?),
+            .unwrap_or(calendar::day_start(calendar::add_days(
+                calendar::utc_day(to),
+                -DEFAULT_LOOKBACK_DAYS,
+            )?)?),
     };
     if from >= to {
         skipped();
@@ -58,7 +61,12 @@ pub async fn run(pool: &PgPool, from: Option<Timestamp>, to: Option<Timestamp>) 
 
 /// Fills `chat_daily` for finished days that have no line, from the messages themselves.
 /// Today is left to the streaming counters: a line written here would be counted twice.
-async fn refresh_chat_daily(pool: &PgPool, first_day: Date, last_day: Date, now: Timestamp) -> Result<u64> {
+async fn refresh_chat_daily(
+    pool: &PgPool,
+    first_day: Date,
+    last_day: Date,
+    now: Timestamp,
+) -> Result<u64> {
     let today = calendar::utc_day(now);
     let end_day = last_day.min(calendar::add_days(today, -1)?);
     if end_day < first_day {

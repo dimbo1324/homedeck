@@ -76,7 +76,8 @@ struct Compiler<'a> {
 /// A single word that every language's index drops ("de", "и", "the"). Required as a word, it
 /// would miss every message indexed in the language that drops it.
 fn is_stop_word(key: &str) -> bool {
-    !key.contains(char::is_whitespace) && knowledge_core::terms::is_stop_word(&knowledge_core::text::search_key(key))
+    !key.contains(char::is_whitespace)
+        && knowledge_core::terms::is_stop_word(&knowledge_core::text::search_key(key))
 }
 
 fn has_content_word(expr: &Expr) -> bool {
@@ -99,7 +100,9 @@ fn visibility(expr: &Expr, deleted: &mut bool, service: &mut bool) {
             _ => {}
         },
         Expr::And(items) | Expr::Or(items) => {
-            items.iter().for_each(|item| visibility(item, deleted, service));
+            items
+                .iter()
+                .for_each(|item| visibility(item, deleted, service));
         }
         Expr::Not(inner) => visibility(inner, deleted, service),
         Expr::Text(_) | Expr::Filter { .. } => {}
@@ -216,7 +219,9 @@ impl<'a> Compiler<'a> {
                     .chats
                     .get(value)
                     .ok_or_else(|| "this chat is not known".to_string())?;
-                Ok(Fragment::sql("m.chat_id = ANY(").bind(Bind::Ints(ids.clone())).text(")"))
+                Ok(Fragment::sql("m.chat_id = ANY(")
+                    .bind(Bind::Ints(ids.clone()))
+                    .text(")"))
             }
             FilterName::From => {
                 let sender: i64 = value
@@ -237,7 +242,9 @@ impl<'a> Compiler<'a> {
             }
             FilterName::Has => has_filter(value),
             FilterName::Is => is_filter(value),
-            FilterName::Lang => Ok(Fragment::sql("m.lang = ").bind(Bind::Text(value.trim().to_lowercase()))),
+            FilterName::Lang => {
+                Ok(Fragment::sql("m.lang = ").bind(Bind::Text(value.trim().to_lowercase())))
+            }
             FilterName::Len => len_filter(value),
             FilterName::Topic => Ok(topic_filter(value.trim())),
         }
@@ -297,14 +304,19 @@ fn len_filter(value: &str) -> Result<Fragment, String> {
     let length: u32 = digits
         .parse()
         .map_err(|_| "len: is written like len:>200".to_string())?;
-    Ok(Fragment::sql(format!("char_length(m.text) {operator} ")).bind(Bind::Int(i64::from(length))))
+    Ok(
+        Fragment::sql(format!("char_length(m.text) {operator} "))
+            .bind(Bind::Int(i64::from(length))),
+    )
 }
 
 fn topic_filter(value: &str) -> Fragment {
     let base = "EXISTS (SELECT 1 FROM message_topics mt JOIN topics t ON t.topic_id = mt.topic_id \
                 WHERE mt.chat_id = m.chat_id AND mt.msg_id = m.msg_id AND ";
     match value.parse::<i64>() {
-        Ok(id) => Fragment::sql(format!("{base}t.topic_id = ")).bind(Bind::Int(id)).text(")"),
+        Ok(id) => Fragment::sql(format!("{base}t.topic_id = "))
+            .bind(Bind::Int(id))
+            .text(")"),
         Err(_) => Fragment::sql(format!("{base}t.label ILIKE '%' || "))
             .bind(Bind::Text(escape_like(value)))
             .text(" || '%')"),

@@ -35,12 +35,18 @@ impl From<BackupError> for ApiFailure {
 }
 
 pub(crate) async fn run(state: &AppState) -> Result<BackupResult, BackupError> {
-    let _running = state.backup_lock.try_lock().map_err(|_| BackupError::Busy)?;
+    let _running = state
+        .backup_lock
+        .try_lock()
+        .map_err(|_| BackupError::Busy)?;
     let started = Instant::now();
     let directory = state.env.paths.backups.join("postgres");
     tokio::fs::create_dir_all(&directory).await?;
 
-    let date = Timestamp::now().to_zoned(state.zone.clone()).strftime("%Y-%m-%d").to_string();
+    let date = Timestamp::now()
+        .to_zoned(state.zone.clone())
+        .strftime("%Y-%m-%d")
+        .to_string();
     let target = directory.join(format!("{date}.dump"));
     let partial = directory.join(format!("{date}.dump.partial"));
     let postgres = &state.postgres;

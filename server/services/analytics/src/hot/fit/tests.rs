@@ -4,7 +4,11 @@ use super::*;
 
 fn sample(msgs: f64, authors: f64, liked: bool) -> Sample {
     Sample {
-        x: feature_vector(&Features { msgs, authors, ..Features::default() }),
+        x: feature_vector(&Features {
+            msgs,
+            authors,
+            ..Features::default()
+        }),
         liked,
     }
 }
@@ -23,12 +27,22 @@ fn separable(per_class: usize) -> Vec<Sample> {
 fn separable_data_converges_to_non_negative_weights_with_the_configured_total() {
     let weights = fit(&separable(30), 9.0).expect("the fit converges");
     let all = [
-        weights.msgs, weights.authors, weights.replies, weights.views, weights.forwards,
-        weights.reactions, weights.spread, weights.trend, weights.relevance,
+        weights.msgs,
+        weights.authors,
+        weights.replies,
+        weights.views,
+        weights.forwards,
+        weights.reactions,
+        weights.spread,
+        weights.trend,
+        weights.relevance,
     ];
     assert!(all.iter().all(|w| *w >= 0.0 && w.is_finite()));
     assert!((all.iter().sum::<f64>() - 9.0).abs() < 1e-6);
-    assert!(weights.msgs + weights.authors > 8.0, "the separating features carry the weight");
+    assert!(
+        weights.msgs + weights.authors > 8.0,
+        "the separating features carry the weight"
+    );
 }
 
 #[test]
@@ -57,7 +71,11 @@ fn verdicts_below_the_minimum_are_not_enough() {
 
 #[test]
 fn a_feedback_row_maps_to_the_features_of_the_item_with_that_number() {
-    let features = serde_json::to_value(Features { msgs: 12.0, ..Features::default() }).unwrap();
+    let features = serde_json::to_value(Features {
+        msgs: 12.0,
+        ..Features::default()
+    })
+    .unwrap();
     let row = FeedbackRow {
         item_no: 2,
         verdict: "up".to_string(),
@@ -79,6 +97,10 @@ fn a_feedback_row_without_stored_features_is_skipped() {
         items: serde_json::json!([{"no": 1}]),
     };
     assert!(sample_of(&row).is_none());
-    let missing = FeedbackRow { item_no: 9, verdict: "up".to_string(), items: serde_json::json!([]) };
+    let missing = FeedbackRow {
+        item_no: 9,
+        verdict: "up".to_string(),
+        items: serde_json::json!([]),
+    };
     assert!(sample_of(&missing).is_none());
 }

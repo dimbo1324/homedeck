@@ -19,7 +19,14 @@ fn try_compile(text: &str) -> Result<Compiled, CompileError> {
     let query = Query::parse(text).expect("a valid query");
     let chats = HashMap::from([("@bancos".to_string(), vec![1, 2])]);
     let zone = TimeZone::get("America/Montevideo").unwrap();
-    compile(&query, &CompileInput { now: now(), zone: &zone, chats: &chats })
+    compile(
+        &query,
+        &CompileInput {
+            now: now(),
+            zone: &zone,
+            chats: &chats,
+        },
+    )
 }
 
 fn strict(text: &str) -> String {
@@ -97,14 +104,26 @@ fn the_relaxed_form_drops_the_words_but_keeps_filters_and_exclusions() {
     assert!(sql.contains("TRUE"), "{sql}");
     assert!(sql.contains("cardinality(m.urls)"));
     assert!(sql.contains("NOT COALESCE("));
-    assert_eq!(sql.matches("hd_query").count(), 1, "only the excluded word stays real: {sql}");
+    assert_eq!(
+        sql.matches("hd_query").count(),
+        1,
+        "only the excluded word stays real: {sql}"
+    );
 }
 
 #[test]
 fn has_filters() {
     assert!(strict("has:link").contains("COALESCE(cardinality(m.urls), 0) > 0"));
     assert!(strict("has:media").contains("message_media"));
-    for kind in ["photo", "video", "voice", "audio", "document", "sticker", "video-note"] {
+    for kind in [
+        "photo",
+        "video",
+        "voice",
+        "audio",
+        "document",
+        "sticker",
+        "video-note",
+    ] {
         let sql = strict(&format!("has:{kind}"));
         assert!(sql.contains("mm.type = ANY("), "{kind}: {sql}");
         assert!(sql.contains("m.media ->> 'type'"), "{kind}");
@@ -145,16 +164,34 @@ fn date_filters_bound_the_message_date() {
     assert!(strict("until:2026-11-01").contains("m.date < $1"));
     for filter in ["on:2026-11-01", "period:2026-11-01..2026-11-10"] {
         let sql = strict(filter);
-        assert!(sql.contains("m.date >= $1") && sql.contains("m.date < $2"), "{filter}: {sql}");
+        assert!(
+            sql.contains("m.date >= $1") && sql.contains("m.date < $2"),
+            "{filter}: {sql}"
+        );
     }
-    assert!(!try_compile("period:2026-11-01..2026-11-10").unwrap().periods.is_empty());
-    assert!(try_compile("since:banana").unwrap_err().message.contains("period"));
+    assert!(
+        !try_compile("period:2026-11-01..2026-11-10")
+            .unwrap()
+            .periods
+            .is_empty()
+    );
+    assert!(
+        try_compile("since:banana")
+            .unwrap_err()
+            .message
+            .contains("period")
+    );
 }
 
 #[test]
 fn chat_filter_uses_the_resolved_ids_and_refuses_an_unknown_name() {
     assert!(strict("chat:@bancos").contains("m.chat_id = ANY($1)"));
-    assert!(try_compile("chat:@nowhere").unwrap_err().message.contains("not known"));
+    assert!(
+        try_compile("chat:@nowhere")
+            .unwrap_err()
+            .message
+            .contains("not known")
+    );
 }
 
 #[test]
@@ -185,16 +222,26 @@ fn what_a_person_types_never_becomes_sql_text() {
 #[test]
 fn bind_numbers_are_dense() {
     let sql = strict("bank has:voice len:>3 since:2026-11-01 chat:@bancos");
-    let highest = (1..40).filter(|n| sql.contains(&format!("${n}"))).max().unwrap();
+    let highest = (1..40)
+        .filter(|n| sql.contains(&format!("${n}")))
+        .max()
+        .unwrap();
     for number in 1..=highest {
-        assert!(sql.contains(&format!("${number}")), "${number} missing in {sql}");
+        assert!(
+            sql.contains(&format!("${number}")),
+            "${number} missing in {sql}"
+        );
     }
 }
 
 #[test]
 fn a_stop_word_beside_real_words_restricts_nothing() {
     let sql = strict("tasa de interés");
-    assert_eq!(sql.matches("hd_query").count(), 2, "only tasa and interés are required: {sql}");
+    assert_eq!(
+        sql.matches("hd_query").count(),
+        2,
+        "only tasa and interés are required: {sql}"
+    );
     let russian = strict("счёт в банке");
     assert_eq!(russian.matches("hd_query").count(), 2, "{russian}");
 }

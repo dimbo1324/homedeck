@@ -109,7 +109,12 @@ impl CountMin {
             out.push(MODE_SPARSE);
             put_varint(&mut out, nonzero as u64);
             let mut previous = 0usize;
-            for (index, cell) in self.cells.iter().enumerate().filter(|(_, cell)| **cell != 0) {
+            for (index, cell) in self
+                .cells
+                .iter()
+                .enumerate()
+                .filter(|(_, cell)| **cell != 0)
+            {
                 put_varint(&mut out, (index - previous) as u64);
                 put_varint(&mut out, u64::from(*cell));
                 previous = index;
@@ -144,13 +149,27 @@ impl CountMin {
                 let mut index = 0usize;
                 for position in 0..count {
                     let step = reader.varint_usize()?;
-                    index = if position == 0 { step } else { index.checked_add(step).ok_or(SketchError::Malformed("an index overflow"))? };
-                    let value = u32::try_from(reader.varint()?).map_err(|_| SketchError::Malformed("a cell beyond u32"))?;
-                    *cells.get_mut(index).ok_or(SketchError::Malformed("a cell index out of range"))? = value;
+                    index = if position == 0 {
+                        step
+                    } else {
+                        index
+                            .checked_add(step)
+                            .ok_or(SketchError::Malformed("an index overflow"))?
+                    };
+                    let value = u32::try_from(reader.varint()?)
+                        .map_err(|_| SketchError::Malformed("a cell beyond u32"))?;
+                    *cells
+                        .get_mut(index)
+                        .ok_or(SketchError::Malformed("a cell index out of range"))? = value;
                 }
             }
             _ => return Err(SketchError::Malformed("an unknown count-min mode")),
         }
-        Ok(Self { width, depth, total, cells })
+        Ok(Self {
+            width,
+            depth,
+            total,
+            cells,
+        })
     }
 }

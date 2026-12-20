@@ -19,7 +19,10 @@ fn the_postgres_url_has_every_part_and_the_encoded_password() {
         password: SecretString::new("p@ss/word"),
         max_connections: 8,
     };
-    assert_eq!(env.url().expose(), "postgres://homedeck:p%40ss%2Fword@postgres:5432/homedeck");
+    assert_eq!(
+        env.url().expose(),
+        "postgres://homedeck:p%40ss%2Fword@postgres:5432/homedeck"
+    );
 }
 
 #[test]
@@ -46,16 +49,31 @@ fn the_data_folders_are_named_under_the_config_directory() {
         models: "/m".into(),
         session: "/s".into(),
     };
-    assert_eq!(paths.server_toml(), std::path::PathBuf::from("/c/server.toml"));
-    assert_eq!(paths.chats_toml(), std::path::PathBuf::from("/c/chats.toml"));
-    assert_eq!(paths.interests_toml(), std::path::PathBuf::from("/c/interests.toml"));
-    assert_eq!(paths.telegram_json(), std::path::PathBuf::from("/c/telegram.json"));
+    assert_eq!(
+        paths.server_toml(),
+        std::path::PathBuf::from("/c/server.toml")
+    );
+    assert_eq!(
+        paths.chats_toml(),
+        std::path::PathBuf::from("/c/chats.toml")
+    );
+    assert_eq!(
+        paths.interests_toml(),
+        std::path::PathBuf::from("/c/interests.toml")
+    );
+    assert_eq!(
+        paths.telegram_json(),
+        std::path::PathBuf::from("/c/telegram.json")
+    );
     assert_eq!(paths.digests_dir(), std::path::PathBuf::from("/e/digests"));
 }
 
 #[test]
 fn a_blank_variable_counts_as_unset() {
-    assert_eq!(string_var("HDTEST_SURELY_UNSET_VARIABLE", "fallback"), "fallback");
+    assert_eq!(
+        string_var("HDTEST_SURELY_UNSET_VARIABLE", "fallback"),
+        "fallback"
+    );
 }
 
 #[test]

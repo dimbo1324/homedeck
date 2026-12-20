@@ -53,9 +53,13 @@ pub async fn run(
     .await;
     match fitted {
         Ok(fit::Outcome::Updated(verdicts)) => note("refit_verdicts", verdicts),
-        Ok(fit::Outcome::NotFitted) => tracing::info!("the weight fit did not converge; keeping the current weights"),
+        Ok(fit::Outcome::NotFitted) => {
+            tracing::info!("the weight fit did not converge; keeping the current weights")
+        }
         Ok(fit::Outcome::TooFewVerdicts(_)) => {}
-        Err(error) => tracing::warn!(%error, "fitting the hot weights failed; keeping the current weights"),
+        Err(error) => {
+            tracing::warn!(%error, "fitting the hot weights failed; keeping the current weights")
+        }
     }
     let (weights, penalties) = store::resolve(pool, config).await?;
     let periods = match config.trend_weeks {
@@ -94,7 +98,11 @@ fn windows_for(job: &PeriodJob, now: Timestamp) -> Vec<Window> {
         (from, to) => {
             let to = to.unwrap_or(now);
             let from = from.unwrap_or_else(|| to.checked_sub(day * 7).unwrap_or(to));
-            if from < to { vec![Window { from, to }] } else { Vec::new() }
+            if from < to {
+                vec![Window { from, to }]
+            } else {
+                Vec::new()
+            }
         }
     }
 }

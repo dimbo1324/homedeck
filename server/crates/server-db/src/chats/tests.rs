@@ -33,7 +33,11 @@ fn a_number_stays_a_number() {
 
 #[test]
 fn the_display_form_never_carries_an_invitation_hash() {
-    for written in ["https://t.me/+SecretHash99", "t.me/joinchat/SecretHash99", "+SecretHash99"] {
+    for written in [
+        "https://t.me/+SecretHash99",
+        "t.me/joinchat/SecretHash99",
+        "+SecretHash99",
+    ] {
         let shown = display_reference(written);
         assert_eq!(shown, "https://t.me/+…");
         assert!(!shown.contains("SecretHash99"));

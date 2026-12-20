@@ -155,16 +155,19 @@ impl Bus {
         timeout: Duration,
     ) -> Result<Rep> {
         let bytes = serde_json::to_vec(request)?;
-        let reply = tokio::time::timeout(timeout, self.client.request(subject.to_string(), bytes.into()))
-            .await
-            .map_err(|_| CommonError::Request {
-                subject: subject.to_string(),
-                reason: format!("no reply within {} s", timeout.as_secs()),
-            })?
-            .map_err(|error| CommonError::Request {
-                subject: subject.to_string(),
-                reason: error.to_string(),
-            })?;
+        let reply = tokio::time::timeout(
+            timeout,
+            self.client.request(subject.to_string(), bytes.into()),
+        )
+        .await
+        .map_err(|_| CommonError::Request {
+            subject: subject.to_string(),
+            reason: format!("no reply within {} s", timeout.as_secs()),
+        })?
+        .map_err(|error| CommonError::Request {
+            subject: subject.to_string(),
+            reason: error.to_string(),
+        })?;
         Ok(serde_json::from_slice(&reply.payload)?)
     }
 
@@ -285,7 +288,11 @@ pub async fn run_consumer(
     failed: Arc<dyn FailedJobSink>,
     cancel: CancellationToken,
 ) -> Result<()> {
-    let stream = bus.js.get_stream(spec.stream).await.map_err(CommonError::bus)?;
+    let stream = bus
+        .js
+        .get_stream(spec.stream)
+        .await
+        .map_err(CommonError::bus)?;
     let consumer: PullConsumer = stream
         .get_or_create_consumer(
             spec.durable,
@@ -301,7 +308,11 @@ pub async fn run_consumer(
         .await
         .map_err(CommonError::bus)?;
     let messages = consumer.messages().await.map_err(CommonError::bus)?;
-    tracing::info!(stream = spec.stream, consumer = spec.durable, "consumer started");
+    tracing::info!(
+        stream = spec.stream,
+        consumer = spec.durable,
+        "consumer started"
+    );
 
     let tally = Tally::default();
     let messages = messages.take_until(cancel.cancelled_owned());
@@ -310,7 +321,9 @@ pub async fn run_consumer(
         async move {
             match next {
                 Ok(message) => deliver(bus, spec, message, handler, failed, tally).await,
-                Err(error) => tracing::warn!(consumer = spec.durable, %error, "consumer stream error"),
+                Err(error) => {
+                    tracing::warn!(consumer = spec.durable, %error, "consumer stream error")
+                }
             }
         }
     });
@@ -415,7 +428,13 @@ async fn process(
         Err(HandlerError::Retry(reason)) | Err(HandlerError::Fatal(reason)) => {
             tracing::error!(subject = %delivery.subject, attempt, %reason, "job failed for good");
             failed
-                .record(stream, &delivery.subject, &delivery.payload, &reason, attempt)
+                .record(
+                    stream,
+                    &delivery.subject,
+                    &delivery.payload,
+                    &reason,
+                    attempt,
+                )
                 .await;
             let raised = bus
                 .alert(

@@ -2,7 +2,8 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use server_common::api::{
-    Accepted, CheckRequest, LoginCode, LoginPassword, LoginStart, LoginState, RecheckRequest, TrimRequest,
+    Accepted, CheckRequest, LoginCode, LoginPassword, LoginStart, LoginState, RecheckRequest,
+    TrimRequest,
 };
 use server_common::ctl::{CollectorReply, CollectorRequest, DialogWire, commands};
 
@@ -45,7 +46,9 @@ async fn chat_command(
         days,
         ..request_for(caller)
     };
-    Ok(Json(accepted(collector::call(state, command, request).await?)))
+    Ok(Json(accepted(
+        collector::call(state, command, request).await?,
+    )))
 }
 
 pub(crate) async fn pause_chat(
@@ -91,7 +94,14 @@ pub(crate) async fn backfill_deeper(
     body: Bytes,
 ) -> ApiResult<Accepted> {
     let options: RecheckRequest = optional_json(&body)?;
-    chat_command(&state, &caller, &key, commands::BACKFILL_DEEPER, options.days).await
+    chat_command(
+        &state,
+        &caller,
+        &key,
+        commands::BACKFILL_DEEPER,
+        options.days,
+    )
+    .await
 }
 
 pub(crate) async fn pause_all(
@@ -205,7 +215,9 @@ pub(crate) async fn login_password(
     ApiJson(body): ApiJson<LoginPassword>,
 ) -> ApiResult<LoginState> {
     if !caller.is_cli() {
-        return Err(ApiFailure::forbidden("the 2FA password is accepted only from hdctl"));
+        return Err(ApiFailure::forbidden(
+            "the 2FA password is accepted only from hdctl",
+        ));
     }
     if body.password.is_empty() || body.password.chars().count() > 256 {
         return Err(ApiFailure::bad_request("the password is empty or too long"));
@@ -223,7 +235,10 @@ pub(crate) async fn logout(
     ApiQuery(query): ApiQuery<ConfirmQuery>,
     body: Bytes,
 ) -> ApiResult<Accepted> {
-    require_confirm(query.confirm || body_confirm(&body), "logging out of Telegram")?;
+    require_confirm(
+        query.confirm || body_confirm(&body),
+        "logging out of Telegram",
+    )?;
     let reply = collector::call(&state, commands::LOGOUT, request_for(&caller)).await?;
     Ok(Json(accepted(reply)))
 }

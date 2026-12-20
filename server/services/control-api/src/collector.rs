@@ -40,7 +40,9 @@ pub(crate) async fn call(
         Ok(CollectorReply::Error { code, message }) => Err(refusal(&code, &message)),
         Ok(reply) => Ok(reply),
         Err(CommonError::Request { .. }) => Err(ApiFailure::collector_unavailable()),
-        Err(CommonError::Codec(_)) => Err(ApiFailure::upstream("the collector's reply could not be read")),
+        Err(CommonError::Codec(_)) => Err(ApiFailure::upstream(
+            "the collector's reply could not be read",
+        )),
         Err(other) => Err(other.into()),
     }
 }
@@ -67,7 +69,8 @@ pub(crate) async fn snapshot(state: &AppState) -> Option<CachedStatus> {
         return Some(cached);
     }
     let mut connection = state.valkey.clone()?;
-    let raw: redis::RedisResult<Option<String>> = connection.get(cache_keys::COLLECTOR_STATUS).await;
+    let raw: redis::RedisResult<Option<String>> =
+        connection.get(cache_keys::COLLECTOR_STATUS).await;
     match raw {
         Ok(Some(text)) => serde_json::from_str(&text).ok(),
         Ok(None) => None,
@@ -80,7 +83,12 @@ pub(crate) async fn snapshot(state: &AppState) -> Option<CachedStatus> {
 
 /// Keeps the cache fresh from `evt.collector.status` and feeds the library sync.
 pub(crate) async fn run_status_listener(state: AppState) {
-    let mut subscription = match state.bus.client().subscribe(subjects::COLLECTOR_STATUS).await {
+    let mut subscription = match state
+        .bus
+        .client()
+        .subscribe(subjects::COLLECTOR_STATUS)
+        .await
+    {
         Ok(subscription) => subscription,
         Err(error) => {
             tracing::error!(%error, "could not subscribe to the collector status");
@@ -107,7 +115,11 @@ pub(crate) async fn run_status_listener(state: AppState) {
 fn decode(payload: &[u8]) -> Option<CollectorStatus> {
     serde_json::from_slice::<CollectorStatus>(payload)
         .ok()
-        .or_else(|| Envelope::<CollectorStatus>::decode(payload).ok().map(|envelope| envelope.payload))
+        .or_else(|| {
+            Envelope::<CollectorStatus>::decode(payload)
+                .ok()
+                .map(|envelope| envelope.payload)
+        })
 }
 
 async fn store(state: &AppState, status: CollectorStatus) {
@@ -120,7 +132,11 @@ async fn store(state: &AppState, status: CollectorStatus) {
         && let Ok(text) = serde_json::to_string(&cached)
     {
         let saved: redis::RedisResult<()> = connection
-            .set_ex(cache_keys::COLLECTOR_STATUS, text, cache_keys::COLLECTOR_STATUS_TTL.as_secs())
+            .set_ex(
+                cache_keys::COLLECTOR_STATUS,
+                text,
+                cache_keys::COLLECTOR_STATUS_TTL.as_secs(),
+            )
             .await;
         if let Err(error) = saved {
             tracing::warn!(%error, "could not cache the collector status");

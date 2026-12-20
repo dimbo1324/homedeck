@@ -21,8 +21,14 @@ fn status_json() -> serde_json::Value {
 
 #[test]
 fn a_collector_refusal_maps_to_the_matching_http_status() {
-    assert_eq!(refusal("not_found", "no such chat").status(), StatusCode::NOT_FOUND);
-    assert_eq!(refusal("bad_request", "x").status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refusal("not_found", "no such chat").status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        refusal("bad_request", "x").status(),
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(refusal("invalid", "x").status(), StatusCode::BAD_REQUEST);
 }
 
@@ -58,9 +64,17 @@ fn garbage_is_not_a_status() {
 
 #[test]
 fn a_request_carries_the_actor_and_nothing_else() {
-    let caller = Caller { actor: "tg:42".into(), channel: "bot".into() };
+    let caller = Caller {
+        actor: "tg:42".into(),
+        channel: "bot".into(),
+    };
     let request = request_for(&caller);
     assert_eq!(request.actor, "tg:42");
-    assert!(request.chat_id.is_none() && request.phone.is_none() && request.code.is_none() && request.password.is_none());
+    assert!(
+        request.chat_id.is_none()
+            && request.phone.is_none()
+            && request.code.is_none()
+            && request.password.is_none()
+    );
     assert!(!request.repair);
 }

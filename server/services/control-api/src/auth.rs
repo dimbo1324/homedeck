@@ -34,13 +34,20 @@ impl Caller {
     }
 }
 
-pub(crate) async fn authenticate(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
+pub(crate) async fn authenticate(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
     let caller = match identify(&state, request.headers()) {
         Ok(caller) => caller,
         Err(failure) => return failure.into_response(),
     };
     request.extensions_mut().insert(caller.clone());
-    if matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
+    if matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    ) {
         return next.run(request).await;
     }
     audited(state, caller, request, next).await
@@ -79,7 +86,9 @@ fn check_headers(expected_token: &str, headers: &HeaderMap) -> Result<Caller, Ap
 
 fn bearer(header: &str) -> Option<&str> {
     let (scheme, token) = header.split_once(' ')?;
-    scheme.eq_ignore_ascii_case("bearer").then_some(token.trim())
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then_some(token.trim())
 }
 
 fn valid_actor(actor: &str) -> bool {
@@ -128,8 +137,15 @@ async fn audited(state: AppState, caller: Caller, request: Request, next: Next) 
             format!("http {}", status.as_u16())
         };
         let params = json!({ "body": sanitize_for_audit(body_copy) });
-        if let Err(error) =
-            server_db::audit::record(&state.pool, &caller.actor, &caller.channel, &action, params, &result).await
+        if let Err(error) = server_db::audit::record(
+            &state.pool,
+            &caller.actor,
+            &caller.channel,
+            &action,
+            params,
+            &result,
+        )
+        .await
         {
             tracing::error!(%error, %action, "could not write the audit record");
         }

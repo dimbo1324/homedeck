@@ -15,10 +15,10 @@ use server_common::llm::LlmClient;
 use server_common::privacy::LocalOnlyLookup;
 use server_common::secret::read_secret;
 use server_common::{heartbeat, shutdown};
+use server_db::PgReady;
 use server_db::chats::PgLocalOnly;
 use server_db::failed_jobs::PgFailedJobs;
 use server_db::heartbeat::PgHeartbeat;
-use server_db::PgReady;
 use server_digest::DigestDeps;
 use server_tools::privacy::Aliases;
 use server_tools::{ToolEnv, default_registry};
@@ -56,7 +56,11 @@ async fn connect_valkey(url: &str) -> Option<ConnectionManager> {
     None
 }
 
-pub(crate) async fn run(env: ServiceEnv, config: ServerConfig, cancel: CancellationToken) -> anyhow::Result<()> {
+pub(crate) async fn run(
+    env: ServiceEnv,
+    config: ServerConfig,
+    cancel: CancellationToken,
+) -> anyhow::Result<()> {
     let pool = server_db::connect(&env.postgres()?, SERVICE).await?;
     let bus = Bus::connect(&env.nats, SERVICE).await?;
     let valkey = connect_valkey(&env.valkey_url).await;
@@ -122,7 +126,9 @@ pub(crate) async fn run(env: ServiceEnv, config: ServerConfig, cancel: Cancellat
         let bus = bus.clone();
         let handler = Arc::new(DigestJobs::new(digest_deps));
         let failed = Arc::new(PgFailedJobs(pool));
-        tokio::spawn(async move { bus::run_consumer(&bus, jobs::spec(), handler, failed, cancel).await })
+        tokio::spawn(
+            async move { bus::run_consumer(&bus, jobs::spec(), handler, failed, cancel).await },
+        )
     };
 
     let mut server = server;

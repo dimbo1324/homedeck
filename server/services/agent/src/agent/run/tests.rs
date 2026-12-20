@@ -21,7 +21,12 @@ async fn script(server: &MockServer, answers: Vec<wiremock::ResponseTemplate>) {
     }
 }
 
-async fn run_loop(world: &World, tool_scope: Option<Vec<i64>>, alias_scope: Scope, max_rounds: u32) -> Result<RunOutput, AgentError> {
+async fn run_loop(
+    world: &World,
+    tool_scope: Option<Vec<i64>>,
+    alias_scope: Scope,
+    max_rounds: u32,
+) -> Result<RunOutput, AgentError> {
     let ctx = world.ctx().with_scope(tool_scope);
     let cancel = CancellationToken::new();
     run(RunInput {
@@ -39,13 +44,21 @@ async fn run_loop(world: &World, tool_scope: Option<Vec<i64>>, alias_scope: Scop
 
 #[test]
 fn an_error_result_names_its_code_and_message() {
-    let content: serde_json::Value = serde_json::from_str(&error_content("bad_request", "nope")).unwrap();
-    assert_eq!(content, json!({ "error": "bad_request", "message": "nope" }));
+    let content: serde_json::Value =
+        serde_json::from_str(&error_content("bad_request", "nope")).unwrap();
+    assert_eq!(
+        content,
+        json!({ "error": "bad_request", "message": "nope" })
+    );
 }
 
 #[test]
 fn absorbing_a_result_records_what_the_model_may_cite_and_the_chats_it_touched() {
-    let mut seen = Seen { returned: Default::default(), infos: Default::default(), chats: BTreeSet::new() };
+    let mut seen = Seen {
+        returned: Default::default(),
+        infos: Default::default(),
+        chats: BTreeSet::new(),
+    };
     let source = SourceInfo {
         chat_id: 1,
         msg_id: 2,
@@ -54,7 +67,9 @@ fn absorbing_a_result_records_what_the_model_may_cite_and_the_chats_it_touched()
         link: None,
         snippet: "s".to_string(),
     };
-    let outcome = ToolOutcome::new(json!({})).with_sources(vec![source]).with_chats(vec![9]);
+    let outcome = ToolOutcome::new(json!({}))
+        .with_sources(vec![source])
+        .with_chats(vec![9]);
     seen.absorb(&outcome);
     assert!(seen.returned.contains(&(1, 2)));
     assert!(seen.infos.contains_key(&(1, 2)));
@@ -73,7 +88,9 @@ async fn a_cloud_answer_stays_on_the_cloud_alias_when_no_chat_is_private() {
         ],
     )
     .await;
-    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5).await.unwrap();
+    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5)
+        .await
+        .unwrap();
     assert_eq!(output.answer, "done");
     assert_eq!(output.tool_calls, 1);
     assert_eq!(output.alias, ModelAlias::Smart);
@@ -85,7 +102,9 @@ async fn a_cloud_answer_stays_on_the_cloud_alias_when_no_chat_is_private() {
 async fn a_private_chat_in_the_scope_runs_locally_from_the_start() {
     let world = start().await;
     script(&world.llm, vec![text_answer("done")]).await;
-    let output = run_loop(&world, Some(vec![3]), Scope::Chats(vec![3]), 5).await.unwrap();
+    let output = run_loop(&world, Some(vec![3]), Scope::Chats(vec![3]), 5)
+        .await
+        .unwrap();
     assert_eq!(output.alias, ModelAlias::SmartLocal);
     assert_eq!(world.models_asked().await, ["smart-local"]);
 }
@@ -113,15 +132,25 @@ async fn a_result_that_reveals_a_private_chat_moves_the_rest_to_the_local_alias_
         ],
     )
     .await;
-    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5).await.unwrap();
+    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5)
+        .await
+        .unwrap();
     assert_eq!(output.alias, ModelAlias::SmartLocal);
     assert_eq!(output.tool_calls, 2);
-    assert_eq!(world.models_asked().await, ["smart", "smart-local", "smart-local"]);
+    assert_eq!(
+        world.models_asked().await,
+        ["smart", "smart-local", "smart-local"]
+    );
 
     let requests = world.requests().await;
     let second = requests[1]["messages"].as_array().unwrap();
     assert_eq!(second.last().unwrap()["role"], "tool");
-    assert!(second.last().unwrap()["content"].as_str().unwrap().contains("Resumen ya hecho"));
+    assert!(
+        second.last().unwrap()["content"]
+            .as_str()
+            .unwrap()
+            .contains("Resumen ya hecho")
+    );
 }
 
 #[tokio::test]
@@ -136,13 +165,25 @@ async fn a_tool_that_fails_tells_the_model_and_the_loop_goes_on() {
         ],
     )
     .await;
-    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5).await.unwrap();
+    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 5)
+        .await
+        .unwrap();
     assert_eq!(output.answer, "recovered");
     let requests = world.requests().await;
-    let tool_message = requests[1]["messages"].as_array().unwrap().last().unwrap().clone();
+    let tool_message = requests[1]["messages"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
     assert_eq!(tool_message["role"], "tool");
     assert_eq!(tool_message["tool_call_id"], "c1");
-    assert!(tool_message["content"].as_str().unwrap().contains("not_found"));
+    assert!(
+        tool_message["content"]
+            .as_str()
+            .unwrap()
+            .contains("not_found")
+    );
 }
 
 #[tokio::test]
@@ -157,14 +198,26 @@ async fn when_the_rounds_run_out_the_model_is_asked_once_more_without_tools() {
         ],
     )
     .await;
-    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 1).await.unwrap();
+    let output = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 1)
+        .await
+        .unwrap();
     assert_eq!(output.answer, "final");
     let requests = world.requests().await;
     assert_eq!(requests.len(), 2);
     assert!(requests[0].get("tools").is_some());
     assert!(requests[1].get("tools").is_none());
-    let last = requests[1]["messages"].as_array().unwrap().last().unwrap().clone();
-    assert!(last["content"].as_str().unwrap().contains("No more tool calls"));
+    let last = requests[1]["messages"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
+    assert!(
+        last["content"]
+            .as_str()
+            .unwrap()
+            .contains("No more tool calls")
+    );
 }
 
 #[tokio::test]
@@ -172,7 +225,10 @@ async fn when_the_rounds_run_out_the_model_is_asked_once_more_without_tools() {
 async fn an_empty_answer_is_an_upstream_error() {
     let world = start().await;
     script(&world.llm, vec![text_answer("   ")]).await;
-    let error = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 3).await.map(|_| ()).unwrap_err();
+    let error = run_loop(&world, Some(vec![1]), Scope::Chats(vec![1]), 3)
+        .await
+        .map(|_| ())
+        .unwrap_err();
     assert!(matches!(error, AgentError::Upstream(_)));
 }
 

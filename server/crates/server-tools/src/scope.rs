@@ -26,7 +26,9 @@ pub(crate) fn escape_like(text: &str) -> String {
 pub async fn resolve_chat(pool: &PgPool, reference: &str) -> Result<Vec<i64>> {
     let trimmed = reference.trim();
     if trimmed.is_empty() {
-        return Err(ToolError::invalid("a chat is named by an id, a @username or a title"));
+        return Err(ToolError::invalid(
+            "a chat is named by an id, a @username or a title",
+        ));
     }
     if let Ok(number) = trimmed.parse::<i64>() {
         let mut candidates = vec![number];
@@ -37,7 +39,9 @@ pub async fn resolve_chat(pool: &PgPool, reference: &str) -> Result<Vec<i64>> {
                 .fetch_all(pool)
                 .await?;
         return if rows.is_empty() {
-            Err(ToolError::not_found(format!("chat {number} is not in the archive")))
+            Err(ToolError::not_found(format!(
+                "chat {number} is not in the archive"
+            )))
         } else {
             Ok(rows.into_iter().map(|(id,)| id).collect())
         };
@@ -125,7 +129,11 @@ pub async fn resolve_one_chat(pool: &PgPool, reference: &str) -> Result<i64> {
             "`{}` matches {} chats ({}); use the chat id",
             privacy::label(reference),
             many.len(),
-            many.iter().take(5).map(i64::to_string).collect::<Vec<_>>().join(", ")
+            many.iter()
+                .take(5)
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
         ))),
     }
 }

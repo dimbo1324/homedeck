@@ -42,7 +42,9 @@ impl MsgHandler {
 
     async fn ingested(&self, event_id: &str, event: &MsgIngested) -> Result<()> {
         let _chat = self.locks.lock(event.chat_id).await;
-        let Some(row) = messages::fetch(&self.pool, event.chat_id, event.msg_id, Some(event.date)).await? else {
+        let Some(row) =
+            messages::fetch(&self.pool, event.chat_id, event.msg_id, Some(event.date)).await?
+        else {
             return Ok(());
         };
         if !row.is_countable() {
@@ -62,7 +64,9 @@ impl MsgHandler {
 
     async fn edited(&self, event: &MsgEdited) -> Result<()> {
         let _chat = self.locks.lock(event.chat_id).await;
-        let Some(row) = messages::fetch(&self.pool, event.chat_id, event.msg_id, Some(event.date)).await? else {
+        let Some(row) =
+            messages::fetch(&self.pool, event.chat_id, event.msg_id, Some(event.date)).await?
+        else {
             return Ok(());
         };
         self.dups.sync(&row).await

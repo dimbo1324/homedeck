@@ -27,7 +27,14 @@ fn the_kind_is_the_media_type_then_a_link_then_text() {
     assert_eq!(message.kind(), "link");
     message.urls = Some(vec![]);
     assert_eq!(message.kind(), "text");
-    for (media, kind) in [("voice", "voice"), ("video_note", "voice"), ("audio", "voice"), ("photo", "photo"), ("document", "document"), ("video", "video")] {
+    for (media, kind) in [
+        ("voice", "voice"),
+        ("video_note", "voice"),
+        ("audio", "voice"),
+        ("photo", "photo"),
+        ("document", "document"),
+        ("video", "video"),
+    ] {
         message.media_type = Some(media.to_string());
         assert_eq!(message.kind(), kind, "{media}");
     }

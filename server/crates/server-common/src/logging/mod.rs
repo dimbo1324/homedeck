@@ -62,15 +62,21 @@ struct Logging {
 fn init(service: &str) -> Logging {
     let server_toml = crate::env::DataPaths::from_env().server_toml();
     let applied = read(&server_toml).unwrap_or_default();
-    let pin = std::env::var("RUST_LOG").ok().filter(|value| !value.trim().is_empty());
+    let pin = std::env::var("RUST_LOG")
+        .ok()
+        .filter(|value| !value.trim().is_empty());
     let directives = pin.clone().unwrap_or_else(|| applied.directives(service));
     let (filter, handle) = reload::Layer::new(EnvFilter::new(directives));
     let starts = Arc::new(AtomicBool::new(applied.starts));
     let registry = tracing_subscriber::registry().with(filter);
     if std::env::var("HOMEDECK_LOG_FORMAT").is_ok_and(|format| format == "plain") {
-        registry.with(tracing_subscriber::fmt::layer().with_target(false)).init();
+        registry
+            .with(tracing_subscriber::fmt::layer().with_target(false))
+            .init();
     } else {
-        registry.with(JsonLayer::new(service, Arc::new(Stdout), starts.clone())).init();
+        registry
+            .with(JsonLayer::new(service, Arc::new(Stdout), starts.clone()))
+            .init();
     }
     log_panics();
     tracing::info!(
@@ -106,7 +112,9 @@ impl Logging {
     }
 
     fn refresh(&mut self) {
-        let Some(wanted) = read(&self.server_toml) else { return };
+        let Some(wanted) = read(&self.server_toml) else {
+            return;
+        };
         if wanted == self.applied {
             return;
         }
@@ -131,8 +139,12 @@ fn read(server_toml: &std::path::Path) -> Option<LoggingConfig> {
         logging: LoggingConfig,
     }
     match std::fs::read_to_string(server_toml) {
-        Ok(text) => toml::from_str::<Section>(&text).ok().map(|section| section.logging),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(LoggingConfig::default()),
+        Ok(text) => toml::from_str::<Section>(&text)
+            .ok()
+            .map(|section| section.logging),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Some(LoggingConfig::default())
+        }
         Err(_) => None,
     }
 }

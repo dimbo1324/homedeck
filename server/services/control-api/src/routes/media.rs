@@ -50,11 +50,19 @@ fn counts(rows: Vec<CountRow>) -> Vec<MediaStatusCount> {
 /// An identifier for a failed event: the file hash, the link hash, or the message.
 fn job_key(payload: &Option<Value>) -> String {
     let inner = payload.as_ref().and_then(|value| value.get("payload"));
-    let text = |name: &str| inner.and_then(|value| value.get(name)).and_then(Value::as_str);
+    let text = |name: &str| {
+        inner
+            .and_then(|value| value.get(name))
+            .and_then(Value::as_str)
+    };
     if let Some(hash) = text("sha256").or_else(|| text("url_hash")) {
         return hash.to_string();
     }
-    let number = |name: &str| inner.and_then(|value| value.get(name)).and_then(Value::as_i64);
+    let number = |name: &str| {
+        inner
+            .and_then(|value| value.get(name))
+            .and_then(Value::as_i64)
+    };
     match (number("chat_id"), number("msg_id")) {
         (Some(chat), Some(message)) => format!("{chat}:{message}"),
         _ => String::new(),

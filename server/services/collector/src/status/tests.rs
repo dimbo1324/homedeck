@@ -12,7 +12,10 @@ fn a_new_cache_says_starting() {
 #[test]
 fn what_is_set_is_what_is_read_and_the_snapshot_is_stamped_now() {
     let cache = StatusCache::new();
-    let mut status = blank(run_state::NOT_CONFIGURED, vec!["no credentials".to_string()]);
+    let mut status = blank(
+        run_state::NOT_CONFIGURED,
+        vec!["no credentials".to_string()],
+    );
     status.at = Timestamp::UNIX_EPOCH;
     cache.set(status);
     assert_eq!(cache.run_state(), "not_configured");
@@ -40,7 +43,14 @@ async fn the_collector_is_ready_in_every_state_but_error() {
     let cache = Arc::new(StatusCache::new());
     let check = CollectorReady(Arc::clone(&cache));
     assert_eq!(check.name(), "collector");
-    for state in ["starting", "need_login", "not_configured", "running", "paused", "stopped"] {
+    for state in [
+        "starting",
+        "need_login",
+        "not_configured",
+        "running",
+        "paused",
+        "stopped",
+    ] {
         cache.set(blank(state, Vec::new()));
         assert!(check.check().await.is_ok(), "{state}");
     }

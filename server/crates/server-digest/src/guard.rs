@@ -33,28 +33,38 @@ pub(crate) fn clip(text: &str, max_chars: usize) -> String {
 /// price has fewer and stays.
 pub(crate) fn scrub(text: &str) -> String {
     let without_mentions = mention().replace_all(text, "");
-    let without_phones = phone_like().replace_all(&without_mentions, |caps: &regex::Captures<'_>| {
-        let found = &caps[0];
-        if found.chars().filter(char::is_ascii_digit).count() >= 9 {
-            String::new()
-        } else {
-            found.to_string()
-        }
-    });
-    without_phones.split_whitespace().collect::<Vec<_>>().join(" ")
+    let without_phones =
+        phone_like().replace_all(&without_mentions, |caps: &regex::Captures<'_>| {
+            let found = &caps[0];
+            if found.chars().filter(char::is_ascii_digit).count() >= 9 {
+                String::new()
+            } else {
+                found.to_string()
+            }
+        });
+    without_phones
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn words(text: &str) -> Vec<String> {
     knowledge_core::text::search_key(text)
         .split_whitespace()
-        .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+        .map(|word| {
+            word.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_string()
+        })
         .filter(|word| !word.is_empty())
         .collect()
 }
 
 /// Every run of [`RUN_WORDS`] consecutive words of a text.
 pub(crate) fn grams(text: &str) -> HashSet<String> {
-    words(text).windows(RUN_WORDS).map(|window| window.join(" ")).collect()
+    words(text)
+        .windows(RUN_WORDS)
+        .map(|window| window.join(" "))
+        .collect()
 }
 
 pub(crate) fn copies_from(text: &str, private_grams: &HashSet<String>) -> bool {

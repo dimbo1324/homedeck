@@ -19,7 +19,9 @@ const FINAL_ATTEMPT: i64 = i64::MAX;
 /// the number processed.
 pub(crate) async fn drain(worker: &Arc<Worker>, cancel: &CancellationToken) -> usize {
     let waiting = worker.in_night_window(&worker.server_config())
-        && store::next_deferred(&worker.pool).await.is_ok_and(|job| job.is_some());
+        && store::next_deferred(&worker.pool)
+            .await
+            .is_ok_and(|job| job.is_some());
     let span = if waiting {
         process!("transcriber.night_drain")
     } else {

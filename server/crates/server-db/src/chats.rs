@@ -42,16 +42,20 @@ const CHAT_COLUMNS: &str = "chat_id, title, username, kind, folder, enabled, loc
      message_count, first_at, last_at";
 
 pub async fn all(pool: &PgPool) -> Result<Vec<ChatRow>> {
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {CHAT_COLUMNS} FROM chats ORDER BY title NULLS LAST, chat_id")))
-        .fetch_all(pool)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {CHAT_COLUMNS} FROM chats ORDER BY title NULLS LAST, chat_id"
+    )))
+    .fetch_all(pool)
+    .await?)
 }
 
 pub async fn get(pool: &PgPool, chat_id: i64) -> Result<Option<ChatRow>> {
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {CHAT_COLUMNS} FROM chats WHERE chat_id = $1")))
-        .bind(chat_id)
-        .fetch_optional(pool)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {CHAT_COLUMNS} FROM chats WHERE chat_id = $1"
+    )))
+    .bind(chat_id)
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// Chat ids carrying any of `tags`.
@@ -142,7 +146,10 @@ pub fn normalize_reference(reference: &str) -> String {
         .or_else(|| without_scheme.strip_prefix("telegram.me/"))
         .unwrap_or(without_scheme);
     let path = path.trim_end_matches('/');
-    if let Some(hash) = path.strip_prefix('+').or_else(|| path.strip_prefix("joinchat/")) {
+    if let Some(hash) = path
+        .strip_prefix('+')
+        .or_else(|| path.strip_prefix("joinchat/"))
+    {
         return format!("+{hash}");
     }
     path.trim_start_matches('@').to_ascii_lowercase()
@@ -251,12 +258,14 @@ pub async fn resolve_library_entry(
 }
 
 pub async fn delete_library_entry(pool: &PgPool, ref_key: &str) -> Result<bool> {
-    Ok(sqlx::query("DELETE FROM library_entries WHERE ref_key = $1")
-        .bind(ref_key)
-        .execute(pool)
-        .await?
-        .rows_affected()
-        == 1)
+    Ok(
+        sqlx::query("DELETE FROM library_entries WHERE ref_key = $1")
+            .bind(ref_key)
+            .execute(pool)
+            .await?
+            .rows_affected()
+            == 1,
+    )
 }
 
 /// Applies the owner's settings to an entry and to its chat in one transaction, so that

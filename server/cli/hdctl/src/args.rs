@@ -6,10 +6,20 @@ use clap::{Args, Parser, Subcommand};
 #[command(name = "hdctl", version, about = "The HomeDeck Server command line")]
 pub(crate) struct Cli {
     /// The control API.
-    #[arg(long, global = true, env = "CONTROL_API_URL", default_value = "http://localhost:8080")]
+    #[arg(
+        long,
+        global = true,
+        env = "CONTROL_API_URL",
+        default_value = "http://localhost:8080"
+    )]
     pub(crate) api: String,
     /// The agent (search, ask, hot topics).
-    #[arg(long, global = true, env = "AGENT_URL", default_value = "http://localhost:8090")]
+    #[arg(
+        long,
+        global = true,
+        env = "AGENT_URL",
+        default_value = "http://localhost:8090"
+    )]
     pub(crate) agent: String,
     /// The internal token. Prefer `--token-file` or the environment: an argument shows in `ps`.
     #[arg(long, global = true, env = "HDCTL_TOKEN", hide_env_values = true)]
@@ -78,8 +88,12 @@ pub(crate) enum ChatsCommand {
         yes: bool,
     },
     /// Without a reference, pauses the whole collector.
-    Pause { reference: Option<String> },
-    Resume { reference: Option<String> },
+    Pause {
+        reference: Option<String>,
+    },
+    Resume {
+        reference: Option<String>,
+    },
     /// `key=value` pairs: local_only, tags, lang_hint, enabled, name.
     Set {
         reference: String,
@@ -133,10 +147,18 @@ pub(crate) enum DigestCommand {
         #[arg(long)]
         status: Option<String>,
     },
-    Show { id: i64 },
-    Approve { id: i64 },
-    Publish { id: i64 },
-    Reject { id: i64 },
+    Show {
+        id: i64,
+    },
+    Approve {
+        id: i64,
+    },
+    Publish {
+        id: i64,
+    },
+    Reject {
+        id: i64,
+    },
 }
 
 #[derive(Debug, Subcommand)]

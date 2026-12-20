@@ -13,13 +13,21 @@ use crate::error::Result;
 /// The strongest deviation among `terms`, counted in `term_daily` over the chats, against
 /// the `periods` equal periods before the window. The grain is whole days, so the window's
 /// length is rounded to days and the current day counts as far as it has gone.
-pub async fn term_z(pool: &PgPool, chat_ids: &[i64], terms: &[String], window: Window, periods: usize) -> Result<f64> {
+pub async fn term_z(
+    pool: &PgPool,
+    chat_ids: &[i64],
+    terms: &[String],
+    window: Window,
+    periods: usize,
+) -> Result<f64> {
     if terms.is_empty() || chat_ids.is_empty() {
         return Ok(0.0);
     }
     let length = window.days();
     let end_day = calendar::utc_day(window.to).to_string();
-    let span = i32::try_from(periods + 1).unwrap_or(i32::MAX).saturating_mul(length);
+    let span = i32::try_from(periods + 1)
+        .unwrap_or(i32::MAX)
+        .saturating_mul(length);
     let rows: Vec<(String, i32, i64)> = sqlx::query_as(
         "SELECT term, (($3::date - day) / $4::int4)::int4 AS bucket, sum(count)::int8
          FROM term_daily
@@ -43,7 +51,9 @@ pub async fn term_z(pool: &PgPool, chat_ids: &[i64], terms: &[String], window: W
 pub fn term_series(rows: Vec<(String, i32, i64)>, periods: usize) -> HashMap<String, Vec<f64>> {
     let mut series: HashMap<String, Vec<f64>> = HashMap::new();
     for (term, bucket, total) in rows {
-        let Ok(index) = usize::try_from(bucket) else { continue };
+        let Ok(index) = usize::try_from(bucket) else {
+            continue;
+        };
         if index > periods {
             continue;
         }
@@ -75,9 +85,17 @@ pub fn cluster_history(rows: Vec<(i32, i64)>, periods: usize) -> Vec<f64> {
 }
 
 /// A cluster's copies in the window against its copies in each of the previous periods.
-pub async fn cluster_z(pool: &PgPool, cluster_id: i64, copies: f64, window: Window, periods: usize) -> Result<f64> {
+pub async fn cluster_z(
+    pool: &PgPool,
+    cluster_id: i64,
+    copies: f64,
+    window: Window,
+    periods: usize,
+) -> Result<f64> {
     let length = window.seconds();
-    let back = i64::try_from(periods).unwrap_or(i64::MAX).saturating_mul(length);
+    let back = i64::try_from(periods)
+        .unwrap_or(i64::MAX)
+        .saturating_mul(length);
     let earliest = window
         .from
         .checked_sub(jiff::SignedDuration::from_secs(back))

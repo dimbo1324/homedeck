@@ -90,14 +90,19 @@ async fn publish(bus: &Bus, status: &CollectorStatus) {
 
 /// Publishes until `cancel` fires. The final "stopped" status is the caller's to send once
 /// the facade has stopped, through [`publish_final`].
-pub(crate) async fn run_publisher(bus: Bus, cache: std::sync::Arc<StatusCache>, cancel: CancellationToken) {
+pub(crate) async fn run_publisher(
+    bus: Bus,
+    cache: std::sync::Arc<StatusCache>,
+    cancel: CancellationToken,
+) {
     let mut last: Option<(Option<String>, Instant)> = None;
     loop {
         let due = match &last {
             None => true,
             Some((print, at)) => {
                 let elapsed = at.elapsed();
-                elapsed >= REFRESH || (elapsed >= MIN_GAP && *print != fingerprint(&cache.snapshot()))
+                elapsed >= REFRESH
+                    || (elapsed >= MIN_GAP && *print != fingerprint(&cache.snapshot()))
             }
         };
         if due {

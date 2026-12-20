@@ -17,11 +17,22 @@ fn weights() -> Weights {
 }
 
 fn penalties() -> Penalties {
-    Penalties { spam: 3.0, service: 5.0, stickers_only: 5.0 }
+    Penalties {
+        spam: 3.0,
+        service: 5.0,
+        stickers_only: 5.0,
+    }
 }
 
 fn base() -> Features {
-    Features { msgs: 20.0, authors: 5.0, replies: 8.0, chats: 2.0, relevance: 0.5, ..Features::default() }
+    Features {
+        msgs: 20.0,
+        authors: 5.0,
+        replies: 8.0,
+        chats: 2.0,
+        relevance: 0.5,
+        ..Features::default()
+    }
 }
 
 #[test]
@@ -35,15 +46,42 @@ fn more_of_anything_scores_higher() {
     let p = penalties();
     let low = score(&base(), &w, &p);
     for bump in [
-        Features { msgs: 200.0, ..base() },
-        Features { authors: 50.0, ..base() },
-        Features { replies: 80.0, ..base() },
-        Features { views: 100_000.0, ..base() },
-        Features { forwards: 40.0, ..base() },
-        Features { reactions: 40.0, ..base() },
-        Features { chats: 6.0, ..base() },
-        Features { z_trend: 3.0, ..base() },
-        Features { relevance: 0.9, ..base() },
+        Features {
+            msgs: 200.0,
+            ..base()
+        },
+        Features {
+            authors: 50.0,
+            ..base()
+        },
+        Features {
+            replies: 80.0,
+            ..base()
+        },
+        Features {
+            views: 100_000.0,
+            ..base()
+        },
+        Features {
+            forwards: 40.0,
+            ..base()
+        },
+        Features {
+            reactions: 40.0,
+            ..base()
+        },
+        Features {
+            chats: 6.0,
+            ..base()
+        },
+        Features {
+            z_trend: 3.0,
+            ..base()
+        },
+        Features {
+            relevance: 0.9,
+            ..base()
+        },
     ] {
         assert!(score(&bump, &w, &p) > low);
     }
@@ -53,7 +91,17 @@ fn more_of_anything_scores_higher() {
 fn a_negative_trend_is_not_a_penalty() {
     let w = weights();
     let p = penalties();
-    assert_eq!(score(&Features { z_trend: -4.0, ..base() }, &w, &p), score(&base(), &w, &p));
+    assert_eq!(
+        score(
+            &Features {
+                z_trend: -4.0,
+                ..base()
+            },
+            &w,
+            &p
+        ),
+        score(&base(), &w, &p)
+    );
 }
 
 #[test]
@@ -61,9 +109,48 @@ fn penalties_subtract_exactly() {
     let w = weights();
     let p = penalties();
     let clean = score(&base(), &w, &p);
-    assert!((clean - score(&Features { spam: true, ..base() }, &w, &p) - 3.0).abs() < 1e-9);
-    assert!((clean - score(&Features { service: true, ..base() }, &w, &p) - 5.0).abs() < 1e-9);
-    assert!((clean - score(&Features { stickers_only: true, ..base() }, &w, &p) - 5.0).abs() < 1e-9);
+    assert!(
+        (clean
+            - score(
+                &Features {
+                    spam: true,
+                    ..base()
+                },
+                &w,
+                &p
+            )
+            - 3.0)
+            .abs()
+            < 1e-9
+    );
+    assert!(
+        (clean
+            - score(
+                &Features {
+                    service: true,
+                    ..base()
+                },
+                &w,
+                &p
+            )
+            - 5.0)
+            .abs()
+            < 1e-9
+    );
+    assert!(
+        (clean
+            - score(
+                &Features {
+                    stickers_only: true,
+                    ..base()
+                },
+                &w,
+                &p
+            )
+            - 5.0)
+            .abs()
+            < 1e-9
+    );
 }
 
 #[test]
@@ -75,7 +162,12 @@ fn one_chat_is_no_spread() {
 
 #[test]
 fn the_feature_vector_follows_the_weights_order() {
-    let vector = feature_vector(&Features { msgs: 1.0, relevance: 2.0, z_trend: -1.0, ..Features::default() });
+    let vector = feature_vector(&Features {
+        msgs: 1.0,
+        relevance: 2.0,
+        z_trend: -1.0,
+        ..Features::default()
+    });
     assert!((vector[0] - 2f64.ln()).abs() < 1e-9);
     assert_eq!(vector[7], 0.0);
     assert_eq!(vector[8], 1.0);
@@ -100,8 +192,16 @@ fn a_noisy_history_dampens_the_trend() {
     assert!(noisy < steady);
 }
 
-fn candidate<'a>(score: f64, embedding: Option<&'a [f32]>, chat_ids: &'a [i64]) -> MmrCandidate<'a> {
-    MmrCandidate { score, embedding, chat_ids }
+fn candidate<'a>(
+    score: f64,
+    embedding: Option<&'a [f32]>,
+    chat_ids: &'a [i64],
+) -> MmrCandidate<'a> {
+    MmrCandidate {
+        score,
+        embedding,
+        chat_ids,
+    }
 }
 
 #[test]
@@ -143,7 +243,10 @@ fn one_chat_never_gets_more_than_its_quota() {
 #[test]
 fn top_n_bounds_the_pick_and_nothing_is_picked_from_nothing() {
     let chats = [[1i64], [2]];
-    let candidates = [candidate(2.0, None, &chats[0]), candidate(1.0, None, &chats[1])];
+    let candidates = [
+        candidate(2.0, None, &chats[0]),
+        candidate(1.0, None, &chats[1]),
+    ];
     assert_eq!(mmr(&candidates, 0.7, 1, 3), [0]);
     assert!(mmr(&[], 0.7, 5, 3).is_empty());
     assert!(mmr(&candidates, 0.7, 0, 3).is_empty());

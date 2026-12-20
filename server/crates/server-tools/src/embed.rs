@@ -28,7 +28,9 @@ pub async fn embed_query(bus: &Bus, text: &str) -> Result<Vec<f32>> {
         })?;
     if reply.error.is_some() {
         tracing::warn!("the enricher refused to embed the query");
-        return Err(ToolError::unavailable("the embedding service could not embed the query"));
+        return Err(ToolError::unavailable(
+            "the embedding service could not embed the query",
+        ));
     }
     let vector = reply
         .vectors
@@ -36,8 +38,13 @@ pub async fn embed_query(bus: &Bus, text: &str) -> Result<Vec<f32>> {
         .next()
         .ok_or_else(|| ToolError::unavailable("the embedding service returned no vector"))?;
     if vector.len() != server_db::vector::DIM {
-        tracing::warn!(dim = vector.len(), "the query vector has an unexpected size");
-        return Err(ToolError::unavailable("the embedding service returned a vector of the wrong size"));
+        tracing::warn!(
+            dim = vector.len(),
+            "the query vector has an unexpected size"
+        );
+        return Err(ToolError::unavailable(
+            "the embedding service returned a vector of the wrong size",
+        ));
     }
     Ok(vector)
 }

@@ -9,7 +9,14 @@ pub struct PgFailedJobs(pub PgPool);
 
 #[async_trait]
 impl server_common::bus::FailedJobSink for PgFailedJobs {
-    async fn record(&self, stream: &str, subject: &str, payload: &[u8], error: &str, attempts: i64) {
+    async fn record(
+        &self,
+        stream: &str,
+        subject: &str,
+        payload: &[u8],
+        error: &str,
+        attempts: i64,
+    ) {
         if let Err(write_error) = insert(&self.0, stream, subject, payload, error, attempts).await {
             tracing::error!(%subject, %write_error, "could not record a failed job");
         }

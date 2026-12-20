@@ -140,7 +140,10 @@ pub(crate) async fn apply_edits(
     }
     let chat_ids: Vec<i64> = latest.iter().map(|edit| edit.chat_id).collect();
     let msg_ids: Vec<i64> = latest.iter().map(|edit| edit.msg_id).collect();
-    let epochs: Vec<i64> = latest.iter().map(|edit| edit.edit_date.as_second()).collect();
+    let epochs: Vec<i64> = latest
+        .iter()
+        .map(|edit| edit.edit_date.as_second())
+        .collect();
     let bodies: Vec<Option<String>> = latest.iter().map(|edit| edit.text.clone()).collect();
     let langs: Vec<Option<String>> = latest
         .iter()
@@ -182,7 +185,10 @@ pub(crate) async fn apply_edits(
 /// Marks the messages of one deletion record deleted (keeping an earlier mark) and returns
 /// the ids that exist; a deletion may arrive without the messages' dates, so rows are found
 /// by `(chat_id, msg_id)`.
-pub(crate) async fn apply_delete(conn: &mut PgConnection, deletion: &DeleteRow) -> Result<Vec<i64>> {
+pub(crate) async fn apply_delete(
+    conn: &mut PgConnection,
+    deletion: &DeleteRow,
+) -> Result<Vec<i64>> {
     let rows: Vec<(i64,)> = sqlx::query_as(
         "UPDATE messages SET deleted_at = COALESCE(deleted_at, to_timestamp($3)), updated_at = now()
          WHERE chat_id = $1 AND msg_id = ANY($2)

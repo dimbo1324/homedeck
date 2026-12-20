@@ -21,7 +21,10 @@ impl ReadinessCheck for Fake {
 }
 
 async fn get(router: Router, path: &str) -> (StatusCode, String) {
-    let response = router.oneshot(Request::builder().uri(path).body(Body::empty()).unwrap()).await.unwrap();
+    let response = router
+        .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let status = response.status();
     let bytes = to_bytes(response.into_body(), 1_000_000).await.unwrap();
     (status, String::from_utf8(bytes.to_vec()).unwrap())
@@ -29,15 +32,27 @@ async fn get(router: Router, path: &str) -> (StatusCode, String) {
 
 #[tokio::test]
 async fn liveness_needs_no_dependency() {
-    let router = router(vec![Box::new(Fake { name: "db", outcome: Err("down") })]);
-    assert_eq!(get(router, "/healthz").await, (StatusCode::OK, "ok".to_string()));
+    let router = router(vec![Box::new(Fake {
+        name: "db",
+        outcome: Err("down"),
+    })]);
+    assert_eq!(
+        get(router, "/healthz").await,
+        (StatusCode::OK, "ok".to_string())
+    );
 }
 
 #[tokio::test]
 async fn readiness_is_ok_when_every_check_passes() {
     let router = router(vec![
-        Box::new(Fake { name: "nats", outcome: Ok(()) }),
-        Box::new(Fake { name: "postgres", outcome: Ok(()) }),
+        Box::new(Fake {
+            name: "nats",
+            outcome: Ok(()),
+        }),
+        Box::new(Fake {
+            name: "postgres",
+            outcome: Ok(()),
+        }),
     ]);
     let (status, body) = get(router, "/readyz").await;
     assert_eq!(status, StatusCode::OK);
@@ -49,8 +64,14 @@ async fn readiness_is_ok_when_every_check_passes() {
 #[tokio::test]
 async fn one_failing_check_makes_the_service_not_ready_and_says_which() {
     let router = router(vec![
-        Box::new(Fake { name: "nats", outcome: Ok(()) }),
-        Box::new(Fake { name: "postgres", outcome: Err("connection refused") }),
+        Box::new(Fake {
+            name: "nats",
+            outcome: Ok(()),
+        }),
+        Box::new(Fake {
+            name: "postgres",
+            outcome: Err("connection refused"),
+        }),
     ]);
     let (status, body) = get(router, "/readyz").await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -70,9 +91,16 @@ async fn a_service_with_no_checks_is_ready() {
 #[tokio::test]
 async fn serve_stops_when_the_token_is_cancelled() {
     let cancel = CancellationToken::new();
-    let task = tokio::spawn(serve("127.0.0.1:0".parse().unwrap(), router(vec![]), cancel.clone()));
+    let task = tokio::spawn(serve(
+        "127.0.0.1:0".parse().unwrap(),
+        router(vec![]),
+        cancel.clone(),
+    ));
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     cancel.cancel();
-    let outcome = tokio::time::timeout(std::time::Duration::from_secs(5), task).await.unwrap().unwrap();
+    let outcome = tokio::time::timeout(std::time::Duration::from_secs(5), task)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(outcome.is_ok());
 }

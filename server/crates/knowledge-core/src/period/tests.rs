@@ -16,26 +16,44 @@ fn zone() -> TimeZone {
 fn the_last_days_end_now_and_start_that_many_days_back() {
     let period = last_days(3, now());
     assert_eq!(period.to, now());
-    assert_eq!(period.from, "2026-12-17T15:00:00Z".parse::<Timestamp>().unwrap());
+    assert_eq!(
+        period.from,
+        "2026-12-17T15:00:00Z".parse::<Timestamp>().unwrap()
+    );
     assert_eq!(period.label, "last 3 days");
 }
 
 #[test]
 fn shorthands_are_week_day_and_month_in_three_languages() {
     for word in ["", "week", "неделя", "semana"] {
-        assert_eq!(resolve_shorthand(word, now(), &zone()).unwrap(), last_days(7, now()), "{word}");
+        assert_eq!(
+            resolve_shorthand(word, now(), &zone()).unwrap(),
+            last_days(7, now()),
+            "{word}"
+        );
     }
     for word in ["day", "день", "dia", "día"] {
-        assert_eq!(resolve_shorthand(word, now(), &zone()).unwrap(), last_days(1, now()), "{word}");
+        assert_eq!(
+            resolve_shorthand(word, now(), &zone()).unwrap(),
+            last_days(1, now()),
+            "{word}"
+        );
     }
     for word in ["month", "месяц", "mes"] {
-        assert_eq!(resolve_shorthand(word, now(), &zone()).unwrap(), last_days(30, now()), "{word}");
+        assert_eq!(
+            resolve_shorthand(word, now(), &zone()).unwrap(),
+            last_days(30, now()),
+            "{word}"
+        );
     }
 }
 
 #[test]
 fn shorthands_ignore_case_and_padding() {
-    assert_eq!(resolve_shorthand("  WEEK ", now(), &zone()).unwrap(), last_days(7, now()));
+    assert_eq!(
+        resolve_shorthand("  WEEK ", now(), &zone()).unwrap(),
+        last_days(7, now())
+    );
 }
 
 #[test]

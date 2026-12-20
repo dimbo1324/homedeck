@@ -17,7 +17,10 @@ fn stdout_and_stderr_frames_are_joined_without_their_headers() {
 
 #[test]
 fn a_container_with_a_terminal_sends_plain_text_that_passes_through() {
-    assert_eq!(demultiplex(b"plain log line\nanother\n"), "plain log line\nanother\n");
+    assert_eq!(
+        demultiplex(b"plain log line\nanother\n"),
+        "plain log line\nanother\n"
+    );
 }
 
 #[test]
@@ -55,8 +58,14 @@ fn invalid_utf8_is_replaced_not_fatal() {
 
 #[test]
 fn container_names_follow_the_compose_project() {
-    assert_eq!(container_name("homedeck-server", "bot"), "homedeck-server-bot-1");
-    assert_eq!(container_name("other", "control-api"), "other-control-api-1");
+    assert_eq!(
+        container_name("homedeck-server", "bot"),
+        "homedeck-server-bot-1"
+    );
+    assert_eq!(
+        container_name("other", "control-api"),
+        "other-control-api-1"
+    );
 }
 
 #[test]
@@ -79,6 +88,9 @@ fn everything_that_may_be_restarted_may_also_be_read() {
 #[test]
 fn service_names_are_plain_so_they_cannot_alter_the_proxy_path() {
     for service in LOG_SERVICES.iter().chain(RESTART_SERVICES.iter()) {
-        assert!(service.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "{service}");
+        assert!(
+            service.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
+            "{service}"
+        );
     }
 }

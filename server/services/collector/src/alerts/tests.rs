@@ -32,7 +32,10 @@ fn a_flood_wait_alerts_only_above_ten_minutes() {
     };
     assert!(at(0).is_none());
     assert!(at(90).is_none());
-    assert!(at(600).is_none(), "ten minutes exactly is not longer than ten minutes");
+    assert!(
+        at(600).is_none(),
+        "ten minutes exactly is not longer than ten minutes"
+    );
     let alert = at(601).unwrap();
     assert_eq!(alert.code, "flood_wait");
     assert_eq!(alert.chat_id, Some(-100));
@@ -70,11 +73,17 @@ fn account_wide_limits_and_lost_access_alert() {
 #[test]
 fn disk_and_session_notices_map_to_their_codes_and_levels() {
     let stopped = classify(&notice(None, "disk_backfill_stopped", "")).unwrap();
-    assert_eq!((stopped.code, stopped.level), ("disk_high", AlertLevel::Warning));
+    assert_eq!(
+        (stopped.code, stopped.level),
+        ("disk_high", AlertLevel::Warning)
+    );
     let full = classify(&notice(None, "disk_exhausted", "")).unwrap();
     assert_eq!((full.code, full.level), ("disk_high", AlertLevel::Critical));
     let revoked = classify(&notice(None, "session_revoked", "")).unwrap();
-    assert_eq!((revoked.code, revoked.level), ("login", AlertLevel::Critical));
+    assert_eq!(
+        (revoked.code, revoked.level),
+        ("login", AlertLevel::Critical)
+    );
 }
 
 #[test]
@@ -119,11 +128,17 @@ fn a_cooldown_holds_per_code_and_per_chat() {
     assert!(cooldowns.allow(&a, start));
     assert!(!cooldowns.allow(&a, start + Duration::from_secs(10)));
     assert!(
-        cooldowns.allow(&candidate("no_access", Some(2), hour), start + Duration::from_secs(10)),
+        cooldowns.allow(
+            &candidate("no_access", Some(2), hour),
+            start + Duration::from_secs(10)
+        ),
         "another chat has its own cooldown"
     );
     assert!(
-        cooldowns.allow(&candidate("disk_high", Some(1), hour), start + Duration::from_secs(10)),
+        cooldowns.allow(
+            &candidate("disk_high", Some(1), hour),
+            start + Duration::from_secs(10)
+        ),
         "another code has its own cooldown"
     );
     assert!(cooldowns.allow(&a, start + hour), "the cooldown ends");
@@ -144,12 +159,21 @@ fn the_memory_of_sent_alerts_is_bounded() {
     let cooldowns = Cooldowns::default();
     let start = Instant::now();
     for chat in 0..(MAX_REMEMBERED as i64 + 10) {
-        assert!(cooldowns.allow(&candidate("no_access", Some(chat), Duration::from_secs(1)), start));
+        assert!(cooldowns.allow(
+            &candidate("no_access", Some(chat), Duration::from_secs(1)),
+            start
+        ));
     }
     let later = start + COOLDOWN_NO_ACCESS + Duration::from_secs(1);
-    assert!(cooldowns.allow(&candidate("no_access", Some(-1), Duration::from_secs(1)), later));
+    assert!(cooldowns.allow(
+        &candidate("no_access", Some(-1), Duration::from_secs(1)),
+        later
+    ));
     let remembered = cooldowns.sent.lock().unwrap().len();
-    assert!(remembered <= 2, "old entries were pruned, {remembered} left");
+    assert!(
+        remembered <= 2,
+        "old entries were pruned, {remembered} left"
+    );
 }
 
 fn status(state: RunState, disk: Option<(u64, u64)>) -> ServiceStatus {
@@ -176,17 +200,38 @@ fn needing_a_login_alerts_once_per_entry_into_the_state() {
 #[test]
 fn a_disk_below_the_low_watermark_alerts_every_time_and_the_cooldown_throttles() {
     let mut watch = StatusWatch::default();
-    assert!(watch.observe(&status(RunState::Running, Some((100, 50)))).is_empty());
-    assert!(watch.observe(&status(RunState::Running, Some((50, 50)))).is_empty());
+    assert!(
+        watch
+            .observe(&status(RunState::Running, Some((100, 50))))
+            .is_empty()
+    );
+    assert!(
+        watch
+            .observe(&status(RunState::Running, Some((50, 50))))
+            .is_empty()
+    );
     let low = watch.observe(&status(RunState::Running, Some((49, 50))));
     assert_eq!(low.len(), 1);
-    assert_eq!((low[0].code, low[0].level), ("disk_high", AlertLevel::Warning));
-    assert_eq!(watch.observe(&status(RunState::Running, Some((1, 50)))).len(), 1);
+    assert_eq!(
+        (low[0].code, low[0].level),
+        ("disk_high", AlertLevel::Warning)
+    );
+    assert_eq!(
+        watch
+            .observe(&status(RunState::Running, Some((1, 50))))
+            .len(),
+        1
+    );
 }
 
 #[test]
 fn no_alert_text_carries_a_phone_a_code_or_a_password() {
-    let secrets = ["+598 99 123 456", "59899123456", "12345", "hunter2-password"];
+    let secrets = [
+        "+598 99 123 456",
+        "59899123456",
+        "12345",
+        "hunter2-password",
+    ];
     let events = [
         ServiceEvent::Login {
             step: LoginStep::NeedCode,

@@ -24,9 +24,15 @@ fn collect(expr: &Expr, out: &mut Vec<String>) {
 
 /// Every `chat:` value of the query, mapped to the chats it means. A value that matches no
 /// chat is an error here, before any SQL is built.
-pub(crate) async fn chat_filters(pool: &PgPool, query: &Query) -> Result<HashMap<String, Vec<i64>>> {
+pub(crate) async fn chat_filters(
+    pool: &PgPool,
+    query: &Query,
+) -> Result<HashMap<String, Vec<i64>>> {
     let mut values = Vec::new();
-    query.terms.iter().for_each(|term| collect(term, &mut values));
+    query
+        .terms
+        .iter()
+        .for_each(|term| collect(term, &mut values));
     values.sort();
     values.dedup();
     let mut resolved = HashMap::new();

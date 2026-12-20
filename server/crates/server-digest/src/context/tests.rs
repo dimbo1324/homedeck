@@ -14,12 +14,19 @@ fn member(msg: i64, text: &str, link: Option<&str>) -> Member {
 #[test]
 fn members_are_numbered_with_their_extras_and_public_link() {
     let context = ItemContext {
-        members: vec![member(1, "первое\nсообщение", Some("https://t.me/pub/1")), member(2, "второе", None)],
+        members: vec![
+            member(1, "первое\nсообщение", Some("https://t.me/pub/1")),
+            member(2, "второе", None),
+        ],
         allowed_links: HashSet::new(),
         private_grams: HashSet::new(),
     };
     let rendered = render(&context);
-    assert!(rendered.starts_with("[1] первое сообщение (media text: расшифровка) (url: https://t.me/pub/1)\n"));
+    assert!(
+        rendered.starts_with(
+            "[1] первое сообщение (media text: расшифровка) (url: https://t.me/pub/1)\n"
+        )
+    );
     assert!(rendered.contains("[2] второе (media text: расшифровка)\n"));
     assert!(!rendered.contains("[2] второе (media text: расшифровка) (url"));
 }

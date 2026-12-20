@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use homedeck_chats::library;
 use jiff::Timestamp;
-use server_common::api::{AddChat, Accepted, ChatView, UpdateChat};
+use server_common::api::{Accepted, AddChat, ChatView, UpdateChat};
 use server_common::ctl::CollectorChat;
 use server_db::chats::{self, ChatRow, LibraryRow, NewLibraryEntry};
 
@@ -14,7 +14,8 @@ use crate::chat_key::{self, ChatTarget};
 use crate::collector;
 use crate::failure::{ApiFailure, ApiResult};
 use crate::input::{
-    ApiJson, ApiQuery, ConfirmQuery, clean_lang, clean_name, clean_reference, clean_tags, require_confirm,
+    ApiJson, ApiQuery, ConfirmQuery, clean_lang, clean_name, clean_reference, clean_tags,
+    require_confirm,
 };
 use crate::library_sync;
 use crate::state::AppState;
@@ -39,9 +40,17 @@ pub(crate) async fn merged(state: &AppState) -> Result<Vec<Merged>, ApiFailure> 
     let snapshot = collector::snapshot(state).await;
     let live: HashMap<i64, &CollectorChat> = snapshot
         .as_ref()
-        .map(|cached| cached.status.chats.iter().map(|chat| (chat.chat_id, chat)).collect())
+        .map(|cached| {
+            cached
+                .status
+                .chats
+                .iter()
+                .map(|chat| (chat.chat_id, chat))
+                .collect()
+        })
         .unwrap_or_default();
-    let by_key: HashMap<&str, &LibraryRow> = rows.iter().map(|row| (row.ref_key.as_str(), row)).collect();
+    let by_key: HashMap<&str, &LibraryRow> =
+        rows.iter().map(|row| (row.ref_key.as_str(), row)).collect();
     let by_id: HashMap<i64, &ChatRow> = chat_rows.iter().map(|chat| (chat.chat_id, chat)).collect();
     let now = Timestamp::now();
 
@@ -56,10 +65,21 @@ pub(crate) async fn merged(state: &AppState) -> Result<Vec<Merged>, ApiFailure> 
         }
         let chat = chat_id.and_then(|id| by_id.get(&id).copied());
         let collector_chat = chat_id.and_then(|id| live.get(&id).copied());
-        let mut view = base_view(chats::display_reference(&entry.reference), chat, collector_chat, now);
-        view.name = entry.name.clone().or_else(|| row.and_then(|row| row.name.clone()));
+        let mut view = base_view(
+            chats::display_reference(&entry.reference),
+            chat,
+            collector_chat,
+            now,
+        );
+        view.name = entry
+            .name
+            .clone()
+            .or_else(|| row.and_then(|row| row.name.clone()));
         view.enabled = entry.enabled;
-        view.local_only = row.map_or_else(|| chats::is_invitation(&entry.reference), |row| row.local_only);
+        view.local_only = row.map_or_else(
+            || chats::is_invitation(&entry.reference),
+            |row| row.local_only,
+        );
         view.tags = row.map(|row| row.tags.clone()).unwrap_or_default();
         view.lang_hint = row.and_then(|row| row.lang_hint.clone()).or(view.lang_hint);
         view.resolution = row.and_then(|row| row.resolution.clone());
@@ -80,7 +100,10 @@ pub(crate) async fn merged(state: &AppState) -> Result<Vec<Merged>, ApiFailure> 
         view.local_only = chat.local_only;
         view.tags = chat.tags.clone();
         view.lang_hint = chat.lang_hint.clone();
-        out.push(Merged { ref_key: None, view });
+        out.push(Merged {
+            ref_key: None,
+            view,
+        });
     }
     Ok(out)
 }
@@ -91,7 +114,9 @@ fn base_view(
     live: Option<&CollectorChat>,
     now: Timestamp,
 ) -> ChatView {
-    let last_at = chat.and_then(ChatRow::last).or_else(|| live.and_then(|chat| chat.newest_date));
+    let last_at = chat
+        .and_then(ChatRow::last)
+        .or_else(|| live.and_then(|chat| chat.newest_date));
     let phase = live.map(|chat| chat.phase.clone());
     let lag_s = (phase.as_deref() == Some("live"))
         .then(|| last_at.map(|last| (now.as_second() - last.as_second()).max(0)))
@@ -118,7 +143,13 @@ fn base_view(
 }
 
 pub(crate) async fn list(State(state): State<AppState>) -> ApiResult<Vec<ChatView>> {
-    Ok(Json(merged(&state).await?.into_iter().map(|item| item.view).collect()))
+    Ok(Json(
+        merged(&state)
+            .await?
+            .into_iter()
+            .map(|item| item.view)
+            .collect(),
+    ))
 }
 
 fn library_failure(message: String) -> ApiFailure {
@@ -138,11 +169,16 @@ pub(crate) async fn add(
     let name = clean_name(body.name)?;
     let tags = clean_tags(body.tags)?;
     let lang = clean_lang(body.lang_hint)?;
-    let local_only = body.local_only.unwrap_or_else(|| chats::is_invitation(&reference));
+    let local_only = body
+        .local_only
+        .unwrap_or_else(|| chats::is_invitation(&reference));
 
     let path = state.env.paths.chats_toml();
     let (file_ref, file_name) = (reference.clone(), name.clone());
-    let added = tokio::task::spawn_blocking(move || library::add_entry(&path, &file_ref, file_name.as_deref())).await?;
+    let added = tokio::task::spawn_blocking(move || {
+        library::add_entry(&path, &file_ref, file_name.as_deref())
+    })
+    .await?;
     added.map_err(|error| library_failure(error.to_string()))?;
 
     let entry = NewLibraryEntry {
@@ -249,7 +285,10 @@ pub(crate) async fn remove(
     ApiQuery(query): ApiQuery<ConfirmQuery>,
     body: axum::body::Bytes,
 ) -> ApiResult<Accepted> {
-    require_confirm(query.confirm || crate::input::body_confirm(&body), "deleting a chat")?;
+    require_confirm(
+        query.confirm || crate::input::body_confirm(&body),
+        "deleting a chat",
+    )?;
     let target = chat_key::resolve(&state, &key).await?;
     let entry = target.require_entry()?.reference.clone();
     let path = state.env.paths.chats_toml();

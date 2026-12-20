@@ -27,9 +27,20 @@ fn row(text: Option<&str>) -> MessageRow {
         reactions: None,
         reactions_total: None,
         hidden_urls: None,
-        analysis: Analysis { lang: Some("en".into()), text_hash: Some(42), simhash: None },
+        analysis: Analysis {
+            lang: Some("en".into()),
+            text_hash: Some(42),
+            simhash: None,
+        },
         archive_part: "2026-12_001".into(),
-        links: vec![LinkRef { url: "https://e.org".into(), hash: "h".into(), internal: None }; 2],
+        links: vec![
+            LinkRef {
+                url: "https://e.org".into(),
+                hash: "h".into(),
+                internal: None
+            };
+            2
+        ],
         media_kind: Some("voice".into()),
     }
 }
@@ -101,7 +112,10 @@ fn an_edit_event_is_keyed_by_the_edit_moment_so_successive_edits_are_distinct() 
 #[test]
 fn a_deletion_event_is_keyed_by_its_lowest_id_and_the_moment() {
     let event = deleted("indexer", -1001, vec![9, 3, 7], date());
-    assert_eq!(event.envelope.id, format!("msg.deleted:-1001:3:{}", date().as_second()));
+    assert_eq!(
+        event.envelope.id,
+        format!("msg.deleted:-1001:3:{}", date().as_second())
+    );
     assert_eq!(event.subject, "msg.deleted.-1001");
     assert_eq!(payload(&event)["msg_ids"], serde_json::json!([9, 3, 7]));
 }
@@ -128,9 +142,15 @@ fn a_media_job_goes_to_its_types_subject_with_the_file_in_its_id() {
     let sha = "ab".repeat(32);
     let event = media("indexer", &job(MediaType::Voice, &sha)).unwrap();
     assert_eq!(event.subject, "media.voice");
-    assert_eq!(event.envelope.id, format!("media.voice.{}:-1001:5:0", &sha[..16]));
+    assert_eq!(
+        event.envelope.id,
+        format!("media.voice.{}:-1001:5:0", &sha[..16])
+    );
     let other = media("indexer", &job(MediaType::Voice, &"cd".repeat(32))).unwrap();
-    assert_ne!(event.envelope.id, other.envelope.id, "a changed file is a new job");
+    assert_ne!(
+        event.envelope.id, other.envelope.id,
+        "a changed file is a new job"
+    );
     for (kind, subject) in [
         (MediaType::VideoNote, "media.video_note"),
         (MediaType::Audio, "media.audio"),

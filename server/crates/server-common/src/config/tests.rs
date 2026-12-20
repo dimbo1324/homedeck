@@ -48,7 +48,10 @@ fn a_partial_file_keeps_the_other_defaults() {
 fn a_file_that_does_not_parse_is_an_error_not_the_defaults() {
     let dir = tempfile::tempdir().unwrap();
     let path = write(&dir, "[owner\ntelegram_ids = ");
-    assert!(matches!(ServerConfig::load(&path), Err(CommonError::Config(_))));
+    assert!(matches!(
+        ServerConfig::load(&path),
+        Err(CommonError::Config(_))
+    ));
 }
 
 #[test]
@@ -80,12 +83,16 @@ fn a_digest_with_no_items_or_no_quota_is_refused() {
 
 #[test]
 fn the_shipped_example_parses_and_says_what_it_documents() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../deploy/config/server.toml.example");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../deploy/config/server.toml.example");
     let config = ServerConfig::load(&path).unwrap();
     assert_eq!(config.owner.telegram_ids, [123456789]);
     assert_eq!(config.digest.default_target, "@my_digest_channel");
     assert_eq!(config.digest.schedule.len(), 1);
-    assert_eq!(config.digest.schedule[0].chats_tags, ["banks", "docs", "rent"]);
+    assert_eq!(
+        config.digest.schedule[0].chats_tags,
+        ["banks", "docs", "rent"]
+    );
     assert_eq!(config.hot.trend_weeks, 8);
     assert_eq!(config.hot.weights.relevance, 2.0);
     assert_eq!(config.hot.penalties.service, 5.0);
@@ -104,7 +111,10 @@ fn the_owner_is_known_by_telegram_id() {
 
 #[test]
 fn the_zone_is_the_configured_one() {
-    assert_eq!(ServerConfig::default().timezone().iana_name(), Some(DEFAULT_TIMEZONE));
+    assert_eq!(
+        ServerConfig::default().timezone().iana_name(),
+        Some(DEFAULT_TIMEZONE)
+    );
 }
 
 #[test]

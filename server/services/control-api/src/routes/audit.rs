@@ -1,6 +1,6 @@
+use axum::Extension;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Extension;
 use server_common::api::AuditRecord;
 
 use crate::auth::Caller;
@@ -17,7 +17,9 @@ pub(crate) async fn record(
 ) -> Result<StatusCode, ApiFailure> {
     let action = body.action.trim();
     if action.is_empty() || action.chars().count() > 100 || action.chars().any(char::is_control) {
-        return Err(ApiFailure::bad_request("the action is empty, too long or has control characters"));
+        return Err(ApiFailure::bad_request(
+            "the action is empty, too long or has control characters",
+        ));
     }
     server_db::audit::record(
         &state.pool,

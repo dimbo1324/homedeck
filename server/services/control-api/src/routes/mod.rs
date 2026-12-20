@@ -26,30 +26,54 @@ pub(crate) fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/v1/status", get(status::get_status))
         .route("/v1/chats", get(chats::list).post(chats::add))
-        .route("/v1/chats/{key}", patch(chats::update).delete(chats::remove))
+        .route(
+            "/v1/chats/{key}",
+            patch(chats::update).delete(chats::remove),
+        )
         .route("/v1/chats/{key}/pause", post(collector_cmds::pause_chat))
         .route("/v1/chats/{key}/resume", post(collector_cmds::resume_chat))
-        .route("/v1/chats/{key}/recheck", post(collector_cmds::recheck_chat))
-        .route("/v1/chats/{key}/refetch", post(collector_cmds::refetch_chat))
-        .route("/v1/chats/{key}/backfill-deeper", post(collector_cmds::backfill_deeper))
+        .route(
+            "/v1/chats/{key}/recheck",
+            post(collector_cmds::recheck_chat),
+        )
+        .route(
+            "/v1/chats/{key}/refetch",
+            post(collector_cmds::refetch_chat),
+        )
+        .route(
+            "/v1/chats/{key}/backfill-deeper",
+            post(collector_cmds::backfill_deeper),
+        )
         .route("/v1/collector/pause", post(collector_cmds::pause_all))
         .route("/v1/collector/resume", post(collector_cmds::resume_all))
         .route("/v1/collector/trim", post(collector_cmds::trim))
         .route("/v1/collector/check", post(collector_cmds::check))
-        .route("/v1/telegram/login/start", post(collector_cmds::login_start))
+        .route(
+            "/v1/telegram/login/start",
+            post(collector_cmds::login_start),
+        )
         .route("/v1/telegram/login/code", post(collector_cmds::login_code))
-        .route("/v1/telegram/login/password", post(collector_cmds::login_password))
+        .route(
+            "/v1/telegram/login/password",
+            post(collector_cmds::login_password),
+        )
         .route("/v1/telegram/logout", post(collector_cmds::logout))
         .route("/v1/telegram/dialogs", get(collector_cmds::dialogs))
         .route("/v1/digests", get(digests::list).post(digests::build))
-        .route("/v1/digests/mode", get(digests::get_mode).put(digests::put_mode))
+        .route(
+            "/v1/digests/mode",
+            get(digests::get_mode).put(digests::put_mode),
+        )
         .route("/v1/digests/{id}", get(digests::get))
         .route("/v1/digests/{id}/rendering", get(digests::rendering))
         .route("/v1/digests/{id}/approve", post(digests::approve))
         .route("/v1/digests/{id}/publish", post(digests::publish))
         .route("/v1/digests/{id}/reject", post(digests::reject))
         .route("/v1/digests/{id}/rewrite", post(digests::rewrite))
-        .route("/v1/digests/{id}/items/{no}/remove", post(digests::remove_item))
+        .route(
+            "/v1/digests/{id}/items/{no}/remove",
+            post(digests::remove_item),
+        )
         .route("/v1/digests/{id}/content", put(digests::edit_content))
         .route("/v1/digests/{id}/feedback", post(digests::feedback))
         .route("/v1/digests/{id}/published", post(digests::published))
@@ -62,10 +86,19 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/interests", get(interests::get_interests))
         .route("/v1/interests/examples", post(interests::add_example))
         .route("/v1/logs/{service}", get(logs::get_logs))
-        .route("/v1/services/{service}/restart", post(logs::restart_service))
-        .route("/v1/settings", get(settings::get_settings).patch(settings::patch_settings))
+        .route(
+            "/v1/services/{service}/restart",
+            post(logs::restart_service),
+        )
+        .route(
+            "/v1/settings",
+            get(settings::get_settings).patch(settings::patch_settings),
+        )
         .route("/v1/audit", post(audit::record))
-        .route_layer(middleware::from_fn_with_state(state.clone(), auth::authenticate))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::authenticate,
+        ))
         .with_state(state.clone());
 
     let checks: Vec<Box<dyn ReadinessCheck>> = vec![

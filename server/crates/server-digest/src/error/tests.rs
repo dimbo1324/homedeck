@@ -20,12 +20,27 @@ fn what_will_never_succeed_is_not() {
 
 #[test]
 fn common_errors_map_to_their_kind() {
-    assert!(matches!(DigestError::from(CommonError::Llm("m".into())), DigestError::Llm(_)));
-    assert!(matches!(DigestError::from(CommonError::Privacy("m".into())), DigestError::Privacy(_)));
-    assert!(matches!(DigestError::from(CommonError::Bus("m".into())), DigestError::Bus(_)));
     assert!(matches!(
-        DigestError::from(CommonError::Request { subject: "s".into(), reason: "r".into() }),
+        DigestError::from(CommonError::Llm("m".into())),
+        DigestError::Llm(_)
+    ));
+    assert!(matches!(
+        DigestError::from(CommonError::Privacy("m".into())),
+        DigestError::Privacy(_)
+    ));
+    assert!(matches!(
+        DigestError::from(CommonError::Bus("m".into())),
         DigestError::Bus(_)
     ));
-    assert!(matches!(DigestError::from(CommonError::Config("c".into())), DigestError::Invalid(_)));
+    assert!(matches!(
+        DigestError::from(CommonError::Request {
+            subject: "s".into(),
+            reason: "r".into()
+        }),
+        DigestError::Bus(_)
+    ));
+    assert!(matches!(
+        DigestError::from(CommonError::Config("c".into())),
+        DigestError::Invalid(_)
+    ));
 }

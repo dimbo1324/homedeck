@@ -18,7 +18,10 @@ use crate::store::{self, StoredItem};
 pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), DigestError> {
     let row = store::load(&deps.pool, job.digest_id).await?;
     if !matches!(row.status.as_str(), "draft" | "approved") {
-        return Err(DigestError::Invalid(format!("a digest in status {} cannot be rewritten", row.status)));
+        return Err(DigestError::Invalid(format!(
+            "a digest in status {} cannot be rewritten",
+            row.status
+        )));
     }
     let mut items = row.stored_items()?;
     let (from, to) = row.period();
@@ -35,7 +38,9 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
             }
             vec![index]
         }
-        None => (0..items.len()).filter(|index| !items[*index].view.removed).collect(),
+        None => (0..items.len())
+            .filter(|index| !items[*index].view.removed)
+            .collect(),
     };
     if targets.is_empty() {
         return Err(DigestError::NothingToReport);
@@ -44,10 +49,18 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
     let mut model: Option<String> = None;
     for index in targets {
         let item = &mut items[index];
-        let ids: Vec<MemberId> = item.members.iter().map(|member| (member.chat_id, member.msg_id)).collect();
+        let ids: Vec<MemberId> = item
+            .members
+            .iter()
+            .map(|member| (member.chat_id, member.msg_id))
+            .collect();
         let context = context::load(&deps.pool, &ids).await?;
         if context.members.is_empty() {
-            tracing::warn!(digest_id = job.digest_id, item_no = item.view.no, "an item's messages are gone; kept as it was");
+            tracing::warn!(
+                digest_id = job.digest_id,
+                item_no = item.view.no,
+                "an item's messages are gone; kept as it was"
+            );
             continue;
         }
         let hints = Hints {
@@ -65,10 +78,16 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
                 model = model.or(composed.model);
             }
             Composition::Extractive(_) => {
-                tracing::warn!(digest_id = job.digest_id, item_no = item.view.no, "no acceptable rewrite; the item is kept as it was");
+                tracing::warn!(
+                    digest_id = job.digest_id,
+                    item_no = item.view.no,
+                    "no acceptable rewrite; the item is kept as it was"
+                );
             }
             Composition::Unavailable => {
-                return Err(DigestError::Llm("the model gateway could not be reached".to_string()));
+                return Err(DigestError::Llm(
+                    "the model gateway could not be reached".to_string(),
+                ));
             }
         }
     }
@@ -84,10 +103,24 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
         title
     };
 
-    let views: Vec<DigestItemView> = items.iter().map(|item: &StoredItem| item.view.clone()).collect();
-    let label = format!("{} — {}", display(from, &deps.zone), display(to, &deps.zone));
+    let views: Vec<DigestItemView> = items
+        .iter()
+        .map(|item: &StoredItem| item.view.clone())
+        .collect();
+    let label = format!(
+        "{} — {}",
+        display(from, &deps.zone),
+        display(to, &deps.zone)
+    );
     let content = digest_render::markdown(&title, &label, &views);
-    store::finish_rewrite(&deps.pool, job.digest_id, &content, &items, model.as_deref().unwrap_or("smart")).await?;
+    store::finish_rewrite(
+        &deps.pool,
+        job.digest_id,
+        &content,
+        &items,
+        model.as_deref().unwrap_or("smart"),
+    )
+    .await?;
     emit_draft(deps, job.digest_id, &row.target_chat, from, to).await?;
     tracing::info!(digest_id = job.digest_id, "digest rewritten");
     Ok(())

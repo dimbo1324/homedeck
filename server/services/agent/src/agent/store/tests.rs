@@ -18,7 +18,8 @@ fn the_state_round_trips() {
         aliases: vec![(900, 1)],
         returned: vec![(1, 5)],
     };
-    let back: ConversationState = serde_json::from_value(serde_json::to_value(&state).unwrap()).unwrap();
+    let back: ConversationState =
+        serde_json::from_value(serde_json::to_value(&state).unwrap()).unwrap();
     assert_eq!(back.chat_ids, state.chat_ids);
     assert_eq!(back.aliases, state.aliases);
     assert_eq!(back.returned, state.returned);
@@ -33,7 +34,10 @@ fn the_set_of_returned_messages_is_capped_keeping_the_newest() {
     state.cap();
     assert_eq!(state.returned.len(), RETURNED_CAP);
     assert_eq!(state.returned[0], (1, 10));
-    let mut small = ConversationState { returned: vec![(1, 1)], ..ConversationState::default() };
+    let mut small = ConversationState {
+        returned: vec![(1, 1)],
+        ..ConversationState::default()
+    };
     small.cap();
     assert_eq!(small.returned.len(), 1);
 }

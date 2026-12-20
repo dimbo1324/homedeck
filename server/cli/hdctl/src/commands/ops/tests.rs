@@ -35,9 +35,18 @@ fn report() -> serde_json::Value {
 fn the_status_text_covers_every_section() {
     let text = render_status(serde_json::from_value::<StatusReport>(report()).expect("a report"));
     for needle in [
-        "control API up 2 h 0 min", "collector", "unknown", "state running", "warning: disk is getting full",
-        "transcriber", "512.0 MiB free of 1.0 GiB", "held by transcriber", "outside it", "down 8 h 0 min",
-        "3 chats catching up", "Failed jobs in 24 h: 2",
+        "control API up 2 h 0 min",
+        "collector",
+        "unknown",
+        "state running",
+        "warning: disk is getting full",
+        "transcriber",
+        "512.0 MiB free of 1.0 GiB",
+        "held by transcriber",
+        "outside it",
+        "down 8 h 0 min",
+        "3 chats catching up",
+        "Failed jobs in 24 h: 2",
     ] {
         assert!(text.contains(needle), "{needle}\n{text}");
     }
@@ -51,14 +60,23 @@ fn the_status_text_without_a_collector_or_disk_says_so() {
     value["last_wake"] = json!(null);
     value["gpu"]["holder"] = json!(null);
     let text = render_status(serde_json::from_value(value).expect("a report"));
-    assert!(text.contains("no status heard yet") && text.contains("Disk: unknown") && text.contains("GPU: free"));
+    assert!(
+        text.contains("no status heard yet")
+            && text.contains("Disk: unknown")
+            && text.contains("GPU: free")
+    );
     assert!(!text.contains("Last wake-up"));
 }
 
 #[tokio::test]
 async fn status_reads_the_status_route() {
     let server = MockServer::start().await;
-    Mock::given(method("GET")).and(path("/v1/status")).respond_with(ResponseTemplate::new(200).set_body_json(report())).expect(1).mount(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/v1/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(report()))
+        .expect(1)
+        .mount(&server)
+        .await;
     let context = context(&server.uri(), &server.uri(), false);
     super::status(&context).await.expect("ok");
     assert!(output(&context).contains("HomeDeck Server at"));
@@ -71,24 +89,45 @@ async fn jobs_list_and_run() {
         "name": "topics", "cron": "0 0 2 * * *", "timezone": "America/Montevideo", "enabled": true, "misfire": "run_once",
         "last_run_at": null, "next_run_at": "2026-12-21T05:00:00Z", "last_result": "published job.topics"
     }]))).mount(&server).await;
-    Mock::given(method("POST")).and(path("/v1/jobs/topics/run")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "accepted": true, "detail": "started", "job_id": "J9" }))).expect(1).mount(&server).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/jobs/topics/run"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({ "accepted": true, "detail": "started", "job_id": "J9" })),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
     let context = context(&server.uri(), &server.uri(), false);
     super::jobs_list(&context).await.expect("ok");
     super::jobs_run(&context, "topics").await.expect("ok");
     let text = output(&context);
-    assert!(text.contains("topics") && text.contains("run_once") && text.contains("published job.topics"));
+    assert!(
+        text.contains("topics")
+            && text.contains("run_once")
+            && text.contains("published job.topics")
+    );
     assert!(text.contains("Job started (J9)."));
 }
 
 #[tokio::test]
 async fn reindex_sends_the_chat_and_the_start() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).and(path("/v1/reindex")).and(body_partial_json(json!({ "chat": "@x", "from": "2026-12-01" })))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "accepted": true, "job_id": "R1" })))
+    Mock::given(method("POST"))
+        .and(path("/v1/reindex"))
+        .and(body_partial_json(
+            json!({ "chat": "@x", "from": "2026-12-01" }),
+        ))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "accepted": true, "job_id": "R1" })),
+        )
         .expect(1)
-        .mount(&server).await;
+        .mount(&server)
+        .await;
     let context = context(&server.uri(), &server.uri(), false);
-    super::reindex(&context, Some("@x".into()), Some("2026-12-01".into())).await.expect("ok");
+    super::reindex(&context, Some("@x".into()), Some("2026-12-01".into()))
+        .await
+        .expect("ok");
     assert!(output(&context).contains("Reindex requested (R1)."));
 }
 
@@ -102,7 +141,10 @@ async fn backup_now_reports_the_file_and_what_was_kept() {
     let context = context(&server.uri(), &server.uri(), false);
     super::backup_now(&context).await.expect("ok");
     let text = output(&context);
-    assert!(text.contains("2026-12-20.dump") && text.contains("2.0 MiB"), "{text}");
+    assert!(
+        text.contains("2026-12-20.dump") && text.contains("2.0 MiB"),
+        "{text}"
+    );
     assert!(text.contains("4.2 s") || text.contains("4.3 s"), "{text}");
     assert!(text.contains("14 kept"));
 }

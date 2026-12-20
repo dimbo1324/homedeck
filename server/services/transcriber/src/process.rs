@@ -54,7 +54,11 @@ pub(crate) async fn run(
 }
 
 /// Runs a tool and returns its standard output, for `ffprobe`.
-pub(crate) async fn output(program: &Path, args: &[String], timeout: Duration) -> io::Result<Vec<u8>> {
+pub(crate) async fn output(
+    program: &Path,
+    args: &[String],
+    timeout: Duration,
+) -> io::Result<Vec<u8>> {
     let child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())

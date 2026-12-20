@@ -83,9 +83,11 @@ pub(crate) fn parse(json: &Value) -> Option<Transcript> {
 }
 
 fn timeout_for(duration_secs: Option<f64>) -> Duration {
-    let wanted = duration_secs.filter(|seconds| seconds.is_finite()).map_or(ENGINE_MIN_TIMEOUT, |seconds| {
-        Duration::from_secs_f64((seconds * 2.0 + 300.0).clamp(0.0, 1.0e6))
-    });
+    let wanted = duration_secs
+        .filter(|seconds| seconds.is_finite())
+        .map_or(ENGINE_MIN_TIMEOUT, |seconds| {
+            Duration::from_secs_f64((seconds * 2.0 + 300.0).clamp(0.0, 1.0e6))
+        });
     wanted.clamp(ENGINE_MIN_TIMEOUT, ENGINE_MAX_TIMEOUT)
 }
 

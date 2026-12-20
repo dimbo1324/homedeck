@@ -32,7 +32,10 @@ fn paths_that_could_leave_the_archive_or_are_not_files_are_refused() {
         "chat/media/missing.ogg",
         "C:/Windows/win.ini",
     ] {
-        assert!(matches!(resolve(archive.path(), path), Err(MediaError::Missing)), "{path:?}");
+        assert!(
+            matches!(resolve(archive.path(), path), Err(MediaError::Missing)),
+            "{path:?}"
+        );
     }
 }
 
@@ -43,7 +46,11 @@ fn a_link_on_the_way_or_as_the_file_is_never_followed() {
     let outside = tempfile::tempdir().unwrap();
     std::fs::write(outside.path().join("stolen.ogg"), b"s").unwrap();
     std::os::unix::fs::symlink(outside.path(), archive.path().join("chat/linked")).unwrap();
-    std::os::unix::fs::symlink(outside.path().join("stolen.ogg"), archive.path().join("chat/media/5.ogg")).unwrap();
+    std::os::unix::fs::symlink(
+        outside.path().join("stolen.ogg"),
+        archive.path().join("chat/media/5.ogg"),
+    )
+    .unwrap();
     assert!(resolve(archive.path(), "chat/linked/stolen.ogg").is_err());
     assert!(resolve(archive.path(), "chat/media/5.ogg").is_err());
     assert!(resolve(archive.path(), "chat/media/real.ogg").is_ok());
@@ -87,8 +94,15 @@ mod tools {
     async fn the_duration_is_read_from_ffprobes_json() {
         let dir = tempfile::tempdir().unwrap();
         let mut config = config(dir.path());
-        config.ffprobe = tool(dir.path(), "ffprobe", r#"echo '{"streams":[{"index":0}],"format":{"duration":"61.250000"}}'"#);
-        assert_eq!(probe_duration(&config, Path::new("/x.ogg")).await, Some(61.25));
+        config.ffprobe = tool(
+            dir.path(),
+            "ffprobe",
+            r#"echo '{"streams":[{"index":0}],"format":{"duration":"61.250000"}}'"#,
+        );
+        assert_eq!(
+            probe_duration(&config, Path::new("/x.ogg")).await,
+            Some(61.25)
+        );
     }
 
     #[tokio::test]
@@ -103,7 +117,11 @@ mod tools {
             r#"echo '{"format":{"duration":"-3"}}'"#,
         ] {
             config.ffprobe = tool(dir.path(), "ffprobe", body);
-            assert_eq!(probe_duration(&config, Path::new("/x.ogg")).await, None, "{body}");
+            assert_eq!(
+                probe_duration(&config, Path::new("/x.ogg")).await,
+                None,
+                "{body}"
+            );
         }
         config.ffprobe = dir.path().join("absent");
         assert_eq!(probe_duration(&config, Path::new("/x.ogg")).await, None);
@@ -114,19 +132,40 @@ mod tools {
         let dir = tempfile::tempdir().unwrap();
         let log = dir.path().join("args.txt");
         let mut config = config(dir.path());
-        config.ffmpeg = tool(dir.path(), "ffmpeg", &format!("echo \"$@\" > {}", log.display()));
-        to_wav(&config, Path::new("/in/a.ogg"), Path::new("/w/audio.wav"), &CancellationToken::new())
-            .await
-            .unwrap();
+        config.ffmpeg = tool(
+            dir.path(),
+            "ffmpeg",
+            &format!("echo \"$@\" > {}", log.display()),
+        );
+        to_wav(
+            &config,
+            Path::new("/in/a.ogg"),
+            Path::new("/w/audio.wav"),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(
             std::fs::read_to_string(&log).unwrap().trim(),
             "-nostdin -v error -y -i /in/a.ogg -map 0:a:0 -vn -ac 1 -ar 16000 -c:a pcm_s16le /w/audio.wav"
         );
         config.ffmpeg = tool(dir.path(), "ffmpeg", "exit 1");
-        let failed = to_wav(&config, Path::new("/in/a.ogg"), Path::new("/w/a.wav"), &CancellationToken::new()).await;
+        let failed = to_wav(
+            &config,
+            Path::new("/in/a.ogg"),
+            Path::new("/w/a.wav"),
+            &CancellationToken::new(),
+        )
+        .await;
         assert!(matches!(failed, Err(MediaError::Convert(reason)) if reason.contains("code 1")));
         config.ffmpeg = dir.path().join("absent");
-        let missing = to_wav(&config, Path::new("/in/a.ogg"), Path::new("/w/a.wav"), &CancellationToken::new()).await;
+        let missing = to_wav(
+            &config,
+            Path::new("/in/a.ogg"),
+            Path::new("/w/a.wav"),
+            &CancellationToken::new(),
+        )
+        .await;
         assert!(matches!(missing, Err(MediaError::Convert(_))));
     }
 
@@ -141,7 +180,13 @@ mod tools {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             stopper.cancel();
         });
-        let result = to_wav(&config, Path::new("/in/a.ogg"), Path::new("/w/a.wav"), &cancel).await;
+        let result = to_wav(
+            &config,
+            Path::new("/in/a.ogg"),
+            Path::new("/w/a.wav"),
+            &cancel,
+        )
+        .await;
         assert!(matches!(result, Err(MediaError::Cancelled)));
     }
 }

@@ -5,7 +5,10 @@ fn only_a_vector_of_the_stored_size_is_accepted() {
     assert!(to_half(&vec![0.5; DIM]).is_ok());
     for wrong in [0, 1, DIM - 1, DIM + 1] {
         let error = to_half(&vec![0.5; wrong]).unwrap_err();
-        assert!(matches!(&error, crate::DbError::Invalid(text) if text.contains(&wrong.to_string())), "{error}");
+        assert!(
+            matches!(&error, crate::DbError::Invalid(text) if text.contains(&wrong.to_string())),
+            "{error}"
+        );
     }
 }
 

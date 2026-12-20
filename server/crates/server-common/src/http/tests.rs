@@ -39,7 +39,10 @@ async fn call(uri: &str, trace: Option<&str>) -> (StatusCode, Option<String>, Ve
     if let Some(trace) = trace {
         request = request.header(trace_id::HTTP_HEADER, trace);
     }
-    let response = app().oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    let response = app()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
     let echoed = response
         .headers()
         .get(trace_id::HTTP_HEADER)
@@ -67,7 +70,10 @@ async fn a_request_is_one_line_with_the_route_pattern_never_the_path() {
     assert_eq!(line["outcome"], "ok");
     assert_eq!(line["trace"], "01CALLER");
     let text = line.to_string();
-    assert!(!text.contains("private_group") && !text.contains("secret"), "{text}");
+    assert!(
+        !text.contains("private_group") && !text.contains("secret"),
+        "{text}"
+    );
 }
 
 #[tokio::test]

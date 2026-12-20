@@ -87,7 +87,13 @@ pub async fn try_acquire(bus: &Bus, holder: &str) -> Result<GpuGuard> {
         }
     };
     let stop = CancellationToken::new();
-    let renewer = tokio::spawn(renew(store.clone(), value, revision, stop.clone(), holder.to_string()));
+    let renewer = tokio::spawn(renew(
+        store.clone(),
+        value,
+        revision,
+        stop.clone(),
+        holder.to_string(),
+    ));
     tracing::debug!(holder, "GPU lock taken");
     Ok(GpuGuard {
         store,
@@ -118,13 +124,22 @@ async fn wait(bus: &Bus, holder: &str, cancel: &CancellationToken) -> Result<Gpu
     }
 }
 
-async fn renew(store: kv::Store, value: Bytes, mut revision: u64, stop: CancellationToken, holder: String) -> Option<u64> {
+async fn renew(
+    store: kv::Store,
+    value: Bytes,
+    mut revision: u64,
+    stop: CancellationToken,
+    holder: String,
+) -> Option<u64> {
     loop {
         tokio::select! {
             () = stop.cancelled() => return Some(revision),
             () = tokio::time::sleep(RENEW_EVERY) => {}
         }
-        match store.update(subjects::GPU_LOCK_KEY, value.clone(), revision).await {
+        match store
+            .update(subjects::GPU_LOCK_KEY, value.clone(), revision)
+            .await
+        {
             Ok(next) => revision = next,
             Err(error) => {
                 tracing::error!(%holder, %error, "lost the GPU lock while holding it");

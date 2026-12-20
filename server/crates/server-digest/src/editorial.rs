@@ -50,14 +50,27 @@ pub(crate) async fn edit(
     renumber: bool,
     instructions: Option<&str>,
 ) -> Result<Edited> {
-    let live: Vec<usize> = (0..items.len()).filter(|index| !items[*index].view.removed).collect();
+    let live: Vec<usize> = (0..items.len())
+        .filter(|index| !items[*index].view.removed)
+        .collect();
     if live.is_empty() {
-        return Ok(Edited { title: fallback_title, model: None });
+        return Ok(Edited {
+            title: fallback_title,
+            model: None,
+        });
     }
-    let mut chat_ids: Vec<i64> = live.iter().flat_map(|index| items[*index].chat_ids.iter().copied()).collect();
+    let mut chat_ids: Vec<i64> = live
+        .iter()
+        .flat_map(|index| items[*index].chat_ids.iter().copied())
+        .collect();
     chat_ids.sort_unstable();
     chat_ids.dedup();
-    let alias = privacy::check(ModelAlias::Smart, &Scope::Chats(chat_ids), deps.lookup.as_ref()).await?;
+    let alias = privacy::check(
+        ModelAlias::Smart,
+        &Scope::Chats(chat_ids),
+        deps.lookup.as_ref(),
+    )
+    .await?;
 
     let listing: String = live
         .iter()
@@ -67,8 +80,13 @@ pub(crate) async fn edit(
         })
         .collect();
     let mut user = format!("Items:\n{listing}");
-    if let Some(extra) = instructions.map(str::trim).filter(|extra| !extra.is_empty()) {
-        user.push_str(&format!("\nAdditional instructions from the owner: {extra}\n"));
+    if let Some(extra) = instructions
+        .map(str::trim)
+        .filter(|extra| !extra.is_empty())
+    {
+        user.push_str(&format!(
+            "\nAdditional instructions from the owner: {extra}\n"
+        ));
     }
     let request = ChatRequest {
         messages: vec![ChatMessage::system(SYSTEM), ChatMessage::user(user)],
@@ -84,13 +102,19 @@ pub(crate) async fn edit(
             if renumber {
                 renumber_in_order(items, &live);
             }
-            return Ok(Edited { title: fallback_title, model: None });
+            return Ok(Edited {
+                title: fallback_title,
+                model: None,
+            });
         }
     };
 
     let known: HashSet<u32> = live.iter().map(|index| items[*index].view.no).collect();
     for (number, rubric) in &reply.rubrics {
-        let (Ok(number), true) = (number.trim().parse::<u32>(), RUBRICS.contains(&rubric.trim())) else {
+        let (Ok(number), true) = (
+            number.trim().parse::<u32>(),
+            RUBRICS.contains(&rubric.trim()),
+        ) else {
             continue;
         };
         if known.contains(&number)
@@ -101,9 +125,21 @@ pub(crate) async fn edit(
     }
     if renumber {
         let mut seen = HashSet::new();
-        let mut order: Vec<u32> = reply.order.into_iter().filter(|no| known.contains(no) && seen.insert(*no)).collect();
-        order.extend(live.iter().map(|index| items[*index].view.no).filter(|no| !seen.contains(no)));
-        let position: HashMap<u32, u32> = order.iter().enumerate().map(|(at, no)| (*no, at as u32 + 1)).collect();
+        let mut order: Vec<u32> = reply
+            .order
+            .into_iter()
+            .filter(|no| known.contains(no) && seen.insert(*no))
+            .collect();
+        order.extend(
+            live.iter()
+                .map(|index| items[*index].view.no)
+                .filter(|no| !seen.contains(no)),
+        );
+        let position: HashMap<u32, u32> = order
+            .iter()
+            .enumerate()
+            .map(|(at, no)| (*no, at as u32 + 1))
+            .collect();
         for item in items.iter_mut() {
             if let Some(new_no) = position.get(&item.view.no) {
                 item.view.no = *new_no;

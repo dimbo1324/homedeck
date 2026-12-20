@@ -97,10 +97,12 @@ pub(crate) async fn reset_scope(
     .execute(&mut *tx)
     .await?
     .rows_affected();
-    sqlx::query("UPDATE archive_state SET state_hash = '' WHERE ($1::bigint IS NULL OR chat_id = $1)")
-        .bind(chat_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "UPDATE archive_state SET state_hash = '' WHERE ($1::bigint IS NULL OR chat_id = $1)",
+    )
+    .bind(chat_id)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(reset)
 }

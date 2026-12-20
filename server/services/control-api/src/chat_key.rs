@@ -105,7 +105,10 @@ async fn archive_chat_by_name(pool: &PgPool, key: &str) -> Result<Option<i64>, A
 }
 
 /// Chat ids for a list of keys; an unknown key fails the whole request.
-pub(crate) async fn resolve_many(state: &AppState, keys: &[String]) -> Result<Vec<i64>, ApiFailure> {
+pub(crate) async fn resolve_many(
+    state: &AppState,
+    keys: &[String],
+) -> Result<Vec<i64>, ApiFailure> {
     let mut ids = Vec::with_capacity(keys.len());
     for key in keys {
         let target = resolve(state, key).await?;

@@ -17,9 +17,15 @@ fn stored() -> StoredItem {
         },
         item_type: "dup_cluster".to_string(),
         item_id: "9".to_string(),
-        features: Features { msgs: 3.0, ..Features::default() },
+        features: Features {
+            msgs: 3.0,
+            ..Features::default()
+        },
         chat_ids: vec![1, 2],
-        members: vec![StoredMember { chat_id: 1, msg_id: 10 }],
+        members: vec![StoredMember {
+            chat_id: 1,
+            msg_id: 10,
+        }],
     }
 }
 
@@ -27,10 +33,16 @@ fn stored() -> StoredItem {
 fn a_stored_item_deserialises_as_the_api_view() {
     let json = serde_json::to_value(stored()).unwrap();
     let view: DigestItemView = serde_json::from_value(json.clone()).unwrap();
-    assert_eq!((view.no, view.rubric.as_str(), view.removed), (2, "Документы", false));
+    assert_eq!(
+        (view.no, view.rubric.as_str(), view.removed),
+        (2, "Документы", false)
+    );
     assert_eq!(json["features"]["msgs"], 3.0);
     assert_eq!(json["chat_ids"], serde_json::json!([1, 2]));
-    assert_eq!(json["members"][0], serde_json::json!({"chat_id": 1, "msg_id": 10}));
+    assert_eq!(
+        json["members"][0],
+        serde_json::json!({"chat_id": 1, "msg_id": 10})
+    );
     assert_eq!(json["item_type"], "dup_cluster");
     assert_eq!(json["score"], 4.5);
 }
@@ -56,13 +68,24 @@ fn row(content: Option<&str>, items: serde_json::Value) -> DigestRow {
 
 #[test]
 fn the_title_is_the_first_heading() {
-    assert_eq!(row(Some("# Недельный дайджест\n\n_период_\n"), serde_json::json!([])).title().as_deref(), Some("Недельный дайджест"));
+    assert_eq!(
+        row(
+            Some("# Недельный дайджест\n\n_период_\n"),
+            serde_json::json!([])
+        )
+        .title()
+        .as_deref(),
+        Some("Недельный дайджест")
+    );
 }
 
 #[test]
 fn no_heading_means_no_title() {
     assert_eq!(row(None, serde_json::json!([])).title(), None);
-    assert_eq!(row(Some("текст без заголовка"), serde_json::json!([])).title(), None);
+    assert_eq!(
+        row(Some("текст без заголовка"), serde_json::json!([])).title(),
+        None
+    );
     assert_eq!(row(Some("# \nтекст"), serde_json::json!([])).title(), None);
 }
 

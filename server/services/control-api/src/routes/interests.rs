@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use axum::extract::State;
 use axum::Json;
+use axum::extract::State;
 use serde::Deserialize;
 use server_common::api::{Accepted, AddInterestExample, InterestTopicView, InterestsView};
 
@@ -79,11 +79,15 @@ pub(crate) async fn add_example(
     ApiJson(body): ApiJson<AddInterestExample>,
 ) -> ApiResult<Accepted> {
     if !matches!(body.polarity.as_str(), "positive" | "negative") {
-        return Err(ApiFailure::bad_request("polarity is `positive` or `negative`"));
+        return Err(ApiFailure::bad_request(
+            "polarity is `positive` or `negative`",
+        ));
     }
     let text = body.text.trim();
     if !(3..=500).contains(&text.chars().count()) {
-        return Err(ApiFailure::bad_request("the example is 3 to 500 characters"));
+        return Err(ApiFailure::bad_request(
+            "the example is 3 to 500 characters",
+        ));
     }
     let file = read_file(&state).await?;
     if !file.topic.iter().any(|topic| topic.name == body.topic) {
@@ -98,7 +102,11 @@ pub(crate) async fn add_example(
     .bind(text)
     .execute(&state.pool)
     .await?;
-    let detail = if done.rows_affected() == 1 { "added" } else { "already present" };
+    let detail = if done.rows_affected() == 1 {
+        "added"
+    } else {
+        "already present"
+    };
     Ok(Json(Accepted {
         accepted: true,
         detail: Some(detail.to_string()),

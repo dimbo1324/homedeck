@@ -59,7 +59,9 @@ pub fn normalize(raw: &str) -> Option<String> {
         .query_pairs()
         .filter(|(key, _)| {
             let key = key.to_ascii_lowercase();
-            !TRACKING_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
+            !TRACKING_PREFIXES
+                .iter()
+                .any(|prefix| key.starts_with(prefix))
                 && !TRACKING_KEYS.contains(&key.as_str())
         })
         .map(|(key, value)| (key.into_owned(), value.into_owned()))
@@ -96,9 +98,15 @@ pub fn domain(normalized: &str) -> Option<String> {
 /// A `t.me` link to a message: `t.me/<username>/<id>` or `t.me/c/<internal id>/<id>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TmeMessage {
-    Public { username: String, msg_id: i64 },
+    Public {
+        username: String,
+        msg_id: i64,
+    },
     /// The channel id is the marked id without its `-100` prefix.
-    Private { channel: i64, msg_id: i64 },
+    Private {
+        channel: i64,
+        msg_id: i64,
+    },
 }
 
 impl TmeMessage {

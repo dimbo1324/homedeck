@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
-use jiff::Timestamp;
 use jiff::SignedDuration;
+use jiff::Timestamp;
 use serde::Deserialize;
 use server_common::api::{UsageReport, UsageRow};
 use server_db::to_db;
@@ -59,14 +59,14 @@ pub(crate) async fn get_usage(
         .checked_sub(SignedDuration::from_hours(hours))
         .map_err(ApiFailure::internal)?;
     let rows: Vec<Row> = sqlx::query_as(USAGE_SQL)
-    .bind(to_db(from))
-    .bind(to_db(to))
-    .fetch_all(&state.litellm)
-    .await
-    .map_err(|error| {
-        tracing::warn!(%error, "the LiteLLM spend log could not be read");
-        ApiFailure::upstream("the LiteLLM spend log could not be read")
-    })?;
+        .bind(to_db(from))
+        .bind(to_db(to))
+        .fetch_all(&state.litellm)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "the LiteLLM spend log could not be read");
+            ApiFailure::upstream("the LiteLLM spend log could not be read")
+        })?;
     Ok(Json(UsageReport {
         from,
         to,

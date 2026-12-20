@@ -21,7 +21,10 @@ fn a_fingerprint_is_stable() {
 #[test]
 fn case_accents_digits_and_links_do_not_change_the_fingerprint() {
     let a = simhash64(&format!("{LONG} rate 4.5 percent https://a.example/x"));
-    let b = simhash64(&format!("{} rate 7.2 percent https://b.example/y", LONG.to_uppercase()));
+    let b = simhash64(&format!(
+        "{} rate 7.2 percent https://b.example/y",
+        LONG.to_uppercase()
+    ));
     assert_eq!(a, b);
 }
 

@@ -6,13 +6,20 @@ use super::*;
 use crate::models::tests::config;
 
 fn choice(language: &str) -> Choice {
-    Choice { backend: "whisper", file: "ggml-large-v3-q5_0.bin".into(), language: language.into() }
+    Choice {
+        backend: "whisper",
+        file: "ggml-large-v3-q5_0.bin".into(),
+        language: language.into(),
+    }
 }
 
 #[test]
 fn the_arguments_are_those_homedecks_engine_builds_without_diarization() {
     let config = config(Path::new("/data/models"));
-    let vad = Path::new("/data/models").join("ggml-silero-v6.2.0.bin").to_string_lossy().into_owned();
+    let vad = Path::new("/data/models")
+        .join("ggml-silero-v6.2.0.bin")
+        .to_string_lossy()
+        .into_owned();
     let args = arguments(
         &config,
         &choice("es"),
@@ -23,9 +30,23 @@ fn the_arguments_are_those_homedecks_engine_builds_without_diarization() {
     assert_eq!(
         args,
         [
-            "--backend", "whisper", "-m", "/data/models/ggml-large-v3-q5_0.bin", "-f", "/tmp/w/audio.wav",
-            "-l", "es", "-t", "4", "--vad", "-vm", vad.as_str(), "-pp",
-            "-ojf", "-of", "/tmp/w/result",
+            "--backend",
+            "whisper",
+            "-m",
+            "/data/models/ggml-large-v3-q5_0.bin",
+            "-f",
+            "/tmp/w/audio.wav",
+            "-l",
+            "es",
+            "-t",
+            "4",
+            "--vad",
+            "-vm",
+            vad.as_str(),
+            "-pp",
+            "-ojf",
+            "-of",
+            "/tmp/w/result",
         ]
     );
 }
@@ -33,11 +54,26 @@ fn the_arguments_are_those_homedecks_engine_builds_without_diarization() {
 #[test]
 fn no_argument_lets_the_engine_download_or_diarize() {
     let config = config(Path::new("/m"));
-    let args = arguments(&config, &choice("auto"), Path::new("/m/x"), Path::new("/w/a.wav"), Path::new("/w/r"));
-    for forbidden in ["--auto-download", "-hfr", "--hf-repo", "--cache-dir", "--diarize"] {
+    let args = arguments(
+        &config,
+        &choice("auto"),
+        Path::new("/m/x"),
+        Path::new("/w/a.wav"),
+        Path::new("/w/r"),
+    );
+    for forbidden in [
+        "--auto-download",
+        "-hfr",
+        "--hf-repo",
+        "--cache-dir",
+        "--diarize",
+    ] {
         assert!(!args.iter().any(|a| a == forbidden), "{forbidden}");
     }
-    assert_eq!(args[args.iter().position(|a| a == "-l").unwrap() + 1], "auto");
+    assert_eq!(
+        args[args.iter().position(|a| a == "-l").unwrap() + 1],
+        "auto"
+    );
 }
 
 #[test]
@@ -59,19 +95,32 @@ fn the_text_is_the_segments_joined_with_their_white_space_collapsed() {
 #[test]
 fn a_silent_recording_is_an_empty_text_not_an_error() {
     let transcript = parse(&json!({"transcription": []})).unwrap();
-    assert_eq!(transcript, Transcript { text: String::new(), lang: None });
+    assert_eq!(
+        transcript,
+        Transcript {
+            text: String::new(),
+            lang: None
+        }
+    );
 }
 
 #[test]
 fn a_result_without_segments_or_of_the_wrong_shape_is_unreadable() {
-    for value in [json!({}), json!({"transcription": 5}), json!([1]), json!(null)] {
+    for value in [
+        json!({}),
+        json!({"transcription": 5}),
+        json!([1]),
+        json!(null),
+    ] {
         assert!(parse(&value).is_none(), "{value}");
     }
 }
 
 #[test]
 fn nul_characters_and_an_empty_language_are_dropped() {
-    let transcript = parse(&json!({"result": {"language": " "}, "transcription": [{"text": "a\u{0}b"}]})).unwrap();
+    let transcript =
+        parse(&json!({"result": {"language": " "}, "transcription": [{"text": "a\u{0}b"}]}))
+            .unwrap();
     assert_eq!(transcript.text, "ab");
     assert!(transcript.lang.is_none());
 }
@@ -112,9 +161,16 @@ printf '{"result":{"language":"en"},"transcription":[{"text":" hello world "}]}'
     async fn the_result_file_the_engine_writes_is_read() {
         let dir = tempfile::tempdir().unwrap();
         let config = config_with(script(dir.path(), WRITE_RESULT));
-        let transcript = transcribe(&config, &choice("en"), Path::new("/w/a.wav"), dir.path(), Some(5.0), &CancellationToken::new())
-            .await
-            .unwrap();
+        let transcript = transcribe(
+            &config,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            Some(5.0),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(transcript.text, "hello world");
         assert_eq!(transcript.lang.as_deref(), Some("en"));
     }
@@ -123,9 +179,16 @@ printf '{"result":{"language":"en"},"transcription":[{"text":" hello world "}]}'
     async fn an_engine_that_exits_with_an_error_is_a_failure() {
         let dir = tempfile::tempdir().unwrap();
         let config = config_with(script(dir.path(), "exit 3"));
-        let error = transcribe(&config, &choice("en"), Path::new("/w/a.wav"), dir.path(), None, &CancellationToken::new())
-            .await
-            .unwrap_err();
+        let error = transcribe(
+            &config,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            None,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
         assert!(matches!(error, EngineError::Failed(reason) if reason.contains("code 3")));
     }
 
@@ -133,10 +196,29 @@ printf '{"result":{"language":"en"},"transcription":[{"text":" hello world "}]}'
     async fn an_engine_that_writes_nothing_or_garbage_is_a_bad_result() {
         let dir = tempfile::tempdir().unwrap();
         let config = config_with(script(dir.path(), "exit 0"));
-        let none = transcribe(&config, &choice("en"), Path::new("/w/a.wav"), dir.path(), None, &CancellationToken::new()).await;
+        let none = transcribe(
+            &config,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            None,
+            &CancellationToken::new(),
+        )
+        .await;
         assert!(matches!(none, Err(EngineError::BadResult)));
-        let garbage = config_with(script(dir.path(), r#"while [ $# -gt 0 ]; do [ "$1" = "-of" ] && base="$2"; shift; done; echo nope > "$base.json""#));
-        let result = transcribe(&garbage, &choice("en"), Path::new("/w/a.wav"), dir.path(), None, &CancellationToken::new()).await;
+        let garbage = config_with(script(
+            dir.path(),
+            r#"while [ $# -gt 0 ]; do [ "$1" = "-of" ] && base="$2"; shift; done; echo nope > "$base.json""#,
+        ));
+        let result = transcribe(
+            &garbage,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            None,
+            &CancellationToken::new(),
+        )
+        .await;
         assert!(matches!(result, Err(EngineError::BadResult)));
     }
 
@@ -144,9 +226,16 @@ printf '{"result":{"language":"en"},"transcription":[{"text":" hello world "}]}'
     async fn a_missing_engine_binary_is_a_failure_not_a_panic() {
         let dir = tempfile::tempdir().unwrap();
         let config = config_with(dir.path().join("nothing-here"));
-        let error = transcribe(&config, &choice("en"), Path::new("/w/a.wav"), dir.path(), None, &CancellationToken::new())
-            .await
-            .unwrap_err();
+        let error = transcribe(
+            &config,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            None,
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
         assert!(matches!(error, EngineError::Failed(reason) if reason.contains("could not start")));
     }
 
@@ -161,7 +250,15 @@ printf '{"result":{"language":"en"},"transcription":[{"text":" hello world "}]}'
             stopper.cancel();
         });
         let started = std::time::Instant::now();
-        let result = transcribe(&config, &choice("en"), Path::new("/w/a.wav"), dir.path(), None, &cancel).await;
+        let result = transcribe(
+            &config,
+            &choice("en"),
+            Path::new("/w/a.wav"),
+            dir.path(),
+            None,
+            &cancel,
+        )
+        .await;
         assert!(matches!(result, Err(EngineError::Cancelled)));
         assert!(started.elapsed() < Duration::from_secs(10));
     }

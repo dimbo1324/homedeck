@@ -167,7 +167,10 @@ pub(crate) fn collapse(fused: Vec<Fused>, groups: &Groups) -> Vec<Collapsed> {
             }
         }
     }
-    order.into_iter().filter_map(|group| by_group.remove(&group)).collect()
+    order
+        .into_iter()
+        .filter_map(|group| by_group.remove(&group))
+        .collect()
 }
 
 /// `(other copies, other chats carrying a copy)` of the shown message.

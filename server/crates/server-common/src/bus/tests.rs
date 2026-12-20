@@ -20,19 +20,31 @@ fn a_nonsense_attempt_number_uses_the_first_pause() {
 
 #[test]
 fn a_handler_error_keeps_its_kind_and_reason() {
-    assert!(matches!(HandlerError::retry("later"), HandlerError::Retry(reason) if reason == "later"));
+    assert!(
+        matches!(HandlerError::retry("later"), HandlerError::Retry(reason) if reason == "later")
+    );
     assert!(matches!(HandlerError::fatal(42), HandlerError::Fatal(reason) if reason == "42"));
 }
 
 #[test]
 fn a_consumer_spec_has_sane_defaults_and_at_least_one_worker() {
-    let spec = ConsumerSpec::new("JOBS", "agent-jobs", &["job.digest.build", "job.digest.rewrite"]);
+    let spec = ConsumerSpec::new(
+        "JOBS",
+        "agent-jobs",
+        &["job.digest.build", "job.digest.rewrite"],
+    );
     assert_eq!(spec.stream, "JOBS");
     assert_eq!(spec.durable, "agent-jobs");
-    assert_eq!(spec.filter_subjects, ["job.digest.build", "job.digest.rewrite"]);
+    assert_eq!(
+        spec.filter_subjects,
+        ["job.digest.build", "job.digest.rewrite"]
+    );
     assert_eq!(spec.concurrency, 1);
     assert_eq!(spec.ack_wait, subjects::ACK_WAIT);
-    let tuned = spec.clone().concurrency(0).ack_wait(Duration::from_secs(900));
+    let tuned = spec
+        .clone()
+        .concurrency(0)
+        .ack_wait(Duration::from_secs(900));
     assert_eq!(tuned.concurrency, 1);
     assert_eq!(tuned.ack_wait, Duration::from_secs(900));
     assert_eq!(spec.clone().concurrency(4).concurrency, 4);

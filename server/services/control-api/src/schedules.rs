@@ -59,7 +59,13 @@ pub(crate) enum ScheduleError {
     Cron { name: String, source: CronError },
 }
 
-fn period_job(name: &str, cron: &str, misfire: Misfire, enabled: bool, subject: &str) -> ScheduleSpec {
+fn period_job(
+    name: &str,
+    cron: &str,
+    misfire: Misfire,
+    enabled: bool,
+    subject: &str,
+) -> ScheduleSpec {
     ScheduleSpec {
         name: name.to_string(),
         cron: cron.to_string(),
@@ -74,10 +80,34 @@ fn period_job(name: &str, cron: &str, misfire: Misfire, enabled: bool, subject: 
 /// `server.toml` applied. A cron expression that does not parse is an error at start.
 pub(crate) fn build_specs(config: &ServerConfig) -> Result<Vec<ScheduleSpec>, ScheduleError> {
     let mut specs = vec![
-        period_job("reconcile", "0 10 * * * *", Misfire::Skip, true, subjects::JOB_RECONCILE),
-        period_job("rollups", "0 5 * * * *", Misfire::Skip, true, subjects::JOB_ROLLUPS),
-        period_job("hot", "0 15 */6 * * *", Misfire::Skip, true, subjects::JOB_HOT),
-        period_job("topics", "0 0 2 * * *", Misfire::RunOnce, true, subjects::JOB_TOPICS),
+        period_job(
+            "reconcile",
+            "0 10 * * * *",
+            Misfire::Skip,
+            true,
+            subjects::JOB_RECONCILE,
+        ),
+        period_job(
+            "rollups",
+            "0 5 * * * *",
+            Misfire::Skip,
+            true,
+            subjects::JOB_ROLLUPS,
+        ),
+        period_job(
+            "hot",
+            "0 15 */6 * * *",
+            Misfire::Skip,
+            true,
+            subjects::JOB_HOT,
+        ),
+        period_job(
+            "topics",
+            "0 0 2 * * *",
+            Misfire::RunOnce,
+            true,
+            subjects::JOB_TOPICS,
+        ),
         ScheduleSpec {
             name: BACKUP_JOB.to_string(),
             cron: "0 0 3 * * *".to_string(),
@@ -86,7 +116,13 @@ pub(crate) fn build_specs(config: &ServerConfig) -> Result<Vec<ScheduleSpec>, Sc
             max_catchup: None,
             payload: json!({ "kind": "backup" }),
         },
-        period_job("golden", "0 0 5 * * *", Misfire::Skip, false, subjects::JOB_GOLDEN),
+        period_job(
+            "golden",
+            "0 0 5 * * *",
+            Misfire::Skip,
+            false,
+            subjects::JOB_GOLDEN,
+        ),
     ];
     for schedule in &config.digest.schedule {
         let name = schedule.name.trim();
@@ -187,7 +223,12 @@ impl ScheduleRow {
     }
 }
 
-pub(crate) async fn seed(pool: &PgPool, specs: &[ScheduleSpec], zone_name: &str, zone: &TimeZone) -> Result<()> {
+pub(crate) async fn seed(
+    pool: &PgPool,
+    specs: &[ScheduleSpec],
+    zone_name: &str,
+    zone: &TimeZone,
+) -> Result<()> {
     let now = Timestamp::now();
     for spec in specs {
         let next = CronSchedule::from_str(&spec.cron)
@@ -226,20 +267,20 @@ pub(crate) async fn seed(pool: &PgPool, specs: &[ScheduleSpec], zone_name: &str,
 }
 
 pub(crate) async fn all(pool: &PgPool) -> Result<Vec<ScheduleRow>> {
-    Ok(
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM schedules ORDER BY name")))
-            .fetch_all(pool)
-            .await?,
-    )
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM schedules ORDER BY name"
+    )))
+    .fetch_all(pool)
+    .await?)
 }
 
 pub(crate) async fn get(pool: &PgPool, name: &str) -> Result<Option<ScheduleRow>> {
-    Ok(
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM schedules WHERE name = $1")))
-            .bind(name)
-            .fetch_optional(pool)
-            .await?,
-    )
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM schedules WHERE name = $1"
+    )))
+    .bind(name)
+    .fetch_optional(pool)
+    .await?)
 }
 
 pub(crate) async fn due(pool: &PgPool, now: Timestamp) -> Result<Vec<ScheduleRow>> {

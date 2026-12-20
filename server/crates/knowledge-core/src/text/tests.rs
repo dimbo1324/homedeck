@@ -5,7 +5,10 @@ use super::*;
 #[test]
 fn the_search_key_folds_case_accents_and_yo() {
     assert_eq!(search_key("Ёлка CÉDULA"), "елка cedula");
-    assert_eq!(search_key("Cédula   de  Identidad"), search_key("cedula de identidad"));
+    assert_eq!(
+        search_key("Cédula   de  Identidad"),
+        search_key("cedula de identidad")
+    );
 }
 
 #[test]
@@ -29,21 +32,30 @@ fn a_short_phrase_has_no_copy_hash() {
 
 #[test]
 fn digits_and_links_do_not_make_a_new_text() {
-    let a = text_hash("Selling a bicycle in good condition, call 099 123 456, https://a.example/x?1");
-    let b = text_hash("selling a bicycle in good condition, call 098 765 432, https://b.example/y?2");
+    let a =
+        text_hash("Selling a bicycle in good condition, call 099 123 456, https://a.example/x?1");
+    let b =
+        text_hash("selling a bicycle in good condition, call 098 765 432, https://b.example/y?2");
     assert!(a.is_some());
     assert_eq!(a, b);
-    let other = text_hash("Selling a motorbike in good condition, call 099 123 456, https://a.example/x?1");
+    let other =
+        text_hash("Selling a motorbike in good condition, call 099 123 456, https://a.example/x?1");
     assert_ne!(a, other);
 }
 
 #[test]
 fn only_a_text_with_substance_is_worth_embedding() {
     assert!(!worth_embedding("ok"));
-    assert!(!worth_embedding("https://example.com/a/very/long/path/that/is/only/a/link"));
+    assert!(!worth_embedding(
+        "https://example.com/a/very/long/path/that/is/only/a/link"
+    ));
     assert!(!worth_embedding("   "));
-    assert!(worth_embedding("это достаточно длинное сообщение про банки"));
-    assert!(worth_embedding("the bank changed its rates yesterday https://example.com"));
+    assert!(worth_embedding(
+        "это достаточно длинное сообщение про банки"
+    ));
+    assert!(worth_embedding(
+        "the bank changed its rates yesterday https://example.com"
+    ));
 }
 
 #[test]
@@ -76,6 +88,10 @@ fn no_match_falls_back_to_the_start() {
 
 #[test]
 fn the_earliest_of_several_needles_is_lit() {
-    let shown = snippet("first second third", &["third".to_string(), "second".to_string()], 100);
+    let shown = snippet(
+        "first second third",
+        &["third".to_string(), "second".to_string()],
+        100,
+    );
     assert_eq!(shown, "first «second» third");
 }

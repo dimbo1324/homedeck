@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-    body_confirm, clean_lang, clean_name, clean_reference, clean_tags, clip, optional_json, require_confirm,
-    sanitize_for_audit,
+    body_confirm, clean_lang, clean_name, clean_reference, clean_tags, clip, optional_json,
+    require_confirm, sanitize_for_audit,
 };
 
 #[test]
@@ -35,8 +35,14 @@ struct Options {
 
 #[test]
 fn an_optional_body_may_be_empty_or_blank() {
-    assert_eq!(optional_json::<Options>(&Bytes::new()).expect("defaults"), Options::default());
-    assert_eq!(optional_json::<Options>(&Bytes::from_static(b"  \n")).expect("defaults"), Options::default());
+    assert_eq!(
+        optional_json::<Options>(&Bytes::new()).expect("defaults"),
+        Options::default()
+    );
+    assert_eq!(
+        optional_json::<Options>(&Bytes::from_static(b"  \n")).expect("defaults"),
+        Options::default()
+    );
     assert_eq!(
         optional_json::<Options>(&Bytes::from_static(br#"{"days": 3}"#)).expect("parsed"),
         Options { days: Some(3) }
@@ -45,7 +51,8 @@ fn an_optional_body_may_be_empty_or_blank() {
 
 #[test]
 fn a_bad_optional_body_is_a_400_that_does_not_echo_it() {
-    let failure = optional_json::<Options>(&Bytes::from_static(br#"{"days": "secret-value"}"#)).expect_err("a failure");
+    let failure = optional_json::<Options>(&Bytes::from_static(br#"{"days": "secret-value"}"#))
+        .expect_err("a failure");
     assert_eq!(failure.status(), StatusCode::BAD_REQUEST);
     assert!(!failure.message().contains("secret-value"));
 }
@@ -59,7 +66,10 @@ fn clip_cuts_on_characters_not_bytes() {
 
 #[test]
 fn references_are_trimmed_and_checked() {
-    assert_eq!(clean_reference("  @uy_bancos ").expect("valid"), "@uy_bancos");
+    assert_eq!(
+        clean_reference("  @uy_bancos ").expect("valid"),
+        "@uy_bancos"
+    );
     assert!(clean_reference("   ").is_err());
     assert!(clean_reference(&"a".repeat(513)).is_err());
     assert!(clean_reference("@a\u{7}b").is_err());
@@ -68,7 +78,14 @@ fn references_are_trimmed_and_checked() {
 
 #[test]
 fn tags_are_lowercased_deduplicated_and_limited() {
-    let tags = clean_tags(vec![" Banks ".into(), "banks".into(), "".into(), "uy-docs".into(), "a.b_c".into()]).expect("valid");
+    let tags = clean_tags(vec![
+        " Banks ".into(),
+        "banks".into(),
+        "".into(),
+        "uy-docs".into(),
+        "a.b_c".into(),
+    ])
+    .expect("valid");
     assert_eq!(tags, ["banks", "uy-docs", "a.b_c"]);
     assert!(clean_tags(vec!["bad tag".into()]).is_err());
     assert!(clean_tags(vec!["x".repeat(41)]).is_err());
@@ -80,8 +97,14 @@ fn tags_are_lowercased_deduplicated_and_limited() {
 fn language_hints_are_short_alphabetic_codes() {
     assert_eq!(clean_lang(None).expect("none"), None);
     assert_eq!(clean_lang(Some("  ".into())).expect("none"), None);
-    assert_eq!(clean_lang(Some("ES".into())).expect("valid"), Some("es".into()));
-    assert_eq!(clean_lang(Some("pt-BR".into())).expect("valid"), Some("pt-br".into()));
+    assert_eq!(
+        clean_lang(Some("ES".into())).expect("valid"),
+        Some("es".into())
+    );
+    assert_eq!(
+        clean_lang(Some("pt-BR".into())).expect("valid"),
+        Some("pt-br".into())
+    );
     assert!(clean_lang(Some("english-us-long".into())).is_err());
     assert!(clean_lang(Some("e1".into())).is_err());
 }
@@ -90,7 +113,10 @@ fn language_hints_are_short_alphabetic_codes() {
 fn names_are_trimmed_and_checked() {
     assert_eq!(clean_name(None).expect("none"), None);
     assert_eq!(clean_name(Some("  ".into())).expect("none"), None);
-    assert_eq!(clean_name(Some(" Bancos UY ".into())).expect("valid"), Some("Bancos UY".into()));
+    assert_eq!(
+        clean_name(Some(" Bancos UY ".into())).expect("valid"),
+        Some("Bancos UY".into())
+    );
     assert!(clean_name(Some("x".repeat(121))).is_err());
     assert!(clean_name(Some("a\nb".into())).is_err());
 }
@@ -112,8 +138,12 @@ fn audit_copies_hide_invitation_links_at_any_depth() {
 
 #[test]
 fn audit_copies_clip_long_strings_and_keep_other_values() {
-    let clean = sanitize_for_audit(json!({ "text": "x".repeat(900), "n": 5, "ok": true, "none": null }));
-    assert_eq!(clean["text"].as_str().expect("a string").chars().count(), 500);
+    let clean =
+        sanitize_for_audit(json!({ "text": "x".repeat(900), "n": 5, "ok": true, "none": null }));
+    assert_eq!(
+        clean["text"].as_str().expect("a string").chars().count(),
+        500
+    );
     assert_eq!(clean["n"], 5);
     assert_eq!(clean["ok"], true);
     assert!(clean["none"].is_null());

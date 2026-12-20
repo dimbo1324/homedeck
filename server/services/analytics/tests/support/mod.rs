@@ -24,19 +24,30 @@ pub(crate) struct TestNats {
 pub(crate) async fn database() -> TestDb {
     let container = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
-        .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
+        .with_wait_for(WaitFor::message_on_stderr(
+            "database system is ready to accept connections",
+        ))
         .with_env_var("POSTGRES_PASSWORD", "postgres")
         .start()
         .await
         .expect("the Postgres container starts");
-    let port = container.get_host_port_ipv4(5432).await.expect("a mapped port");
+    let port = container
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("a mapped port");
     let url = format!("postgres://postgres:postgres@127.0.0.1:{port}/postgres");
     let mut last = None;
     for _ in 0..60 {
         match PgPoolOptions::new().max_connections(8).connect(&url).await {
             Ok(pool) => {
-                server_db::MIGRATOR.run(&pool).await.expect("the migrations apply");
-                return TestDb { pool, _container: container };
+                server_db::MIGRATOR
+                    .run(&pool)
+                    .await
+                    .expect("the migrations apply");
+                return TestDb {
+                    pool,
+                    _container: container,
+                };
             }
             Err(error) => {
                 last = Some(error);
@@ -55,15 +66,26 @@ pub(crate) async fn nats() -> TestNats {
         .start()
         .await
         .expect("the NATS container starts");
-    let port = container.get_host_port_ipv4(4222).await.expect("a mapped port");
-    TestNats { url: format!("nats://127.0.0.1:{port}"), _container: container }
+    let port = container
+        .get_host_port_ipv4(4222)
+        .await
+        .expect("a mapped port");
+    TestNats {
+        url: format!("nats://127.0.0.1:{port}"),
+        _container: container,
+    }
 }
 
 pub(crate) fn at(text: &str) -> Timestamp {
     text.parse().expect("a timestamp")
 }
 
-pub(crate) async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
+pub(crate) async fn add_chat(
+    pool: &PgPool,
+    chat_id: i64,
+    username: Option<&str>,
+    local_only: bool,
+) {
     sqlx::query("INSERT INTO chats (chat_id, title, username, local_only) VALUES ($1, 'test', $2, $3) ON CONFLICT DO NOTHING")
         .bind(chat_id)
         .bind(username)
@@ -166,7 +188,10 @@ pub(crate) async fn fetch(pool: &PgPool, message: &NewMessage) -> MessageRow {
 }
 
 pub(crate) async fn count(pool: &PgPool, sql: &'static str) -> i64 {
-    sqlx::query_scalar(sql).fetch_one(pool).await.expect("a count")
+    sqlx::query_scalar(sql)
+        .fetch_one(pool)
+        .await
+        .expect("a count")
 }
 
 pub(crate) async fn eventually<F, Fut>(what: &str, check: F)

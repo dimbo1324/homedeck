@@ -40,18 +40,24 @@ pub(crate) async fn handle(state: &AppState, down_since: Timestamp) {
     };
     let details = serde_json::to_value(&summary).unwrap_or(Value::Null);
 
-    let stored = sqlx::query("INSERT INTO wake_events (down_since, downtime_s, summary) VALUES ($1, $2, $3)")
-        .bind(to_db(down_since))
-        .bind(downtime_s)
-        .bind(&details)
-        .execute(&state.pool)
-        .await;
+    let stored = sqlx::query(
+        "INSERT INTO wake_events (down_since, downtime_s, summary) VALUES ($1, $2, $3)",
+    )
+    .bind(to_db(down_since))
+    .bind(downtime_s)
+    .bind(&details)
+    .execute(&state.pool)
+    .await;
     if let Err(error) = stored {
         tracing::error!(%error, "could not record the wake event");
     }
 
     let message = message(&summary, chats);
-    if let Err(error) = state.bus.alert(AlertLevel::Info, "wake", message, details).await {
+    if let Err(error) = state
+        .bus
+        .alert(AlertLevel::Info, "wake", message, details)
+        .await
+    {
         tracing::warn!(%error, "could not raise the wake alert");
     }
 }
@@ -108,11 +114,15 @@ async fn apply_misfire(state: &AppState, down_since: Timestamp, now: Timestamp) 
             start(state, &row, *occurrence);
         }
         let action = decision.action;
-        if let Err(error) = schedules::set_next(&state.pool, &row.name, cron.next_after(now, &zone)).await {
+        if let Err(error) =
+            schedules::set_next(&state.pool, &row.name, cron.next_after(now, &zone)).await
+        {
             tracing::error!(job = %row.name, %error, "could not move a schedule on after a wake-up");
         }
         if action != "ran"
-            && let Err(error) = schedules::note_result(&state.pool, &row.name, &format!("{action} after downtime")).await
+            && let Err(error) =
+                schedules::note_result(&state.pool, &row.name, &format!("{action} after downtime"))
+                    .await
         {
             tracing::warn!(job = %row.name, %error, "could not note a skipped run");
         }
@@ -141,21 +151,36 @@ pub(crate) fn decide(
     max_catchup: Option<Duration>,
 ) -> Decision {
     let Some(latest) = missed.last().copied() else {
-        return Decision { action: "skipped", runs: Vec::new() };
+        return Decision {
+            action: "skipped",
+            runs: Vec::new(),
+        };
     };
     match policy {
-        Misfire::Skip => Decision { action: "skipped", runs: Vec::new() },
+        Misfire::Skip => Decision {
+            action: "skipped",
+            runs: Vec::new(),
+        },
         Misfire::RunOnce => {
             let age = u64::try_from(now.as_second() - latest.as_second()).unwrap_or(0);
             if max_catchup.is_some_and(|limit| age > limit.as_secs()) {
-                Decision { action: "too_old", runs: Vec::new() }
+                Decision {
+                    action: "too_old",
+                    runs: Vec::new(),
+                }
             } else {
-                Decision { action: "ran", runs: vec![latest] }
+                Decision {
+                    action: "ran",
+                    runs: vec![latest],
+                }
             }
         }
         Misfire::RunAll => {
             let from = missed.len().saturating_sub(RUN_ALL_CAP);
-            Decision { action: "ran", runs: missed[from..].to_vec() }
+            Decision {
+                action: "ran",
+                runs: missed[from..].to_vec(),
+            }
         }
     }
 }

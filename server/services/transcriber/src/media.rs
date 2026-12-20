@@ -23,7 +23,9 @@ pub(crate) enum MediaError {
 /// the bus: plain names only, and no link on the way (invariant I7).
 pub(crate) fn resolve(archive_root: &Path, file_path: &str) -> Result<PathBuf, MediaError> {
     // `Path::components` drops a `.` in the middle, so the raw text is checked first.
-    let plain = file_path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
+    let plain = file_path
+        .split('/')
+        .all(|part| !part.is_empty() && part != "." && part != "..");
     if !plain || file_path.contains('\\') || file_path.contains('\0') {
         return Err(MediaError::Missing);
     }
@@ -62,7 +64,9 @@ pub(crate) async fn probe_duration(config: &EngineConfig, source: &Path) -> Opti
     .map(str::to_string)
     .chain([source.to_string_lossy().into_owned()])
     .collect();
-    let stdout = process::output(&config.ffprobe, &args, PROBE_TIMEOUT).await.ok()?;
+    let stdout = process::output(&config.ffprobe, &args, PROBE_TIMEOUT)
+        .await
+        .ok()?;
     let text = String::from_utf8_lossy(&stdout);
     let (start, end) = (text.find('{')?, text.rfind('}')?);
     let value: serde_json::Value = serde_json::from_str(text.get(start..=end)?).ok()?;
@@ -108,19 +112,27 @@ pub(crate) async fn to_wav(
     target: &Path,
     cancel: &CancellationToken,
 ) -> Result<(), MediaError> {
-    let args: Vec<String> = [
-        "-nostdin", "-v", "error", "-y", "-i",
-    ]
-    .into_iter()
-    .map(str::to_string)
-    .chain([source.to_string_lossy().into_owned()])
-    .chain(
-        ["-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]
+    let args: Vec<String> = ["-nostdin", "-v", "error", "-y", "-i"]
+        .into_iter()
+        .map(str::to_string)
+        .chain([source.to_string_lossy().into_owned()])
+        .chain(
+            [
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-c:a",
+                "pcm_s16le",
+            ]
             .into_iter()
             .map(str::to_string),
-    )
-    .chain([target.to_string_lossy().into_owned()])
-    .collect();
+        )
+        .chain([target.to_string_lossy().into_owned()])
+        .collect();
     match process::run(&config.ffmpeg, &args, TOOL_TIMEOUT, cancel).await {
         Ok(RunEnd::Success) => Ok(()),
         Ok(RunEnd::Cancelled) => Err(MediaError::Cancelled),

@@ -42,7 +42,8 @@ impl DigestRow {
     }
 
     pub(crate) fn stored_items(&self) -> Result<Vec<StoredItem>> {
-        serde_json::from_value(self.items.clone()).map_err(|error| DigestError::Corrupt(error.to_string()))
+        serde_json::from_value(self.items.clone())
+            .map_err(|error| DigestError::Corrupt(error.to_string()))
     }
 
     /// The overall title: the first heading of the rendered text.
@@ -57,7 +58,11 @@ impl DigestRow {
     }
 }
 
-pub(crate) async fn insert_building(pool: &PgPool, job: &DigestBuildJob, target: &str) -> Result<i64> {
+pub(crate) async fn insert_building(
+    pool: &PgPool,
+    job: &DigestBuildJob,
+    target: &str,
+) -> Result<i64> {
     let (id,): (i64,) = sqlx::query_as(
         "INSERT INTO digests (period_from, period_to, target_chat, status, schedule, requested_by)
          VALUES ($1, $2, $3, 'building', $4, $5) RETURNING id",
@@ -72,8 +77,15 @@ pub(crate) async fn insert_building(pool: &PgPool, job: &DigestBuildJob, target:
     Ok(id)
 }
 
-pub(crate) async fn finish_build(pool: &PgPool, id: i64, content_md: &str, items: &[StoredItem], model: &str) -> Result<()> {
-    let items = serde_json::to_value(items).map_err(|error| DigestError::Corrupt(error.to_string()))?;
+pub(crate) async fn finish_build(
+    pool: &PgPool,
+    id: i64,
+    content_md: &str,
+    items: &[StoredItem],
+    model: &str,
+) -> Result<()> {
+    let items =
+        serde_json::to_value(items).map_err(|error| DigestError::Corrupt(error.to_string()))?;
     sqlx::query("UPDATE digests SET status = 'draft', content_md = $2, items = $3, model = $4, error = NULL WHERE id = $1")
         .bind(id)
         .bind(content_md)
@@ -102,8 +114,15 @@ pub(crate) async fn load(pool: &PgPool, id: i64) -> Result<DigestRow> {
 }
 
 /// A rewritten digest is a draft again: a pending auto-publication is cancelled.
-pub(crate) async fn finish_rewrite(pool: &PgPool, id: i64, content_md: &str, items: &[StoredItem], model: &str) -> Result<()> {
-    let items = serde_json::to_value(items).map_err(|error| DigestError::Corrupt(error.to_string()))?;
+pub(crate) async fn finish_rewrite(
+    pool: &PgPool,
+    id: i64,
+    content_md: &str,
+    items: &[StoredItem],
+    model: &str,
+) -> Result<()> {
+    let items =
+        serde_json::to_value(items).map_err(|error| DigestError::Corrupt(error.to_string()))?;
     sqlx::query(
         "UPDATE digests SET status = 'draft', publish_at = NULL, decided_at = NULL, content_md = $2, items = $3, model = $4
          WHERE id = $1 AND status IN ('draft', 'approved')",

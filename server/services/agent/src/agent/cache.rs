@@ -97,7 +97,11 @@ impl AnswerCache {
         })
     }
 
-    async fn ingested_since(&self, scope: &CacheScope, created: Timestamp) -> Result<bool, AgentError> {
+    async fn ingested_since(
+        &self,
+        scope: &CacheScope,
+        created: Timestamp,
+    ) -> Result<bool, AgentError> {
         let mut from = created.checked_sub(PROBE_LOOKBACK).unwrap_or(created);
         if let Some(start) = scope.from.and_then(|s| Timestamp::from_second(s).ok()) {
             from = from.max(start);
@@ -118,7 +122,11 @@ impl AnswerCache {
         Ok(found)
     }
 
-    pub(super) async fn lookup(&self, vector: &[f32], scope: &CacheScope) -> Result<Option<CachedAnswer>, AgentError> {
+    pub(super) async fn lookup(
+        &self,
+        vector: &[f32],
+        scope: &CacheScope,
+    ) -> Result<Option<CachedAnswer>, AgentError> {
         let half = server_db::vector::to_half(vector)?;
         let row: Option<Row> = sqlx::query_as(
             "SELECT id, answer, sources, model, scope, created_at,
@@ -143,7 +151,10 @@ impl AnswerCache {
         if recorded.as_ref() != Some(&current) {
             return Ok(None);
         }
-        if self.ingested_since(scope, server_db::from_db(row.created_at)).await? {
+        if self
+            .ingested_since(scope, server_db::from_db(row.created_at))
+            .await?
+        {
             return Ok(None);
         }
         sqlx::query("UPDATE answer_cache SET hits = hits + 1 WHERE id = $1")

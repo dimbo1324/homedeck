@@ -55,7 +55,9 @@ pub(crate) async fn run_relay(state: AppState) {
             tracing::warn!("a heartbeat named a service other than its subject");
             continue;
         }
-        if let Err(error) = heartbeat::record(&state.pool, &beat.service, Timestamp::now(), &beat.version).await {
+        if let Err(error) =
+            heartbeat::record(&state.pool, &beat.service, Timestamp::now(), &beat.version).await
+        {
             tracing::warn!(service = %beat.service, %error, "could not record a heartbeat");
         }
     }

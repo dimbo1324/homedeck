@@ -33,11 +33,23 @@ fn answer(content: &str) -> Value {
 }
 
 async fn client(server: &MockServer) -> LlmClient {
-    LlmClient::new(&server.uri(), SecretString::new("sk-test"), Duration::from_secs(5)).unwrap()
+    LlmClient::new(
+        &server.uri(),
+        SecretString::new("sk-test"),
+        Duration::from_secs(5),
+    )
+    .unwrap()
 }
 
 async fn sent(server: &MockServer) -> Value {
-    server.received_requests().await.unwrap().last().unwrap().body_json().unwrap()
+    server
+        .received_requests()
+        .await
+        .unwrap()
+        .last()
+        .unwrap()
+        .body_json()
+        .unwrap()
 }
 
 #[tokio::test]
@@ -56,7 +68,11 @@ async fn the_request_names_the_alias_and_carries_the_key() {
         tags: vec!["service:agent".into(), "task:ask".into()],
         ..ChatRequest::default()
     };
-    let response = client(&server).await.chat(alias(ModelAlias::Smart).await, request).await.unwrap();
+    let response = client(&server)
+        .await
+        .chat(alias(ModelAlias::Smart).await, request)
+        .await
+        .unwrap();
     assert_eq!(response.text(), "hi");
     assert_eq!(response.model, "gemini-test");
     assert_eq!(response.prompt_tokens, 11);
@@ -67,7 +83,10 @@ async fn the_request_names_the_alias_and_carries_the_key() {
     assert_eq!(body["model"], "smart");
     assert_eq!(body["messages"][0]["role"], "system");
     assert_eq!(body["messages"][1]["content"], "hello");
-    assert_eq!(body["metadata"]["tags"], json!(["service:agent", "task:ask"]));
+    assert_eq!(
+        body["metadata"]["tags"],
+        json!(["service:agent", "task:ask"])
+    );
     assert_eq!(body["max_tokens"], 50);
     assert!(body.get("tools").is_none());
     assert!(body.get("response_format").is_none());
@@ -76,13 +95,20 @@ async fn the_request_names_the_alias_and_carries_the_key() {
 #[tokio::test]
 async fn tools_ask_for_automatic_choice() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(answer("x"))).mount(&server).await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(answer("x")))
+        .mount(&server)
+        .await;
     let request = ChatRequest {
         messages: vec![ChatMessage::user("q")],
         tools: vec![json!({ "type": "function", "function": { "name": "t" } })],
         ..ChatRequest::default()
     };
-    client(&server).await.chat(alias(ModelAlias::Smart).await, request).await.unwrap();
+    client(&server)
+        .await
+        .chat(alias(ModelAlias::Smart).await, request)
+        .await
+        .unwrap();
     let body = sent(&server).await;
     assert_eq!(body["model"], "smart");
     assert_eq!(body["tool_choice"], "auto");
@@ -98,8 +124,15 @@ async fn a_tool_call_in_the_answer_is_returned() {
             { "id": "call_1", "type": "function", "function": { "name": "search_messages", "arguments": "{\"query\":\"x\"}" } }
         ] }, "finish_reason": "tool_calls" }]
     });
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(wire)).mount(&server).await;
-    let response = client(&server).await.chat(alias(ModelAlias::Smart).await, ChatRequest::default()).await.unwrap();
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(wire))
+        .mount(&server)
+        .await;
+    let response = client(&server)
+        .await
+        .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+        .await
+        .unwrap();
     let calls = response.message.tool_calls.unwrap();
     assert_eq!(calls[0].function.name, "search_messages");
     assert_eq!(calls[0].id, "call_1");
@@ -123,24 +156,43 @@ async fn json_mode_is_requested_and_a_fence_is_stripped() {
         .await
         .unwrap();
     assert_eq!(out.n, 7);
-    assert_eq!(sent(&server).await["response_format"]["type"], "json_object");
+    assert_eq!(
+        sent(&server).await["response_format"]["type"],
+        "json_object"
+    );
 }
 
 #[tokio::test]
 async fn a_reply_that_is_not_json_is_an_error() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(answer("not json"))).mount(&server).await;
-    let result: Result<(Value, _)> =
-        client(&server).await.chat_json(alias(ModelAlias::Smart).await, ChatRequest::default()).await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(answer("not json")))
+        .mount(&server)
+        .await;
+    let result: Result<(Value, _)> = client(&server)
+        .await
+        .chat_json(alias(ModelAlias::Smart).await, ChatRequest::default())
+        .await;
     assert!(matches!(result, Err(CommonError::Llm(reason)) if reason.contains("did not parse")));
 }
 
 #[tokio::test]
 async fn a_failing_gateway_is_an_error_that_leaks_no_prompt() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(500).set_body_string("boom")).mount(&server).await;
-    let request = ChatRequest { messages: vec![ChatMessage::user("SECRET-PROMPT-TEXT")], ..ChatRequest::default() };
-    let error = client(&server).await.chat(alias(ModelAlias::Smart).await, request).await.unwrap_err().to_string();
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(500).set_body_string("boom"))
+        .mount(&server)
+        .await;
+    let request = ChatRequest {
+        messages: vec![ChatMessage::user("SECRET-PROMPT-TEXT")],
+        ..ChatRequest::default()
+    };
+    let error = client(&server)
+        .await
+        .chat(alias(ModelAlias::Smart).await, request)
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("500"), "{error}");
     assert!(error.contains("smart"), "{error}");
     assert!(!error.contains("SECRET-PROMPT-TEXT"));
@@ -149,15 +201,30 @@ async fn a_failing_gateway_is_an_error_that_leaks_no_prompt() {
 #[tokio::test]
 async fn an_answer_without_choices_is_an_error() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).respond_with(ResponseTemplate::new(200).set_body_json(json!({ "choices": [] }))).mount(&server).await;
-    let error = client(&server).await.chat(alias(ModelAlias::Smart).await, ChatRequest::default()).await.unwrap_err();
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "choices": [] })))
+        .mount(&server)
+        .await;
+    let error = client(&server)
+        .await
+        .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+        .await
+        .unwrap_err();
     assert!(error.to_string().contains("without choices"));
 }
 
 #[tokio::test]
 async fn an_unreachable_gateway_says_so() {
-    let client = LlmClient::new("http://127.0.0.1:1", SecretString::new("k"), Duration::from_secs(2)).unwrap();
-    let error = client.chat(alias(ModelAlias::Smart).await, ChatRequest::default()).await.unwrap_err();
+    let client = LlmClient::new(
+        "http://127.0.0.1:1",
+        SecretString::new("k"),
+        Duration::from_secs(2),
+    )
+    .unwrap();
+    let error = client
+        .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+        .await
+        .unwrap_err();
     assert!(matches!(error, CommonError::Llm(_)));
 }
 

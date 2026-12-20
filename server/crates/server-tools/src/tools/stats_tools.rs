@@ -79,7 +79,13 @@ async fn from_daily(
 ) -> Result<Vec<StatRow>> {
     let (first, last) = day_bounds(ctx, period);
     let (bucket, label, join, grouping, order) = match group {
-        Group::Day => ("to_char(d.day, 'YYYY-MM-DD')", "NULL::text", "", "d.day", "1"),
+        Group::Day => (
+            "to_char(d.day, 'YYYY-MM-DD')",
+            "NULL::text",
+            "",
+            "d.day",
+            "1",
+        ),
         Group::Week => (
             "to_char(date_trunc('week', d.day::timestamp), 'YYYY-MM-DD')",
             "NULL::text",
@@ -215,12 +221,20 @@ impl Tool for MessageStats {
         let args: StatsArgs = parse(args)?;
         let group = Group::parse(args.group_by.as_deref(), Group::Day)?;
         let limit = bounded(args.limit, 100, 1, MAX_BUCKETS);
-        let access = narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
+        let access =
+            narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
         let period = ctx.period(args.period.as_deref())?;
         let query = args.query.unwrap_or_default();
         let plain = query.trim().is_empty() && group != Group::Topic;
         let rows = if plain {
-            from_daily(ctx, group, access.ids().map(<[i64]>::to_vec), period.as_ref(), limit).await?
+            from_daily(
+                ctx,
+                group,
+                access.ids().map(<[i64]>::to_vec),
+                period.as_ref(),
+                limit,
+            )
+            .await?
         } else {
             let built = filters::build(
                 ctx,
@@ -235,7 +249,9 @@ impl Tool for MessageStats {
             from_messages(ctx, group, &built.strict, limit).await?
         };
         let chats = if group == Group::Chat {
-            rows.iter().filter_map(|row| row.bucket.parse::<i64>().ok()).collect()
+            rows.iter()
+                .filter_map(|row| row.bucket.parse::<i64>().ok())
+                .collect()
         } else {
             access.ids().map(<[i64]>::to_vec).unwrap_or_default()
         };
@@ -305,7 +321,8 @@ impl Tool for TopicTimeline {
         if !matches!(group, Group::Day | Group::Week) {
             return Err(ToolError::invalid("`granularity` is day or week"));
         }
-        let access = narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
+        let access =
+            narrowed_access(&ctx.access().await?, &ctx.env.pool, &args.chats, &args.tags).await?;
         let period = ctx.period(args.period.as_deref())?;
         let query = args.query.unwrap_or_default();
         if args.topic_id.is_none() && query.trim().is_empty() {
@@ -324,11 +341,14 @@ impl Tool for TopicTimeline {
 
         let mut subject = json!({ "query": privacy::label(&query) });
         let rows: Vec<StatRow> = if let Some(topic_id) = args.topic_id {
-            let topic: TopicRow = sqlx::query_as("SELECT label, keywords, size FROM topics WHERE topic_id = $1")
-                .bind(topic_id)
-                .fetch_optional(&ctx.env.pool)
-                .await?
-                .ok_or_else(|| ToolError::not_found(format!("topic {topic_id} does not exist")))?;
+            let topic: TopicRow =
+                sqlx::query_as("SELECT label, keywords, size FROM topics WHERE topic_id = $1")
+                    .bind(topic_id)
+                    .fetch_optional(&ctx.env.pool)
+                    .await?
+                    .ok_or_else(|| {
+                        ToolError::not_found(format!("topic {topic_id} does not exist"))
+                    })?;
             subject = json!({
                 "topic_id": topic_id,
                 "label": privacy::label(&topic.label),
@@ -368,7 +388,10 @@ impl Tool for TopicTimeline {
             from_messages(ctx, group, &built.strict, MAX_BUCKETS).await?
         };
 
-        let peak = rows.iter().max_by_key(|row| row.messages).map(|row| json!({ "bucket": row.bucket, "messages": row.messages }));
+        let peak = rows
+            .iter()
+            .max_by_key(|row| row.messages)
+            .map(|row| json!({ "bucket": row.bucket, "messages": row.messages }));
         let (items, total) = rows_json(rows);
         Ok(ToolOutcome::new(json!({
             "subject": subject,

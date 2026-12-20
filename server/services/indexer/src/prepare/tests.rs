@@ -72,10 +72,16 @@ fn a_message_with_media_gets_a_json_description_and_a_meta_row() {
     assert_eq!(media["type"], "voice");
     assert_eq!(media["size"], 1234);
     assert_eq!(media["file_name"], "a.ogg");
-    assert!(media.get("file").is_none(), "the saved file is not part of the message");
+    assert!(
+        media.get("file").is_none(),
+        "the saved file is not part of the message"
+    );
     assert!(media.get("width").is_none());
     let meta = &batch.media_meta[0];
-    assert_eq!((meta.chat_id, meta.msg_id, meta.kind.as_str()), (-1001, 5, "voice"));
+    assert_eq!(
+        (meta.chat_id, meta.msg_id, meta.kind.as_str()),
+        (-1001, 5, "voice")
+    );
     assert_eq!((meta.size, meta.duration), (Some(1234), Some(7.0)));
     assert_eq!(meta.mime.as_deref(), Some("audio/ogg"));
 }
@@ -86,10 +92,22 @@ fn links_in_the_text_and_hidden_ones_are_normalised_once_each() {
     let extra = r#","urls":["https://example.org/page?utm_source=x","https://hidden.example/a"]"#;
     let text = "see https://example.org/page?utm_source=y and https://Example.org/page#frag";
     let batch = prepare(&[message(5, text, extra)], &source(dir.path()));
-    let urls: Vec<&str> = batch.messages[0].links.iter().map(|l| l.url.as_str()).collect();
-    assert_eq!(urls, ["https://example.org/page", "https://hidden.example/a"]);
+    let urls: Vec<&str> = batch.messages[0]
+        .links
+        .iter()
+        .map(|l| l.url.as_str())
+        .collect();
+    assert_eq!(
+        urls,
+        ["https://example.org/page", "https://hidden.example/a"]
+    );
     assert_eq!(batch.messages[0].hidden_urls.as_ref().unwrap().len(), 2);
-    assert!(batch.messages[0].links.iter().all(|l| l.hash.len() == 64 && l.internal.is_none()));
+    assert!(
+        batch.messages[0]
+            .links
+            .iter()
+            .all(|l| l.hash.len() == 64 && l.internal.is_none())
+    );
 }
 
 #[test]
@@ -97,19 +115,30 @@ fn a_tme_link_to_an_archive_chat_is_internal_and_one_to_a_stranger_is_not() {
     let dir = tempfile::tempdir().unwrap();
     let text = "https://t.me/home/42 https://t.me/c/1000000042/7 https://t.me/c/1/7 https://t.me/stranger/9 https://t.me/+invitehash";
     let batch = prepare(&[message(5, text, "")], &source(dir.path()));
-    let internal: Vec<(&str, Option<(i64, i64)>)> =
-        batch.messages[0].links.iter().map(|l| (l.url.as_str(), l.internal)).collect();
-    assert_eq!(internal[0], ("https://t.me/home/42", Some((-1_001_000_000_042, 42))));
+    let internal: Vec<(&str, Option<(i64, i64)>)> = batch.messages[0]
+        .links
+        .iter()
+        .map(|l| (l.url.as_str(), l.internal))
+        .collect();
+    assert_eq!(
+        internal[0],
+        ("https://t.me/home/42", Some((-1_001_000_000_042, 42)))
+    );
     assert_eq!(internal[1].1, Some((-1_001_000_000_042, 7)));
     assert_eq!(internal[2].1, None, "channel 1 is not an archive chat");
-    assert_eq!(internal[3].1, None, "nobody called stranger is in the archive");
+    assert_eq!(
+        internal[3].1, None,
+        "nobody called stranger is in the archive"
+    );
     assert_eq!(internal[4].1, None, "an invitation is not a message");
 }
 
 #[test]
 fn the_links_of_one_message_are_capped() {
     let dir = tempfile::tempdir().unwrap();
-    let text: String = (0..80).map(|i| format!("https://example.org/{i} ")).collect();
+    let text: String = (0..80)
+        .map(|i| format!("https://example.org/{i} "))
+        .collect();
     let batch = prepare(&[message(5, &text, "")], &source(dir.path()));
     assert_eq!(batch.messages[0].links.len(), MAX_LINKS_PER_MESSAGE);
 }
@@ -119,10 +148,18 @@ fn edits_and_deletions_become_rows_and_bad_lines_are_counted() {
     let dir = tempfile::tempdir().unwrap();
     let edit = br#"{"v":1,"kind":"edit","chat_id":-1001,"msg_id":5,"edit_date":"2026-12-01T00:00:00Z","text":"new text https://example.org/z","media":null,"detected_by":"event","fetched_at":"2026-12-01T00:00:01Z"}"#.to_vec();
     let delete = br#"{"v":1,"kind":"delete","chat_id":-1001,"msg_ids":[5,6],"detected_by":"recheck","fetched_at":"2026-12-01T04:00:12Z"}"#.to_vec();
-    let lines = vec![edit, delete, b"garbage".to_vec(), br#"{"kind":"poll"}"#.to_vec()];
+    let lines = vec![
+        edit,
+        delete,
+        b"garbage".to_vec(),
+        br#"{"kind":"poll"}"#.to_vec(),
+    ];
     let batch = prepare(&lines, &source(dir.path()));
     assert_eq!((batch.records, batch.unreadable_lines), (2, 2));
-    assert_eq!(batch.edits[0].text.as_deref(), Some("new text https://example.org/z"));
+    assert_eq!(
+        batch.edits[0].text.as_deref(),
+        Some("new text https://example.org/z")
+    );
     assert_eq!(batch.edits[0].links.len(), 1);
     assert_eq!(batch.deletes[0].msg_ids, [5, 6]);
     assert_eq!(batch.deletes[0].deleted_at.as_second(), 1_796_097_612);
@@ -131,7 +168,9 @@ fn edits_and_deletions_become_rows_and_bad_lines_are_counted() {
 #[test]
 fn a_date_that_cannot_be_a_timestamp_makes_the_line_unreadable() {
     let dir = tempfile::tempdir().unwrap();
-    let line = String::from_utf8(message(5, "x", "")).unwrap().replace("2026-11-30T15:04:05Z", "9999-12-31T23:59:59Z");
+    let line = String::from_utf8(message(5, "x", ""))
+        .unwrap()
+        .replace("2026-11-30T15:04:05Z", "9999-12-31T23:59:59Z");
     let batch = prepare(&[line.into_bytes()], &source(dir.path()));
     assert_eq!(batch.messages.len() + batch.unreadable_lines as usize, 1);
 }
@@ -190,7 +229,10 @@ fn paths_that_leave_the_chat_folder_or_are_not_plain_files_are_refused() {
         "media/./2026-11/5.ogg",
         "media/2026-11/missing.ogg",
     ] {
-        assert!(safe_media_path(dir.path(), "chat_-1001", file).is_none(), "{file:?}");
+        assert!(
+            safe_media_path(dir.path(), "chat_-1001", file).is_none(),
+            "{file:?}"
+        );
     }
     assert!(safe_media_path(dir.path(), "chat_-1001", "media/2026-11/5.ogg").is_some());
     let batch = prepare(&[saved("../secret.txt")], &source(dir.path()));
@@ -207,7 +249,11 @@ fn a_link_on_the_way_or_as_the_file_is_never_followed() {
     chat_with_file(dir.path(), "media/2026-11/real.ogg", b"x");
     let folder = dir.path().join("chat_-1001");
     std::os::unix::fs::symlink(outside.path(), folder.join("media/linked")).unwrap();
-    std::os::unix::fs::symlink(outside.path().join("stolen.ogg"), folder.join("media/2026-11/5.ogg")).unwrap();
+    std::os::unix::fs::symlink(
+        outside.path().join("stolen.ogg"),
+        folder.join("media/2026-11/5.ogg"),
+    )
+    .unwrap();
     assert!(safe_media_path(dir.path(), "chat_-1001", "media/linked/stolen.ogg").is_none());
     assert!(safe_media_path(dir.path(), "chat_-1001", "media/2026-11/5.ogg").is_none());
     assert!(safe_media_path(dir.path(), "chat_-1001", "media/2026-11/real.ogg").is_some());
@@ -218,7 +264,12 @@ fn the_message_ids_of_a_part_skip_everything_that_is_not_a_message() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("2026-11_001.jsonl");
     let mut body = Vec::new();
-    for line in [message(3, "a", ""), saved("x"), message(9, "b", ""), b"garbage".to_vec()] {
+    for line in [
+        message(3, "a", ""),
+        saved("x"),
+        message(9, "b", ""),
+        b"garbage".to_vec(),
+    ] {
         body.extend(line);
         body.push(b'\n');
     }

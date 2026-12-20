@@ -69,7 +69,11 @@ pub(crate) async fn keyword(
 
 /// Words that are almost the query's: a typo, an ending, a transliteration. `<%` is trigram
 /// word similarity, which a GIN trigram index answers.
-pub(crate) async fn trigram(pool: &PgPool, filter: &Fragment, text: &str) -> Result<Vec<Candidate>> {
+pub(crate) async fn trigram(
+    pool: &PgPool,
+    filter: &Fragment,
+    text: &str,
+) -> Result<Vec<Candidate>> {
     let mut builder: QueryBuilder<Postgres> =
         QueryBuilder::new("SELECT m.chat_id, m.msg_id, m.date FROM messages m WHERE ");
     filter.push_into(&mut builder);
@@ -107,7 +111,10 @@ pub(crate) async fn vector(
 
     let mut transaction = pool.begin().await?;
     tune_hnsw(&mut transaction).await;
-    let rows: Vec<KeyRow> = builder.build_query_as().fetch_all(&mut *transaction).await?;
+    let rows: Vec<KeyRow> = builder
+        .build_query_as()
+        .fetch_all(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(candidates(rows))
 }

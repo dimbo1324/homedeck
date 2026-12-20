@@ -19,14 +19,25 @@ fn a_struct_holding_a_secret_does_not_leak_it_through_debug() {
     struct Holder {
         token: SecretString,
     }
-    let shown = format!("{:?}", Holder { token: SecretString::new("abc123") });
+    let shown = format!(
+        "{:?}",
+        Holder {
+            token: SecretString::new("abc123")
+        }
+    );
     assert!(!shown.contains("abc123"));
 }
 
 #[test]
 fn a_secret_that_is_not_configured_is_none_or_a_named_error() {
-    assert!(read_optional_secret("hdtest_surely_missing").unwrap().is_none());
-    let error = read_secret("hdtest_surely_missing").unwrap_err().to_string();
+    assert!(
+        read_optional_secret("hdtest_surely_missing")
+            .unwrap()
+            .is_none()
+    );
+    let error = read_secret("hdtest_surely_missing")
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("hdtest_surely_missing"), "{error}");
     assert!(error.contains("HDTEST_SURELY_MISSING"), "{error}");
 }
@@ -47,7 +58,12 @@ fn an_environment_variable_is_the_last_resort_and_is_trimmed() {
 
 fn run_child(scenario: &str, vars: &[(&str, &str)]) -> bool {
     let mut command = std::process::Command::new(std::env::current_exe().unwrap());
-    command.args(["--exact", "secret::tests::child_probe", "--nocapture", "--test-threads=1"]);
+    command.args([
+        "--exact",
+        "secret::tests::child_probe",
+        "--nocapture",
+        "--test-threads=1",
+    ]);
     command.env(CHILD_FLAG, scenario);
     for (name, value) in vars {
         command.env(name, value);
@@ -62,13 +78,19 @@ fn a_file_beats_the_environment() {
     std::fs::write(&file, "from-file\n").unwrap();
     assert!(run_child(
         "file_beats_env",
-        &[("HDTEST_PRECEDENCE_FILE", file.to_str().unwrap()), ("HDTEST_PRECEDENCE", "from-env")]
+        &[
+            ("HDTEST_PRECEDENCE_FILE", file.to_str().unwrap()),
+            ("HDTEST_PRECEDENCE", "from-env")
+        ]
     ));
 }
 
 #[test]
 fn the_environment_alone_is_enough() {
-    assert!(run_child("env_only", &[("HDTEST_PRECEDENCE", "  from-env  ")]));
+    assert!(run_child(
+        "env_only",
+        &[("HDTEST_PRECEDENCE", "  from-env  ")]
+    ));
 }
 
 #[test]
@@ -77,7 +99,10 @@ fn a_file_that_cannot_be_read_is_an_error_not_a_fallback() {
     let missing = dir.path().join("nope");
     assert!(run_child(
         "unreadable_file",
-        &[("HDTEST_PRECEDENCE_FILE", missing.to_str().unwrap()), ("HDTEST_PRECEDENCE", "from-env")]
+        &[
+            ("HDTEST_PRECEDENCE_FILE", missing.to_str().unwrap()),
+            ("HDTEST_PRECEDENCE", "from-env")
+        ]
     ));
 }
 
@@ -87,8 +112,14 @@ fn child_probe() {
         return;
     };
     match scenario.as_str() {
-        "file_beats_env" => assert_eq!(read_secret("hdtest_precedence").unwrap().expose(), "from-file"),
-        "env_only" => assert_eq!(read_secret("hdtest_precedence").unwrap().expose(), "from-env"),
+        "file_beats_env" => assert_eq!(
+            read_secret("hdtest_precedence").unwrap().expose(),
+            "from-file"
+        ),
+        "env_only" => assert_eq!(
+            read_secret("hdtest_precedence").unwrap().expose(),
+            "from-env"
+        ),
         "unreadable_file" => assert!(matches!(
             read_optional_secret("hdtest_precedence"),
             Err(CommonError::ReadFile { .. })

@@ -1,5 +1,5 @@
-use homedeck_chats::state::ChunkInfo;
 use homedeck_chats::UtcSeconds;
+use homedeck_chats::state::ChunkInfo;
 
 use super::*;
 
@@ -7,7 +7,12 @@ fn state() -> ChatState {
     let mut state = ChatState::new(-1001, "Example", Some("example"), UtcSeconds(1_767_225_600));
     state.chunks.insert(
         "2026-11_001".to_string(),
-        ChunkInfo { records: 10, first_id: 1, last_id: 9, bytes: 1000 },
+        ChunkInfo {
+            records: 10,
+            first_id: 1,
+            last_id: 9,
+            bytes: 1000,
+        },
     );
     state
 }
@@ -23,7 +28,8 @@ fn the_state_hash_is_stable_and_sees_names_and_chunks() {
     grown.chunks.get_mut("2026-11_001").unwrap().bytes = 1001;
     assert_ne!(state_hash(&base), state_hash(&grown));
     let mut more = state();
-    more.chunks.insert("2026-12_001".into(), ChunkInfo::default());
+    more.chunks
+        .insert("2026-12_001".into(), ChunkInfo::default());
     assert_ne!(state_hash(&base), state_hash(&more));
 }
 
@@ -60,8 +66,17 @@ fn parts_are_listed_in_name_order_with_their_keys_and_sizes() {
     let Listing::Ready(parts) = list_parts(dir.path()).unwrap() else {
         panic!("not ready");
     };
-    let names: Vec<(&str, &str, u64)> = parts.iter().map(|p| (p.name.as_str(), p.key.as_str(), p.size)).collect();
-    assert_eq!(names, [("2026-10_001.jsonl", "2026-10_001", 1), ("2026-11_002.jsonl", "2026-11_002", 2)]);
+    let names: Vec<(&str, &str, u64)> = parts
+        .iter()
+        .map(|p| (p.name.as_str(), p.key.as_str(), p.size))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("2026-10_001.jsonl", "2026-10_001", 1),
+            ("2026-11_002.jsonl", "2026-11_002", 2)
+        ]
+    );
 }
 
 #[test]
@@ -69,7 +84,10 @@ fn a_commit_journal_postpones_the_chat() {
     let dir = tempfile::tempdir().unwrap();
     touch(dir.path(), "2026-11_001.jsonl", "a");
     touch(dir.path(), ".2026-11.commit.json", "{}");
-    assert!(matches!(list_parts(dir.path()).unwrap(), Listing::Rewriting));
+    assert!(matches!(
+        list_parts(dir.path()).unwrap(),
+        Listing::Rewriting
+    ));
 }
 
 #[cfg(unix)]
@@ -78,7 +96,11 @@ fn a_link_named_like_a_part_is_not_a_part() {
     let dir = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
     touch(outside.path(), "real.jsonl", "secret");
-    std::os::unix::fs::symlink(outside.path().join("real.jsonl"), dir.path().join("2026-11_001.jsonl")).unwrap();
+    std::os::unix::fs::symlink(
+        outside.path().join("real.jsonl"),
+        dir.path().join("2026-11_001.jsonl"),
+    )
+    .unwrap();
     let Listing::Ready(parts) = list_parts(dir.path()).unwrap() else {
         panic!("not ready");
     };
@@ -107,5 +129,8 @@ fn a_folder_with_a_state_is_scanned_and_one_without_is_left_out() {
     assert_eq!(scanned.chats.len(), 1);
     assert_eq!(scanned.chats[0].folder_name, "example_-1001");
     assert_eq!(scanned.chats[0].state.chat_id, -1001);
-    assert_eq!(scanned.chats[0].state_hash, state_hash(&scanned.chats[0].state));
+    assert_eq!(
+        scanned.chats[0].state_hash,
+        state_hash(&scanned.chats[0].state)
+    );
 }

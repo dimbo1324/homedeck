@@ -26,8 +26,15 @@ pub(crate) struct Client {
 
 impl Client {
     pub(crate) fn new(api: String, agent: String, token: String) -> Result<Self, CliError> {
-        let http = reqwest::Client::builder().build().map_err(CliError::other)?;
-        Ok(Self { http, api, agent, token })
+        let http = reqwest::Client::builder()
+            .build()
+            .map_err(CliError::other)?;
+        Ok(Self {
+            http,
+            api,
+            agent,
+            token,
+        })
     }
 
     pub(crate) async fn call(
@@ -80,11 +87,15 @@ impl Client {
             if text.trim().is_empty() {
                 return Ok(Value::Null);
             }
-            return serde_json::from_str(&text).map_err(|_| CliError::other("the answer is not valid JSON"));
+            return serde_json::from_str(&text)
+                .map_err(|_| CliError::other("the answer is not valid JSON"));
         }
         let (code, message) = match serde_json::from_str::<ApiError>(&text) {
             Ok(error) => (error.code, error.message),
-            Err(_) => (format!("http_{}", status.as_u16()), "the server refused the request".to_string()),
+            Err(_) => (
+                format!("http_{}", status.as_u16()),
+                "the server refused the request".to_string(),
+            ),
         };
         if matches!(status.as_u16(), 401 | 403) {
             return Err(CliError::Unauthorized(message));
@@ -92,12 +103,22 @@ impl Client {
         Err(CliError::Api { code, message })
     }
 
-    pub(crate) async fn get(&self, segments: &[&str], query: &[(&str, String)]) -> Result<Value, CliError> {
-        self.call(Target::Api, Method::GET, segments, query, None, SHORT).await
+    pub(crate) async fn get(
+        &self,
+        segments: &[&str],
+        query: &[(&str, String)],
+    ) -> Result<Value, CliError> {
+        self.call(Target::Api, Method::GET, segments, query, None, SHORT)
+            .await
     }
 
-    pub(crate) async fn post(&self, segments: &[&str], body: Option<Value>) -> Result<Value, CliError> {
-        self.call(Target::Api, Method::POST, segments, &[], body, SHORT).await
+    pub(crate) async fn post(
+        &self,
+        segments: &[&str],
+        body: Option<Value>,
+    ) -> Result<Value, CliError> {
+        self.call(Target::Api, Method::POST, segments, &[], body, SHORT)
+            .await
     }
 }
 

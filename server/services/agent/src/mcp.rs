@@ -19,9 +19,9 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use serde_json::{Value, json};
-use tower::Layer;
 use server_tools::privacy::Aliases;
 use server_tools::{ToolContext, ToolEnv, ToolRegistry};
+use tower::Layer;
 
 use crate::auth::{Bearer, require};
 
@@ -59,7 +59,8 @@ impl McpTools {
     }
 
     fn context(&self) -> ToolContext {
-        ToolContext::new(self.env.clone(), "mcp", "mcp", self.aliases.clone()).excluding_local_only()
+        ToolContext::new(self.env.clone(), "mcp", "mcp", self.aliases.clone())
+            .excluding_local_only()
     }
 }
 
@@ -94,7 +95,10 @@ impl ServerHandler for McpTools {
     ) -> Result<CallToolResult, McpError> {
         let name = request.name.to_string();
         if !self.registry.contains(&name) {
-            return Err(McpError::invalid_params(format!("there is no tool named `{name}`"), None));
+            return Err(McpError::invalid_params(
+                format!("there is no tool named `{name}`"),
+                None,
+            ));
         }
         let args = request.arguments.map_or(Value::Null, Value::Object);
         let ctx = self.context();

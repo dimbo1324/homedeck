@@ -41,7 +41,10 @@ impl Tool for ResolvePeriod {
         let period = ctx.resolve_period(&args.text)?;
         let mut value = period_json(ctx, &period);
         if let Some(map) = value.as_object_mut() {
-            map.insert("zone".to_string(), json!(ctx.env.zone.iana_name().unwrap_or("UTC")));
+            map.insert(
+                "zone".to_string(),
+                json!(ctx.env.zone.iana_name().unwrap_or("UTC")),
+            );
         }
         Ok(ToolOutcome::new(value))
     }

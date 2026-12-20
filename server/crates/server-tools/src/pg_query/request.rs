@@ -62,7 +62,11 @@ fn kind_fragment(kind: &str) -> Result<Fragment> {
 pub(crate) fn request_fragment(filter: &RequestFilter<'_>) -> Result<Fragment> {
     let mut parts = Vec::new();
     if let Some(ids) = filter.access.ids() {
-        parts.push(Fragment::sql("m.chat_id = ANY(").bind(Bind::Ints(ids.to_vec())).text(")"));
+        parts.push(
+            Fragment::sql("m.chat_id = ANY(")
+                .bind(Bind::Ints(ids.to_vec()))
+                .text(")"),
+        );
     }
     if let Some(period) = filter.period {
         parts.push(

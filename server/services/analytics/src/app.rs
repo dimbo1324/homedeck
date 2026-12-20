@@ -31,8 +31,10 @@ pub async fn run() -> anyhow::Result<()> {
     let flusher = Arc::new(Flusher::new(pool.clone(), counters.clone()));
     let failed: Arc<dyn FailedJobSink> = Arc::new(PgFailedJobs(pool.clone()));
 
-    let checks: Vec<Box<dyn ReadinessCheck>> =
-        vec![Box::new(PgReady(pool.clone())), Box::new(NatsReady(bus.client().clone()))];
+    let checks: Vec<Box<dyn ReadinessCheck>> = vec![
+        Box::new(PgReady(pool.clone())),
+        Box::new(NatsReady(bus.client().clone())),
+    ];
     let health_task = tokio::spawn({
         let (addr, cancel) = (env.http_addr, cancel.clone());
         async move {
@@ -51,12 +53,21 @@ pub async fn run() -> anyhow::Result<()> {
     });
     let flush_task = tokio::spawn(flusher.clone().run(cancel.clone()));
 
-    let msg_handler: Arc<dyn Handler> = Arc::new(MsgHandler::new(pool.clone(), counters, flusher.clone()));
-    let msg_spec = ConsumerSpec::new(subjects::STREAM_MSG.name, consumers::ANALYTICS_MSG, &["msg.>"])
-        .concurrency(MSG_CONCURRENCY);
+    let msg_handler: Arc<dyn Handler> =
+        Arc::new(MsgHandler::new(pool.clone(), counters, flusher.clone()));
+    let msg_spec = ConsumerSpec::new(
+        subjects::STREAM_MSG.name,
+        consumers::ANALYTICS_MSG,
+        &["msg.>"],
+    )
+    .concurrency(MSG_CONCURRENCY);
     let msg_task = spawn_consumer(&bus, msg_spec, msg_handler, failed.clone(), &cancel);
 
-    let jobs_handler: Arc<dyn Handler> = Arc::new(JobsHandler::new(pool.clone(), config.hot.clone(), cancel.clone()));
+    let jobs_handler: Arc<dyn Handler> = Arc::new(JobsHandler::new(
+        pool.clone(),
+        config.hot.clone(),
+        cancel.clone(),
+    ));
     let jobs_spec = ConsumerSpec::new(
         subjects::STREAM_JOBS.name,
         consumers::ANALYTICS_JOBS,
@@ -69,7 +80,10 @@ pub async fn run() -> anyhow::Result<()> {
     shutdown::join_within_grace(msg_task, "msg-consumer").await;
     shutdown::join_within_grace(jobs_task, "jobs-consumer").await;
     shutdown::join_within_grace(flush_task, "flusher").await;
-    flusher.flush().await.context("the final counter flush failed")?;
+    flusher
+        .flush()
+        .await
+        .context("the final counter flush failed")?;
     shutdown::join_within_grace(heartbeat_task, "heartbeat").await;
     shutdown::join_within_grace(health_task, "health").await;
     Ok(())

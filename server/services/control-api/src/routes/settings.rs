@@ -1,6 +1,6 @@
+use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::Json;
 use server_common::api::{SettingsPatch, SettingsView};
 use server_common::config::DigestMode;
 use server_db::settings::{self, keys};
@@ -34,33 +34,46 @@ pub(crate) async fn patch_settings(
     ApiQuery(query): ApiQuery<ConfirmQuery>,
     body: Bytes,
 ) -> ApiResult<SettingsView> {
-    let patch: SettingsPatch = serde_json::from_slice(&body)
-        .map_err(|_| ApiFailure::bad_request("the request body is not valid JSON for this endpoint"))?;
+    let patch: SettingsPatch = serde_json::from_slice(&body).map_err(|_| {
+        ApiFailure::bad_request("the request body is not valid JSON for this endpoint")
+    })?;
     let current = effective::load(&state).await?;
 
     if let Some(hours) = patch.auto_publish_after_hours
         && !(1..=168).contains(&hours)
     {
-        return Err(ApiFailure::bad_request("auto_publish_after_hours is between 1 and 168"));
+        return Err(ApiFailure::bad_request(
+            "auto_publish_after_hours is between 1 and 168",
+        ));
     }
     if let Some(threshold) = patch.relevance_threshold
         && !(0.0..=1.0).contains(&threshold)
     {
-        return Err(ApiFailure::bad_request("relevance_threshold is between 0 and 1"));
+        return Err(ApiFailure::bad_request(
+            "relevance_threshold is between 0 and 1",
+        ));
     }
     if let Some(target) = &patch.default_target
         && (target.chars().count() > 200 || target.chars().any(char::is_control))
     {
-        return Err(ApiFailure::bad_request("default_target is too long or has control characters"));
+        return Err(ApiFailure::bad_request(
+            "default_target is too long or has control characters",
+        ));
     }
-    let enabling_auto = patch.digest_mode == Some(DigestMode::Auto) && current.digest_mode != DigestMode::Auto;
+    let enabling_auto =
+        patch.digest_mode == Some(DigestMode::Auto) && current.digest_mode != DigestMode::Auto;
     if enabling_auto {
-        require_confirm(query.confirm || body_confirm(&body), "enabling automatic publication")?;
+        require_confirm(
+            query.confirm || body_confirm(&body),
+            "enabling automatic publication",
+        )?;
     }
 
     if patch.digest_mode.is_some() || patch.auto_publish_after_hours.is_some() {
         let mode = patch.digest_mode.unwrap_or(current.digest_mode);
-        let hours = patch.auto_publish_after_hours.unwrap_or(current.auto_publish_after_hours);
+        let hours = patch
+            .auto_publish_after_hours
+            .unwrap_or(current.auto_publish_after_hours);
         apply_mode(&state, mode, hours).await?;
     }
     if let Some(target) = &patch.default_target {

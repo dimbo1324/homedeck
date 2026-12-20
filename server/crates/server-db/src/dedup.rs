@@ -30,8 +30,10 @@ pub async fn forget(pool: &PgPool, consumer: &str, event_id: &str) -> Result<()>
 
 /// Drops marks older than the longest stream retention (90 days): nothing older can come again.
 pub async fn prune(pool: &PgPool) -> Result<u64> {
-    Ok(sqlx::query("DELETE FROM event_dedup WHERE at < now() - interval '90 days'")
-        .execute(pool)
-        .await?
-        .rows_affected())
+    Ok(
+        sqlx::query("DELETE FROM event_dedup WHERE at < now() - interval '90 days'")
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
 }

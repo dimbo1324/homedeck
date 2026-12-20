@@ -5,7 +5,10 @@ use server_common::api::DiskUsage;
 /// Total and free bytes of the volume holding `path`; `None` where the platform call is not
 /// available or the path cannot be read.
 pub(crate) async fn usage(path: PathBuf) -> Option<DiskUsage> {
-    tokio::task::spawn_blocking(move || measure(&path)).await.ok().flatten()
+    tokio::task::spawn_blocking(move || measure(&path))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[cfg(unix)]

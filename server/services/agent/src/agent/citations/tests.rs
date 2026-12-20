@@ -28,7 +28,10 @@ fn numbers_follow_the_first_appearance_and_a_repeat_keeps_its_number() {
 
 #[test]
 fn a_marker_no_tool_returned_is_never_a_link() {
-    let processed = process("Made up [c:9:9] and [c:9:9] real [c:1:1]", &returned(&[(1, 1)]));
+    let processed = process(
+        "Made up [c:9:9] and [c:9:9] real [c:1:1]",
+        &returned(&[(1, 1)]),
+    );
     assert_eq!(processed.text, "Made up [?] and [?] real [1]");
     assert_eq!(processed.unverified, ["[c:9:9]"]);
     assert_eq!(processed.order, [(1, 1)]);

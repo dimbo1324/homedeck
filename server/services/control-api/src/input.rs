@@ -1,7 +1,7 @@
+use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{FromRequest, FromRequestParts, Query, Request};
 use axum::http::request::Parts;
-use axum::Json;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -29,7 +29,9 @@ where
         Json::<T>::from_request(request, state)
             .await
             .map(|Json(value)| Self(value))
-            .map_err(|_| ApiFailure::bad_request("the request body is not valid JSON for this endpoint"))
+            .map_err(|_| {
+                ApiFailure::bad_request("the request body is not valid JSON for this endpoint")
+            })
     }
 }
 
@@ -78,8 +80,9 @@ where
     if body.iter().all(u8::is_ascii_whitespace) {
         return Ok(T::default());
     }
-    serde_json::from_slice(body)
-        .map_err(|_| ApiFailure::bad_request("the request body is not valid JSON for this endpoint"))
+    serde_json::from_slice(body).map_err(|_| {
+        ApiFailure::bad_request("the request body is not valid JSON for this endpoint")
+    })
 }
 
 pub(crate) fn clip(text: &str, max_chars: usize) -> String {
@@ -88,8 +91,13 @@ pub(crate) fn clip(text: &str, max_chars: usize) -> String {
 
 pub(crate) fn clean_reference(reference: &str) -> Result<String, ApiFailure> {
     let reference = reference.trim();
-    if reference.is_empty() || reference.chars().count() > 512 || reference.chars().any(char::is_control) {
-        return Err(ApiFailure::bad_request("the reference is empty, too long or has control characters"));
+    if reference.is_empty()
+        || reference.chars().count() > 512
+        || reference.chars().any(char::is_control)
+    {
+        return Err(ApiFailure::bad_request(
+            "the reference is empty, too long or has control characters",
+        ));
     }
     Ok(reference.to_string())
 }
@@ -102,7 +110,9 @@ pub(crate) fn clean_tags(tags: Vec<String>) -> Result<Vec<String>, ApiFailure> {
             continue;
         }
         let valid = tag.chars().count() <= MAX_TAG_CHARS
-            && tag.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'));
+            && tag
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'));
         if !valid {
             return Err(ApiFailure::bad_request(
                 "a tag is at most 40 letters, digits, `_`, `-` or `.`",
@@ -127,7 +137,9 @@ pub(crate) fn clean_lang(lang: Option<String>) -> Result<Option<String>, ApiFail
         return Ok(None);
     }
     if lang.len() > 8 || !lang.chars().all(|c| c.is_ascii_alphabetic() || c == '-') {
-        return Err(ApiFailure::bad_request("lang_hint is a language code such as `ru`, `es` or `en`"));
+        return Err(ApiFailure::bad_request(
+            "lang_hint is a language code such as `ru`, `es` or `en`",
+        ));
     }
     Ok(Some(lang))
 }
@@ -141,7 +153,9 @@ pub(crate) fn clean_name(name: Option<String>) -> Result<Option<String>, ApiFail
         return Ok(None);
     }
     if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
-        return Err(ApiFailure::bad_request("the name is too long or has control characters"));
+        return Err(ApiFailure::bad_request(
+            "the name is too long or has control characters",
+        ));
     }
     Ok(Some(name))
 }

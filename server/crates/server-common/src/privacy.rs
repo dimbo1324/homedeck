@@ -99,7 +99,13 @@ impl CheckedAlias {
     /// local model runs.
     pub fn without_chat_data(alias: ModelAlias) -> Self {
         let local_model = crate::machine::current().local_model;
-        Self { alias: if alias.is_local() && !local_model { alias.cloud() } else { alias } }
+        Self {
+            alias: if alias.is_local() && !local_model {
+                alias.cloud()
+            } else {
+                alias
+            },
+        }
     }
 }
 
@@ -117,7 +123,13 @@ pub async fn check(
     scope: &Scope,
     lookup: &dyn LocalOnlyLookup,
 ) -> Result<CheckedAlias> {
-    check_on(requested, scope, lookup, crate::machine::current().local_model).await
+    check_on(
+        requested,
+        scope,
+        lookup,
+        crate::machine::current().local_model,
+    )
+    .await
 }
 
 async fn check_on(

@@ -73,7 +73,8 @@ pub(crate) async fn run_due(state: &AppState, now: Timestamp) {
 /// Whether the time between two ticks is longer than the sleep gap: the machine slept with
 /// this process frozen.
 pub(crate) fn is_sleep_gap(last_tick: Timestamp, now: Timestamp) -> bool {
-    u64::try_from(now.as_second() - last_tick.as_second()).is_ok_and(|gap| gap > SLEEP_GAP.as_secs())
+    u64::try_from(now.as_second() - last_tick.as_second())
+        .is_ok_and(|gap| gap > SLEEP_GAP.as_secs())
 }
 
 #[cfg(test)]

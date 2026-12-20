@@ -19,7 +19,9 @@ pub async fn resolve(pool: &PgPool, job: &DigestBuildJob) -> Result<Vec<i64>> {
     };
     let ids: Vec<i64> = rows.into_iter().map(|(id,)| id).collect();
     if ids.is_empty() {
-        return Err(DigestError::Invalid("the scope matches no enabled chat".to_string()));
+        return Err(DigestError::Invalid(
+            "the scope matches no enabled chat".to_string(),
+        ));
     }
     Ok(ids)
 }

@@ -88,7 +88,11 @@ impl MessageRow {
 }
 
 /// A message as a line of a context or a thread: its facts and its text, one line.
-pub(crate) fn message_json(ctx: &ToolContext, row: &MessageRow, marked: bool) -> (Value, SourceInfo) {
+pub(crate) fn message_json(
+    ctx: &ToolContext,
+    row: &MessageRow,
+    marked: bool,
+) -> (Value, SourceInfo) {
     let max_chars = ctx.env.config.search.max_chars_per_result;
     let text = privacy::line(row.body(), max_chars);
     let (link, public) = row.link();
@@ -148,7 +152,10 @@ pub(crate) async fn fetch_messages(
         .bind(msg_ids)
         .fetch_all(pool)
         .await?;
-    Ok(rows.into_iter().map(|row| ((row.chat_id, row.msg_id), row)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| ((row.chat_id, row.msg_id), row))
+        .collect())
 }
 
 #[cfg(test)]

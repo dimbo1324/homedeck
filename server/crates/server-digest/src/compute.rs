@@ -113,8 +113,13 @@ pub(crate) async fn candidates(
     for (rows, which) in [(threads, 0u8), (clusters, 1), (topics, 2)] {
         for row in rows {
             let kind = match which {
-                0 => Kind::Thread { chat_id: row.id_a, thread_id: row.id_b },
-                1 => Kind::Cluster { cluster_id: row.id_a },
+                0 => Kind::Thread {
+                    chat_id: row.id_a,
+                    thread_id: row.id_b,
+                },
+                1 => Kind::Cluster {
+                    cluster_id: row.id_a,
+                },
                 _ => Kind::Topic { topic_id: row.id_a },
             };
             let relevance = relevance_of(pool, kind).await?;

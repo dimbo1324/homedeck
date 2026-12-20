@@ -11,12 +11,22 @@ pub(crate) async fn status(context: &Context) -> Result<(), CliError> {
 }
 
 fn render_status(report: StatusReport) -> String {
-    let mut out = format!("HomeDeck Server at {}, control API up {}\n", time(report.at), duration(report.uptime_s));
+    let mut out = format!(
+        "HomeDeck Server at {}, control API up {}\n",
+        time(report.at),
+        duration(report.uptime_s)
+    );
 
     let rows: Vec<Vec<String>> = report
         .services
         .iter()
-        .map(|service| vec![service.service.clone(), service.state.clone(), opt_time(service.last_heartbeat)])
+        .map(|service| {
+            vec![
+                service.service.clone(),
+                service.state.clone(),
+                opt_time(service.last_heartbeat),
+            ]
+        })
         .collect();
     out.push_str("\nServices\n");
     out.push_str(&table(&["service", "state", "last heartbeat"], &rows));
@@ -43,7 +53,10 @@ fn render_status(report: StatusReport) -> String {
                     ]
                 })
                 .collect();
-            out.push_str(&table(&["chat", "phase", "last id", "records", "newest", "paused"], &rows));
+            out.push_str(&table(
+                &["chat", "phase", "last id", "records", "newest", "paused"],
+                &rows,
+            ));
             for warning in &collector.warnings {
                 out.push_str(&format!("\nwarning: {warning}"));
             }
@@ -65,7 +78,10 @@ fn render_status(report: StatusReport) -> String {
             ]
         })
         .collect();
-    out.push_str(&table(&["stream", "consumer", "pending", "in flight", "redelivered"], &rows));
+    out.push_str(&table(
+        &["stream", "consumer", "pending", "in flight", "redelivered"],
+        &rows,
+    ));
 
     out.push_str("\n\n");
     match &report.disk {
@@ -79,9 +95,17 @@ fn render_status(report: StatusReport) -> String {
     }
     out.push_str(&format!(
         "GPU: {} (night window {}, {})\n",
-        report.gpu.holder.as_deref().map_or("free".to_string(), |holder| format!("held by {holder}")),
+        report
+            .gpu
+            .holder
+            .as_deref()
+            .map_or("free".to_string(), |holder| format!("held by {holder}")),
         report.gpu.night_window,
-        if report.gpu.in_night_window { "inside it" } else { "outside it" }
+        if report.gpu.in_night_window {
+            "inside it"
+        } else {
+            "outside it"
+        }
     ));
     if let Some(wake) = &report.last_wake {
         out.push_str(&format!(
@@ -115,25 +139,46 @@ pub(crate) async fn jobs_list(context: &Context) -> Result<(), CliError> {
                 ]
             })
             .collect();
-        table(&["job", "cron", "zone", "on", "misfire", "last run", "next run", "result"], &rows)
+        table(
+            &[
+                "job", "cron", "zone", "on", "misfire", "last run", "next run", "result",
+            ],
+            &rows,
+        )
     })
 }
 
 pub(crate) async fn jobs_run(context: &Context, name: &str) -> Result<(), CliError> {
-    let value = context.client.post(&["v1", "jobs", name, "run"], None).await?;
+    let value = context
+        .client
+        .post(&["v1", "jobs", name, "run"], None)
+        .await?;
     context.show(value, |done: Accepted| {
-        format!("Job started{}.", done.job_id.map(|id| format!(" ({id})")).unwrap_or_default())
+        format!(
+            "Job started{}.",
+            done.job_id.map(|id| format!(" ({id})")).unwrap_or_default()
+        )
     })
 }
 
-pub(crate) async fn reindex(context: &Context, chat: Option<String>, from: Option<String>) -> Result<(), CliError> {
+pub(crate) async fn reindex(
+    context: &Context,
+    chat: Option<String>,
+    from: Option<String>,
+) -> Result<(), CliError> {
     let body = ReindexRequest { chat, from };
     let value = context
         .client
-        .post(&["v1", "reindex"], Some(to_value(&body).map_err(CliError::other)?))
+        .post(
+            &["v1", "reindex"],
+            Some(to_value(&body).map_err(CliError::other)?),
+        )
         .await?;
     context.show(value, |done: Accepted| {
-        format!("Reindex requested{}.", done.job_id.map(|id| format!(" ({id})")).unwrap_or_default())
+        format!(
+            "Reindex requested{}.",
+            done.job_id.map(|id| format!(" ({id})")).unwrap_or_default()
+        )
     })
 }
 

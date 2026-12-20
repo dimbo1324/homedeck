@@ -89,18 +89,20 @@ pub(crate) async fn message_context(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(chat_id, msg_id, date, grouped_id, kind, mime, duration)| {
-            (
-                (chat_id, msg_id),
-                MessageContext {
-                    date: date.to_jiff(),
-                    grouped_id,
-                    kind,
-                    mime,
-                    duration,
-                },
-            )
-        })
+        .map(
+            |(chat_id, msg_id, date, grouped_id, kind, mime, duration)| {
+                (
+                    (chat_id, msg_id),
+                    MessageContext {
+                        date: date.to_jiff(),
+                        grouped_id,
+                        kind,
+                        mime,
+                        duration,
+                    },
+                )
+            },
+        )
         .collect())
 }
 
@@ -164,7 +166,8 @@ pub(crate) async fn upsert_saved(
                 updated_at = now()
              RETURNING chat_id, msg_id, status"
         ));
-        let returned: Vec<(i64, i64, String)> = builder.build_query_as().fetch_all(&mut *conn).await?;
+        let returned: Vec<(i64, i64, String)> =
+            builder.build_query_as().fetch_all(&mut *conn).await?;
         statuses.extend(returned.into_iter().map(|(c, m, s)| ((c, m), s)));
     }
     Ok(statuses)

@@ -63,7 +63,10 @@ async fn services(state: &AppState, now: Timestamp) -> Result<Vec<ServiceHealth>
             last_heartbeat: Some(beat.at),
             state: classify(age).to_string(),
         };
-        match report.iter_mut().find(|entry| entry.service == beat.service) {
+        match report
+            .iter_mut()
+            .find(|entry| entry.service == beat.service)
+        {
             Some(entry) => *entry = health,
             None => report.push(health),
         }

@@ -16,7 +16,14 @@ use crate::scope::resolve_chats_and_tags;
 
 const STYLE_CHARS: usize = 100;
 const PREVIEW_CHARS: usize = 400;
-const STATUSES: [&str; 6] = ["building", "draft", "approved", "published", "rejected", "failed"];
+const STATUSES: [&str; 6] = [
+    "building",
+    "draft",
+    "approved",
+    "published",
+    "rejected",
+    "failed",
+];
 
 pub(super) struct DraftDigest;
 pub(super) struct ListDigests;
@@ -68,7 +75,10 @@ impl Tool for DraftDigest {
             None => ctx.resolve_period("week")?,
         };
         let access = ctx.access().await?;
-        let chat_ids = match (resolve_chats_and_tags(pool, &args.chats, &args.tags).await?, &access) {
+        let chat_ids = match (
+            resolve_chats_and_tags(pool, &args.chats, &args.tags).await?,
+            &access,
+        ) {
             (Some(ids), access) => match access.narrow(ids) {
                 Access::Only(ids) => ids,
                 Access::All => Vec::new(),
@@ -77,9 +87,16 @@ impl Tool for DraftDigest {
             (None, Access::All) => Vec::new(),
         };
         if matches!(access, Access::Only(_)) && chat_ids.is_empty() {
-            return Err(ToolError::not_found("there is no readable chat to build a digest from"));
+            return Err(ToolError::not_found(
+                "there is no readable chat to build a digest from",
+            ));
         }
-        let target = match args.target.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+        let target = match args
+            .target
+            .as_deref()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+        {
             Some(target) => target.to_string(),
             None => settings::get::<String>(pool, settings::keys::DIGEST_DEFAULT_TARGET)
                 .await?
@@ -145,7 +162,12 @@ pub(crate) fn digest_visible(access: &Access, items: &Value) -> bool {
     items.iter().all(|item| {
         item.get("chat_ids")
             .and_then(Value::as_array)
-            .is_some_and(|ids| !ids.is_empty() && ids.iter().all(|id| id.as_i64().is_some_and(|id| access.allows(id))))
+            .is_some_and(|ids| {
+                !ids.is_empty()
+                    && ids
+                        .iter()
+                        .all(|id| id.as_i64().is_some_and(|id| access.allows(id)))
+            })
     })
 }
 
@@ -194,10 +216,17 @@ impl Tool for ListDigests {
 
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutcome> {
         let args: ListArgs = parse(args)?;
-        let status = match args.status.as_deref().map(|s| s.trim().to_ascii_lowercase()) {
+        let status = match args
+            .status
+            .as_deref()
+            .map(|s| s.trim().to_ascii_lowercase())
+        {
             Some(status) if !status.is_empty() => {
                 if !STATUSES.contains(&status.as_str()) {
-                    return Err(ToolError::invalid(format!("`status` is one of {}", STATUSES.join(", "))));
+                    return Err(ToolError::invalid(format!(
+                        "`status` is one of {}",
+                        STATUSES.join(", ")
+                    )));
                 }
                 Some(status)
             }
@@ -226,7 +255,9 @@ impl Tool for ListDigests {
                     .map(|items| {
                         items
                             .iter()
-                            .filter(|item| item.get("removed").and_then(Value::as_bool) != Some(true))
+                            .filter(|item| {
+                                item.get("removed").and_then(Value::as_bool) != Some(true)
+                            })
                             .filter_map(|item| item.get("title").and_then(Value::as_str))
                             .take(10)
                             .map(privacy::label)

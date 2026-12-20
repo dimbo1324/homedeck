@@ -55,14 +55,25 @@ pub const AREAS: &[(&str, &[&str])] = &[
     ("http", &["server_common::http", "tower_http"]),
     ("llm", &["server_common::llm"]),
     ("privacy", &["server_common::privacy"]),
-    ("search", &["server_tools::search", "server_tools::pg_query"]),
+    (
+        "search",
+        &["server_tools::search", "server_tools::pg_query"],
+    ),
     ("telegram", &["homedeck_telegram"]),
     ("tools", &["server_tools"]),
 ];
 
 /// Libraries are quiet unless an area names them.
 const LIBRARIES: &[&str] = &[
-    "async_nats", "h2", "hyper", "hyper_util", "reqwest", "rustls", "sqlx", "tower", "tower_http",
+    "async_nats",
+    "h2",
+    "hyper",
+    "hyper_util",
+    "reqwest",
+    "rustls",
+    "sqlx",
+    "tower",
+    "tower_http",
 ];
 
 impl LoggingConfig {
@@ -70,12 +81,20 @@ impl LoggingConfig {
     pub fn directives(&self, service: &str) -> String {
         let level = self.services.get(service).copied().unwrap_or(self.level);
         let mut out = vec![level.as_str().to_string()];
-        let quiet = if level == LogLevel::Off { "off" } else { "warn" };
+        let quiet = if level == LogLevel::Off {
+            "off"
+        } else {
+            "warn"
+        };
         out.extend(LIBRARIES.iter().map(|library| format!("{library}={quiet}")));
         for (area, level) in &self.areas {
             match AREAS.iter().find(|(name, _)| name == area) {
                 Some((_, targets)) => {
-                    out.extend(targets.iter().map(|target| format!("{target}={}", level.as_str())));
+                    out.extend(
+                        targets
+                            .iter()
+                            .map(|target| format!("{target}={}", level.as_str())),
+                    );
                 }
                 None if is_module_path(area) => out.push(format!("{area}={}", level.as_str())),
                 None => {}
@@ -96,5 +115,7 @@ impl LoggingConfig {
 
 fn is_module_path(area: &str) -> bool {
     (area.contains("::") || area.contains('_'))
-        && area.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b':')
+        && area
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b':')
 }

@@ -63,11 +63,12 @@ pub(crate) async fn fresh_hashes(
     if hashes.is_empty() {
         return Ok(HashSet::new());
     }
-    let rows: Vec<(String,)> =
-        sqlx::query_as("SELECT url_hash FROM links WHERE url_hash = ANY($1) AND expires_at > now()")
-            .bind(hashes)
-            .fetch_all(&mut *conn)
-            .await?;
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT url_hash FROM links WHERE url_hash = ANY($1) AND expires_at > now()",
+    )
+    .bind(hashes)
+    .fetch_all(&mut *conn)
+    .await?;
     Ok(rows.into_iter().map(|(hash,)| hash).collect())
 }
 

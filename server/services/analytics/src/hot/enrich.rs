@@ -16,7 +16,12 @@ const TREND_TERMS: usize = 5;
 const SAMPLE_TEXTS: i64 = 40;
 const SAMPLE_MEMBERS: i64 = 8;
 
-pub async fn enrich(pool: &PgPool, window: Window, periods: usize, candidate: &mut Candidate) -> Result<()> {
+pub async fn enrich(
+    pool: &PgPool,
+    window: Window,
+    periods: usize,
+    candidate: &mut Candidate,
+) -> Result<()> {
     let (from, to) = (server_db::to_db(window.from), server_db::to_db(window.to));
     match candidate.kind {
         ItemKind::Thread { chat_id, thread_id } => {
@@ -87,7 +92,8 @@ pub async fn enrich(pool: &PgPool, window: Window, periods: usize, candidate: &m
             .await?;
             candidate.features.replies = replies.0 as f64;
             candidate.features.z_trend =
-                trend::cluster_z(pool, cluster_id, candidate.features.msgs, window, periods).await?;
+                trend::cluster_z(pool, cluster_id, candidate.features.msgs, window, periods)
+                    .await?;
 
             let members: Vec<(i64, i64)> = sqlx::query_as(
                 "SELECT m.chat_id, m.msg_id FROM dup_members dm
@@ -165,5 +171,9 @@ fn top_terms<'a>(texts: impl Iterator<Item = &'a str>) -> Vec<String> {
             .then_with(|| b.0.split(' ').count().cmp(&a.0.split(' ').count()))
             .then_with(|| a.0.cmp(&b.0))
     });
-    ranked.into_iter().take(TREND_TERMS).map(|(term, _)| term).collect()
+    ranked
+        .into_iter()
+        .take(TREND_TERMS)
+        .map(|(term, _)| term)
+        .collect()
 }

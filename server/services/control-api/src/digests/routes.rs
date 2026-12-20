@@ -5,12 +5,14 @@ use knowledge_core::period::resolve_shorthand;
 use serde::Deserialize;
 use serde_json::Value;
 use server_common::api::{
-    Accepted, BuildDigest, DigestFeedback, DigestModeView, DigestPublished, DigestRendering, DigestView,
-    EditDigest, RewriteDigest,
+    Accepted, BuildDigest, DigestFeedback, DigestModeView, DigestPublished, DigestRendering,
+    DigestView, EditDigest, RewriteDigest,
 };
 use server_common::config::DigestMode;
 use server_common::digest_render;
-use server_common::events::{DigestBuildJob, DigestEvent, DigestRewriteJob, DigestStatus, Envelope};
+use server_common::events::{
+    DigestBuildJob, DigestEvent, DigestRewriteJob, DigestStatus, Envelope,
+};
 use server_common::subjects;
 use server_db::settings::{self, keys};
 
@@ -24,7 +26,14 @@ use crate::failure::{ApiFailure, ApiResult};
 use crate::input::{ApiJson, ApiQuery, ConfirmQuery, clean_name, require_confirm};
 use crate::state::AppState;
 
-const STATUSES: [&str; 6] = ["building", "draft", "approved", "published", "rejected", "failed"];
+const STATUSES: [&str; 6] = [
+    "building",
+    "draft",
+    "approved",
+    "published",
+    "rejected",
+    "failed",
+];
 const MAX_LIST: i64 = 100;
 
 #[derive(Debug, Deserialize)]
@@ -44,7 +53,10 @@ pub(crate) async fn list(
     }
     let limit = query.limit.unwrap_or(20).clamp(1, MAX_LIST);
     let rows = store::list(&state.pool, query.status.as_deref(), limit).await?;
-    let views = rows.iter().map(DigestRow::view).collect::<Result<Vec<_>, _>>()?;
+    let views = rows
+        .iter()
+        .map(DigestRow::view)
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(views))
 }
 
@@ -56,22 +68,32 @@ async fn load(state: &AppState, id: i64) -> Result<DigestRow, ApiFailure> {
 
 async fn transition_failure(state: &AppState, id: i64, wanted: &str) -> ApiFailure {
     match store::get(&state.pool, id).await {
-        Ok(Some(row)) => ApiFailure::conflict(format!("the digest is {}; it cannot be {wanted}", row.status)),
+        Ok(Some(row)) => ApiFailure::conflict(format!(
+            "the digest is {}; it cannot be {wanted}",
+            row.status
+        )),
         Ok(None) => ApiFailure::not_found("no such digest"),
         Err(error) => error.into(),
     }
 }
 
-pub(crate) async fn get(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<DigestView> {
+pub(crate) async fn get(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<DigestView> {
     Ok(Json(load(&state, id).await?.view()?))
 }
 
-pub(crate) async fn rendering(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<DigestRendering> {
+pub(crate) async fn rendering(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<DigestRendering> {
     let row = load(&state, id).await?;
     let (from, to) = row.period();
     let header = header_of(row.content_md.as_deref(), from, to, &state.zone);
     let items = row.items();
-    let parts_html = digest_render::telegram_html_parts(&header.title, &header.period_label, &items);
+    let parts_html =
+        digest_render::telegram_html_parts(&header.title, &header.period_label, &items);
     let long = digest_render::needs_telegraph(&parts_html);
     Ok(Json(DigestRendering {
         telegraph_title: long.then(|| header.title.clone()),
@@ -94,7 +116,9 @@ pub(crate) async fn build(
         None => effective::load(&state).await?.default_target,
     };
     if target.trim().is_empty() {
-        return Err(ApiFailure::bad_request("no target: give one or set digest.default_target"));
+        return Err(ApiFailure::bad_request(
+            "no target: give one or set digest.default_target",
+        ));
     }
     let chat_ids = chat_key::resolve_many(&state, &body.chats).await?;
     let job = DigestBuildJob {
@@ -108,7 +132,10 @@ pub(crate) async fn build(
         schedule: None,
     };
     let envelope = Envelope::new(subjects::JOB_DIGEST_BUILD, state.bus.source(), job);
-    state.bus.publish(subjects::JOB_DIGEST_BUILD, &envelope).await?;
+    state
+        .bus
+        .publish(subjects::JOB_DIGEST_BUILD, &envelope)
+        .await?;
     Ok(Json(Accepted {
         accepted: true,
         detail: Some(period.label),
@@ -139,15 +166,34 @@ async fn emit(
 }
 
 pub(super) async fn emit_approved(state: &AppState, row: &DigestRow) -> Result<(), ApiFailure> {
-    emit(state, subjects::DIGEST_APPROVED, row, DigestStatus::Approved, Some(Timestamp::now())).await
+    emit(
+        state,
+        subjects::DIGEST_APPROVED,
+        row,
+        DigestStatus::Approved,
+        Some(Timestamp::now()),
+    )
+    .await
 }
 
-pub(crate) async fn approve_digest(state: &AppState, id: i64, actor: &str, publish_now: bool) -> ApiResult<DigestView> {
+pub(crate) async fn approve_digest(
+    state: &AppState,
+    id: i64,
+    actor: &str,
+    publish_now: bool,
+) -> ApiResult<DigestView> {
     let Some(row) = store::approve(&state.pool, id, actor, publish_now).await? else {
         return Err(transition_failure(state, id, "approved").await);
     };
     let publish_at = publish_now.then(Timestamp::now);
-    emit(state, subjects::DIGEST_APPROVED, &row, DigestStatus::Approved, publish_at).await?;
+    emit(
+        state,
+        subjects::DIGEST_APPROVED,
+        &row,
+        DigestStatus::Approved,
+        publish_at,
+    )
+    .await?;
     Ok(Json(row.view()?))
 }
 
@@ -176,7 +222,14 @@ pub(crate) async fn reject(
         return Err(transition_failure(&state, id, "rejected").await);
     };
     write_copy_logged(&state, row.id, row.content_md.as_deref(), "_rejected").await;
-    emit(&state, subjects::DIGEST_REJECTED, &row, DigestStatus::Rejected, None).await?;
+    emit(
+        &state,
+        subjects::DIGEST_REJECTED,
+        &row,
+        DigestStatus::Rejected,
+        None,
+    )
+    .await?;
     Ok(Json(row.view()?))
 }
 
@@ -202,7 +255,10 @@ pub(crate) async fn rewrite(
         requested_by: caller.actor,
     };
     let envelope = Envelope::new(subjects::JOB_DIGEST_REWRITE, state.bus.source(), job);
-    state.bus.publish(subjects::JOB_DIGEST_REWRITE, &envelope).await?;
+    state
+        .bus
+        .publish(subjects::JOB_DIGEST_REWRITE, &envelope)
+        .await?;
     Ok(Json(Accepted {
         accepted: true,
         detail: None,
@@ -216,7 +272,9 @@ pub(crate) async fn remove_item(
 ) -> ApiResult<DigestView> {
     let row = load(&state, id).await?;
     if row.status() != Some(DigestStatus::Draft) {
-        return Err(ApiFailure::conflict("items can only be removed from a draft"));
+        return Err(ApiFailure::conflict(
+            "items can only be removed from a draft",
+        ));
     }
     let mut items = row.items.clone();
     if !mark_removed(&mut items, no) {
@@ -273,7 +331,8 @@ pub(crate) async fn feedback(
     if !row.items().iter().any(|item| item.no == body.item_no) {
         return Err(ApiFailure::not_found("no such item"));
     }
-    let item_no = i32::try_from(body.item_no).map_err(|_| ApiFailure::bad_request("the item number is too large"))?;
+    let item_no = i32::try_from(body.item_no)
+        .map_err(|_| ApiFailure::bad_request("the item number is too large"))?;
     store::upsert_feedback(&state.pool, id, item_no, &body.verdict, &caller.actor).await?;
     Ok(Json(Accepted {
         accepted: true,
@@ -288,18 +347,38 @@ pub(crate) async fn published(
     ApiJson(body): ApiJson<DigestPublished>,
 ) -> ApiResult<DigestView> {
     if body.message_ids.is_empty() {
-        return Err(ApiFailure::bad_request("a published digest has at least one message"));
+        return Err(ApiFailure::bad_request(
+            "a published digest has at least one message",
+        ));
     }
-    if body.telegraph_url.as_deref().is_some_and(|url| !url.starts_with("https://")) {
-        return Err(ApiFailure::bad_request("the Telegraph address must be an https URL"));
+    if body
+        .telegraph_url
+        .as_deref()
+        .is_some_and(|url| !url.starts_with("https://"))
+    {
+        return Err(ApiFailure::bad_request(
+            "the Telegraph address must be an https URL",
+        ));
     }
-    let Some(row) =
-        store::mark_published(&state.pool, id, &body.message_ids, body.telegraph_url.as_deref()).await?
+    let Some(row) = store::mark_published(
+        &state.pool,
+        id,
+        &body.message_ids,
+        body.telegraph_url.as_deref(),
+    )
+    .await?
     else {
         return Err(transition_failure(&state, id, "marked published").await);
     };
     write_copy_logged(&state, row.id, row.content_md.as_deref(), "").await;
-    emit(&state, subjects::DIGEST_PUBLISHED, &row, DigestStatus::Published, None).await?;
+    emit(
+        &state,
+        subjects::DIGEST_PUBLISHED,
+        &row,
+        DigestStatus::Published,
+        None,
+    )
+    .await?;
     Ok(Json(row.view()?))
 }
 
@@ -326,11 +405,18 @@ pub(crate) async fn put_mode(
 ) -> ApiResult<DigestModeView> {
     let current = effective::load(&state).await?;
     if body.mode == DigestMode::Auto && current.digest_mode != DigestMode::Auto {
-        require_confirm(body.confirm || query.confirm, "enabling automatic publication")?;
+        require_confirm(
+            body.confirm || query.confirm,
+            "enabling automatic publication",
+        )?;
     }
-    let hours = body.auto_publish_after_hours.unwrap_or(current.auto_publish_after_hours);
+    let hours = body
+        .auto_publish_after_hours
+        .unwrap_or(current.auto_publish_after_hours);
     if !(1..=168).contains(&hours) {
-        return Err(ApiFailure::bad_request("auto_publish_after_hours is between 1 and 168"));
+        return Err(ApiFailure::bad_request(
+            "auto_publish_after_hours is between 1 and 168",
+        ));
     }
     apply_mode(&state, body.mode, hours).await?;
     Ok(Json(DigestModeView {
@@ -341,7 +427,11 @@ pub(crate) async fn put_mode(
 
 /// Stores the mode. Leaving auto mode forgets the pending auto-publish times, so that a later
 /// switch back never publishes drafts that were waiting before.
-pub(crate) async fn apply_mode(state: &AppState, mode: DigestMode, hours: u32) -> Result<(), ApiFailure> {
+pub(crate) async fn apply_mode(
+    state: &AppState,
+    mode: DigestMode,
+    hours: u32,
+) -> Result<(), ApiFailure> {
     settings::set(&state.pool, keys::DIGEST_MODE, &mode).await?;
     settings::set(&state.pool, keys::DIGEST_AUTO_HOURS, &hours).await?;
     if mode == DigestMode::Manual {

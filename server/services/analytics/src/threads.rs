@@ -162,7 +162,12 @@ async fn root_of(conn: &mut PgConnection, chat_id: i64, msg_id: i64) -> Result<O
     Ok(row.map(|(root,)| root))
 }
 
-async fn topic_root(conn: &mut PgConnection, chat_id: i64, topic_id: i64, msg_id: i64) -> Result<Option<i64>> {
+async fn topic_root(
+    conn: &mut PgConnection,
+    chat_id: i64,
+    topic_id: i64,
+    msg_id: i64,
+) -> Result<Option<i64>> {
     let row: Option<(i64,)> = sqlx::query_as(
         "SELECT COALESCE(thread_id, msg_id) FROM messages
          WHERE chat_id = $1 AND topic_id = $2 AND msg_id <> $3 AND service IS NULL
@@ -189,13 +194,15 @@ async fn relabel(conn: &mut PgConnection, chat_id: i64, old: i64, root: i64) -> 
     .execute(&mut *conn)
     .await?
     .rows_affected();
-    let moved_members = sqlx::query("UPDATE thread_members SET thread_id = $3 WHERE chat_id = $1 AND thread_id = $2")
-        .bind(chat_id)
-        .bind(old)
-        .bind(root)
-        .execute(&mut *conn)
-        .await?
-        .rows_affected();
+    let moved_members = sqlx::query(
+        "UPDATE thread_members SET thread_id = $3 WHERE chat_id = $1 AND thread_id = $2",
+    )
+    .bind(chat_id)
+    .bind(old)
+    .bind(root)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
     sqlx::query("DELETE FROM threads WHERE chat_id = $1 AND thread_id = $2")
         .bind(chat_id)
         .bind(old)
@@ -288,7 +295,6 @@ pub async fn refresh(conn: &mut PgConnection, chat_id: i64, thread_id: i64) -> R
     .await?;
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests;

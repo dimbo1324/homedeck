@@ -66,10 +66,11 @@ impl ConversationStore {
     }
 
     pub(super) async fn load(&self, id: &str) -> Result<Option<StoredConversation>, AgentError> {
-        let scope: Option<(Value,)> = sqlx::query_as("SELECT scope FROM agent_conversations WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await?;
+        let scope: Option<(Value,)> =
+            sqlx::query_as("SELECT scope FROM agent_conversations WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await?;
         let Some((scope,)) = scope else {
             return Ok(None);
         };
@@ -92,8 +93,10 @@ impl ConversationStore {
 
     /// Writes the question and its answer together, so a failed answer leaves no orphan turn.
     pub(super) async fn save(&self, exchange: Exchange<'_>) -> Result<(), AgentError> {
-        let scope = serde_json::to_value(exchange.state).map_err(|e| AgentError::Internal(e.to_string()))?;
-        let citations = serde_json::to_value(exchange.citations).map_err(|e| AgentError::Internal(e.to_string()))?;
+        let scope = serde_json::to_value(exchange.state)
+            .map_err(|e| AgentError::Internal(e.to_string()))?;
+        let citations = serde_json::to_value(exchange.citations)
+            .map_err(|e| AgentError::Internal(e.to_string()))?;
         let mut tx = self.pool.begin().await?;
         if exchange.is_new {
             sqlx::query("INSERT INTO agent_conversations (id, actor, scope) VALUES ($1, $2, $3)")
@@ -103,17 +106,20 @@ impl ConversationStore {
                 .execute(&mut *tx)
                 .await?;
         } else {
-            sqlx::query("UPDATE agent_conversations SET scope = $2, updated_at = now() WHERE id = $1")
-                .bind(exchange.conversation_id)
-                .bind(&scope)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(
+                "UPDATE agent_conversations SET scope = $2, updated_at = now() WHERE id = $1",
+            )
+            .bind(exchange.conversation_id)
+            .bind(&scope)
+            .execute(&mut *tx)
+            .await?;
         }
-        let (next,): (i32,) =
-            sqlx::query_as("SELECT COALESCE(max(n), 0) + 1 FROM agent_turns WHERE conversation_id = $1")
-                .bind(exchange.conversation_id)
-                .fetch_one(&mut *tx)
-                .await?;
+        let (next,): (i32,) = sqlx::query_as(
+            "SELECT COALESCE(max(n), 0) + 1 FROM agent_turns WHERE conversation_id = $1",
+        )
+        .bind(exchange.conversation_id)
+        .fetch_one(&mut *tx)
+        .await?;
         sqlx::query(
             "INSERT INTO agent_turns (conversation_id, n, role, content) VALUES ($1, $2, 'user', $3)",
         )

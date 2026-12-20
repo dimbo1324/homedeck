@@ -22,7 +22,10 @@ pub fn visible_items(items: &[DigestItemView]) -> Vec<&DigestItemView> {
 }
 
 fn rubric_rank(rubric: &str) -> usize {
-    RUBRICS.iter().position(|r| *r == rubric).unwrap_or(RUBRICS.len())
+    RUBRICS
+        .iter()
+        .position(|r| *r == rubric)
+        .unwrap_or(RUBRICS.len())
 }
 
 pub fn markdown(title: &str, period_label: &str, items: &[DigestItemView]) -> String {
@@ -33,7 +36,10 @@ pub fn markdown(title: &str, period_label: &str, items: &[DigestItemView]) -> St
             out.push_str(&format!("\n## {}\n", item.rubric));
             current_rubric = Some(item.rubric.as_str());
         }
-        out.push_str(&format!("\n**{}. {}**\n\n{}\n", item.no, item.title, item.body));
+        out.push_str(&format!(
+            "\n**{}. {}**\n\n{}\n",
+            item.no, item.title, item.body
+        ));
         for link in &item.links {
             out.push_str(&format!("- {link}\n"));
         }
@@ -43,8 +49,16 @@ pub fn markdown(title: &str, period_label: &str, items: &[DigestItemView]) -> St
 
 /// The digest as Bot API HTML (`parse_mode = HTML`), split into parts of at most
 /// [`TELEGRAM_LIMIT`] characters. An item is never split unless it alone exceeds the limit.
-pub fn telegram_html_parts(title: &str, period_label: &str, items: &[DigestItemView]) -> Vec<String> {
-    let header = format!("<b>{}</b>\n<i>{}</i>\n", escape(title), escape(period_label));
+pub fn telegram_html_parts(
+    title: &str,
+    period_label: &str,
+    items: &[DigestItemView],
+) -> Vec<String> {
+    let header = format!(
+        "<b>{}</b>\n<i>{}</i>\n",
+        escape(title),
+        escape(period_label)
+    );
     let mut blocks: Vec<String> = Vec::new();
     let mut current_rubric: Option<&str> = None;
     for item in visible_items(items) {
@@ -53,7 +67,12 @@ pub fn telegram_html_parts(title: &str, period_label: &str, items: &[DigestItemV
             block.push_str(&format!("\n<b>{}</b>\n", escape(&item.rubric)));
             current_rubric = Some(item.rubric.as_str());
         }
-        block.push_str(&format!("\n<b>{}. {}</b>\n{}\n", item.no, escape(&item.title), escape(&item.body)));
+        block.push_str(&format!(
+            "\n<b>{}. {}</b>\n{}\n",
+            item.no,
+            escape(&item.title),
+            escape(&item.body)
+        ));
         let links: Vec<String> = item
             .links
             .iter()
@@ -90,7 +109,8 @@ pub fn telegram_html_parts(title: &str, period_label: &str, items: &[DigestItemV
 
 /// Telegraph's node format for `createPage` (`content`): an array of nodes.
 pub fn telegraph_nodes(period_label: &str, items: &[DigestItemView]) -> Value {
-    let mut nodes = vec![json!({ "tag": "p", "children": [{ "tag": "em", "children": [period_label] }] })];
+    let mut nodes =
+        vec![json!({ "tag": "p", "children": [{ "tag": "em", "children": [period_label] }] })];
     let mut current_rubric: Option<&str> = None;
     for item in visible_items(items) {
         if current_rubric != Some(item.rubric.as_str()) {
@@ -118,7 +138,9 @@ pub fn needs_telegraph(parts: &[String]) -> bool {
 }
 
 fn escape(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn escape_attr(text: &str) -> String {

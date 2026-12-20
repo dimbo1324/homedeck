@@ -9,7 +9,10 @@ use crate::error::Result;
 use crate::privacy;
 use crate::render::fetch_messages;
 
-pub async fn describe(pool: &PgPool, keys: &[(i64, i64)]) -> Result<HashMap<(i64, i64), SourceInfo>> {
+pub async fn describe(
+    pool: &PgPool,
+    keys: &[(i64, i64)],
+) -> Result<HashMap<(i64, i64), SourceInfo>> {
     let rows = fetch_messages(pool, keys).await?;
     Ok(rows
         .into_iter()

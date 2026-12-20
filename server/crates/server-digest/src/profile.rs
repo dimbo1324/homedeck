@@ -14,7 +14,13 @@ const MEMBER_CAP: i64 = 300;
 pub type MemberId = (i64, i64);
 
 /// The candidate's messages in the period, newest first, limited to the digest's chats.
-pub async fn member_ids(pool: &PgPool, kind: Kind, from: Timestamp, to: Timestamp, scope: &[i64]) -> Result<Vec<MemberId>> {
+pub async fn member_ids(
+    pool: &PgPool,
+    kind: Kind,
+    from: Timestamp,
+    to: Timestamp,
+    scope: &[i64],
+) -> Result<Vec<MemberId>> {
     let (from, to) = (server_db::to_db(from), server_db::to_db(to));
     let rows: Vec<MemberId> = match kind {
         Kind::Thread { chat_id, thread_id } => {
@@ -107,7 +113,12 @@ pub async fn centroid(pool: &PgPool, ids: &[MemberId]) -> Result<Option<Vec<f32>
 
 /// Up to `limit` members, the closest to the centroid first; members without an embedding
 /// follow in their own order, so a candidate nobody embedded still has something to read.
-pub async fn central(pool: &PgPool, ids: &[MemberId], centroid: Option<&[f32]>, limit: usize) -> Result<Vec<MemberId>> {
+pub async fn central(
+    pool: &PgPool,
+    ids: &[MemberId],
+    centroid: Option<&[f32]>,
+    limit: usize,
+) -> Result<Vec<MemberId>> {
     let mut ranked: Vec<(MemberId, f32)> = match centroid {
         Some(centroid) => vectors(pool, ids)
             .await?

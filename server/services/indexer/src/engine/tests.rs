@@ -54,7 +54,12 @@ fn a_part_that_grew_is_read_from_the_mark_and_keeps_its_count() {
     let dir = tempfile::tempdir().unwrap();
     let file = part(&dir, "a\nb\n");
     let progress = row(Some(mark_after(&file)), 2);
-    std::fs::OpenOptions::new().append(true).open(&file.path).unwrap().write_all(b"c\n").unwrap();
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&file.path)
+        .unwrap()
+        .write_all(b"c\n")
+        .unwrap();
     let grown = PartFile { size: 6, ..file };
     let plan = plan_part(&grown, Some(&progress), false).unwrap();
     assert!(is_read(&plan, false, true, 2));
@@ -66,12 +71,38 @@ fn a_rewritten_shrunk_or_reset_part_is_read_again_whole() {
     let file = part(&dir, "alpha\nbeta\n");
     let progress = row(Some(mark_after(&file)), 2);
     let rewritten = part(&dir, "ALPHA\nbeta\nmore\n");
-    assert!(is_read(&plan_part(&rewritten, Some(&progress), false).unwrap(), true, true, 0));
+    assert!(is_read(
+        &plan_part(&rewritten, Some(&progress), false).unwrap(),
+        true,
+        true,
+        0
+    ));
     let shrunk = part(&dir, "al\n");
-    assert!(is_read(&plan_part(&shrunk, Some(&progress), false).unwrap(), true, true, 0));
+    assert!(is_read(
+        &plan_part(&shrunk, Some(&progress), false).unwrap(),
+        true,
+        true,
+        0
+    ));
     let same = part(&dir, "alpha\nbeta\n");
-    assert!(is_read(&plan_part(&same, Some(&row(None, 0)), false).unwrap(), true, true, 0), "a reset row");
-    assert!(is_read(&plan_part(&same, Some(&progress), true).unwrap(), true, true, 0), "forced");
+    assert!(
+        is_read(
+            &plan_part(&same, Some(&row(None, 0)), false).unwrap(),
+            true,
+            true,
+            0
+        ),
+        "a reset row"
+    );
+    assert!(
+        is_read(
+            &plan_part(&same, Some(&progress), true).unwrap(),
+            true,
+            true,
+            0
+        ),
+        "forced"
+    );
 }
 
 #[test]
@@ -104,26 +135,57 @@ mod logging {
         }
     }
 
-    fn capture(filter: &str, state_changed: bool, outcome: Result<ChatOutcome, IndexError>) -> Vec<Value> {
+    fn capture(
+        filter: &str,
+        state_changed: bool,
+        outcome: Result<ChatOutcome, IndexError>,
+    ) -> Vec<Value> {
         let buffer = Arc::new(Buffer::default());
         let layer = JsonLayer::new("indexer", buffer.clone(), Arc::new(AtomicBool::new(false)));
-        let subscriber = tracing_subscriber::registry().with(EnvFilter::new(filter)).with(layer);
-        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let subscriber = tracing_subscriber::registry()
+            .with(EnvFilter::new(filter))
+            .with(layer);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
         tracing::subscriber::with_default(subscriber, || {
-            let _ = runtime.block_on(observe_chat(-1001234567890, state_changed, async { outcome }));
+            let _ = runtime.block_on(observe_chat(-1001234567890, state_changed, async {
+                outcome
+            }));
         });
         let bytes = buffer.0.lock().unwrap().clone();
-        String::from_utf8(bytes).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+        String::from_utf8(bytes)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
     }
 
     const ALLOWED: [&str; 11] = [
-        "ts", "level", "service", "target", "msg", "process", "chat_id", "outcome", "elapsed_ms", "events",
+        "ts",
+        "level",
+        "service",
+        "target",
+        "msg",
+        "process",
+        "chat_id",
+        "outcome",
+        "elapsed_ms",
+        "events",
         "error",
     ];
 
     #[test]
     fn a_chat_that_took_rows_ends_ok_with_its_id_and_count_and_nothing_else() {
-        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: true, events: 42, dropped: 0 }));
+        let lines = capture(
+            "info",
+            true,
+            Ok(ChatOutcome::Done {
+                changed: true,
+                events: 42,
+                dropped: 0,
+            }),
+        );
         assert_eq!(lines.len(), 1);
         let line = lines[0].as_object().unwrap();
         assert_eq!(line["process"], "indexer.chat_sync");
@@ -138,7 +200,15 @@ mod logging {
 
     #[test]
     fn a_chat_with_nothing_new_is_skipped_and_postponed_too() {
-        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 }));
+        let lines = capture(
+            "info",
+            true,
+            Ok(ChatOutcome::Done {
+                changed: false,
+                events: 0,
+                dropped: 0,
+            }),
+        );
         assert_eq!(lines[0]["outcome"], "skipped");
         assert!(lines[0].get("postponed").is_none());
         let lines = capture("info", true, Ok(ChatOutcome::Postponed));
@@ -148,7 +218,15 @@ mod logging {
 
     #[test]
     fn a_chat_whose_rows_left_the_archive_says_how_many_were_dropped() {
-        let lines = capture("info", true, Ok(ChatOutcome::Done { changed: true, events: 0, dropped: 7 }));
+        let lines = capture(
+            "info",
+            true,
+            Ok(ChatOutcome::Done {
+                changed: true,
+                events: 0,
+                dropped: 7,
+            }),
+        );
         assert_eq!(lines[0]["outcome"], "ok");
         assert_eq!(lines[0]["dropped"], 7);
         assert_eq!(lines[0]["events"], 0);
@@ -156,8 +234,27 @@ mod logging {
 
     #[test]
     fn a_chat_whose_state_did_not_change_is_only_a_debug_line() {
-        assert!(capture("info", false, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 })).is_empty());
-        let lines = capture("debug", false, Ok(ChatOutcome::Done { changed: false, events: 0, dropped: 0 }));
+        assert!(
+            capture(
+                "info",
+                false,
+                Ok(ChatOutcome::Done {
+                    changed: false,
+                    events: 0,
+                    dropped: 0
+                })
+            )
+            .is_empty()
+        );
+        let lines = capture(
+            "debug",
+            false,
+            Ok(ChatOutcome::Done {
+                changed: false,
+                events: 0,
+                dropped: 0,
+            }),
+        );
         assert_eq!(lines[0]["level"], "debug");
         assert_eq!(lines[0]["outcome"], "skipped");
     }

@@ -65,28 +65,33 @@ impl DigestRow {
         };
         array
             .iter()
-            .filter_map(|value| match serde_json::from_value::<StoredItem>(value.clone()) {
-                Ok(item) => Some(DigestItemView {
-                    no: item.no,
-                    rubric: item.rubric,
-                    title: item.title,
-                    body: item.body,
-                    links: item.links,
-                    score: item.score,
-                    removed: item.removed,
-                }),
-                Err(_) => {
-                    tracing::warn!(digest_id = self.id, "a stored digest item could not be read");
-                    None
-                }
-            })
+            .filter_map(
+                |value| match serde_json::from_value::<StoredItem>(value.clone()) {
+                    Ok(item) => Some(DigestItemView {
+                        no: item.no,
+                        rubric: item.rubric,
+                        title: item.title,
+                        body: item.body,
+                        links: item.links,
+                        score: item.score,
+                        removed: item.removed,
+                    }),
+                    Err(_) => {
+                        tracing::warn!(
+                            digest_id = self.id,
+                            "a stored digest item could not be read"
+                        );
+                        None
+                    }
+                },
+            )
             .collect()
     }
 
     pub(crate) fn view(&self) -> Result<DigestView, ApiFailure> {
-        let status = self
-            .status()
-            .ok_or_else(|| ApiFailure::internal(format!("digest {} has an unknown status", self.id)))?;
+        let status = self.status().ok_or_else(|| {
+            ApiFailure::internal(format!("digest {} has an unknown status", self.id))
+        })?;
         let (period_from, period_to) = self.period();
         Ok(DigestView {
             id: self.id,
@@ -107,13 +112,19 @@ impl DigestRow {
 }
 
 pub(crate) async fn get(pool: &PgPool, id: i64) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM digests WHERE id = $1")))
-        .bind(id)
-        .fetch_optional(pool)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM digests WHERE id = $1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
 }
 
-pub(crate) async fn list(pool: &PgPool, status: Option<&str>, limit: i64) -> Result<Vec<DigestRow>> {
+pub(crate) async fn list(
+    pool: &PgPool,
+    status: Option<&str>,
+    limit: i64,
+) -> Result<Vec<DigestRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM digests WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT $2"
     )))
@@ -124,7 +135,12 @@ pub(crate) async fn list(pool: &PgPool, status: Option<&str>, limit: i64) -> Res
 }
 
 /// Draft or approved to approved. `publish_now` stamps `publish_at` with the present moment.
-pub(crate) async fn approve(pool: &PgPool, id: i64, actor: &str, publish_now: bool) -> Result<Option<DigestRow>> {
+pub(crate) async fn approve(
+    pool: &PgPool,
+    id: i64,
+    actor: &str,
+    publish_now: bool,
+) -> Result<Option<DigestRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'approved', decided_at = COALESCE(decided_at, now()), decided_by = $2,
             publish_at = CASE WHEN $3 THEN now() ELSE publish_at END
@@ -138,7 +154,11 @@ pub(crate) async fn approve(pool: &PgPool, id: i64, actor: &str, publish_now: bo
 }
 
 /// The auto-publish loop's claim: only a draft, so a rejection that landed first wins.
-pub(crate) async fn approve_draft(pool: &PgPool, id: i64, actor: &str) -> Result<Option<DigestRow>> {
+pub(crate) async fn approve_draft(
+    pool: &PgPool,
+    id: i64,
+    actor: &str,
+) -> Result<Option<DigestRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'approved', decided_at = now(), decided_by = $2
          WHERE id = $1 AND status = 'draft' RETURNING {COLUMNS}"
@@ -206,9 +226,11 @@ pub(crate) async fn schedule_auto_publish(pool: &PgPool, id: i64, hours: u32) ->
 }
 
 pub(crate) async fn clear_auto_publish(pool: &PgPool) -> Result<u64> {
-    let done = sqlx::query("UPDATE digests SET publish_at = NULL WHERE status = 'draft' AND publish_at IS NOT NULL")
-        .execute(pool)
-        .await?;
+    let done = sqlx::query(
+        "UPDATE digests SET publish_at = NULL WHERE status = 'draft' AND publish_at IS NOT NULL",
+    )
+    .execute(pool)
+    .await?;
     Ok(done.rows_affected())
 }
 
@@ -223,7 +245,13 @@ pub(crate) async fn auto_due(pool: &PgPool, now: Timestamp) -> Result<Vec<i64>> 
     Ok(rows.into_iter().map(|(id,)| id).collect())
 }
 
-pub(crate) async fn upsert_feedback(pool: &PgPool, id: i64, item_no: i32, verdict: &str, actor: &str) -> Result<()> {
+pub(crate) async fn upsert_feedback(
+    pool: &PgPool,
+    id: i64,
+    item_no: i32,
+    verdict: &str,
+    actor: &str,
+) -> Result<()> {
     sqlx::query(
         "INSERT INTO digest_feedback (digest_id, item_no, verdict, actor) VALUES ($1, $2, $3, $4)
          ON CONFLICT (digest_id, item_no, actor) DO UPDATE SET verdict = EXCLUDED.verdict, at = now()",

@@ -78,7 +78,11 @@ impl HyperLogLog {
     }
 
     pub fn encode(&self) -> Vec<u8> {
-        let nonzero = self.registers.iter().filter(|register| **register != 0).count();
+        let nonzero = self
+            .registers
+            .iter()
+            .filter(|register| **register != 0)
+            .count();
         let mut out = Vec::with_capacity(16 + nonzero.min(REGISTERS / 2) * 3);
         out.extend_from_slice(MAGIC);
         out.push(VERSION);
@@ -103,7 +107,9 @@ impl HyperLogLog {
         let mut reader = Reader::new(bytes);
         reader.expect_header(MAGIC, "hyperloglog", VERSION)?;
         if u32::from(reader.u8()?) != PRECISION {
-            return Err(SketchError::Shape("another HyperLogLog precision".to_string()));
+            return Err(SketchError::Shape(
+                "another HyperLogLog precision".to_string(),
+            ));
         }
         let mut registers = vec![0u8; REGISTERS];
         match reader.u8()? {
@@ -113,8 +119,17 @@ impl HyperLogLog {
                 let mut index = 0usize;
                 for position in 0..count {
                     let step = reader.varint_usize()?;
-                    index = if position == 0 { step } else { index.checked_add(step).ok_or(SketchError::Malformed("an index overflow"))? };
-                    *registers.get_mut(index).ok_or(SketchError::Malformed("a register index out of range"))? = reader.u8()?;
+                    index = if position == 0 {
+                        step
+                    } else {
+                        index
+                            .checked_add(step)
+                            .ok_or(SketchError::Malformed("an index overflow"))?
+                    };
+                    *registers
+                        .get_mut(index)
+                        .ok_or(SketchError::Malformed("a register index out of range"))? =
+                        reader.u8()?;
                 }
             }
             _ => return Err(SketchError::Malformed("an unknown HyperLogLog mode")),

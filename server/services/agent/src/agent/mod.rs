@@ -47,7 +47,11 @@ struct Prepared {
 }
 
 impl Agent {
-    pub(crate) fn new(env: Arc<ToolEnv>, registry: Arc<ToolRegistry>, cancel: CancellationToken) -> Self {
+    pub(crate) fn new(
+        env: Arc<ToolEnv>,
+        registry: Arc<ToolRegistry>,
+        cancel: CancellationToken,
+    ) -> Self {
         Self {
             store: ConversationStore::new(env.pool.clone()),
             cache: AnswerCache::new(env.clone()),
@@ -57,7 +61,11 @@ impl Agent {
         }
     }
 
-    pub(crate) async fn ask(&self, actor: &str, request: AskRequest) -> Result<AskResponse, AgentError> {
+    pub(crate) async fn ask(
+        &self,
+        actor: &str,
+        request: AskRequest,
+    ) -> Result<AskResponse, AgentError> {
         let started = Instant::now();
         let prepared = self.prepare(&request).await?;
         let cache_scope = CacheScope::new(
@@ -68,9 +76,14 @@ impl Agent {
 
         let mut miss: Option<(Vec<f32>, Watermark)> = None;
         if prepared.existing.is_none() {
-            match self.consult_cache(&prepared, &cache_scope, request.fresh).await {
+            match self
+                .consult_cache(&prepared, &cache_scope, request.fresh)
+                .await
+            {
                 Some(Hit::Answer(answer)) => {
-                    return self.answer_from_cache(actor, prepared, *answer, started).await;
+                    return self
+                        .answer_from_cache(actor, prepared, *answer, started)
+                        .await;
                 }
                 Some(Hit::Miss { vector, watermark }) => miss = Some((vector, watermark)),
                 None => {}
@@ -78,10 +91,19 @@ impl Agent {
         }
 
         let timeout = self.env.config.agent.answer_timeout_s.max(1);
-        let outcome = tokio::time::timeout(Duration::from_secs(timeout), self.generate(actor, &prepared))
-            .await
-            .map_err(|_| AgentError::Timeout(timeout))??;
-        let Generated { output, state, citations, processed_text, unverified } = outcome;
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(timeout),
+            self.generate(actor, &prepared),
+        )
+        .await
+        .map_err(|_| AgentError::Timeout(timeout))??;
+        let Generated {
+            output,
+            state,
+            citations,
+            processed_text,
+            unverified,
+        } = outcome;
 
         self.store
             .save(Exchange {
@@ -109,7 +131,13 @@ impl Agent {
             };
             if let Err(error) = self
                 .cache
-                .store(&prepared.question, &vector, &cache_scope, &watermark, &entry)
+                .store(
+                    &prepared.question,
+                    &vector,
+                    &cache_scope,
+                    &watermark,
+                    &entry,
+                )
                 .await
             {
                 tracing::warn!(%error, "the answer was not cached");
@@ -146,28 +174,40 @@ impl Agent {
                 "the question is longer than {MAX_QUESTION_CHARS} characters"
             )));
         }
-        let existing = match request.conversation_id.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
-            Some(id) => Some(
-                self.store
-                    .load(id)
-                    .await?
-                    .ok_or_else(|| AgentError::NotFound("there is no such conversation".to_string()))?,
-            ),
+        let existing = match request
+            .conversation_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+        {
+            Some(id) => Some(self.store.load(id).await?.ok_or_else(|| {
+                AgentError::NotFound("there is no such conversation".to_string())
+            })?),
             None => None,
         };
         let conversation_id = match (&existing, request.conversation_id.as_deref()) {
             (Some(_), Some(id)) => id.trim().to_string(),
             _ => new_event_id(),
         };
-        let mut state = existing.as_ref().map(|found| found.state.clone()).unwrap_or_default();
+        let mut state = existing
+            .as_ref()
+            .map(|found| found.state.clone())
+            .unwrap_or_default();
         if !request.chats.is_empty() || !request.tags.is_empty() {
             let ids = resolve_chats_and_tags(&self.env.pool, &request.chats, &request.tags).await?;
             if ids.as_ref().is_some_and(Vec::is_empty) {
-                return Err(AgentError::NotFound("no chat matches that scope".to_string()));
+                return Err(AgentError::NotFound(
+                    "no chat matches that scope".to_string(),
+                ));
             }
             state.chat_ids = ids;
         }
-        if let Some(words) = request.period.as_deref().map(str::trim).filter(|words| !words.is_empty()) {
+        if let Some(words) = request
+            .period
+            .as_deref()
+            .map(str::trim)
+            .filter(|words| !words.is_empty())
+        {
             state.period = Some(words.to_string());
         }
         let pinned = match state.period.as_deref() {
@@ -185,8 +225,14 @@ impl Agent {
         })
     }
 
-    async fn consult_cache(&self, prepared: &Prepared, scope: &CacheScope, fresh: bool) -> Option<Hit> {
-        let vector = match server_tools::embed::embed_query(&self.env.bus, &prepared.question).await {
+    async fn consult_cache(
+        &self,
+        prepared: &Prepared,
+        scope: &CacheScope,
+        fresh: bool,
+    ) -> Option<Hit> {
+        let vector = match server_tools::embed::embed_query(&self.env.bus, &prepared.question).await
+        {
             Ok(vector) => vector,
             Err(error) => {
                 tracing::info!(%error, "no embedding: the answer cache is skipped");
@@ -218,9 +264,12 @@ impl Agent {
         started: Instant,
     ) -> Result<AskResponse, AgentError> {
         let mut state = prepared.state.clone();
-        state
-            .returned
-            .extend(answer.citations.iter().map(|citation| (citation.chat_id, citation.msg_id)));
+        state.returned.extend(
+            answer
+                .citations
+                .iter()
+                .map(|citation| (citation.chat_id, citation.msg_id)),
+        );
         state.cap();
         self.store
             .save(Exchange {
@@ -249,7 +298,9 @@ impl Agent {
 
     async fn generate(&self, actor: &str, prepared: &Prepared) -> Result<Generated, AgentError> {
         let state = &prepared.state;
-        let aliases = Arc::new(Mutex::new(Aliases::from_pairs(state.aliases.iter().copied())));
+        let aliases = Arc::new(Mutex::new(Aliases::from_pairs(
+            state.aliases.iter().copied(),
+        )));
         let ctx = ToolContext::new(self.env.clone(), actor, "agent", aliases)
             .with_scope(state.chat_ids.clone())
             .with_pinned_period(prepared.pinned.clone());
@@ -316,7 +367,11 @@ impl Agent {
             .enumerate()
             .map(|(index, key)| {
                 let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-                citation(number, *key, output.infos.get(key).or_else(|| described.get(key)))
+                citation(
+                    number,
+                    *key,
+                    output.infos.get(key).or_else(|| described.get(key)),
+                )
             })
             .collect();
 
@@ -350,7 +405,10 @@ struct Generated {
 
 enum Hit {
     Answer(Box<CachedAnswer>),
-    Miss { vector: Vec<f32>, watermark: Watermark },
+    Miss {
+        vector: Vec<f32>,
+        watermark: Watermark,
+    },
 }
 
 fn citation(number: u32, key: (i64, i64), info: Option<&SourceInfo>) -> Citation {

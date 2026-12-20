@@ -55,11 +55,19 @@ fn container_name(project: &str, service: &str) -> String {
     format!("{project}-{service}-1")
 }
 
-pub(crate) async fn logs(state: &AppState, service: &str, tail: usize) -> Result<Vec<String>, ApiFailure> {
+pub(crate) async fn logs(
+    state: &AppState,
+    service: &str,
+    tail: usize,
+) -> Result<Vec<String>, ApiFailure> {
     if !LOG_SERVICES.contains(&service) {
         return Err(ApiFailure::not_found("no such service"));
     }
-    let url = format!("{}/containers/{}/logs", state.docker.base_url, container(state, service));
+    let url = format!(
+        "{}/containers/{}/logs",
+        state.docker.base_url,
+        container(state, service)
+    );
     let response = state
         .http
         .get(url)
@@ -76,7 +84,10 @@ pub(crate) async fn logs(state: &AppState, service: &str, tail: usize) -> Result
         status if status.is_success() => {}
         StatusCode::NOT_FOUND => return Err(ApiFailure::not_found("the container does not exist")),
         status => {
-            tracing::warn!(status = status.as_u16(), "the Docker proxy refused a log request");
+            tracing::warn!(
+                status = status.as_u16(),
+                "the Docker proxy refused a log request"
+            );
             return Err(ApiFailure::upstream("the Docker proxy refused the request"));
         }
     }
@@ -92,9 +103,15 @@ pub(crate) async fn logs(state: &AppState, service: &str, tail: usize) -> Result
 
 pub(crate) async fn restart(state: &AppState, service: &str) -> Result<(), ApiFailure> {
     if !RESTART_SERVICES.contains(&service) {
-        return Err(ApiFailure::forbidden("that service cannot be restarted from here"));
+        return Err(ApiFailure::forbidden(
+            "that service cannot be restarted from here",
+        ));
     }
-    let url = format!("{}/containers/{}/restart", state.docker.base_url, container(state, service));
+    let url = format!(
+        "{}/containers/{}/restart",
+        state.docker.base_url,
+        container(state, service)
+    );
     let response = state
         .http
         .post(url)
@@ -107,7 +124,10 @@ pub(crate) async fn restart(state: &AppState, service: &str) -> Result<(), ApiFa
         status if status.is_success() => Ok(()),
         StatusCode::NOT_FOUND => Err(ApiFailure::not_found("the container does not exist")),
         status => {
-            tracing::warn!(status = status.as_u16(), "the Docker proxy refused a restart");
+            tracing::warn!(
+                status = status.as_u16(),
+                "the Docker proxy refused a restart"
+            );
             Err(ApiFailure::upstream("the Docker proxy refused the request"))
         }
     }
@@ -129,7 +149,8 @@ fn demultiplex(raw: &[u8]) -> String {
     let mut out = Vec::with_capacity(raw.len());
     let mut rest = raw;
     while rest.len() >= 8 {
-        let size = usize::try_from(u32::from_be_bytes([rest[4], rest[5], rest[6], rest[7]])).unwrap_or(usize::MAX);
+        let size = usize::try_from(u32::from_be_bytes([rest[4], rest[5], rest[6], rest[7]]))
+            .unwrap_or(usize::MAX);
         let end = 8usize.saturating_add(size).min(rest.len());
         out.extend_from_slice(&rest[8..end]);
         rest = &rest[end..];

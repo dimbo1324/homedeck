@@ -16,7 +16,13 @@ async fn only_the_newest_fourteen_dumps_are_kept() {
     assert_eq!(kept, KEEP);
     let mut left: Vec<String> = std::fs::read_dir(dir.path())
         .expect("a listing")
-        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     left.sort();
     assert_eq!(left.len(), 14);
@@ -61,12 +67,20 @@ async fn an_empty_directory_keeps_nothing() {
 #[tokio::test]
 async fn a_missing_directory_is_an_io_error() {
     let dir = tempfile::tempdir().expect("a directory");
-    let error = prune(&dir.path().join("absent")).await.expect_err("an error");
+    let error = prune(&dir.path().join("absent"))
+        .await
+        .expect_err("an error");
     assert!(matches!(error, BackupError::Io(_)));
 }
 
 #[test]
 fn a_busy_backup_is_a_conflict_and_other_failures_are_internal() {
-    assert_eq!(ApiFailure::from(BackupError::Busy).status(), StatusCode::CONFLICT);
-    assert_eq!(ApiFailure::from(BackupError::Dump("x".into())).status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        ApiFailure::from(BackupError::Busy).status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        ApiFailure::from(BackupError::Dump("x".into())).status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
 }

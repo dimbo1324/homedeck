@@ -12,7 +12,10 @@ fn cli(args: &[&str]) -> Cli {
 
 #[test]
 fn the_token_flag_wins_and_is_trimmed() {
-    assert_eq!(resolve_token(&cli(&["--token", "  abc  ", "status"])).expect("a token"), "abc");
+    assert_eq!(
+        resolve_token(&cli(&["--token", "  abc  ", "status"])).expect("a token"),
+        "abc"
+    );
 }
 
 #[test]

@@ -21,8 +21,14 @@ fn cron(text: &str) -> CronSchedule {
 
 #[test]
 fn an_expression_needs_exactly_six_fields() {
-    assert_eq!(CronSchedule::from_str("* * * * *"), Err(CronError::FieldCount(5)));
-    assert_eq!(CronSchedule::from_str("* * * * * * *"), Err(CronError::FieldCount(7)));
+    assert_eq!(
+        CronSchedule::from_str("* * * * *"),
+        Err(CronError::FieldCount(5))
+    );
+    assert_eq!(
+        CronSchedule::from_str("* * * * * * *"),
+        Err(CronError::FieldCount(7))
+    );
     assert_eq!(CronSchedule::from_str(""), Err(CronError::FieldCount(0)));
 }
 
@@ -38,13 +44,24 @@ fn values_outside_a_fields_range_are_refused() {
         "* * * * 13 *",
         "* * * * * 8",
     ] {
-        assert!(matches!(CronSchedule::from_str(bad), Err(CronError::Field { .. })), "{bad}");
+        assert!(
+            matches!(CronSchedule::from_str(bad), Err(CronError::Field { .. })),
+            "{bad}"
+        );
     }
 }
 
 #[test]
 fn malformed_items_are_refused() {
-    for bad in ["1,,2 * * * * *", "*/0 * * * * *", "5-1 * * * * *", "foo * * * * *", "* * * * xyz *", "*/x * * * * *", "- * * * * *"] {
+    for bad in [
+        "1,,2 * * * * *",
+        "*/0 * * * * *",
+        "5-1 * * * * *",
+        "foo * * * * *",
+        "* * * * xyz *",
+        "*/x * * * * *",
+        "- * * * * *",
+    ] {
         assert!(CronSchedule::from_str(bad).is_err(), "{bad}");
     }
 }
@@ -73,7 +90,10 @@ fn day_seven_is_sunday() {
 #[test]
 fn every_second_runs_one_second_later() {
     let utc = TimeZone::UTC;
-    assert_eq!(cron("* * * * * *").next_after(at("2026-05-01T10:00:00Z"), &utc), Some(at("2026-05-01T10:00:01Z")));
+    assert_eq!(
+        cron("* * * * * *").next_after(at("2026-05-01T10:00:00Z"), &utc),
+        Some(at("2026-05-01T10:00:01Z"))
+    );
 }
 
 #[test]
@@ -87,43 +107,69 @@ fn a_sub_second_instant_does_not_match_itself() {
 fn the_weekly_digest_fires_sunday_ten_in_montevideo() {
     let montevideo = zone("America/Montevideo");
     let weekly = cron("0 0 10 * * Sun");
-    assert_eq!(weekly.next_after(at("2026-12-20T12:59:59Z"), &montevideo), Some(at("2026-12-20T13:00:00Z")));
-    assert_eq!(weekly.next_after(at("2026-12-20T13:00:00Z"), &montevideo), Some(at("2026-12-27T13:00:00Z")));
+    assert_eq!(
+        weekly.next_after(at("2026-12-20T12:59:59Z"), &montevideo),
+        Some(at("2026-12-20T13:00:00Z"))
+    );
+    assert_eq!(
+        weekly.next_after(at("2026-12-20T13:00:00Z"), &montevideo),
+        Some(at("2026-12-27T13:00:00Z"))
+    );
 }
 
 #[test]
 fn hourly_jobs_move_on_by_an_hour() {
     let utc = TimeZone::UTC;
     let hourly = cron("0 10 * * * *");
-    assert_eq!(hourly.next_after(at("2026-05-01T10:09:59Z"), &utc), Some(at("2026-05-01T10:10:00Z")));
-    assert_eq!(hourly.next_after(at("2026-05-01T10:10:00Z"), &utc), Some(at("2026-05-01T11:10:00Z")));
+    assert_eq!(
+        hourly.next_after(at("2026-05-01T10:09:59Z"), &utc),
+        Some(at("2026-05-01T10:10:00Z"))
+    );
+    assert_eq!(
+        hourly.next_after(at("2026-05-01T10:10:00Z"), &utc),
+        Some(at("2026-05-01T11:10:00Z"))
+    );
 }
 
 #[test]
 fn the_thirty_first_skips_short_months() {
     let utc = TimeZone::UTC;
-    assert_eq!(cron("0 0 0 31 * *").next_after(at("2026-01-31T00:00:00Z"), &utc), Some(at("2026-03-31T00:00:00Z")));
+    assert_eq!(
+        cron("0 0 0 31 * *").next_after(at("2026-01-31T00:00:00Z"), &utc),
+        Some(at("2026-03-31T00:00:00Z"))
+    );
 }
 
 #[test]
 fn the_twenty_ninth_of_february_waits_for_a_leap_year() {
     let utc = TimeZone::UTC;
-    assert_eq!(cron("0 0 0 29 2 *").next_after(at("2026-01-01T00:00:00Z"), &utc), Some(at("2028-02-29T00:00:00Z")));
+    assert_eq!(
+        cron("0 0 0 29 2 *").next_after(at("2026-01-01T00:00:00Z"), &utc),
+        Some(at("2028-02-29T00:00:00Z"))
+    );
 }
 
 #[test]
 fn restricted_day_of_month_and_day_of_week_match_either() {
     let utc = TimeZone::UTC;
     let either = cron("0 0 0 13 * Fri");
-    assert_eq!(either.next_after(at("2026-01-01T00:00:00Z"), &utc), Some(at("2026-01-02T00:00:00Z")));
-    assert_eq!(cron("0 0 0 13 * *").next_after(at("2026-01-01T00:00:00Z"), &utc), Some(at("2026-01-13T00:00:00Z")));
+    assert_eq!(
+        either.next_after(at("2026-01-01T00:00:00Z"), &utc),
+        Some(at("2026-01-02T00:00:00Z"))
+    );
+    assert_eq!(
+        cron("0 0 0 13 * *").next_after(at("2026-01-01T00:00:00Z"), &utc),
+        Some(at("2026-01-13T00:00:00Z"))
+    );
 }
 
 #[test]
 fn a_time_in_the_spring_gap_runs_once_shifted_forward() {
     let berlin = zone("Europe/Berlin");
     let daily = cron("0 30 2 * * *");
-    let first = daily.next_after(at("2026-03-28T12:00:00Z"), &berlin).expect("a next run");
+    let first = daily
+        .next_after(at("2026-03-28T12:00:00Z"), &berlin)
+        .expect("a next run");
     assert_eq!(first, at("2026-03-29T01:30:00Z"));
     let second = daily.next_after(first, &berlin).expect("a next run");
     assert_eq!(second, at("2026-03-30T00:30:00Z"));
@@ -133,7 +179,9 @@ fn a_time_in_the_spring_gap_runs_once_shifted_forward() {
 fn a_time_in_the_autumn_fold_runs_once_at_its_first_occurrence() {
     let berlin = zone("Europe/Berlin");
     let daily = cron("0 30 2 * * *");
-    let first = daily.next_after(at("2026-10-24T12:00:00Z"), &berlin).expect("a next run");
+    let first = daily
+        .next_after(at("2026-10-24T12:00:00Z"), &berlin)
+        .expect("a next run");
     assert_eq!(first, at("2026-10-25T00:30:00Z"));
     let second = daily.next_after(first, &berlin).expect("a next run");
     assert_eq!(second, at("2026-10-26T01:30:00Z"));
@@ -151,7 +199,12 @@ fn a_job_after_the_fold_is_not_run_twice() {
 fn occurrences_lists_each_run_in_the_window() {
     let utc = TimeZone::UTC;
     let hourly = cron("0 0 * * * *");
-    let runs = hourly.occurrences(at("2026-05-01T10:00:00Z"), at("2026-05-01T15:00:00Z"), &utc, 100);
+    let runs = hourly.occurrences(
+        at("2026-05-01T10:00:00Z"),
+        at("2026-05-01T15:00:00Z"),
+        &utc,
+        100,
+    );
     assert_eq!(runs.len(), 5);
     assert_eq!(runs.first(), Some(&at("2026-05-01T11:00:00Z")));
     assert_eq!(runs.last(), Some(&at("2026-05-01T15:00:00Z")));
@@ -161,12 +214,35 @@ fn occurrences_lists_each_run_in_the_window() {
 fn occurrences_respects_its_cap_and_an_empty_window() {
     let utc = TimeZone::UTC;
     let hourly = cron("0 0 * * * *");
-    assert_eq!(hourly.occurrences(at("2026-05-01T00:00:00Z"), at("2026-05-30T00:00:00Z"), &utc, 7).len(), 7);
-    assert!(hourly.occurrences(at("2026-05-01T10:00:00Z"), at("2026-05-01T10:30:00Z"), &utc, 7).is_empty());
+    assert_eq!(
+        hourly
+            .occurrences(
+                at("2026-05-01T00:00:00Z"),
+                at("2026-05-30T00:00:00Z"),
+                &utc,
+                7
+            )
+            .len(),
+        7
+    );
+    assert!(
+        hourly
+            .occurrences(
+                at("2026-05-01T10:00:00Z"),
+                at("2026-05-01T10:30:00Z"),
+                &utc,
+                7
+            )
+            .is_empty()
+    );
 }
 
 fn list(values: &BTreeSet<u8>) -> String {
-    values.iter().map(u8::to_string).collect::<Vec<_>>().join(",")
+    values
+        .iter()
+        .map(u8::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 proptest! {

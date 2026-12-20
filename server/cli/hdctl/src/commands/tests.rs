@@ -25,9 +25,22 @@ fn without_a_terminal_and_without_yes_the_answer_is_a_usage_error() {
 
 #[test]
 fn on_a_terminal_only_y_or_yes_confirms() {
-    for (answer, accepted) in [("y\n", true), ("Y\n", true), ("yes\n", true), (" YES \n", true), ("n\n", false), ("\n", false), ("yep\n", false), ("", false)] {
+    for (answer, accepted) in [
+        ("y\n", true),
+        ("Y\n", true),
+        ("yes\n", true),
+        (" YES \n", true),
+        ("n\n", false),
+        ("\n", false),
+        ("yep\n", false),
+        ("", false),
+    ] {
         let mut input = Cursor::new(answer.as_bytes().to_vec());
-        assert_eq!(confirm_with("sure?", false, true, &mut input).is_ok(), accepted, "{answer:?}");
+        assert_eq!(
+            confirm_with("sure?", false, true, &mut input).is_ok(),
+            accepted,
+            "{answer:?}"
+        );
     }
 }
 
@@ -40,7 +53,12 @@ async fn json_mode_prints_the_answer_as_it_came() {
         .mount(&server)
         .await;
     let context = context(&server.uri(), &server.uri(), true);
-    super::dispatch(&context, crate::args::Command::Jobs(crate::args::JobsCommand::List)).await.expect("ok");
+    super::dispatch(
+        &context,
+        crate::args::Command::Jobs(crate::args::JobsCommand::List),
+    )
+    .await
+    .expect("ok");
     let text = output(&context);
     assert!(text.contains("\"anything\": 1"), "{text}");
 }
@@ -48,9 +66,17 @@ async fn json_mode_prints_the_answer_as_it_came() {
 #[tokio::test]
 async fn an_error_from_the_server_is_returned_not_printed() {
     let server = MockServer::start().await;
-    Mock::given(method("GET")).respond_with(ResponseTemplate::new(503).set_body_json(json!({ "code": "collector_unavailable", "message": "silent" }))).mount(&server).await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(503)
+                .set_body_json(json!({ "code": "collector_unavailable", "message": "silent" })),
+        )
+        .mount(&server)
+        .await;
     let context = context(&server.uri(), &server.uri(), false);
-    let error = super::dispatch(&context, crate::args::Command::Status).await.expect_err("an error");
+    let error = super::dispatch(&context, crate::args::Command::Status)
+        .await
+        .expect_err("an error");
     assert!(matches!(error, CliError::Api { code, .. } if code == "collector_unavailable"));
     assert!(output(&context).is_empty());
 }

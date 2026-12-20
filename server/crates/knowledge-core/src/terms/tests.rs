@@ -13,7 +13,10 @@ fn stop_words_of_the_three_languages_are_known() {
 
 #[test]
 fn words_are_folded_trimmed_and_without_numbers_links_and_single_letters() {
-    assert_eq!(words("Hello, THE bank 2026! a https://example.com/x"), ["hello", "the", "bank"]);
+    assert_eq!(
+        words("Hello, THE bank 2026! a https://example.com/x"),
+        ["hello", "the", "bank"]
+    );
     assert_eq!(words("Счёт, ёлка"), ["счет", "елка"]);
 }
 
@@ -24,12 +27,18 @@ fn single_letter_words_are_dropped_before_the_n_grams_are_made() {
 
 #[test]
 fn a_term_never_starts_or_ends_with_a_stop_word() {
-    assert_eq!(terms("the bank of america"), ["bank", "america", "bank of america"]);
+    assert_eq!(
+        terms("the bank of america"),
+        ["bank", "america", "bank of america"]
+    );
 }
 
 #[test]
 fn a_repeated_term_is_counted_once_per_text() {
-    assert_eq!(terms("bank bank bank"), ["bank", "bank bank", "bank bank bank"]);
+    assert_eq!(
+        terms("bank bank bank"),
+        ["bank", "bank bank", "bank bank bank"]
+    );
 }
 
 #[test]

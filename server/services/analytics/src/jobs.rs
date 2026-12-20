@@ -45,7 +45,11 @@ impl Handler for JobsHandler {
             observe(span, rollups::run(&self.pool, job.from, job.to)).await
         } else {
             let span = process!("analytics.hot", requested_by = %job.requested_by);
-            observe(span, hot::run(&self.pool, &self.hot, &job, &self.cancel, delivery)).await
+            observe(
+                span,
+                hot::run(&self.pool, &self.hot, &job, &self.cancel, delivery),
+            )
+            .await
         };
         match outcome {
             Ok(()) => Ok(()),

@@ -12,7 +12,8 @@ fn ts(text: &str) -> Timestamp {
 }
 
 fn schema() -> Value {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../contracts/events/payloads.schema.json");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../contracts/events/payloads.schema.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
@@ -26,15 +27,29 @@ fn schema_keys(definition: &str) -> BTreeSet<String> {
 }
 
 fn keys_of<T: Serialize>(payload: &T) -> BTreeSet<String> {
-    serde_json::to_value(payload).unwrap().as_object().unwrap().keys().cloned().collect()
+    serde_json::to_value(payload)
+        .unwrap()
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect()
 }
 
 #[test]
 fn an_envelope_round_trips_with_the_documented_field_names() {
     let envelope = Envelope::new("msg.ingested", "indexer", json!({ "a": 1 }));
     let value: Value = serde_json::from_slice(&envelope.encode().unwrap()).unwrap();
-    let names: BTreeSet<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
-    assert_eq!(names, BTreeSet::from(["v", "id", "type", "ts", "source", "payload"]));
+    let names: BTreeSet<&str> = value
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        names,
+        BTreeSet::from(["v", "id", "type", "ts", "source", "payload"])
+    );
     assert_eq!(value["v"], 1);
     assert_eq!(value["type"], "msg.ingested");
     let back: Envelope<Value> = Envelope::decode(&envelope.encode().unwrap()).unwrap();
@@ -94,7 +109,10 @@ fn the_message_payloads_use_the_contract_names() {
         url_count: 1,
     };
     assert_eq!(keys_of(&ingested), schema_keys("msg.ingested"));
-    assert_eq!(serde_json::to_value(&ingested).unwrap()["media_type"], "video_note");
+    assert_eq!(
+        serde_json::to_value(&ingested).unwrap()["media_type"],
+        "video_note"
+    );
 
     let edited = MsgEdited {
         chat_id: 1,
@@ -108,7 +126,11 @@ fn the_message_payloads_use_the_contract_names() {
     };
     assert_eq!(keys_of(&edited), schema_keys("msg.edited"));
 
-    let deleted = MsgDeleted { chat_id: 1, msg_ids: vec![1, 2], deleted_at: ts("2026-12-20T10:00:00Z") };
+    let deleted = MsgDeleted {
+        chat_id: 1,
+        msg_ids: vec![1, 2],
+        deleted_at: ts("2026-12-20T10:00:00Z"),
+    };
     assert_eq!(keys_of(&deleted), schema_keys("msg.deleted"));
 }
 
@@ -125,13 +147,30 @@ fn the_job_and_service_payloads_use_the_contract_names() {
         schedule: None,
     };
     assert_eq!(keys_of(&build), schema_keys("job.digest.build"));
-    let rewrite = DigestRewriteJob { digest_id: 1, item_no: None, instructions: None, requested_by: "cli".to_string() };
+    let rewrite = DigestRewriteJob {
+        digest_id: 1,
+        item_no: None,
+        instructions: None,
+        requested_by: "cli".to_string(),
+    };
     assert_eq!(keys_of(&rewrite), schema_keys("job.digest.rewrite"));
-    let reindex = ReindexJob { chat_id: None, from: None, requested_by: "cli".to_string() };
+    let reindex = ReindexJob {
+        chat_id: None,
+        from: None,
+        requested_by: "cli".to_string(),
+    };
     assert_eq!(keys_of(&reindex), schema_keys("job.reindex"));
-    let period = PeriodJob { from: None, to: None, requested_by: "cli".to_string() };
+    let period = PeriodJob {
+        from: None,
+        to: None,
+        requested_by: "cli".to_string(),
+    };
     assert_eq!(keys_of(&period), schema_keys("job.period"));
-    let heartbeat = Heartbeat { service: "agent".to_string(), at: ts("2026-12-20T10:00:00Z"), version: "1".to_string() };
+    let heartbeat = Heartbeat {
+        service: "agent".to_string(),
+        at: ts("2026-12-20T10:00:00Z"),
+        version: "1".to_string(),
+    };
     assert_eq!(keys_of(&heartbeat), schema_keys("heartbeat"));
     let link = LinkFound {
         url: "https://a.example".to_string(),
@@ -162,10 +201,18 @@ fn the_job_and_service_payloads_use_the_contract_names() {
 
 #[test]
 fn the_embedding_request_and_reply_use_the_contract_names() {
-    let request = EmbedRequest { texts: vec!["a".to_string()], kind: EmbedKind::Query };
+    let request = EmbedRequest {
+        texts: vec!["a".to_string()],
+        kind: EmbedKind::Query,
+    };
     assert_eq!(keys_of(&request), schema_keys("rpc.embed.request"));
     assert_eq!(serde_json::to_value(&request).unwrap()["kind"], "query");
-    let reply = EmbedReply { model: "m".to_string(), dim: 1, vectors: vec![vec![0.5]], error: None };
+    let reply = EmbedReply {
+        model: "m".to_string(),
+        dim: 1,
+        vectors: vec![vec![0.5]],
+        error: None,
+    };
     assert_eq!(keys_of(&reply), schema_keys("rpc.embed.reply"));
     let default: EmbedRequest = serde_json::from_value(json!({ "texts": [] })).unwrap();
     assert_eq!(default.kind, EmbedKind::Query);
@@ -218,17 +265,32 @@ fn an_enrichment_result_is_tagged_by_kind_and_has_its_subject() {
         sha256: "0".repeat(64),
         media_type: MediaType::Voice,
     };
-    let done = EnrichDone::Transcript { media, model: "m".to_string(), lang: None, chars: 3 };
+    let done = EnrichDone::Transcript {
+        media,
+        model: "m".to_string(),
+        lang: None,
+        chars: 3,
+    };
     let value = serde_json::to_value(&done).unwrap();
     assert_eq!(value["kind"], "transcript");
     assert_eq!(done.subject(), "enrich.done.transcript");
     let back: EnrichDone = serde_json::from_value(value).unwrap();
     assert!(matches!(back, EnrichDone::Transcript { chars: 3, .. }));
 
-    let failed = EnrichDone::Failed { stage: "ocr".to_string(), media: None, url_hash: None, error: "e".to_string() };
+    let failed = EnrichDone::Failed {
+        stage: "ocr".to_string(),
+        media: None,
+        url_hash: None,
+        error: "e".to_string(),
+    };
     assert_eq!(serde_json::to_value(&failed).unwrap()["kind"], "failed");
     assert_eq!(failed.subject(), "enrich.done.failed");
-    let embedding = EnrichDone::Embedding { chat_id: 1, msg_id: 2, target: EmbeddingTarget::Text, model: "m".to_string() };
+    let embedding = EnrichDone::Embedding {
+        chat_id: 1,
+        msg_id: 2,
+        target: EmbeddingTarget::Text,
+        model: "m".to_string(),
+    };
     assert_eq!(embedding.subject(), "enrich.done.embedding");
     assert_eq!(serde_json::to_value(&embedding).unwrap()["target"], "text");
 }
@@ -246,7 +308,11 @@ fn statuses_and_levels_have_stable_names() {
         assert_eq!(status.as_str(), name);
         assert_eq!(serde_json::to_value(status).unwrap(), name);
     }
-    for (level, name) in [(AlertLevel::Info, "info"), (AlertLevel::Warning, "warning"), (AlertLevel::Critical, "critical")] {
+    for (level, name) in [
+        (AlertLevel::Info, "info"),
+        (AlertLevel::Warning, "warning"),
+        (AlertLevel::Critical, "critical"),
+    ] {
         assert_eq!(level.as_str(), name);
         assert_eq!(serde_json::to_value(level).unwrap(), name);
     }

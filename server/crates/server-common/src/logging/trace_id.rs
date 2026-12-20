@@ -33,7 +33,9 @@ pub fn accept(received: Option<&str>) -> String {
     received
         .filter(|id| {
             (1..=MAX_LEN).contains(&id.len())
-                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         })
         .map_or_else(ids::new_event_id, str::to_string)
 }

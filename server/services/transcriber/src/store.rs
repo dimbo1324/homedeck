@@ -81,7 +81,11 @@ async fn set_state(
     Ok(())
 }
 
-pub(crate) async fn mark_deferred(pool: &PgPool, job: &MediaJob, duration: Option<f64>) -> Result<()> {
+pub(crate) async fn mark_deferred(
+    pool: &PgPool,
+    job: &MediaJob,
+    duration: Option<f64>,
+) -> Result<()> {
     let mut job = job.clone();
     job.duration_s = duration.or(job.duration_s);
     set_state(pool, &job, "deferred", None, None, None).await
@@ -163,19 +167,21 @@ pub(crate) async fn next_deferred(pool: &PgPool) -> Result<Option<MediaJob>> {
     .fetch_optional(pool)
     .await?;
     Ok(row.map(
-        |(chat_id, msg_id, date, kind, mime, file_path, sha256, size, duration, lang_hint)| MediaJob {
-            chat_id,
-            msg_id,
-            date: from_db(date),
-            media_type: MediaType::parse(&kind),
-            file_path,
-            sha256,
-            mime,
-            size: size.and_then(|size| u64::try_from(size).ok()),
-            duration_s: duration,
-            grouped_id: None,
-            lang_hint,
-            candidate: false,
+        |(chat_id, msg_id, date, kind, mime, file_path, sha256, size, duration, lang_hint)| {
+            MediaJob {
+                chat_id,
+                msg_id,
+                date: from_db(date),
+                media_type: MediaType::parse(&kind),
+                file_path,
+                sha256,
+                mime,
+                size: size.and_then(|size| u64::try_from(size).ok()),
+                duration_s: duration,
+                grouped_id: None,
+                lang_hint,
+                candidate: false,
+            }
         },
     ))
 }

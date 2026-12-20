@@ -41,9 +41,8 @@ async fn fetch(
     msg_id: i64,
     limit: i64,
 ) -> Result<Vec<MessageRow>> {
-    let sql = format!(
-        "SELECT {COLUMNS} {FROM} WHERE m.chat_id = $1 AND {condition} {order} LIMIT $3"
-    );
+    let sql =
+        format!("SELECT {COLUMNS} {FROM} WHERE m.chat_id = $1 AND {condition} {order} LIMIT $3");
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_id)
         .bind(msg_id)
@@ -57,8 +56,14 @@ impl Tool for GetContext {
     fn spec(&self) -> ToolSpec {
         let mut properties = reference_schema();
         if let Some(map) = properties.as_object_mut() {
-            map.insert("before".to_string(), json!({ "type": "integer", "minimum": 0, "maximum": 10, "default": 3 }));
-            map.insert("after".to_string(), json!({ "type": "integer", "minimum": 0, "maximum": 10, "default": 3 }));
+            map.insert(
+                "before".to_string(),
+                json!({ "type": "integer", "minimum": 0, "maximum": 10, "default": 3 }),
+            );
+            map.insert(
+                "after".to_string(),
+                json!({ "type": "integer", "minimum": 0, "maximum": 10, "default": 3 }),
+            );
         }
         ToolSpec {
             name: "get_context".to_string(),
@@ -77,9 +82,23 @@ impl Tool for GetContext {
         let before = i64::try_from(bounded(args.before, 3, 0, 10)).unwrap_or(3);
         let after = i64::try_from(bounded(args.after, 3, 0, 10)).unwrap_or(3);
         let (earlier, center, later) = tokio::try_join!(
-            fetch(ctx, "m.msg_id < $2 AND m.deleted_at IS NULL AND m.service IS NULL", "ORDER BY m.msg_id DESC", chat_id, msg_id, before),
+            fetch(
+                ctx,
+                "m.msg_id < $2 AND m.deleted_at IS NULL AND m.service IS NULL",
+                "ORDER BY m.msg_id DESC",
+                chat_id,
+                msg_id,
+                before
+            ),
             fetch(ctx, "m.msg_id = $2", "ORDER BY m.date", chat_id, msg_id, 1),
-            fetch(ctx, "m.msg_id > $2 AND m.deleted_at IS NULL AND m.service IS NULL", "ORDER BY m.msg_id ASC", chat_id, msg_id, after),
+            fetch(
+                ctx,
+                "m.msg_id > $2 AND m.deleted_at IS NULL AND m.service IS NULL",
+                "ORDER BY m.msg_id ASC",
+                chat_id,
+                msg_id,
+                after
+            ),
         )?;
         if center.is_empty() {
             return Err(ToolError::not_found("that message is not in the archive"));
@@ -92,9 +111,11 @@ impl Tool for GetContext {
             messages.push(item);
             sources.push(source);
         }
-        Ok(ToolOutcome::new(json!({ "center": marker(chat_id, msg_id), "messages": messages }))
-            .with_sources(sources)
-            .with_chats(vec![chat_id]))
+        Ok(
+            ToolOutcome::new(json!({ "center": marker(chat_id, msg_id), "messages": messages }))
+                .with_sources(sources)
+                .with_chats(vec![chat_id]),
+        )
     }
 }
 
@@ -143,8 +164,14 @@ impl Tool for GetThread {
     fn spec(&self) -> ToolSpec {
         let mut properties = reference_schema();
         if let Some(map) = properties.as_object_mut() {
-            map.insert("limit".to_string(), json!({ "type": "integer", "minimum": 1, "maximum": 50, "default": 30 }));
-            map.insert("offset".to_string(), json!({ "type": "integer", "minimum": 0, "default": 0 }));
+            map.insert(
+                "limit".to_string(),
+                json!({ "type": "integer", "minimum": 1, "maximum": 50, "default": 30 }),
+            );
+            map.insert(
+                "offset".to_string(),
+                json!({ "type": "integer", "minimum": 0, "default": 0 }),
+            );
         }
         ToolSpec {
             name: "get_thread".to_string(),
@@ -159,16 +186,23 @@ impl Tool for GetThread {
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutcome> {
         let args: ThreadArgs = parse(args)?;
         let (chat_id, msg_id) = locate(ctx, &args.message).await?;
-        let limit = i64::try_from(bounded(args.limit, 30, 1, ctx.env.config.search.max_results)).unwrap_or(30);
+        let limit = i64::try_from(bounded(
+            args.limit,
+            30,
+            1,
+            ctx.env.config.search.max_results,
+        ))
+        .unwrap_or(30);
         let offset = i64::try_from(args.offset.unwrap_or(0).min(1000)).unwrap_or(0);
         let pool = &ctx.env.pool;
 
-        let member: Option<(i64,)> =
-            sqlx::query_as("SELECT thread_id FROM thread_members WHERE chat_id = $1 AND msg_id = $2")
-                .bind(chat_id)
-                .bind(msg_id)
-                .fetch_optional(pool)
-                .await?;
+        let member: Option<(i64,)> = sqlx::query_as(
+            "SELECT thread_id FROM thread_members WHERE chat_id = $1 AND msg_id = $2",
+        )
+        .bind(chat_id)
+        .bind(msg_id)
+        .fetch_optional(pool)
+        .await?;
         let (rows, summary) = match member {
             Some((thread_id,)) => {
                 let sql = format!(
@@ -192,7 +226,8 @@ impl Tool for GetThread {
                 .bind(thread_id)
                 .fetch_optional(pool)
                 .await?;
-                let summary = stats.map(|(messages, authors)| json!({ "messages": messages, "authors": authors }));
+                let summary = stats
+                    .map(|(messages, authors)| json!({ "messages": messages, "authors": authors }));
                 (rows, summary)
             }
             None => {

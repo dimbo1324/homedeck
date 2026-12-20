@@ -16,7 +16,9 @@ impl Window {
 
     /// Whole days, at least one: the grain of `term_daily`.
     pub fn days(&self) -> i32 {
-        i32::try_from((self.seconds() + 43_200) / 86_400).unwrap_or(i32::MAX).max(1)
+        i32::try_from((self.seconds() + 43_200) / 86_400)
+            .unwrap_or(i32::MAX)
+            .max(1)
     }
 }
 
@@ -87,11 +89,27 @@ pub fn penalties_from(config: &HotPenalties) -> Penalties {
 
 pub fn weight_total(weights: &HotWeights) -> f64 {
     let w = weights_from(weights);
-    w.msgs + w.authors + w.replies + w.views + w.forwards + w.reactions + w.spread + w.trend + w.relevance
+    w.msgs
+        + w.authors
+        + w.replies
+        + w.views
+        + w.forwards
+        + w.reactions
+        + w.spread
+        + w.trend
+        + w.relevance
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn base_features(msgs: i64, authors: i64, replies: i64, views: i64, forwards: i64, reactions: i64, chats: usize) -> Features {
+pub fn base_features(
+    msgs: i64,
+    authors: i64,
+    replies: i64,
+    views: i64,
+    forwards: i64,
+    reactions: i64,
+    chats: usize,
+) -> Features {
     Features {
         msgs: msgs as f64,
         authors: authors as f64,

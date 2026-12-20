@@ -123,7 +123,9 @@ impl ServiceEnv {
             paths: DataPaths::from_env(),
             nats: NatsEnv {
                 url: string_var("NATS_URL", "nats://nats:4222"),
-                user: std::env::var("NATS_USER").ok().filter(|user| !user.is_empty()),
+                user: std::env::var("NATS_USER")
+                    .ok()
+                    .filter(|user| !user.is_empty()),
                 password: read_optional_secret(secret_names::NATS_PASSWORD)?,
             },
             http_addr,
@@ -137,16 +139,17 @@ impl ServiceEnv {
     /// Postgres settings. Only services on the `core` network call this; the linker has no
     /// database by design (spec §4.4).
     pub fn postgres(&self) -> Result<PostgresEnv> {
-        let port = string_var("PGPORT", "5432")
-            .parse()
-            .map_err(|error: std::num::ParseIntError| {
-                CommonError::BadEnv("PGPORT", error.to_string())
-            })?;
-        let max_connections = string_var("PG_MAX_CONNECTIONS", "8")
-            .parse()
-            .map_err(|error: std::num::ParseIntError| {
+        let port =
+            string_var("PGPORT", "5432")
+                .parse()
+                .map_err(|error: std::num::ParseIntError| {
+                    CommonError::BadEnv("PGPORT", error.to_string())
+                })?;
+        let max_connections = string_var("PG_MAX_CONNECTIONS", "8").parse().map_err(
+            |error: std::num::ParseIntError| {
                 CommonError::BadEnv("PG_MAX_CONNECTIONS", error.to_string())
-            })?;
+            },
+        )?;
         Ok(PostgresEnv {
             host: string_var("PGHOST", "postgres"),
             port,

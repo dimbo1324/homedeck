@@ -15,7 +15,9 @@ const NOTE: &str =
 
 pub(crate) fn finalize(outcome: &mut ToolOutcome, search: &SearchConfig, agent: &AgentConfig) {
     let clamped = clamp_strings(&mut outcome.value, search.max_chars_per_result);
-    let budget = agent.tool_output_token_budget.saturating_mul(CHARS_PER_TOKEN);
+    let budget = agent
+        .tool_output_token_budget
+        .saturating_mul(CHARS_PER_TOKEN);
     let fitted = fit(&mut outcome.value, budget);
     if clamped || fitted {
         outcome.truncated = true;
@@ -27,8 +29,14 @@ pub(crate) fn finalize(outcome: &mut ToolOutcome, search: &SearchConfig, agent: 
         map.entry("note").or_insert_with(|| json!(NOTE));
     }
     let shown = serde_json::to_string(&outcome.value).unwrap_or_default();
-    outcome.sources.retain(|source| shown.contains(&source.marker()));
-    let mut chats: Vec<i64> = outcome.sources.iter().map(|source| source.chat_id).collect();
+    outcome
+        .sources
+        .retain(|source| shown.contains(&source.marker()));
+    let mut chats: Vec<i64> = outcome
+        .sources
+        .iter()
+        .map(|source| source.chat_id)
+        .collect();
     chats.append(&mut outcome.chats);
     chats.sort_unstable();
     chats.dedup();
@@ -45,12 +53,12 @@ fn clamp_strings(value: &mut Value, max_chars: usize) -> bool {
                 false
             }
         }
-        Value::Array(items) => items
-            .iter_mut()
-            .fold(false, |changed, item| clamp_strings(item, max_chars) | changed),
-        Value::Object(map) => map
-            .values_mut()
-            .fold(false, |changed, item| clamp_strings(item, max_chars) | changed),
+        Value::Array(items) => items.iter_mut().fold(false, |changed, item| {
+            clamp_strings(item, max_chars) | changed
+        }),
+        Value::Object(map) => map.values_mut().fold(false, |changed, item| {
+            clamp_strings(item, max_chars) | changed
+        }),
         _ => false,
     }
 }
@@ -78,7 +86,9 @@ fn drop_tail_items(value: &mut Value, max_chars: usize) {
             return;
         }
         let Value::Object(map) = value else { return };
-        let Some(key) = largest_array(map) else { return };
+        let Some(key) = largest_array(map) else {
+            return;
+        };
         let Some(Value::Array(items)) = map.get_mut(&key) else {
             return;
         };

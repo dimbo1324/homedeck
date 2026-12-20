@@ -27,7 +27,13 @@ pub fn simhash64(text: &str) -> Option<i64> {
         .filter(|token| !crate::urls::looks_like_url(token))
         .flat_map(|token| token.split(|c: char| !c.is_alphanumeric()))
         .filter(|word| !word.is_empty())
-        .map(|word| if word.chars().all(|c| c.is_ascii_digit()) { "0" } else { word })
+        .map(|word| {
+            if word.chars().all(|c| c.is_ascii_digit()) {
+                "0"
+            } else {
+                word
+            }
+        })
         .collect();
     if words.len() < MIN_WORDS {
         return None;

@@ -23,7 +23,10 @@ pub async fn start() -> Nats {
         .start()
         .await
         .expect("a NATS container (is Docker running?)");
-    let port = container.get_host_port_ipv4(4222).await.expect("the mapped NATS port");
+    let port = container
+        .get_host_port_ipv4(4222)
+        .await
+        .expect("the mapped NATS port");
     let env = NatsEnv {
         url: format!("nats://127.0.0.1:{port}"),
         user: None,

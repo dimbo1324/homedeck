@@ -60,9 +60,12 @@ impl Access {
         wanted.dedup();
         match self {
             Self::All => Self::Only(wanted),
-            Self::Only(allowed) => {
-                Self::Only(wanted.into_iter().filter(|id| allowed.contains(id)).collect())
-            }
+            Self::Only(allowed) => Self::Only(
+                wanted
+                    .into_iter()
+                    .filter(|id| allowed.contains(id))
+                    .collect(),
+            ),
         }
     }
 }
@@ -145,7 +148,9 @@ impl ToolContext {
     }
 
     fn aliases(&self) -> MutexGuard<'_, Aliases> {
-        self.aliases.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.aliases
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub async fn access(&self) -> Result<Access> {

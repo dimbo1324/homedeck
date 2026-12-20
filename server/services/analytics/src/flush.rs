@@ -164,7 +164,9 @@ async fn persist(pool: &PgPool, day: Date, chat_id: i64, delta: &DayDelta) -> Re
     let mut terms = Vec::new();
     let mut counts = Vec::new();
     for entry in top.top() {
-        let count = entry.count.min(u64::from(cms.estimate(entry.term.as_bytes())));
+        let count = entry
+            .count
+            .min(u64::from(cms.estimate(entry.term.as_bytes())));
         if count == 0 {
             continue;
         }
@@ -243,7 +245,12 @@ fn merged<S: Clone>(
     }
 }
 
-async fn load(conn: &mut PgConnection, day: &str, chat_id: i64, kind: &str) -> Result<Option<Vec<u8>>> {
+async fn load(
+    conn: &mut PgConnection,
+    day: &str,
+    chat_id: i64,
+    kind: &str,
+) -> Result<Option<Vec<u8>>> {
     let row: Option<(Vec<u8>,)> = sqlx::query_as(
         "SELECT data FROM sketches WHERE day = $1::date AND chat_id = $2 AND kind = $3 FOR UPDATE",
     )
@@ -255,7 +262,13 @@ async fn load(conn: &mut PgConnection, day: &str, chat_id: i64, kind: &str) -> R
     Ok(row.map(|(data,)| data))
 }
 
-async fn save(conn: &mut PgConnection, day: &str, chat_id: i64, kind: &str, data: &[u8]) -> Result<()> {
+async fn save(
+    conn: &mut PgConnection,
+    day: &str,
+    chat_id: i64,
+    kind: &str,
+    data: &[u8],
+) -> Result<()> {
     sqlx::query(
         "INSERT INTO sketches (day, chat_id, kind, data) VALUES ($1::date, $2, $3, $4)
          ON CONFLICT (day, chat_id, kind) DO UPDATE SET data = EXCLUDED.data",

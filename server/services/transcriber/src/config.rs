@@ -43,7 +43,13 @@ impl EngineConfig {
             .ok()
             .filter(|value| !value.trim().is_empty())
             .map_or_else(
-                || ffmpeg.with_file_name(if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" }),
+                || {
+                    ffmpeg.with_file_name(if cfg!(windows) {
+                        "ffprobe.exe"
+                    } else {
+                        "ffprobe"
+                    })
+                },
                 PathBuf::from,
             );
         let threads: u32 = text_var("TRANSCRIBER_THREADS", "4")
@@ -64,7 +70,10 @@ impl EngineConfig {
             general_model: text_var("TRANSCRIBER_MODEL_GENERAL", "ggml-large-v3-q5_0.bin"),
             vad_model: text_var("TRANSCRIBER_VAD_MODEL", "ggml-silero-v6.2.0.bin"),
             threads,
-            temp_dir: path_var("TRANSCRIBER_TMP_DIR", &std::env::temp_dir().to_string_lossy()),
+            temp_dir: path_var(
+                "TRANSCRIBER_TMP_DIR",
+                &std::env::temp_dir().to_string_lossy(),
+            ),
         })
     }
 }
