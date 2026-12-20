@@ -143,6 +143,19 @@ fn a_line_inside_nested_processes_names_both_and_inherits_their_fields() {
 }
 
 #[test]
+fn a_process_does_not_carry_its_work_inline_however_large() {
+    async fn large() -> Result<(), String> {
+        let held = [0_u8; 64 * 1024];
+        tokio::task::yield_now().await;
+        std::hint::black_box(&held);
+        Ok(())
+    }
+    assert!(std::mem::size_of_val(&large()) >= 64 * 1024);
+    let observed = observe(process!("test.large"), large());
+    assert!(std::mem::size_of_val(&observed) < 1024, "{} bytes", std::mem::size_of_val(&observed));
+}
+
+#[test]
 fn depth_is_a_filter_a_deeper_process_is_silent_at_info() {
     let lines = capture(false, "info", || async {
         let outer = process!("digest.build");

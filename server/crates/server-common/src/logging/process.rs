@@ -65,20 +65,26 @@ pub fn skipped() {
 
 /// Runs `work` as the process `span` describes (made with [`crate::process!`]) and records
 /// how it ended. Dropped half-way, the process is logged as `unfinished`.
-pub async fn observe<F>(span: Span, work: F) -> F::Output
+///
+/// `work` goes to the heap: held inline, each wrapper here would carry the whole inner future,
+/// so processes nested a few deep multiplied their callers' futures and overflowed the stack.
+pub fn observe<F>(span: Span, work: F) -> impl Future<Output = F::Output>
 where
     F: Future,
     F::Output: Outcome,
 {
-    let (result, notes) = NOTES
-        .scope(RefCell::default(), async {
-            let result = work.await;
-            (result, NOTES.with(RefCell::take))
-        })
-        .instrument(span.clone())
-        .await;
-    settle(&span, &result, notes);
-    result
+    let work = Box::pin(work);
+    async move {
+        let (result, notes) = NOTES
+            .scope(RefCell::default(), async {
+                let result = work.await;
+                (result, NOTES.with(RefCell::take))
+            })
+            .instrument(span.clone())
+            .await;
+        settle(&span, &result, notes);
+        result
+    }
 }
 
 /// [`observe`] for work that does not wait.
