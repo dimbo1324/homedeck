@@ -45,7 +45,6 @@ fn a_stored_item_round_trips() {
 fn row(content: Option<&str>, items: serde_json::Value) -> DigestRow {
     let at = jiff_sqlx::Timestamp::from(Timestamp::from_second(1_800_000_000).unwrap());
     DigestRow {
-        id: 1,
         period_from: at,
         period_to: at,
         target_chat: "@c".to_string(),

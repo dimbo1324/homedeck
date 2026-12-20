@@ -20,7 +20,7 @@ const MAX_BODY_BYTES: usize = 256 * 1024;
 const MAX_ACTOR_CHARS: usize = 64;
 
 #[derive(Clone)]
-pub struct ApiState {
+pub(crate) struct ApiState {
     pub agent: Agent,
     pub env: Arc<ToolEnv>,
     pub registry: Arc<ToolRegistry>,
@@ -29,7 +29,7 @@ pub struct ApiState {
     pub aliases: Arc<Mutex<Aliases>>,
 }
 
-pub fn router(state: ApiState, bearer: Bearer) -> Router {
+pub(crate) fn router(state: ApiState, bearer: Bearer) -> Router {
     Router::new()
         .route("/v1/ask", post(ask))
         .route("/v1/tools", get(list_tools))

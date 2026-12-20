@@ -34,7 +34,8 @@ fn an_entry_the_collector_did_not_report_stays_unpaired() {
 
 #[test]
 fn a_report_with_no_entry_is_ignored() {
-    let pairs = pair(&[entry("@a")], &[report("@ghost", "found", Some(9))]);
+    let (entries, reports) = ([entry("@a")], [report("@ghost", "found", Some(9))]);
+    let pairs = pair(&entries, &reports);
     assert!(pairs.is_empty());
 }
 
@@ -60,7 +61,8 @@ fn more_entries_than_reports_in_one_group_pair_in_order() {
     let first = "https://t.me/+BBBBBBBBBBBBBBBBBBB1";
     let second = "https://t.me/+BBBBBBBBBBBBBBBBBBB2";
     let shown = display_ref(first, false);
-    let pairs = pair(&[entry(first), entry(second)], &[report(&shown, "found", Some(5))]);
+    let (entries, reports) = ([entry(first), entry(second)], [report(&shown, "found", Some(5))]);
+    let pairs = pair(&entries, &reports);
     assert_eq!(pairs.len(), 1);
     assert_eq!(pairs[0].0.reference, first);
 }

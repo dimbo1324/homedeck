@@ -17,7 +17,7 @@ fn host(root: &Path) -> Host {
 #[test]
 fn without_credentials_the_collector_is_not_configured_not_broken() {
     let dir = tempfile::tempdir().unwrap();
-    let failure = host(dir.path()).build_config().unwrap_err();
+    let failure = host(dir.path()).build_config().err().expect("a refusal");
     assert_eq!(failure.code, "not_configured");
     assert_eq!(failure.state, run_state::NOT_CONFIGURED);
 }
@@ -27,7 +27,7 @@ fn a_damaged_settings_file_is_an_error_with_its_own_code() {
     let dir = tempfile::tempdir().unwrap();
     let host = host(dir.path());
     std::fs::write(host.env.paths.telegram_json(), "{ nope").unwrap();
-    let failure = host.build_config().unwrap_err();
+    let failure = host.build_config().err().expect("a refusal");
     assert_eq!(failure.code, "invalid_settings");
     assert_eq!(failure.state, run_state::ERROR);
 }

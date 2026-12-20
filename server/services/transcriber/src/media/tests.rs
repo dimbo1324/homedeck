@@ -1,5 +1,4 @@
 use super::*;
-use crate::models::tests::config;
 
 fn archive_with(relative: &str, content: &[u8]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

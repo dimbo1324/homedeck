@@ -13,12 +13,12 @@ use server_common::SecretString;
 use server_common::api::ApiError;
 
 #[derive(Clone)]
-pub struct Bearer {
+pub(crate) struct Bearer {
     token: Arc<SecretString>,
 }
 
 impl Bearer {
-    pub fn new(token: SecretString) -> Self {
+    pub(crate) fn new(token: SecretString) -> Self {
         Self { token: Arc::new(token) }
     }
 
@@ -36,7 +36,7 @@ impl Bearer {
     }
 }
 
-pub async fn require(State(bearer): State<Bearer>, request: Request, next: Next) -> Response {
+pub(crate) async fn require(State(bearer): State<Bearer>, request: Request, next: Next) -> Response {
     let presented = request
         .headers()
         .get(header::AUTHORIZATION)

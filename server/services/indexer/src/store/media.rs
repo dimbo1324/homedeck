@@ -20,7 +20,7 @@ pub(crate) async fn upsert_meta(conn: &mut PgConnection, rows: &[MediaMeta]) -> 
     }
     let rows: Vec<&MediaMeta> = latest.into_values().collect();
     for chunk in rows.chunks(ROWS_PER_STATEMENT) {
-        let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+        let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
             "INSERT INTO message_media (chat_id, msg_id, date, type, mime, size, duration, status) ",
         );
         builder.push_values(chunk, |mut tuple, row| {
@@ -128,7 +128,7 @@ pub(crate) async fn upsert_saved(
     let same_done = format!("({same} AND message_media.status = 'done')");
     let mut statuses = HashMap::new();
     for chunk in rows.chunks(ROWS_PER_STATEMENT) {
-        let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+        let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
             "INSERT INTO message_media (chat_id, msg_id, date, type, mime, file_path, sha256, \
              size, duration, status) ",
         );

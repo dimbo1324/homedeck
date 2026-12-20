@@ -31,7 +31,7 @@ use crate::jobs::{self, DigestJobs};
 use crate::ready::LitellmReady;
 use crate::{http, mcp};
 
-pub const SERVICE: &str = "agent";
+pub(crate) const SERVICE: &str = "agent";
 const LLM_TIMEOUT: Duration = Duration::from_secs(120);
 const VALKEY_ATTEMPTS: u32 = 5;
 
@@ -56,7 +56,7 @@ async fn connect_valkey(url: &str) -> Option<ConnectionManager> {
     None
 }
 
-pub async fn run(env: ServiceEnv, config: ServerConfig, cancel: CancellationToken) -> anyhow::Result<()> {
+pub(crate) async fn run(env: ServiceEnv, config: ServerConfig, cancel: CancellationToken) -> anyhow::Result<()> {
     let pool = server_db::connect(&env.postgres()?, SERVICE).await?;
     let bus = Bus::connect(&env.nats, SERVICE).await?;
     let valkey = connect_valkey(&env.valkey_url).await;

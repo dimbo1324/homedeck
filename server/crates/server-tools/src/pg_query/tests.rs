@@ -4,9 +4,9 @@ use sqlx::{Postgres, QueryBuilder};
 use super::*;
 
 fn render(fragment: &Fragment) -> String {
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new("");
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("");
     fragment.push_into(&mut builder);
-    builder.sql().to_string()
+    builder.sql().as_str().to_string()
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn binds_are_numbered_in_order_across_fragments_and_never_inlined() {
 
 #[test]
 fn a_prefix_in_the_builder_shifts_nothing_but_the_text() {
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new("SELECT 1 WHERE ");
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("SELECT 1 WHERE ");
     Fragment::sql("a = ").bind(Bind::Int(1)).push_into(&mut builder);
     builder.push(" AND ");
     Fragment::sql("b = ").bind(Bind::Int(2)).push_into(&mut builder);

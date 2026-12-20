@@ -20,7 +20,7 @@ fn phone_like() -> &'static Regex {
     PATTERN.get_or_init(|| Regex::new(r"\+?\d[\d\s().\-]{6,}\d").expect("constant pattern"))
 }
 
-pub fn clip(text: &str, max_chars: usize) -> String {
+pub(crate) fn clip(text: &str, max_chars: usize) -> String {
     if text.chars().count() <= max_chars {
         return text.to_string();
     }
@@ -31,7 +31,7 @@ pub fn clip(text: &str, max_chars: usize) -> String {
 
 /// Removes @mentions and anything with nine or more digits (a telephone number); a date or a
 /// price has fewer and stays.
-pub fn scrub(text: &str) -> String {
+pub(crate) fn scrub(text: &str) -> String {
     let without_mentions = mention().replace_all(text, "");
     let without_phones = phone_like().replace_all(&without_mentions, |caps: &regex::Captures<'_>| {
         let found = &caps[0];
@@ -53,11 +53,11 @@ fn words(text: &str) -> Vec<String> {
 }
 
 /// Every run of [`RUN_WORDS`] consecutive words of a text.
-pub fn grams(text: &str) -> HashSet<String> {
+pub(crate) fn grams(text: &str) -> HashSet<String> {
     words(text).windows(RUN_WORDS).map(|window| window.join(" ")).collect()
 }
 
-pub fn copies_from(text: &str, private_grams: &HashSet<String>) -> bool {
+pub(crate) fn copies_from(text: &str, private_grams: &HashSet<String>) -> bool {
     !private_grams.is_empty() && grams(text).iter().any(|gram| private_grams.contains(gram))
 }
 

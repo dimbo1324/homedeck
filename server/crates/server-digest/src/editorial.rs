@@ -26,7 +26,7 @@ struct Reply {
     rubrics: HashMap<String, String>,
 }
 
-pub struct Edited {
+pub(crate) struct Edited {
     pub title: String,
     pub model: Option<String>,
 }
@@ -36,14 +36,14 @@ Reply with one JSON object: {\"title\": string, \"order\": [item numbers, most i
 \"rubrics\": {\"<item number>\": rubric}}. Write the title in Russian, at most 80 characters, without names or usernames. \
 A rubric is exactly one of: Главное, Банки и деньги, Документы, Ваши чаты. List every item number once.";
 
-pub fn default_title(from: Timestamp, to: Timestamp, zone: &TimeZone) -> String {
+pub(crate) fn default_title(from: Timestamp, to: Timestamp, zone: &TimeZone) -> String {
     let render = |at: Timestamp| at.to_zoned(zone.clone()).strftime("%d.%m").to_string();
     format!("Дайджест {} – {}", render(from), render(to))
 }
 
 /// Edits `items` in place. With `renumber`, the items take their editorial order as their
 /// numbers (a new digest); without it the numbers stay, since feedback refers to them.
-pub async fn edit(
+pub(crate) async fn edit(
     deps: &DigestDeps,
     items: &mut [StoredItem],
     fallback_title: String,

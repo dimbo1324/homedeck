@@ -8,7 +8,6 @@ fn member(msg: i64, text: &str, link: Option<&str>) -> Member {
         text: text.to_string(),
         extras: vec!["media text: расшифровка".to_string()],
         public_link: link.map(str::to_string),
-        private: link.is_none(),
     }
 }
 

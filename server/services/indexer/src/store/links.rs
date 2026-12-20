@@ -31,7 +31,7 @@ pub(crate) async fn upsert_message_links(
     }
     let rows: Vec<MessageLink> = unique.into_values().collect();
     for chunk in rows.chunks(ROWS_PER_STATEMENT) {
-        let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+        let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
             "INSERT INTO message_links (chat_id, msg_id, url_hash, date, internal_chat_id, \
              internal_msg_id) ",
         );

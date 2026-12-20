@@ -34,7 +34,7 @@ owner publishes it from the bot. You cannot publish, delete or change anything.
 10. A link whose link_public is false opens only for members of that chat; do not repeat it in \
 your answer.";
 
-pub fn system_prompt(
+pub(super) fn system_prompt(
     now: Timestamp,
     zone: &TimeZone,
     chats: Option<usize>,
@@ -59,7 +59,7 @@ pub fn system_prompt(
     )
 }
 
-pub const FINAL_ROUND_NOTE: &str = "No more tool calls are allowed in this answer. Answer now with \
+pub(super) const FINAL_ROUND_NOTE: &str = "No more tool calls are allowed in this answer. Answer now with \
 what you have found, and say what is missing.";
 
 #[cfg(test)]

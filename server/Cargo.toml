@@ -56,14 +56,16 @@ async-nats = "0.42"
 # Postgres without TLS: the database is reached only over the internal Docker network.
 # Runtime queries (`query_as` + `FromRow`), never the `query!` macros, so a build needs no
 # live database and no offline query data.
-sqlx = { version = "0.8", default-features = false, features = [
+# 0.9.1 is the first release whose optional SQLite half accepts the `libsqlite3-sys` that
+# homedeck's `rusqlite` links; cargo allows one `links = "sqlite3"` per lock file.
+sqlx = { version = "0.9.1", default-features = false, features = [
   "runtime-tokio",
   "postgres",
   "macros",
   "migrate",
   "json",
 ] }
-pgvector = { version = "0.4", features = ["sqlx", "halfvec"] }
+pgvector = { version = "0.4.2", features = ["sqlx", "halfvec"] }
 half = "2"
 # The cache (Valkey speaks the Redis protocol). BSD-3-Clause.
 redis = { version = "0.32", default-features = false, features = [
@@ -92,7 +94,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.9"
 jiff = { version = "0.2", features = ["serde"] }
-jiff-sqlx = { version = "0.1", features = ["postgres"] }
+jiff-sqlx = { version = "0.2", features = ["postgres"] }
 ulid = { version = "1", features = ["serde"] }
 sha2 = "0.10"
 hex = "0.4"

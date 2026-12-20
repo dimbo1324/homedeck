@@ -35,8 +35,8 @@ struct ContextArgs {
 
 async fn fetch(
     ctx: &ToolContext,
-    condition: &str,
-    order: &str,
+    condition: &'static str,
+    order: &'static str,
     chat_id: i64,
     msg_id: i64,
     limit: i64,
@@ -44,7 +44,7 @@ async fn fetch(
     let sql = format!(
         "SELECT {COLUMNS} {FROM} WHERE m.chat_id = $1 AND {condition} {order} LIMIT $3"
     );
-    Ok(sqlx::query_as(&sql)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_id)
         .bind(msg_id)
         .bind(limit)
@@ -76,11 +76,10 @@ impl Tool for GetContext {
         let (chat_id, msg_id) = locate(ctx, &args.message).await?;
         let before = i64::try_from(bounded(args.before, 3, 0, 10)).unwrap_or(3);
         let after = i64::try_from(bounded(args.after, 3, 0, 10)).unwrap_or(3);
-        let visible = "m.deleted_at IS NULL AND m.service IS NULL";
         let (earlier, center, later) = tokio::try_join!(
-            fetch(ctx, &format!("m.msg_id < $2 AND {visible}"), "ORDER BY m.msg_id DESC", chat_id, msg_id, before),
+            fetch(ctx, "m.msg_id < $2 AND m.deleted_at IS NULL AND m.service IS NULL", "ORDER BY m.msg_id DESC", chat_id, msg_id, before),
             fetch(ctx, "m.msg_id = $2", "ORDER BY m.date", chat_id, msg_id, 1),
-            fetch(ctx, &format!("m.msg_id > $2 AND {visible}"), "ORDER BY m.msg_id ASC", chat_id, msg_id, after),
+            fetch(ctx, "m.msg_id > $2 AND m.deleted_at IS NULL AND m.service IS NULL", "ORDER BY m.msg_id ASC", chat_id, msg_id, after),
         )?;
         if center.is_empty() {
             return Err(ToolError::not_found("that message is not in the archive"));
@@ -179,7 +178,7 @@ impl Tool for GetThread {
                      WHERE tm.chat_id = $1 AND tm.thread_id = $2 AND m.deleted_at IS NULL \
                      ORDER BY m.date, m.msg_id LIMIT $3 OFFSET $4"
                 );
-                let rows: Vec<MessageRow> = sqlx::query_as(&sql)
+                let rows: Vec<MessageRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(chat_id)
                     .bind(thread_id)
                     .bind(limit)
@@ -205,7 +204,7 @@ impl Tool for GetThread {
                     "SELECT {COLUMNS} {FROM} WHERE m.chat_id = $1 AND m.msg_id = ANY($2) \
                      AND m.deleted_at IS NULL ORDER BY m.date, m.msg_id LIMIT $3 OFFSET $4"
                 );
-                let rows: Vec<MessageRow> = sqlx::query_as(&sql)
+                let rows: Vec<MessageRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(chat_id)
                     .bind(&ids)
                     .bind(limit)

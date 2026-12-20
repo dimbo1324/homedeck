@@ -33,7 +33,6 @@ pub fn keys_for(text: Option<&str>) -> Keys {
 
 #[derive(Debug, sqlx::FromRow)]
 struct Membership {
-    cluster_id: i64,
     exact: bool,
     cluster_hash: Option<i64>,
     cluster_simhash: Option<i64>,
@@ -171,7 +170,7 @@ fn still_valid(membership: &Membership, keys: &Keys) -> bool {
 
 async fn reconcile(conn: &mut PgConnection, row: &MessageRow, keys: &Keys) -> Result<()> {
     let existing: Option<Membership> = sqlx::query_as(
-        "SELECT m.cluster_id, m.exact, c.text_hash AS cluster_hash, c.simhash AS cluster_simhash
+        "SELECT m.exact, c.text_hash AS cluster_hash, c.simhash AS cluster_simhash
          FROM dup_members m JOIN dup_clusters c ON c.cluster_id = m.cluster_id
          WHERE m.chat_id = $1 AND m.msg_id = $2",
     )

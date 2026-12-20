@@ -3,9 +3,9 @@ use sqlx::{Postgres, QueryBuilder};
 use super::*;
 
 fn render(fragment: &Fragment) -> String {
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new("");
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("");
     fragment.push_into(&mut builder);
-    builder.sql().to_string()
+    builder.sql().as_str().to_string()
 }
 
 fn period() -> Period {

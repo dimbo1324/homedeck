@@ -16,15 +16,11 @@ fn row(status: &str, items: Value) -> DigestRow {
         content_md: Some("# t".into()),
         items,
         model: Some("smart".into()),
-        schedule: None,
-        requested_by: "scheduler".into(),
         created_at: at,
         decided_at: None,
-        decided_by: None,
         publish_at: None,
         published_ids: vec![1, 2],
         telegraph_url: None,
-        error: None,
     }
 }
 

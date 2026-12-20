@@ -5,13 +5,13 @@ use server_common::health::ReadinessCheck;
 
 /// LiteLLM answers its readiness route. Only part of `/readyz` when the operator asks for it:
 /// search and the tools work without a model.
-pub struct LitellmReady {
+pub(crate) struct LitellmReady {
     http: reqwest::Client,
     url: String,
 }
 
 impl LitellmReady {
-    pub fn new(base_url: &str) -> Self {
+    pub(crate) fn new(base_url: &str) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(3))
             .redirect(reqwest::redirect::Policy::none())

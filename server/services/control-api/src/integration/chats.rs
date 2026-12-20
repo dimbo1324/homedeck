@@ -23,7 +23,11 @@ async fn adding_a_public_chat_writes_the_library_and_the_database() {
     assert!(toml.contains("@uy_bancos"));
     let rows = chats::library(harness.pool()).await.expect("rows");
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].added_by, "tg:1");
+    let (added_by,): (String,) = sqlx::query_as("SELECT added_by FROM library_entries")
+        .fetch_one(harness.pool())
+        .await
+        .expect("the entry");
+    assert_eq!(added_by, "tg:1");
 }
 
 #[tokio::test]

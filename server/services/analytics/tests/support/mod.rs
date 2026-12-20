@@ -11,17 +11,17 @@ use testcontainers::core::{IntoContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
 use testcontainers::{ContainerAsync, GenericImage, ImageExt};
 
-pub struct TestDb {
+pub(crate) struct TestDb {
     pub pool: PgPool,
     _container: ContainerAsync<GenericImage>,
 }
 
-pub struct TestNats {
+pub(crate) struct TestNats {
     pub url: String,
     _container: ContainerAsync<GenericImage>,
 }
 
-pub async fn database() -> TestDb {
+pub(crate) async fn database() -> TestDb {
     let container = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
         .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
@@ -47,7 +47,7 @@ pub async fn database() -> TestDb {
     panic!("Postgres never accepted a connection: {last:?}");
 }
 
-pub async fn nats() -> TestNats {
+pub(crate) async fn nats() -> TestNats {
     let container = GenericImage::new("nats", "2.11")
         .with_exposed_port(4222.tcp())
         .with_wait_for(WaitFor::message_on_stderr("Server is ready"))
@@ -59,11 +59,11 @@ pub async fn nats() -> TestNats {
     TestNats { url: format!("nats://127.0.0.1:{port}"), _container: container }
 }
 
-pub fn at(text: &str) -> Timestamp {
+pub(crate) fn at(text: &str) -> Timestamp {
     text.parse().expect("a timestamp")
 }
 
-pub async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
+pub(crate) async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
     sqlx::query("INSERT INTO chats (chat_id, title, username, local_only) VALUES ($1, 'test', $2, $3) ON CONFLICT DO NOTHING")
         .bind(chat_id)
         .bind(username)
@@ -74,7 +74,7 @@ pub async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local
 }
 
 #[derive(Clone)]
-pub struct NewMessage {
+pub(crate) struct NewMessage {
     pub chat_id: i64,
     pub msg_id: i64,
     pub date: Timestamp,
@@ -87,7 +87,7 @@ pub struct NewMessage {
 }
 
 impl NewMessage {
-    pub fn new(chat_id: i64, msg_id: i64, date: &str) -> Self {
+    pub(crate) fn new(chat_id: i64, msg_id: i64, date: &str) -> Self {
         Self {
             chat_id,
             msg_id,
@@ -101,38 +101,38 @@ impl NewMessage {
         }
     }
 
-    pub fn text(mut self, text: &str) -> Self {
+    pub(crate) fn text(mut self, text: &str) -> Self {
         self.text = Some(text.to_string());
         self
     }
 
-    pub fn sender(mut self, sender: i64) -> Self {
+    pub(crate) fn sender(mut self, sender: i64) -> Self {
         self.sender_id = Some(sender);
         self
     }
 
-    pub fn reply_to(mut self, parent: i64) -> Self {
+    pub(crate) fn reply_to(mut self, parent: i64) -> Self {
         self.reply_to = Some(parent);
         self
     }
 
-    pub fn topic(mut self, topic: i64) -> Self {
+    pub(crate) fn topic(mut self, topic: i64) -> Self {
         self.topic_id = Some(topic);
         self
     }
 
-    pub fn service(mut self) -> Self {
+    pub(crate) fn service(mut self) -> Self {
         self.service = Some("join".to_string());
         self
     }
 
-    pub fn views(mut self, views: i32) -> Self {
+    pub(crate) fn views(mut self, views: i32) -> Self {
         self.views = views;
         self
     }
 }
 
-pub async fn add_message(pool: &PgPool, message: &NewMessage) -> MessageRow {
+pub(crate) async fn add_message(pool: &PgPool, message: &NewMessage) -> MessageRow {
     sqlx::query("SELECT hd_ensure_month_partition($1)")
         .bind(server_db::to_db(message.date))
         .execute(pool)
@@ -158,18 +158,18 @@ pub async fn add_message(pool: &PgPool, message: &NewMessage) -> MessageRow {
     fetch(pool, message).await
 }
 
-pub async fn fetch(pool: &PgPool, message: &NewMessage) -> MessageRow {
+pub(crate) async fn fetch(pool: &PgPool, message: &NewMessage) -> MessageRow {
     messages::fetch(pool, message.chat_id, message.msg_id, Some(message.date))
         .await
         .expect("a query")
         .expect("the message exists")
 }
 
-pub async fn count(pool: &PgPool, sql: &str) -> i64 {
+pub(crate) async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.expect("a count")
 }
 
-pub async fn eventually<F, Fut>(what: &str, check: F)
+pub(crate) async fn eventually<F, Fut>(what: &str, check: F)
 where
     F: Fn() -> Fut,
     Fut: Future<Output = bool>,

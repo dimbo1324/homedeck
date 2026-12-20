@@ -103,7 +103,7 @@ async fn from_daily(
            AND ($3::text IS NULL OR d.day <= $3::date) \
          GROUP BY {grouping} ORDER BY {order} LIMIT $4"
     );
-    Ok(sqlx::query_as(&sql)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(ids)
         .bind(first)
         .bind(last)
@@ -119,7 +119,7 @@ async fn from_messages(
     limit: usize,
 ) -> Result<Vec<StatRow>> {
     let zone = ctx.env.zone.iana_name().unwrap_or("UTC").to_string();
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new("SELECT ");
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("SELECT ");
     let (grouped, ordered) = match group {
         Group::Day => {
             builder.push("to_char((m.date AT TIME ZONE ");
@@ -336,7 +336,7 @@ impl Tool for TopicTimeline {
                 "size": topic.size,
             });
             let zone = ctx.env.zone.iana_name().unwrap_or("UTC").to_string();
-            let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new("SELECT ");
+            let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("SELECT ");
             let truncate = if group == Group::Day {
                 "m.date AT TIME ZONE "
             } else {

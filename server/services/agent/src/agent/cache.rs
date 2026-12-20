@@ -22,14 +22,14 @@ const PROBE_LOOKBACK: SignedDuration = SignedDuration::from_hours(72);
 
 /// What makes two questions comparable: the chats and the period, to the day.
 #[derive(Debug, Clone, Serialize)]
-pub struct CacheScope {
+pub(super) struct CacheScope {
     pub chats: Option<Vec<i64>>,
     pub from: Option<i64>,
     pub to: Option<i64>,
 }
 
 impl CacheScope {
-    pub fn new(chats: Option<&[i64]>, period: Option<&Period>, zone: &TimeZone) -> Self {
+    pub(super) fn new(chats: Option<&[i64]>, period: Option<&Period>, zone: &TimeZone) -> Self {
         let mut chats = chats.map(<[i64]>::to_vec);
         if let Some(ids) = &mut chats {
             ids.sort_unstable();
@@ -42,19 +42,19 @@ impl CacheScope {
         }
     }
 
-    pub fn key(&self) -> String {
+    pub(super) fn key(&self) -> String {
         let text = serde_json::to_string(self).unwrap_or_default();
         hex::encode(Sha256::digest(text.as_bytes()))
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Watermark {
+pub(super) struct Watermark {
     pub messages: i64,
     pub last_at: Option<String>,
 }
 
-pub struct CachedAnswer {
+pub(super) struct CachedAnswer {
     pub raw: String,
     pub answer_md: String,
     pub citations: Vec<Citation>,
@@ -74,16 +74,16 @@ struct Row {
 }
 
 #[derive(Clone)]
-pub struct AnswerCache {
+pub(super) struct AnswerCache {
     env: Arc<ToolEnv>,
 }
 
 impl AnswerCache {
-    pub fn new(env: Arc<ToolEnv>) -> Self {
+    pub(super) fn new(env: Arc<ToolEnv>) -> Self {
         Self { env }
     }
 
-    pub async fn snapshot(&self, chats: Option<&[i64]>) -> Result<Watermark, AgentError> {
+    pub(super) async fn snapshot(&self, chats: Option<&[i64]>) -> Result<Watermark, AgentError> {
         let (messages, last_at): (i64, Option<jiff_sqlx::Timestamp>) = sqlx::query_as(
             "SELECT COALESCE(sum(message_count), 0)::bigint, max(last_at) FROM chats
              WHERE $1::bigint[] IS NULL OR chat_id = ANY($1)",
@@ -118,7 +118,7 @@ impl AnswerCache {
         Ok(found)
     }
 
-    pub async fn lookup(&self, vector: &[f32], scope: &CacheScope) -> Result<Option<CachedAnswer>, AgentError> {
+    pub(super) async fn lookup(&self, vector: &[f32], scope: &CacheScope) -> Result<Option<CachedAnswer>, AgentError> {
         let half = server_db::vector::to_half(vector)?;
         let row: Option<Row> = sqlx::query_as(
             "SELECT id, answer, sources, model, scope, created_at,
@@ -175,7 +175,7 @@ impl AnswerCache {
         }))
     }
 
-    pub async fn store(
+    pub(super) async fn store(
         &self,
         question: &str,
         vector: &[f32],

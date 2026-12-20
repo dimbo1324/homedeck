@@ -45,7 +45,7 @@ pub(crate) async fn keyword(
     order: Order<'_>,
     limit: i64,
 ) -> Result<Vec<Candidate>> {
-    let mut builder: QueryBuilder<'_, Postgres> =
+    let mut builder: QueryBuilder<Postgres> =
         QueryBuilder::new("SELECT m.chat_id, m.msg_id, m.date FROM messages m WHERE ");
     filter.push_into(&mut builder);
     match order {
@@ -70,7 +70,7 @@ pub(crate) async fn keyword(
 /// Words that are almost the query's: a typo, an ending, a transliteration. `<%` is trigram
 /// word similarity, which a GIN trigram index answers.
 pub(crate) async fn trigram(pool: &PgPool, filter: &Fragment, text: &str) -> Result<Vec<Candidate>> {
-    let mut builder: QueryBuilder<'_, Postgres> =
+    let mut builder: QueryBuilder<Postgres> =
         QueryBuilder::new("SELECT m.chat_id, m.msg_id, m.date FROM messages m WHERE ");
     filter.push_into(&mut builder);
     builder.push(" AND ");
@@ -94,7 +94,7 @@ pub(crate) async fn vector(
 ) -> Result<Vec<Candidate>> {
     let half = server_db::vector::to_half(query_vector)
         .map_err(|error| ToolError::unavailable(error.to_string()))?;
-    let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
         "SELECT e.chat_id, e.msg_id, e.date FROM embeddings e \
          JOIN messages m ON m.chat_id = e.chat_id AND m.msg_id = e.msg_id AND m.date = e.date \
          WHERE ",

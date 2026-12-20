@@ -13,7 +13,7 @@ fn pattern() -> &'static Regex {
     MARKER.get_or_init(|| Regex::new(r"\[c:(-?\d+):(\d+)\]").expect("a fixed pattern"))
 }
 
-pub struct Processed {
+pub(super) struct Processed {
     pub text: String,
     /// Verified messages in the order of their numbers: `order[0]` is `[1]`.
     pub order: Vec<(i64, i64)>,
@@ -21,7 +21,7 @@ pub struct Processed {
     pub unverified: Vec<String>,
 }
 
-pub fn process(answer: &str, returned: &HashSet<(i64, i64)>) -> Processed {
+pub(super) fn process(answer: &str, returned: &HashSet<(i64, i64)>) -> Processed {
     let mut numbers: HashMap<(i64, i64), usize> = HashMap::new();
     let mut order: Vec<(i64, i64)> = Vec::new();
     let mut unverified: Vec<String> = Vec::new();

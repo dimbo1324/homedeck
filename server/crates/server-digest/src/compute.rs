@@ -31,7 +31,7 @@ struct Aggregate {
     chat_ids: Vec<i64>,
 }
 
-pub async fn candidates(
+pub(crate) async fn candidates(
     pool: &PgPool,
     from: Timestamp,
     to: Timestamp,
@@ -40,7 +40,7 @@ pub async fn candidates(
     penalties: &Penalties,
 ) -> Result<Vec<Candidate>> {
     let (from, to) = (server_db::to_db(from), server_db::to_db(to));
-    let threads: Vec<Aggregate> = sqlx::query_as(&format!(
+    let threads: Vec<Aggregate> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.chat_id AS id_a, t.thread_id AS id_b, NULL::text AS label, NULL::text[] AS keywords,
                 count(*)::int8 AS msgs, count(DISTINCT m.sender_id)::int8 AS authors,
                 (count(*) FILTER (WHERE m.reply_to IS NOT NULL))::int8 AS replies,
@@ -56,7 +56,7 @@ pub async fn candidates(
          GROUP BY t.chat_id, t.thread_id
          ORDER BY count(*) + COALESCE(sum(m.forwards), 0) * 2 + COALESCE(sum(m.reactions_total), 0) DESC
          LIMIT $4"
-    ))
+    )))
     .bind(from)
     .bind(to)
     .bind(scope)
@@ -84,7 +84,7 @@ pub async fn candidates(
     .bind(LIMIT)
     .fetch_all(pool)
     .await?;
-    let topics: Vec<Aggregate> = sqlx::query_as(&format!(
+    let topics: Vec<Aggregate> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.topic_id AS id_a, 0::int8 AS id_b, t.label, t.keywords,
                 count(*)::int8 AS msgs, count(DISTINCT m.sender_id)::int8 AS authors,
                 (count(*) FILTER (WHERE m.reply_to IS NOT NULL))::int8 AS replies,
@@ -101,7 +101,7 @@ pub async fn candidates(
          GROUP BY t.topic_id, t.label, t.keywords HAVING count(*) >= 2
          ORDER BY count(*) + COALESCE(sum(m.forwards), 0) * 2 + COALESCE(sum(m.reactions_total), 0) DESC
          LIMIT $4"
-    ))
+    )))
     .bind(from)
     .bind(to)
     .bind(scope)

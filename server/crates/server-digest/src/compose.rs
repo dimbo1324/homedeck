@@ -19,7 +19,7 @@ const BODY_CHARS: usize = 900;
 const DEFAULT_RUBRIC: &str = "Главное";
 
 #[derive(Debug, Clone)]
-pub struct Composed {
+pub(crate) struct Composed {
     pub title: String,
     pub body: String,
     pub links: Vec<String>,
@@ -27,7 +27,7 @@ pub struct Composed {
     pub model: Option<String>,
 }
 
-pub enum Composition {
+pub(crate) enum Composition {
     Written(Composed),
     /// The model's two attempts copied a private chat or came back unusable; this item says
     /// only what the numbers say.
@@ -36,7 +36,7 @@ pub enum Composition {
     Unavailable,
 }
 
-pub struct Hints<'a> {
+pub(crate) struct Hints<'a> {
     pub label: Option<&'a str>,
     pub terms: &'a [String],
     pub msgs: f64,
@@ -66,7 +66,7 @@ rubric: exactly one of: Главное, Банки и деньги, Докуме
 const STRICTER: &str = " Your previous answer repeated the wording of a private chat. \
 Paraphrase completely and stay general: no sequence of eight or more consecutive words may be taken from the messages.";
 
-pub async fn compose(
+pub(crate) async fn compose(
     deps: &DigestDeps,
     chat_ids: &[i64],
     context: &ItemContext,
@@ -150,7 +150,7 @@ fn first_public_link(context: &ItemContext) -> Option<String> {
 
 /// A title from the item's label or terms and a body made of counts: nothing of any chat's
 /// wording, so nothing to leak.
-pub fn extractive(context: &ItemContext, hints: &Hints<'_>) -> Composed {
+pub(crate) fn extractive(context: &ItemContext, hints: &Hints<'_>) -> Composed {
     let subject = hints
         .label
         .map(str::to_string)

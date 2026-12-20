@@ -42,7 +42,6 @@ fn the_band_arguments_are_the_four_bands_of_the_fingerprint() {
 
 fn membership(exact: bool, hash: Option<i64>, fingerprint: Option<i64>) -> Membership {
     Membership {
-        cluster_id: 1,
         exact,
         cluster_hash: hash,
         cluster_simhash: fingerprint,

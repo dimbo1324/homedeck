@@ -120,7 +120,7 @@ impl ServerHandler for McpTools {
     }
 }
 
-pub fn router(
+pub(crate) fn router(
     env: Arc<ToolEnv>,
     registry: Arc<ToolRegistry>,
     aliases: Arc<Mutex<Aliases>>,

@@ -59,7 +59,7 @@ pub async fn build(deps: &DigestDeps, job: &DigestBuildJob) -> Result<i64, Diges
     }
 }
 
-pub async fn emit_draft(deps: &DigestDeps, id: i64, target: &str, from: Timestamp, to: Timestamp) -> Result<()> {
+pub(crate) async fn emit_draft(deps: &DigestDeps, id: i64, target: &str, from: Timestamp, to: Timestamp) -> Result<()> {
     let mut last = None;
     for attempt in 0..EMIT_ATTEMPTS {
         let event = DigestEvent {

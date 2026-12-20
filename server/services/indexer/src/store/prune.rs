@@ -20,7 +20,7 @@ pub(crate) async fn drop_unlisted(
         "WITH gone AS (DELETE FROM messages WHERE chat_id = $1 AND archive_part = $2
                          AND msg_id <> ALL($3) RETURNING msg_id), {CASCADE}"
     );
-    let (count,): (i64,) = sqlx::query_as(&sql)
+    let (count,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_id)
         .bind(part_key)
         .bind(keep)
@@ -39,7 +39,7 @@ pub(crate) async fn drop_parts(
         "WITH gone AS (DELETE FROM messages WHERE chat_id = $1 AND archive_part = ANY($2)
                          RETURNING msg_id), {CASCADE}"
     );
-    let (count,): (i64,) = sqlx::query_as(&sql)
+    let (count,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_id)
         .bind(part_keys)
         .fetch_one(&mut *conn)
@@ -59,7 +59,7 @@ pub(crate) async fn drop_month(
                          AND date < (to_timestamp($2) AT TIME ZONE 'UTC' + interval '1 month') AT TIME ZONE 'UTC'
                          RETURNING msg_id), {CASCADE}"
     );
-    let (count,): (i64,) = sqlx::query_as(&sql)
+    let (count,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_id)
         .bind(month_start)
         .fetch_one(&mut *conn)

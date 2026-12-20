@@ -45,7 +45,7 @@ impl From<CommonError> for DigestError {
     }
 }
 
-pub type Result<T, E = DigestError> = std::result::Result<T, E>;
+pub(crate) type Result<T, E = DigestError> = std::result::Result<T, E>;
 
 #[cfg(test)]
 mod tests;

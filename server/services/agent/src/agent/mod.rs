@@ -30,7 +30,7 @@ const MAX_QUESTION_CHARS: usize = 4000;
 const CITATION_SNIPPET_CHARS: usize = 300;
 
 #[derive(Clone)]
-pub struct Agent {
+pub(crate) struct Agent {
     env: Arc<ToolEnv>,
     registry: Arc<ToolRegistry>,
     store: ConversationStore,
@@ -47,7 +47,7 @@ struct Prepared {
 }
 
 impl Agent {
-    pub fn new(env: Arc<ToolEnv>, registry: Arc<ToolRegistry>, cancel: CancellationToken) -> Self {
+    pub(crate) fn new(env: Arc<ToolEnv>, registry: Arc<ToolRegistry>, cancel: CancellationToken) -> Self {
         Self {
             store: ConversationStore::new(env.pool.clone()),
             cache: AnswerCache::new(env.clone()),
@@ -57,7 +57,7 @@ impl Agent {
         }
     }
 
-    pub async fn ask(&self, actor: &str, request: AskRequest) -> Result<AskResponse, AgentError> {
+    pub(crate) async fn ask(&self, actor: &str, request: AskRequest) -> Result<AskResponse, AgentError> {
         let started = Instant::now();
         let prepared = self.prepare(&request).await?;
         let cache_scope = CacheScope::new(

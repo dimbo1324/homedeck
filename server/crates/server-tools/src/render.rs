@@ -36,11 +36,11 @@ pub(crate) struct MessageRow {
 }
 
 impl MessageRow {
-    pub fn timestamp(&self) -> jiff::Timestamp {
+    pub(crate) fn timestamp(&self) -> jiff::Timestamp {
         server_db::from_db(self.date)
     }
 
-    pub fn chat_title(&self) -> String {
+    pub(crate) fn chat_title(&self) -> String {
         match (&self.title, &self.username) {
             (Some(title), _) if !title.trim().is_empty() => privacy::label(title),
             (_, Some(username)) => format!("@{}", username.trim_start_matches('@')),
@@ -48,7 +48,7 @@ impl MessageRow {
         }
     }
 
-    pub fn kind(&self) -> &str {
+    pub(crate) fn kind(&self) -> &str {
         match self.media_type.as_deref() {
             Some("voice" | "video_note" | "audio") => "voice",
             Some(other) => other,
@@ -58,7 +58,7 @@ impl MessageRow {
     }
 
     /// The link and whether anyone can open it: a member link is for the owner only.
-    pub fn link(&self) -> (String, bool) {
+    pub(crate) fn link(&self) -> (String, bool) {
         match links::public_message_link(self.username.as_deref(), self.msg_id) {
             Some(link) => (link, true),
             None => (
@@ -68,14 +68,14 @@ impl MessageRow {
         }
     }
 
-    pub fn body(&self) -> &str {
+    pub(crate) fn body(&self) -> &str {
         match self.text.as_deref() {
             Some(text) if !text.trim().is_empty() => text,
             _ => self.aux_text.as_deref().unwrap_or(""),
         }
     }
 
-    pub fn source(&self, snippet: &str) -> SourceInfo {
+    pub(crate) fn source(&self, snippet: &str) -> SourceInfo {
         SourceInfo {
             chat_id: self.chat_id,
             msg_id: self.msg_id,
@@ -143,7 +143,7 @@ pub(crate) async fn fetch_messages(
          JOIN messages m ON m.chat_id = k.chat_id AND m.msg_id = k.msg_id \
          LEFT JOIN chats c ON c.chat_id = m.chat_id"
     );
-    let rows: Vec<MessageRow> = sqlx::query_as(&sql)
+    let rows: Vec<MessageRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(chat_ids)
         .bind(msg_ids)
         .fetch_all(pool)

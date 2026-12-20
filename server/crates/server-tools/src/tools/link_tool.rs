@@ -158,7 +158,7 @@ impl Tool for GetLinkContent {
                 "SELECT {LINK_COLUMNS} FROM links l WHERE l.url_hash = $1 AND ($2::bigint[] IS NULL OR \
                  EXISTS (SELECT 1 FROM message_links ml WHERE ml.url_hash = l.url_hash AND ml.chat_id = ANY($2)))"
             );
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(urls::url_hash(&normalized))
                 .bind(access.ids().map(<[i64]>::to_vec))
                 .fetch_all(&ctx.env.pool)
@@ -169,7 +169,7 @@ impl Tool for GetLinkContent {
                 "SELECT {LINK_COLUMNS} FROM message_links ml JOIN links l ON l.url_hash = ml.url_hash \
                  WHERE ml.chat_id = $1 AND ml.msg_id = $2 ORDER BY l.url_hash LIMIT $3"
             );
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(chat_id)
                 .bind(msg_id)
                 .bind(MAX_LINKS)

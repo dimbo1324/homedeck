@@ -4,11 +4,11 @@ use jiff::Timestamp;
 use sqlx::PgPool;
 
 async fn scalar_bool(pool: &PgPool, sql: &str) -> bool {
-    let (value,): (bool,) = sqlx::query_as(sql).fetch_one(pool).await.unwrap();
+    let (value,): (bool,) = sqlx::query_as(sqlx::AssertSqlSafe(sql)).fetch_one(pool).await.unwrap();
     value
 }
 
-async fn count(pool: &PgPool, sql: &str) -> i64 {
+async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     let (value,): (i64,) = sqlx::query_as(sql).fetch_one(pool).await.unwrap();
     value
 }

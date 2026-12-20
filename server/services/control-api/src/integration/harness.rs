@@ -188,8 +188,8 @@ impl Harness {
             return 0;
         };
         let mut count = 0;
-        let mut next = 0;
-        while let Ok(raw) = handle.get_next_raw_message_by_subject(next, subject).await {
+        let mut next = 1;
+        while let Ok(raw) = handle.get_first_raw_message_by_subject(subject, next).await {
             count += 1;
             next = raw.sequence + 1;
         }
@@ -233,6 +233,7 @@ impl Collector {
         let client = bus.client().clone();
         let mut subscription = client.subscribe("ctl.collector.>").await.expect("a subscription");
         let record = seen.clone();
+        let answers = client.clone();
         tokio::spawn(async move {
             while let Some(message) = subscription.next().await {
                 let command = message.subject.as_str().trim_start_matches("ctl.collector.").to_string();
@@ -241,7 +242,7 @@ impl Collector {
                 record.lock().expect("a lock").push((command, request));
                 if let Some(to) = message.reply {
                     let bytes = serde_json::to_vec(&reply).expect("a reply");
-                    client.publish(to, bytes.into()).await.expect("published");
+                    answers.publish(to, bytes.into()).await.expect("published");
                 }
             }
         });

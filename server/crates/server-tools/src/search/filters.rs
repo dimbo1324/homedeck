@@ -27,7 +27,7 @@ pub(crate) struct Built {
 
 impl Built {
     /// The words as one websearch query for ranking: every word and phrase quoted.
-    pub fn rank_query(&self) -> String {
+    pub(crate) fn rank_query(&self) -> String {
         self.positive
             .iter()
             .map(|text| format!("\"{}\"", text.replace('"', "")))
@@ -35,12 +35,12 @@ impl Built {
             .join(" ")
     }
 
-    pub fn semantic_text(&self) -> String {
+    pub(crate) fn semantic_text(&self) -> String {
         self.positive.join(" ")
     }
 
     /// Words and phrases a snippet is centred on: each phrase, then each of its words.
-    pub fn needles(&self) -> Vec<String> {
+    pub(crate) fn needles(&self) -> Vec<String> {
         let mut needles = Vec::new();
         for text in &self.positive {
             needles.push(text.clone());

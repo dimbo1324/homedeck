@@ -8,8 +8,8 @@ use sqlx::FromRow;
 
 use crate::failure::ApiFailure;
 
-const COLUMNS: &str = "id, period_from, period_to, target_chat, status, content_md, items, model, schedule, \
-     requested_by, created_at, decided_at, decided_by, publish_at, published_ids, telegraph_url, error";
+const COLUMNS: &str = "id, period_from, period_to, target_chat, status, content_md, items, model, \
+     created_at, decided_at, publish_at, published_ids, telegraph_url";
 
 #[derive(Debug, Clone, FromRow)]
 pub(crate) struct DigestRow {
@@ -21,15 +21,11 @@ pub(crate) struct DigestRow {
     pub(crate) content_md: Option<String>,
     pub(crate) items: Value,
     pub(crate) model: Option<String>,
-    pub(crate) schedule: Option<String>,
-    pub(crate) requested_by: String,
     pub(crate) created_at: jiff_sqlx::Timestamp,
     pub(crate) decided_at: Option<jiff_sqlx::Timestamp>,
-    pub(crate) decided_by: Option<String>,
     pub(crate) publish_at: Option<jiff_sqlx::Timestamp>,
     pub(crate) published_ids: Vec<i64>,
     pub(crate) telegraph_url: Option<String>,
-    pub(crate) error: Option<String>,
 }
 
 /// An item as the digest builder stored it; every field but the number may be missing.
@@ -111,16 +107,16 @@ impl DigestRow {
 }
 
 pub(crate) async fn get(pool: &PgPool, id: i64) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!("SELECT {COLUMNS} FROM digests WHERE id = $1"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM digests WHERE id = $1")))
         .bind(id)
         .fetch_optional(pool)
         .await?)
 }
 
 pub(crate) async fn list(pool: &PgPool, status: Option<&str>, limit: i64) -> Result<Vec<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM digests WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT $2"
-    ))
+    )))
     .bind(status)
     .bind(limit)
     .fetch_all(pool)
@@ -129,11 +125,11 @@ pub(crate) async fn list(pool: &PgPool, status: Option<&str>, limit: i64) -> Res
 
 /// Draft or approved to approved. `publish_now` stamps `publish_at` with the present moment.
 pub(crate) async fn approve(pool: &PgPool, id: i64, actor: &str, publish_now: bool) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'approved', decided_at = COALESCE(decided_at, now()), decided_by = $2,
             publish_at = CASE WHEN $3 THEN now() ELSE publish_at END
          WHERE id = $1 AND status IN ('draft', 'approved') RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(actor)
     .bind(publish_now)
@@ -143,10 +139,10 @@ pub(crate) async fn approve(pool: &PgPool, id: i64, actor: &str, publish_now: bo
 
 /// The auto-publish loop's claim: only a draft, so a rejection that landed first wins.
 pub(crate) async fn approve_draft(pool: &PgPool, id: i64, actor: &str) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'approved', decided_at = now(), decided_by = $2
          WHERE id = $1 AND status = 'draft' RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(actor)
     .fetch_optional(pool)
@@ -154,10 +150,10 @@ pub(crate) async fn approve_draft(pool: &PgPool, id: i64, actor: &str) -> Result
 }
 
 pub(crate) async fn reject(pool: &PgPool, id: i64, actor: &str) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'rejected', decided_at = now(), decided_by = $2, publish_at = NULL
          WHERE id = $1 AND status IN ('draft', 'approved') RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(actor)
     .fetch_optional(pool)
@@ -170,10 +166,10 @@ pub(crate) async fn mark_published(
     message_ids: &[i64],
     telegraph_url: Option<&str>,
 ) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET status = 'published', published_ids = $2, telegraph_url = $3, error = NULL
          WHERE id = $1 AND status IN ('approved', 'published') RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(message_ids)
     .bind(telegraph_url)
@@ -187,9 +183,9 @@ pub(crate) async fn replace_content(
     items: &Value,
     content_md: &str,
 ) -> Result<Option<DigestRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "UPDATE digests SET items = $2, content_md = $3 WHERE id = $1 AND status = 'draft' RETURNING {COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(items)
     .bind(content_md)

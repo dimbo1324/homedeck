@@ -20,7 +20,7 @@ use crate::error::AgentError;
 const MAX_CALLS_PER_ROUND: usize = 4;
 const ANSWER_MAX_TOKENS: u32 = 2000;
 
-pub struct RunInput<'a> {
+pub(super) struct RunInput<'a> {
     pub ctx: &'a ToolContext,
     pub registry: &'a ToolRegistry,
     pub cancel: &'a CancellationToken,
@@ -31,7 +31,7 @@ pub struct RunInput<'a> {
     pub max_rounds: u32,
 }
 
-pub struct RunOutput {
+pub(super) struct RunOutput {
     pub answer: String,
     pub model: String,
     pub tool_calls: usize,
@@ -102,7 +102,7 @@ async fn recheck(
     Ok(alias)
 }
 
-pub async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
+pub(super) async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
     let ctx = input.ctx;
     let mut alias = check(ModelAlias::Smart, &input.scope, ctx.env.lookup.as_ref())
         .await

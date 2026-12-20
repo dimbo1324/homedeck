@@ -227,7 +227,7 @@ pub(crate) async fn seed(pool: &PgPool, specs: &[ScheduleSpec], zone_name: &str,
 
 pub(crate) async fn all(pool: &PgPool) -> Result<Vec<ScheduleRow>> {
     Ok(
-        sqlx::query_as(&format!("SELECT {COLUMNS} FROM schedules ORDER BY name"))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM schedules ORDER BY name")))
             .fetch_all(pool)
             .await?,
     )
@@ -235,7 +235,7 @@ pub(crate) async fn all(pool: &PgPool) -> Result<Vec<ScheduleRow>> {
 
 pub(crate) async fn get(pool: &PgPool, name: &str) -> Result<Option<ScheduleRow>> {
     Ok(
-        sqlx::query_as(&format!("SELECT {COLUMNS} FROM schedules WHERE name = $1"))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM schedules WHERE name = $1")))
             .bind(name)
             .fetch_optional(pool)
             .await?,
@@ -243,10 +243,10 @@ pub(crate) async fn get(pool: &PgPool, name: &str) -> Result<Option<ScheduleRow>
 }
 
 pub(crate) async fn due(pool: &PgPool, now: Timestamp) -> Result<Vec<ScheduleRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {COLUMNS} FROM schedules WHERE enabled AND next_run_at IS NOT NULL AND next_run_at <= $1
          ORDER BY next_run_at"
-    ))
+    )))
     .bind(to_db(now))
     .fetch_all(pool)
     .await?)

@@ -14,7 +14,7 @@ const HISTORY_TURNS: i64 = 12;
 const RETURNED_CAP: usize = 2000;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ConversationState {
+pub(super) struct ConversationState {
     #[serde(default)]
     pub chat_ids: Option<Vec<i64>>,
     #[serde(default)]
@@ -26,7 +26,7 @@ pub struct ConversationState {
 }
 
 impl ConversationState {
-    pub fn cap(&mut self) {
+    pub(super) fn cap(&mut self) {
         if self.returned.len() > RETURNED_CAP {
             let excess = self.returned.len() - RETURNED_CAP;
             self.returned.drain(..excess);
@@ -34,17 +34,17 @@ impl ConversationState {
     }
 }
 
-pub struct StoredTurn {
+pub(super) struct StoredTurn {
     pub role: String,
     pub content: String,
 }
 
-pub struct StoredConversation {
+pub(super) struct StoredConversation {
     pub state: ConversationState,
     pub turns: Vec<StoredTurn>,
 }
 
-pub struct Exchange<'a> {
+pub(super) struct Exchange<'a> {
     pub conversation_id: &'a str,
     pub actor: &'a str,
     pub is_new: bool,
@@ -56,16 +56,16 @@ pub struct Exchange<'a> {
 }
 
 #[derive(Clone)]
-pub struct ConversationStore {
+pub(super) struct ConversationStore {
     pool: PgPool,
 }
 
 impl ConversationStore {
-    pub fn new(pool: PgPool) -> Self {
+    pub(super) fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 
-    pub async fn load(&self, id: &str) -> Result<Option<StoredConversation>, AgentError> {
+    pub(super) async fn load(&self, id: &str) -> Result<Option<StoredConversation>, AgentError> {
         let scope: Option<(Value,)> = sqlx::query_as("SELECT scope FROM agent_conversations WHERE id = $1")
             .bind(id)
             .fetch_optional(&self.pool)
@@ -91,7 +91,7 @@ impl ConversationStore {
     }
 
     /// Writes the question and its answer together, so a failed answer leaves no orphan turn.
-    pub async fn save(&self, exchange: Exchange<'_>) -> Result<(), AgentError> {
+    pub(super) async fn save(&self, exchange: Exchange<'_>) -> Result<(), AgentError> {
         let scope = serde_json::to_value(exchange.state).map_err(|e| AgentError::Internal(e.to_string()))?;
         let citations = serde_json::to_value(exchange.citations).map_err(|e| AgentError::Internal(e.to_string()))?;
         let mut tx = self.pool.begin().await?;

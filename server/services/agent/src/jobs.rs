@@ -20,7 +20,7 @@ use server_digest::{DigestDeps, DigestError};
 const ACK_WAIT: Duration = Duration::from_secs(15 * 60);
 const KEEPALIVE: Duration = Duration::from_secs(60);
 
-pub fn spec() -> ConsumerSpec {
+pub(crate) fn spec() -> ConsumerSpec {
     ConsumerSpec::new(
         subjects::STREAM_JOBS.name,
         consumers::AGENT_JOBS,
@@ -29,13 +29,13 @@ pub fn spec() -> ConsumerSpec {
     .ack_wait(ACK_WAIT)
 }
 
-pub struct DigestJobs {
+pub(crate) struct DigestJobs {
     deps: Arc<DigestDeps>,
     pool: PgPool,
 }
 
 impl DigestJobs {
-    pub fn new(deps: Arc<DigestDeps>) -> Self {
+    pub(crate) fn new(deps: Arc<DigestDeps>) -> Self {
         let pool = deps.pool.clone();
         Self { deps, pool }
     }

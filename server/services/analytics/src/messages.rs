@@ -41,9 +41,9 @@ const COLUMNS: &str = "chat_id, msg_id, date, text, sender_id, reply_to, topic_i
 pub async fn fetch(pool: &PgPool, chat_id: i64, msg_id: i64, date: Option<Timestamp>) -> Result<Option<MessageRow>> {
     let row = match date {
         Some(date) => {
-            sqlx::query_as(&format!(
+            sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT {COLUMNS} FROM messages WHERE chat_id = $1 AND msg_id = $2 AND date = $3"
-            ))
+            )))
             .bind(chat_id)
             .bind(msg_id)
             .bind(server_db::to_db(date))
@@ -51,9 +51,9 @@ pub async fn fetch(pool: &PgPool, chat_id: i64, msg_id: i64, date: Option<Timest
             .await?
         }
         None => {
-            sqlx::query_as(&format!(
+            sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT {COLUMNS} FROM messages WHERE chat_id = $1 AND msg_id = $2 ORDER BY date LIMIT 1"
-            ))
+            )))
             .bind(chat_id)
             .bind(msg_id)
             .fetch_optional(pool)

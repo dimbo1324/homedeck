@@ -42,13 +42,13 @@ const CHAT_COLUMNS: &str = "chat_id, title, username, kind, folder, enabled, loc
      message_count, first_at, last_at";
 
 pub async fn all(pool: &PgPool) -> Result<Vec<ChatRow>> {
-    Ok(sqlx::query_as(&format!("SELECT {CHAT_COLUMNS} FROM chats ORDER BY title NULLS LAST, chat_id"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {CHAT_COLUMNS} FROM chats ORDER BY title NULLS LAST, chat_id")))
         .fetch_all(pool)
         .await?)
 }
 
 pub async fn get(pool: &PgPool, chat_id: i64) -> Result<Option<ChatRow>> {
-    Ok(sqlx::query_as(&format!("SELECT {CHAT_COLUMNS} FROM chats WHERE chat_id = $1"))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {CHAT_COLUMNS} FROM chats WHERE chat_id = $1")))
         .bind(chat_id)
         .fetch_optional(pool)
         .await?)

@@ -13,12 +13,12 @@ mod resolve;
 use jiff::Timestamp;
 use sqlx::{Postgres, QueryBuilder};
 
-pub use compile::{CompileError, CompileInput, Compiled, compile};
-pub use request::{RequestFilter, request_fragment};
-pub use resolve::chat_filters;
+pub(crate) use compile::{CompileInput, compile};
+pub(crate) use request::{RequestFilter, request_fragment};
+pub(crate) use resolve::chat_filters;
 
 #[derive(Debug, Clone)]
-pub enum Bind {
+pub(crate) enum Bind {
     Int(i64),
     Ints(Vec<i64>),
     Text(String),
@@ -33,36 +33,32 @@ enum Part {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Fragment {
+pub(crate) struct Fragment {
     parts: Vec<Part>,
 }
 
 impl Fragment {
-    pub fn sql(text: impl Into<String>) -> Self {
+    pub(crate) fn sql(text: impl Into<String>) -> Self {
         Self {
             parts: vec![Part::Sql(text.into())],
         }
     }
 
-    pub fn truth() -> Self {
+    pub(crate) fn truth() -> Self {
         Self::sql("TRUE")
     }
 
-    pub fn falsity() -> Self {
-        Self::sql("FALSE")
-    }
-
-    pub fn text(mut self, sql: &str) -> Self {
+    pub(crate) fn text(mut self, sql: &str) -> Self {
         self.parts.push(Part::Sql(sql.to_string()));
         self
     }
 
-    pub fn bind(mut self, bind: Bind) -> Self {
+    pub(crate) fn bind(mut self, bind: Bind) -> Self {
         self.parts.push(Part::Bind(bind));
         self
     }
 
-    pub fn then(mut self, other: Fragment) -> Self {
+    pub(crate) fn then(mut self, other: Fragment) -> Self {
         self.parts.extend(other.parts);
         self
     }
@@ -81,21 +77,21 @@ impl Fragment {
         out.text(")")
     }
 
-    pub fn all(items: Vec<Fragment>) -> Self {
+    pub(crate) fn all(items: Vec<Fragment>) -> Self {
         Self::join(items, " AND ", "TRUE")
     }
 
-    pub fn any(items: Vec<Fragment>) -> Self {
+    pub(crate) fn any(items: Vec<Fragment>) -> Self {
         Self::join(items, " OR ", "FALSE")
     }
 
     /// `NOT`, where a missing value (a message without a sender, a text) counts as "not
     /// matching" and so is kept rather than dropped by SQL's three-valued logic.
-    pub fn not(self) -> Self {
+    pub(crate) fn not(self) -> Self {
         Self::sql("NOT COALESCE(").then(self).text(", FALSE)")
     }
 
-    pub fn push_into(&self, builder: &mut QueryBuilder<'_, Postgres>) {
+    pub(crate) fn push_into(&self, builder: &mut QueryBuilder<Postgres>) {
         for part in &self.parts {
             match part {
                 Part::Sql(sql) => {

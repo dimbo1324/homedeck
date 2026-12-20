@@ -140,7 +140,7 @@ impl Env {
         std::fs::write(path, content).unwrap();
     }
 
-    pub(super) async fn scalar<T>(&self, sql: &str) -> T
+    pub(super) async fn scalar<T>(&self, sql: &'static str) -> T
     where
         T: for<'r> sqlx::Decode<'r, sqlx::Postgres> + sqlx::Type<sqlx::Postgres> + Send + Unpin,
     {

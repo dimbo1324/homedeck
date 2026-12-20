@@ -66,7 +66,7 @@ pub(crate) fn dedupe(rows: Vec<MessageRow>) -> Vec<MessageRow> {
 pub(crate) async fn upsert(conn: &mut PgConnection, rows: &[MessageRow]) -> Result<()> {
     let conflict = conflict_clause();
     for chunk in rows.chunks(ROWS_PER_STATEMENT) {
-        let mut builder: QueryBuilder<'_, Postgres> = QueryBuilder::new(
+        let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
             "INSERT INTO messages (chat_id, msg_id, date, edit_date, sender_id, text, reply_to, \
              topic_id, grouped_id, forwarded, service, link, media, views, forwards, reactions, \
              reactions_total, urls, lang, text_hash, simhash, tsv, archive_part) ",

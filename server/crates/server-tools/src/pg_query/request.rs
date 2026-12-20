@@ -7,7 +7,7 @@ use super::{Bind, Fragment};
 use crate::context::Access;
 use crate::error::{Result, ToolError};
 
-pub struct RequestFilter<'a> {
+pub(crate) struct RequestFilter<'a> {
     pub access: &'a Access,
     pub period: Option<&'a Period>,
     pub types: &'a [String],
@@ -59,7 +59,7 @@ fn kind_fragment(kind: &str) -> Result<Fragment> {
 
 /// The conditions of a call, and the defaults of every search: deleted and service messages
 /// stay out unless the query itself asks for them (that is the query's own part).
-pub fn request_fragment(filter: &RequestFilter<'_>) -> Result<Fragment> {
+pub(crate) fn request_fragment(filter: &RequestFilter<'_>) -> Result<Fragment> {
     let mut parts = Vec::new();
     if let Some(ids) = filter.access.ids() {
         parts.push(Fragment::sql("m.chat_id = ANY(").bind(Bind::Ints(ids.to_vec())).text(")"));

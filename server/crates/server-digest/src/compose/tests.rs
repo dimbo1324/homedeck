@@ -10,7 +10,6 @@ fn member(msg: i64, text: &str, link: Option<&str>) -> Member {
         text: text.to_string(),
         extras: Vec::new(),
         public_link: link.map(str::to_string),
-        private: link.is_none(),
     }
 }
 

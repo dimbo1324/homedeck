@@ -72,7 +72,6 @@ pub fn detect(text: &str) -> Lang {
             Language::Russian => Lang::Ru,
             Language::Spanish => Lang::Es,
             Language::English => Lang::En,
-            _ => Lang::Other,
         },
         _ => Lang::Other,
     }

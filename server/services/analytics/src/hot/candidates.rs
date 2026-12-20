@@ -26,7 +26,7 @@ struct ThreadRow {
 }
 
 pub async fn threads(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
-    let rows: Vec<ThreadRow> = sqlx::query_as(&format!(
+    let rows: Vec<ThreadRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.chat_id, t.thread_id,
                 count(*)::int8 AS msgs,
                 count(DISTINCT m.sender_id)::int8 AS authors,
@@ -45,7 +45,7 @@ pub async fn threads(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
          ORDER BY count(*) + COALESCE(sum(m.forwards), 0) * 2 + COALESCE(sum(m.reactions_total), 0)
                   + COALESCE(sum(m.views), 0) / 200.0 DESC
          LIMIT $3"
-    ))
+    )))
     .bind(server_db::to_db(window.from))
     .bind(server_db::to_db(window.to))
     .bind(PER_KIND_LIMIT)
@@ -142,7 +142,7 @@ struct TopicRow {
 }
 
 pub async fn topics(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
-    let rows: Vec<TopicRow> = sqlx::query_as(&format!(
+    let rows: Vec<TopicRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.topic_id, t.label, t.keywords,
                 count(*)::int8 AS msgs,
                 (count(*) FILTER (WHERE m.reply_to IS NOT NULL))::int8 AS replies,
@@ -163,7 +163,7 @@ pub async fn topics(pool: &PgPool, window: Window) -> Result<Vec<Candidate>> {
          ORDER BY count(*) + COALESCE(sum(m.forwards), 0) * 2 + COALESCE(sum(m.reactions_total), 0)
                   + COALESCE(sum(m.views), 0) / 200.0 DESC
          LIMIT $3"
-    ))
+    )))
     .bind(server_db::to_db(window.from))
     .bind(server_db::to_db(window.to))
     .bind(PER_KIND_LIMIT)

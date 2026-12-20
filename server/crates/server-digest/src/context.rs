@@ -15,16 +15,15 @@ const EXTRA_CHARS: usize = 300;
 const PROMPT_CHARS: usize = 14_000;
 
 #[derive(Debug, Clone)]
-pub struct Member {
+pub(crate) struct Member {
     pub id: MemberId,
     pub text: String,
     pub extras: Vec<String>,
     pub public_link: Option<String>,
-    pub private: bool,
 }
 
 #[derive(Debug, Default)]
-pub struct ItemContext {
+pub(crate) struct ItemContext {
     pub members: Vec<Member>,
     pub allowed_links: HashSet<String>,
     pub private_grams: HashSet<String>,
@@ -47,7 +46,7 @@ struct LinkRow {
     summary: Option<String>,
 }
 
-pub async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext> {
+pub(crate) async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext> {
     if ids.is_empty() {
         return Ok(ItemContext::default());
     }
@@ -132,14 +131,13 @@ pub async fn load(pool: &PgPool, ids: &[MemberId]) -> Result<ItemContext> {
             text,
             extras,
             public_link,
-            private,
         });
     }
     Ok(context)
 }
 
 /// The members as numbered lines for the prompt, within a size budget.
-pub fn render(context: &ItemContext) -> String {
+pub(crate) fn render(context: &ItemContext) -> String {
     let mut out = String::new();
     for (index, member) in context.members.iter().enumerate() {
         let mut line = format!("[{}] {}", index + 1, member.text.replace('\n', " "));

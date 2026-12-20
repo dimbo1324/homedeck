@@ -58,11 +58,11 @@ pub(crate) struct Groups {
 }
 
 impl Groups {
-    pub fn group_of(&self, key: MsgKey) -> GroupKey {
+    pub(crate) fn group_of(&self, key: MsgKey) -> GroupKey {
         self.of.get(&key).copied().unwrap_or(GroupKey::Single(key))
     }
 
-    pub fn info(&self, group: GroupKey) -> GroupInfo {
+    pub(crate) fn info(&self, group: GroupKey) -> GroupInfo {
         self.info.get(&group).cloned().unwrap_or_default()
     }
 }

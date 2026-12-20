@@ -30,14 +30,14 @@ const SNIPPET_LENGTH: usize = 400;
 const SENDER_FIELD: &str = "_sender";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Sort {
+pub(crate) enum Sort {
     Relevance,
     Newest,
     Oldest,
 }
 
 impl Sort {
-    pub fn parse(text: Option<&str>) -> Result<Self> {
+    pub(crate) fn parse(text: Option<&str>) -> Result<Self> {
         match text.map(|text| text.trim().to_ascii_lowercase()).as_deref() {
             None | Some("") | Some("relevance") => Ok(Self::Relevance),
             Some("newest") => Ok(Self::Newest),
@@ -55,7 +55,7 @@ impl Sort {
     }
 }
 
-pub struct SearchParams {
+pub(crate) struct SearchParams {
     pub query: String,
     pub period: Option<Period>,
     pub access: Access,
@@ -66,7 +66,7 @@ pub struct SearchParams {
     pub offset: usize,
 }
 
-pub struct SearchResult {
+pub(crate) struct SearchResult {
     pub value: Value,
     pub sources: Vec<SourceInfo>,
     pub chats: Vec<i64>,
@@ -78,7 +78,7 @@ struct Entry {
     copy_chats: i64,
 }
 
-pub async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<SearchResult> {
+pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<SearchResult> {
     let started = Instant::now();
     let built = filters::build(
         ctx,
@@ -179,7 +179,7 @@ pub async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<SearchRes
 
 /// Only the nearest by meaning (spec `semantic_search`). Without the embedding service there
 /// is nothing to fall back on, so that is an error the caller can read.
-pub async fn semantic(
+pub(crate) async fn semantic(
     ctx: &ToolContext,
     question: &str,
     period: Option<Period>,

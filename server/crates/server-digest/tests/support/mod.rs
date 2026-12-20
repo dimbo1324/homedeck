@@ -22,7 +22,7 @@ use testcontainers::{ContainerAsync, GenericImage, ImageExt};
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-pub struct World {
+pub(crate) struct World {
     pub pool: PgPool,
     pub deps: DigestDeps,
     pub llm: MockServer,
@@ -30,11 +30,11 @@ pub struct World {
     _nats: ContainerAsync<GenericImage>,
 }
 
-pub fn at(text: &str) -> Timestamp {
+pub(crate) fn at(text: &str) -> Timestamp {
     text.parse().expect("a timestamp")
 }
 
-pub async fn world() -> World {
+pub(crate) async fn world() -> World {
     let postgres = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
         .with_wait_for(WaitFor::message_on_stderr("database system is ready to accept connections"))
@@ -80,7 +80,7 @@ pub async fn world() -> World {
     World { pool, deps, llm, _postgres: postgres, _nats: nats }
 }
 
-pub fn job() -> DigestBuildJob {
+pub(crate) fn job() -> DigestBuildJob {
     DigestBuildJob {
         period_from: at("2026-12-01T00:00:00Z"),
         period_to: at("2026-12-08T00:00:00Z"),
@@ -93,7 +93,7 @@ pub fn job() -> DigestBuildJob {
     }
 }
 
-pub async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
+pub(crate) async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local_only: bool) {
     sqlx::query("INSERT INTO chats (chat_id, title, username, local_only) VALUES ($1, 'test', $2, $3)")
         .bind(chat_id)
         .bind(username)
@@ -104,7 +104,7 @@ pub async fn add_chat(pool: &PgPool, chat_id: i64, username: Option<&str>, local
 }
 
 /// A discussion of `texts` in one chat: the messages, the `threads` row and `thread_id`s.
-pub async fn add_thread(pool: &PgPool, chat_id: i64, first_msg: i64, texts: &[&str]) {
+pub(crate) async fn add_thread(pool: &PgPool, chat_id: i64, first_msg: i64, texts: &[&str]) {
     sqlx::query("SELECT hd_ensure_month_partition($1)")
         .bind(server_db::to_db(at("2026-12-03T10:00:00Z")))
         .execute(pool)
@@ -140,7 +140,7 @@ pub async fn add_thread(pool: &PgPool, chat_id: i64, first_msg: i64, texts: &[&s
     .expect("a thread");
 }
 
-pub fn completion(content: &str) -> ResponseTemplate {
+pub(crate) fn completion(content: &str) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(json!({
         "model": "test-model",
         "choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}],
@@ -148,10 +148,10 @@ pub fn completion(content: &str) -> ResponseTemplate {
     }))
 }
 
-pub const ITEM_MARK: &str = "one item of a digest";
-pub const EDITOR_MARK: &str = "editor of a digest";
+pub(crate) const ITEM_MARK: &str = "one item of a digest";
+pub(crate) const EDITOR_MARK: &str = "editor of a digest";
 
-pub async fn mock_item(server: &MockServer, reply: Value) {
+pub(crate) async fn mock_item(server: &MockServer, reply: Value) {
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
         .and(body_string_contains(ITEM_MARK))
@@ -160,7 +160,7 @@ pub async fn mock_item(server: &MockServer, reply: Value) {
         .await;
 }
 
-pub async fn mock_editorial(server: &MockServer, reply: Value) {
+pub(crate) async fn mock_editorial(server: &MockServer, reply: Value) {
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
         .and(body_string_contains(EDITOR_MARK))
@@ -169,7 +169,7 @@ pub async fn mock_editorial(server: &MockServer, reply: Value) {
         .await;
 }
 
-pub async fn requests_with(server: &MockServer, mark: &str) -> Vec<Value> {
+pub(crate) async fn requests_with(server: &MockServer, mark: &str) -> Vec<Value> {
     server
         .received_requests()
         .await
@@ -180,7 +180,7 @@ pub async fn requests_with(server: &MockServer, mark: &str) -> Vec<Value> {
         .collect()
 }
 
-pub async fn digest_items(pool: &PgPool, id: i64) -> Vec<Value> {
+pub(crate) async fn digest_items(pool: &PgPool, id: i64) -> Vec<Value> {
     let items: Value = sqlx::query_scalar("SELECT items FROM digests WHERE id = $1")
         .bind(id)
         .fetch_one(pool)
@@ -189,7 +189,7 @@ pub async fn digest_items(pool: &PgPool, id: i64) -> Vec<Value> {
     items.as_array().cloned().unwrap_or_default()
 }
 
-pub async fn status_of(pool: &PgPool, id: i64) -> String {
+pub(crate) async fn status_of(pool: &PgPool, id: i64) -> String {
     sqlx::query_scalar("SELECT status FROM digests WHERE id = $1")
         .bind(id)
         .fetch_one(pool)
@@ -197,7 +197,7 @@ pub async fn status_of(pool: &PgPool, id: i64) -> String {
         .expect("a digest")
 }
 
-pub fn vec_literal(points: &[(usize, f32)]) -> String {
+pub(crate) fn vec_literal(points: &[(usize, f32)]) -> String {
     let mut values = vec![0.0f32; 1024];
     for (index, value) in points {
         values[*index] = *value;
@@ -205,7 +205,7 @@ pub fn vec_literal(points: &[(usize, f32)]) -> String {
     format!("[{}]", values.iter().map(|v| format!("{v}")).collect::<Vec<_>>().join(","))
 }
 
-pub async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, points: &[(usize, f32)]) {
+pub(crate) async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, points: &[(usize, f32)]) {
     sqlx::query(
         "INSERT INTO embeddings (chat_id, msg_id, kind, date, model, text_sha256, vec)
          VALUES ($1, $2, 'text', $3, 'bge-m3', 'x', $4::text::halfvec)",
@@ -220,7 +220,7 @@ pub async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, points: &[(
 }
 
 /// The newest envelope the bus holds for `subject` on `stream`.
-pub async fn last_envelope(world: &World, stream: &str, subject: &str) -> Value {
+pub(crate) async fn last_envelope(world: &World, stream: &str, subject: &str) -> Value {
     let stream = world.deps.bus.jetstream().get_stream(stream).await.expect("the stream");
     let message = stream.get_last_raw_message_by_subject(subject).await.expect("a message on the subject");
     serde_json::from_slice(&message.payload).expect("an envelope")

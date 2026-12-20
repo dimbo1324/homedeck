@@ -5,7 +5,7 @@ use server_common::api::ApiError;
 use server_tools::ToolError;
 
 #[derive(Debug, thiserror::Error)]
-pub enum AgentError {
+pub(crate) enum AgentError {
     #[error("{0}")]
     BadRequest(String),
     #[error("{0}")]
@@ -21,7 +21,7 @@ pub enum AgentError {
 }
 
 impl AgentError {
-    pub fn status(&self) -> StatusCode {
+    pub(crate) fn status(&self) -> StatusCode {
         match self {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
@@ -31,7 +31,7 @@ impl AgentError {
         }
     }
 
-    pub fn code(&self) -> &'static str {
+    pub(crate) fn code(&self) -> &'static str {
         match self {
             Self::BadRequest(_) => "bad_request",
             Self::NotFound(_) => "not_found",

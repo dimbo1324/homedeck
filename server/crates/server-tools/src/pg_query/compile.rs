@@ -14,7 +14,7 @@ use super::{Bind, Fragment};
 use crate::scope::escape_like;
 
 #[derive(Debug)]
-pub struct CompileError {
+pub(crate) struct CompileError {
     pub message: String,
     pub position: Option<usize>,
 }
@@ -29,14 +29,14 @@ impl std::fmt::Display for CompileError {
     }
 }
 
-pub struct CompileInput<'a> {
+pub(crate) struct CompileInput<'a> {
     pub now: Timestamp,
     pub zone: &'a TimeZone,
     pub chats: &'a HashMap<String, Vec<i64>>,
 }
 
 #[derive(Debug, Clone)]
-pub struct Compiled {
+pub(crate) struct Compiled {
     /// The whole meaning of the query.
     pub strict: Fragment,
     /// The filters and the exclusions only: the words are left to the fuzzy lists (trigram,
@@ -53,7 +53,7 @@ enum Mode {
     FiltersOnly,
 }
 
-pub fn compile(query: &Query, input: &CompileInput<'_>) -> Result<Compiled, CompileError> {
+pub(crate) fn compile(query: &Query, input: &CompileInput<'_>) -> Result<Compiled, CompileError> {
     let (strict, has_text, periods) = Compiler::new(input, Mode::Strict).run(query)?;
     let (relaxed, _, _) = Compiler::new(input, Mode::FiltersOnly).run(query)?;
     Ok(Compiled {
