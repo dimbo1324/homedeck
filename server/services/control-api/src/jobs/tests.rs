@@ -7,7 +7,7 @@ use super::{PERIOD_SUBJECTS, scheduled_event_id};
 fn a_scheduled_event_id_is_stable_for_one_job_and_one_scheduled_time() {
     let at: Timestamp = "2026-12-20T13:00:00Z".parse().expect("an instant");
     assert_eq!(scheduled_event_id("topics", at), scheduled_event_id("topics", at));
-    assert_eq!(scheduled_event_id("topics", at), "sched:topics:1766235600");
+    assert_eq!(scheduled_event_id("topics", at), "sched:topics:1797771600");
 }
 
 #[test]

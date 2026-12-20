@@ -23,8 +23,10 @@ const SEED: u64 = 0x5eed_0f_51_7a_5e;
 pub fn simhash64(text: &str) -> Option<i64> {
     let key = crate::text::search_key(text);
     let words: Vec<&str> = key
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty() && !crate::urls::looks_like_url(word))
+        .split_whitespace()
+        .filter(|token| !crate::urls::looks_like_url(token))
+        .flat_map(|token| token.split(|c: char| !c.is_alphanumeric()))
+        .filter(|word| !word.is_empty())
         .map(|word| if word.chars().all(|c| c.is_ascii_digit()) { "0" } else { word })
         .collect();
     if words.len() < MIN_WORDS {

@@ -30,8 +30,17 @@ impl Choice {
 
 fn code_of(hint: Option<&str>) -> Option<String> {
     let hint = hint?.trim().to_ascii_lowercase();
-    let code = hint.split(['-', '_']).next().unwrap_or_default();
-    (code.len() == 2 && code.bytes().all(|b| b.is_ascii_lowercase())).then(|| code.to_string())
+    let mut parts = hint.split(['-', '_']);
+    let code = parts.next().unwrap_or_default();
+    let region = parts.next();
+    let well_formed = code.len() == 2
+        && code.bytes().all(|b| b.is_ascii_lowercase())
+        && region.is_none_or(|region| {
+            (region.len() == 2 && region.bytes().all(|b| b.is_ascii_lowercase()))
+                || (region.len() == 3 && region.bytes().all(|b| b.is_ascii_digit()))
+        })
+        && parts.next().is_none();
+    well_formed.then(|| code.to_string())
 }
 
 pub(crate) fn choose(hint: Option<&str>, config: &EngineConfig) -> Choice {

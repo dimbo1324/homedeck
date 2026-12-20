@@ -167,10 +167,16 @@ fn delete_row(record: DeleteRecord) -> Option<DeleteRow> {
     })
 }
 
+/// Every `/`-separated part is a name: no empty part, no `.` (which `Path::components` would
+/// silently drop) and no `..`.
+fn plain_names(path: &str) -> bool {
+    path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
 /// A path from the archive is data: it must be a relative path of plain names, and none of
 /// the folders on the way, nor the file, may be a link (invariant I7).
 fn safe_media_path(root: &Path, folder: &str, file: &str) -> Option<PathBuf> {
-    if file.is_empty() || file.contains('\\') || file.contains('\0') {
+    if file.contains('\\') || file.contains('\0') || !plain_names(file) {
         return None;
     }
     let mut full = root.join(folder);

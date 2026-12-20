@@ -22,7 +22,9 @@ pub(crate) enum MediaError {
 /// A job's `file_path` is relative to the archive root with `/` separators. It is data from
 /// the bus: plain names only, and no link on the way (invariant I7).
 pub(crate) fn resolve(archive_root: &Path, file_path: &str) -> Result<PathBuf, MediaError> {
-    if file_path.is_empty() || file_path.contains('\\') || file_path.contains('\0') {
+    // `Path::components` drops a `.` in the middle, so the raw text is checked first.
+    let plain = file_path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
+    if !plain || file_path.contains('\\') || file_path.contains('\0') {
         return Err(MediaError::Missing);
     }
     let mut full = archive_root.to_path_buf();

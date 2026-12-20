@@ -12,6 +12,7 @@ fn choice(language: &str) -> Choice {
 #[test]
 fn the_arguments_are_those_homedecks_engine_builds_without_diarization() {
     let config = config(Path::new("/data/models"));
+    let vad = Path::new("/data/models").join("ggml-silero-v6.2.0.bin").to_string_lossy().into_owned();
     let args = arguments(
         &config,
         &choice("es"),
@@ -23,7 +24,7 @@ fn the_arguments_are_those_homedecks_engine_builds_without_diarization() {
         args,
         [
             "--backend", "whisper", "-m", "/data/models/ggml-large-v3-q5_0.bin", "-f", "/tmp/w/audio.wav",
-            "-l", "es", "-t", "4", "--vad", "-vm", "/data/models/ggml-silero-v6.2.0.bin", "-pp",
+            "-l", "es", "-t", "4", "--vad", "-vm", vad.as_str(), "-pp",
             "-ojf", "-of", "/tmp/w/result",
         ]
     );

@@ -15,7 +15,9 @@ fn ok(args: &[&str]) -> Command {
 
 #[test]
 fn a_command_is_required_and_unknown_ones_are_usage_errors() {
-    assert_eq!(parse(&[]).expect_err("an error").kind(), ErrorKind::MissingSubcommand);
+    let bare = parse(&[]).expect_err("an error");
+    assert_eq!(bare.kind(), ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand, "help, as a usage error");
+    assert_eq!(bare.exit_code(), 2);
     assert_eq!(parse(&["frobnicate"]).expect_err("an error").kind(), ErrorKind::InvalidSubcommand);
     assert_eq!(parse(&["status", "--nope"]).expect_err("an error").kind(), ErrorKind::UnknownArgument);
     assert_eq!(parse(&["status", "--nope"]).expect_err("an error").exit_code(), 2);
