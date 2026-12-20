@@ -20,47 +20,47 @@ unbuilt; what it left open is carried into this list.
 ## Preparation
 
 - [+] The unfinished tests of the previous session reviewed, committed and pushed
-- [ ] Decisions recorded (Q71), this checklist committed
+- [+] Decisions recorded (Q71), this checklist committed
 
 ## First build (Rust)
 
-- [ ] Dependencies resolve; `Cargo.lock` committed
-- [ ] `cargo check`, then `clippy -D warnings`, clean for the workspace and its tests
-- [ ] Unit tests pass
-- [ ] Docker tests (Postgres, NATS) pass
-- [ ] `cargo deny check` with the root `deny.toml`
+- [+] Dependencies resolve; `Cargo.lock` committed (sqlx 0.9.1: 0.8 conflicted with rusqlite)
+- [-] `cargo check` clean for the workspace and its tests; `clippy -D warnings` not run yet
+- [+] Unit tests pass: 877 of 886 at the first run; the 9 fixed (4 code defects, 5 wrong tests) and their crates re-run green
+- [-] Docker tests: server-common (bus, GPU lock, NATS) pass; the Postgres ones of the other crates not run yet
+- [-] `cargo deny`: licences, bans and sources pass; advisories not run yet
 
 ## First build (Python)
 
-- [ ] `uv.lock` committed; `uv sync` works
-- [ ] `ruff`, `pyright` and `pytest` clean
-- [ ] Missing tests written: the bot's remaining handlers and publisher, vision's handler
+- [+] `uv.lock` committed; `uv sync` works
+- [-] `ruff`, `pyright`, `pytest`: a subagent worked on it in the main checkout; uncommitted, unreviewed (handoff file)
+- [-] Missing tests for the bot and vision: started by the same subagent, unreviewed
 
 ## Machine profiles
 
-- [ ] A machine's abilities (processor, memory, graphics card) are one typed description
-- [ ] Workers choose engine, model, batch and threads from it; every choice can be overridden
-- [ ] Compose runs with and without an NVIDIA card, and without a local model
-- [ ] Without a local model a `local_only` chat is still never sent to a cloud model
+- [+] A machine's abilities (processor, memory, graphics card) are one typed description (`server_common::machine`)
+- [-] Workers choose from it: not yet (transcriber threads and model, enricher batch and threads)
+- [+] Compose runs with and without an NVIDIA card, and without a local model (`deploy/machines/`, `setup.ps1`)
+- [-] Without a local model a `local_only` chat is never sent to a cloud model: the rule and its tests are in `privacy::check` (Rust); its callers do not yet degrade gracefully, and Python is not mirrored
 
 ## Logging
 
-- [ ] One event vocabulary and one configuration for Rust and Python, adjustable without a rebuild
-- [ ] Every process traced: start, end, duration, outcome, with a correlation id across services
-- [ ] Privacy: a test proves no text, name, phone number, code or token reaches a log
-- [ ] Every service adopted; a document says how to widen and deepen it
+- [-] One vocabulary and one configuration, adjustable while running: Rust done (`server_common::logging`, `docs/logging.md`); Python not mirrored yet
+- [-] Processes traced with a trace id across services: the bus, HTTP, model calls and the GPU lock done; the services partly (a subagent's unreviewed work)
+- [+] Privacy of logs tested (field names, credentials in strings, length; HTTP paths and queries never logged)
+- [-] Every service adopted: partly; the document is `docs/logging.md`
 
 ## Defects carried over
 
-- [ ] Search with stop words; `pg_dump` older than the server; the smaller contract gaps
-- [ ] Archive fields the hot score needs (`views`, `forwards`, `reactions`, `urls`)
+- [-] Search with stop words and `pg_dump` fixed; the smaller contract gaps not done
+- [-] Archive fields (`views`, `forwards`, `reactions`, `urls`): not done; needs the owner (ChatImport byte-for-byte parity)
 
 ## Running it
 
-- [ ] Images build; the stack starts and reports healthy on this PC
-- [ ] An end-to-end check on invented data: archive → index → search
+- [-] Images and the running stack: not done
+- [-] End-to-end check: not done
 
 ## Completion
 
-- [ ] `cargo xtask gate` covers `server/`; documents and rule modules updated
-- [ ] Checklist filled with `+`/`-`; final report (Russian)
+- [+] `cargo xtask gate` covers `server/` (sections `server rust`, `server python`; `cargo xtask server`); rules and AGENTS.md updated; the full gate not run
+- [+] Checklist filled; the session ended on usage limits, handed over in `HomeDeck-Server-handoff-2.txt` on the owner's desktop
