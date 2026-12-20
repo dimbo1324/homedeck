@@ -36,14 +36,12 @@ CANCELLED: Final = "Отменено."
 NOTHING_TO_CANCEL: Final = "Сейчас нечего отменять."
 INTERNAL_ERROR: Final = "Внутренняя ошибка бота. Подробности в логе, ничего секретного там нет."
 CONFIRM_EXPIRED: Final = "Подтверждение устарело"
-CONFIRM_FOREIGN: Final = "Эта кнопка не для вас"
 CONFIRM_CANCELLED: Final = "Действие отменено."
 CONFIRM_YES: Final = "✅ Подтвердить"
 CONFIRM_NO: Final = "❌ Отмена"
 CONFIRM_NOTE: Final = "Кнопка действует 60 секунд."
 STALE_BUTTON: Final = "Кнопка устарела, откройте список заново."
 WORKING: Final = "Секунду…"
-DONE: Final = "Готово."
 
 API_ERRORS: Final = {
     "unauthorized": "Сервер не принял токен бота.",
@@ -120,7 +118,6 @@ DIGEST_EDIT_PROMPT: Final = "Пришлите новый текст дайдже
 DIGEST_EDIT_TOO_LONG: Final = "Текст слишком длинный (лимит 20000 символов)."
 DIGEST_EDITED: Final = "Текст обновлён."
 DIGEST_FEEDBACK_THANKS: Final = "Спасибо, учту"
-DIGEST_NOT_DRAFT: Final = "С этим дайджестом так уже нельзя: он {status}."
 DIGEST_STATUS_NAMES: Final = {
     "building": "собирается",
     "draft": "черновик",

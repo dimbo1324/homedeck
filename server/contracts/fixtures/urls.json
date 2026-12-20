@@ -1,0 +1,74 @@
+{
+  "description": "Golden cases for URL handling, shared by knowledge-core/src/urls.rs and python/common/homedeck_common/urls.py. Every output is what the Rust `url` crate based implementation produces. Invented data only.",
+  "normalize": [
+    { "input": "https://example.com/path?utm_source=x&a=1#frag", "output": "https://example.com/path?a=1" },
+    { "input": "HTTPS://Example.COM/Path", "output": "https://example.com/Path" },
+    { "input": "https://example.com:443/x", "output": "https://example.com/x" },
+    { "input": "http://example.com:80/x", "output": "http://example.com/x" },
+    { "input": "http://example.com:8080/x", "output": "http://example.com:8080/x" },
+    { "input": "https://EXAMPLE.com:8443/x?utm_campaign=a", "output": "https://example.com:8443/x" },
+    { "input": "https://example.com/", "output": "https://example.com" },
+    { "input": "https://example.com", "output": "https://example.com" },
+    { "input": "https://example.com/?fbclid=abc", "output": "https://example.com" },
+    { "input": "https://example.com/?", "output": "https://example.com" },
+    { "input": "https://example.com/?x=1", "output": "https://example.com/?x=1" },
+    { "input": "example.com/a", "output": "https://example.com/a" },
+    { "input": "www.example.com/a", "output": "https://www.example.com/a" },
+    { "input": "t.me/channel/123", "output": "https://t.me/channel/123" },
+    { "input": "https://example.com/a/../b/./c", "output": "https://example.com/b/c" },
+    { "input": "https://example.com/a b", "output": "https://example.com/a%20b" },
+    { "input": "https://example.com/a%20b", "output": "https://example.com/a%20b" },
+    { "input": "https://example.com/?q=hello world", "output": "https://example.com/?q=hello+world" },
+    { "input": "https://example.com/?b=2&a=1&gclid=zz&yclid=1&mc_cid=1&mc_eid=2&igshid=3&si=4&ref_src=5&_hsenc=6", "output": "https://example.com/?b=2&a=1" },
+    { "input": "https://example.com/?UTM_Medium=x&keep=1", "output": "https://example.com/?keep=1" },
+    { "input": "https://example.com/?a=1&a=2", "output": "https://example.com/?a=1&a=2" },
+    { "input": "https://example.com/?flag", "output": "https://example.com/?flag=" },
+    { "input": "https://example.com/?x=1&&y=2", "output": "https://example.com/?x=1&y=2" },
+    { "input": "https://example.com/?q=%D0%BF", "output": "https://example.com/?q=%D0%BF" },
+    { "input": "https://example.com/p?a=b+c", "output": "https://example.com/p?a=b+c" },
+    { "input": "https://example.com/?a=~", "output": "https://example.com/?a=%7E" },
+    { "input": "https://example.com/path#section", "output": "https://example.com/path" },
+    { "input": "https://bücher.example/x", "output": "https://xn--bcher-kva.example/x" },
+    { "input": "", "output": null },
+    { "input": "https://", "output": null },
+    { "input": "http://", "output": null },
+    { "input": "not a url", "output": null },
+    { "input": "https://exa mple.com", "output": null }
+  ],
+  "extract": [
+    { "text": "see https://a.com/x, and (https://b.com/y).", "urls": ["https://a.com/x", "https://b.com/y"] },
+    { "text": "no links here", "urls": [] },
+    { "text": "www.example.com/page. t.me/chan/5", "urls": ["www.example.com/page", "t.me/chan/5"] },
+    { "text": "visit HTTP://EXAMPLE.COM now", "urls": ["HTTP://EXAMPLE.COM"] },
+    { "text": "«https://a.com/q»", "urls": ["https://a.com/q"] },
+    { "text": "say \"https://a.com/x\" ok", "urls": ["https://a.com/x"] }
+  ],
+  "domain": [
+    { "input": "https://www.example.com/x", "output": "example.com" },
+    { "input": "https://www.www.example.com", "output": "example.com" },
+    { "input": "https://Sub.Example.com:8443/x", "output": "sub.example.com" },
+    { "input": "https://t.me/x", "output": "t.me" }
+  ],
+  "tme_message": [
+    { "input": "https://t.me/mychannel/123", "expect": { "kind": "public", "username": "mychannel", "msg_id": 123 } },
+    { "input": "https://t.me/MyChannel/123", "expect": { "kind": "public", "username": "mychannel", "msg_id": 123 } },
+    { "input": "https://t.me/c/1234567890/55", "expect": { "kind": "private", "channel": 1234567890, "msg_id": 55 } },
+    { "input": "https://t.me/c/1234567890/7/55", "expect": { "kind": "private", "channel": 1234567890, "msg_id": 55 } },
+    { "input": "https://t.me/s/mychannel/9", "expect": { "kind": "public", "username": "mychannel", "msg_id": 9 } },
+    { "input": "https://t.me/mychannel/12/34", "expect": { "kind": "public", "username": "mychannel", "msg_id": 34 } },
+    { "input": "https://telegram.me/chan/5", "expect": { "kind": "public", "username": "chan", "msg_id": 5 } },
+    { "input": "https://t.me/+AbCdEf/1", "expect": null },
+    { "input": "https://t.me/joinchat/XYZ", "expect": null },
+    { "input": "https://t.me/mychannel", "expect": null },
+    { "input": "https://example.com/chan/5", "expect": null },
+    { "input": "https://t.me/c/abc/5", "expect": null },
+    { "input": "https://t.me/chan/notanumber", "expect": null }
+  ],
+  "private_chat_id": [
+    { "channel": 1234567890, "chat_id": -1001234567890 },
+    { "channel": 1, "chat_id": -1001 }
+  ],
+  "url_hash": [
+    { "input": "abc", "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }
+  ]
+}
