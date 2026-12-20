@@ -139,11 +139,11 @@ async fn accents_and_yo_are_folded_in_all_three_languages() {
             true,
         ),
         (
-            "SELECT hd_message_tsv('ru', 'Мне нужно ещё время', '') @@ hd_query('еще')",
+            "SELECT hd_message_tsv('ru', 'Мне нужен новый счёт', '') @@ hd_query('счет')",
             true,
         ),
         (
-            "SELECT hd_message_tsv('ru', 'Мне нужно еще время', '') @@ hd_query('ещё')",
+            "SELECT hd_message_tsv('ru', 'Мне нужен новый счет', '') @@ hd_query('счёт')",
             true,
         ),
         (

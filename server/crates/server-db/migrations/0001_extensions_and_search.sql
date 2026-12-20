@@ -2,7 +2,7 @@
 --
 -- Each message's language is detected by the indexer (ru, es, en, anything else) and its
 -- `tsv` is built with the matching configuration. All four fold accents through `unaccent`
--- (which also maps Cyrillic `ё` to `е`), so `cedula` finds `cédula` and `еще` finds `ещё`.
+-- (which also maps Cyrillic `ё` to `е`), so `cedula` finds `cédula` and `счет` finds `счёт`.
 
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
