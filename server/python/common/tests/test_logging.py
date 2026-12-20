@@ -2,6 +2,7 @@ import json
 import logging
 
 import pytest
+from common_helpers import check_line
 
 from homedeck_common.logging import (
     FORBIDDEN_KEYS,
@@ -12,6 +13,7 @@ from homedeck_common.logging import (
     privacy_guard,
     scrub_text,
 )
+from homedeck_common.logging.levels import TRACE
 
 BOT_TOKEN = "bot123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_0123456789"
 
@@ -61,7 +63,7 @@ class TestParseLevel:
             ("", logging.INFO),
             ("INFO", logging.INFO),
             ("debug", logging.DEBUG),
-            ("trace", logging.DEBUG),
+            ("trace", TRACE),
             ("warn", logging.WARNING),
             ("warning", logging.WARNING),
             ("error", logging.ERROR),
@@ -85,14 +87,16 @@ class TestConfigured:
         get_logger("t").info("hello", text="SECRET MESSAGE", chat_id=7, token="tok")
         line = capsys.readouterr().out.strip().splitlines()[-1]
         record = json.loads(line)
-        assert record["event"] == "hello"
+        check_line(record)
+        assert record["msg"] == "hello"
+        assert record["target"] == "t"
         assert record["service"] == "svc"
         assert record["level"] == "info"
         assert record["chat_id"] == 7
         assert record["text"] == REDACTED
         assert record["token"] == REDACTED
         assert "SECRET MESSAGE" not in line
-        assert record["timestamp"].endswith("Z")
+        assert record["ts"].endswith("Z")
 
     def test_the_level_filters(self, capsys: pytest.CaptureFixture[str]) -> None:
         configure_logging("svc", {"LOG_LEVEL": "error"})

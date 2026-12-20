@@ -1,15 +1,20 @@
 """Shared test doubles and sample data for homedeck_common's tests. Invented data only."""
 
 import contextlib
+import io
 import json
+import re
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import structlog
 from structlog.testing import capture_logs
 from structlog.typing import EventDict
+
+from homedeck_common.logging import configure_logging
 
 SHA = "a" * 64
 NOW = datetime(2026, 12, 20, 15, 4, 5, tzinfo=UTC)
@@ -277,3 +282,63 @@ class Recorder:
     @property
     def last(self) -> Any:
         return self.requests[-1]
+
+
+LOG_CONTRACTS = Path(__file__).resolve().parents[3] / "contracts" / "logging"
+LOG_LINE_SCHEMA: dict[str, Any] = json.loads(
+    (LOG_CONTRACTS / "log-line.schema.json").read_text(encoding="utf-8")
+)
+GUARD_CONTRACT: dict[str, Any] = json.loads(
+    (LOG_CONTRACTS / "guard.json").read_text(encoding="utf-8")
+)
+TS_SHAPE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z")
+
+
+def check_line(line: dict[str, Any]) -> None:
+    """The line against `log-line.schema.json`, by hand: required keys, the type or the
+    choices of each property it describes, and the shape of the instant."""
+    for name in LOG_LINE_SCHEMA["required"]:
+        assert name in line, f"missing `{name}`"
+    for name, rule in LOG_LINE_SCHEMA["properties"].items():
+        if name not in line:
+            continue
+        value = line[name]
+        if "enum" in rule:
+            assert value in rule["enum"], f"`{name}` = {value!r}"
+        elif rule["type"] == "string":
+            assert isinstance(value, str), f"`{name}` is not text"
+        elif rule["type"] == "integer":
+            assert isinstance(value, int)
+            assert not isinstance(value, bool)
+            assert value >= rule.get("minimum", value)
+    assert TS_SHAPE.fullmatch(line["ts"]), line["ts"]
+    assert datetime.fromisoformat(line["ts"]).utcoffset() == timedelta(0)
+
+
+class Logs:
+    """A service's logger writing into a buffer, and the lines it wrote."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+        self.stream = io.StringIO()
+        self.environ: dict[str, str] = {}
+
+    @property
+    def server_toml(self) -> Path:
+        return self.directory / "server.toml"
+
+    def start(self, service: str = "svc", *, toml: str | None = None, **env: str) -> None:
+        if toml is not None:
+            self.server_toml.write_text(toml, encoding="utf-8")
+        self.environ = {"HOMEDECK_CONFIG_DIR": str(self.directory), **env}
+        configure_logging(service, self.environ, stream=self.stream)
+
+    def lines(self) -> list[dict[str, Any]]:
+        text = self.stream.getvalue()
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def messages(self) -> list[str]:
+        return [line["msg"] for line in self.lines()]
+
+    def last(self) -> dict[str, Any]:
+        return self.lines()[-1]
