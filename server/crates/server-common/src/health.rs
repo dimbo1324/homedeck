@@ -80,13 +80,14 @@ async fn readyz(State(checks): State<Checks>) -> (StatusCode, Json<Readiness>) {
     (status, Json(Readiness { ready, checks: results }))
 }
 
-/// Serves `router` until `cancel` fires, then lets in-flight requests finish.
+/// Serves `router` until `cancel` fires, then lets in-flight requests finish. Every request
+/// is logged and traced ([`crate::http::log_requests`]).
 pub async fn serve(addr: SocketAddr, router: Router, cancel: CancellationToken) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(|error| CommonError::Health(format!("bind {addr}: {error}")))?;
     tracing::info!(%addr, "HTTP listening");
-    axum::serve(listener, router)
+    axum::serve(listener, router.layer(axum::middleware::from_fn(crate::http::log_requests)))
         .with_graceful_shutdown(async move { cancel.cancelled().await })
         .await
         .map_err(|error| CommonError::Health(error.to_string()))

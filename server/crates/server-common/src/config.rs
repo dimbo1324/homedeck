@@ -21,6 +21,7 @@ pub struct ServerConfig {
     pub search: SearchConfig,
     pub agent: AgentConfig,
     pub schedules: Vec<ScheduleOverride>,
+    pub logging: crate::logging::LoggingConfig,
 }
 
 impl ServerConfig {

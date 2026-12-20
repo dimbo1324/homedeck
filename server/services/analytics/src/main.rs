@@ -1,4 +1,4 @@
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    analytics_service::app::run().await
+    server_common::logging::service(analytics_service::app::SERVICE, analytics_service::app::run).await
 }

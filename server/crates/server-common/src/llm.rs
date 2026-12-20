@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{CommonError, Result};
+use crate::logging::{note, observe};
 use crate::privacy::CheckedAlias;
 use crate::secret::SecretString;
 
@@ -122,6 +123,11 @@ impl LlmClient {
     }
 
     pub async fn chat(&self, alias: CheckedAlias, request: ChatRequest) -> Result<ChatResponse> {
+        let span = crate::process!("llm.chat", alias = alias.as_str(), messages = request.messages.len());
+        observe(span, self.send(alias, request)).await
+    }
+
+    async fn send(&self, alias: CheckedAlias, request: ChatRequest) -> Result<ChatResponse> {
         let mut body = serde_json::json!({
             "model": alias.as_str(),
             "messages": request.messages,
@@ -170,14 +176,10 @@ impl LlmClient {
             .ok_or_else(|| CommonError::Llm("an answer without choices".to_string()))?;
         let usage = wire.usage.unwrap_or_default();
         let elapsed = started.elapsed();
-        tracing::info!(
-            alias = alias.as_str(),
-            model = %wire.model,
-            prompt_tokens = usage.prompt_tokens,
-            completion_tokens = usage.completion_tokens,
-            elapsed_ms = elapsed.as_millis() as u64,
-            "model call"
-        );
+        note("model", wire.model.as_str());
+        note("prompt_tokens", usage.prompt_tokens);
+        note("completion_tokens", usage.completion_tokens);
+        note("finish_reason", choice.finish_reason.as_deref().unwrap_or("unknown"));
         Ok(ChatResponse {
             message: choice.message,
             model: wire.model,

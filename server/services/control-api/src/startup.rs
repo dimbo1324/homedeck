@@ -13,7 +13,7 @@ use server_common::bus::Bus;
 use server_common::config::ServerConfig;
 use server_common::env::{PostgresEnv, ServiceEnv};
 use server_common::heartbeat::{self as beat, SLEEP_GAP};
-use server_common::{health, shutdown, telemetry};
+use server_common::{health, shutdown};
 use server_db::PgPool;
 use server_db::heartbeat::{self, PgHeartbeat};
 use server_db::settings::{self, keys};
@@ -29,7 +29,6 @@ const DEFAULT_DOCKER_PROXY: &str = "http://docker-proxy:2375";
 const DEFAULT_PROJECT: &str = "homedeck-server";
 
 pub(crate) async fn run() -> anyhow::Result<()> {
-    telemetry::init(SERVICE);
     let env = ServiceEnv::from_env(SERVICE)?;
     let config = ServerConfig::load(&env.paths.server_toml())?;
     let zone = config.timezone();

@@ -6,7 +6,7 @@ use server_common::config::ServerConfig;
 use server_common::env::ServiceEnv;
 use server_common::health::{self, NatsReady, ReadinessCheck};
 use server_common::subjects::{self, consumers};
-use server_common::{heartbeat, shutdown, telemetry};
+use server_common::{heartbeat, shutdown};
 use server_db::PgReady;
 use server_db::failed_jobs::PgFailedJobs;
 use server_db::heartbeat::PgHeartbeat;
@@ -17,11 +17,10 @@ use crate::flush::Flusher;
 use crate::jobs::{JOBS_ACK_WAIT, JobsHandler};
 use crate::msg_handler::MsgHandler;
 
-const SERVICE: &str = "analytics";
+pub const SERVICE: &str = "analytics";
 const MSG_CONCURRENCY: usize = 4;
 
 pub async fn run() -> anyhow::Result<()> {
-    telemetry::init(SERVICE);
     let env = ServiceEnv::from_env(SERVICE)?;
     let config = ServerConfig::load(&env.paths.server_toml())?;
     let pool = server_db::connect(&env.postgres()?, SERVICE).await?;

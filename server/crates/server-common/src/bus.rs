@@ -9,7 +9,8 @@
 //! - on shutdown the loop finishes the message in hand and stops taking new ones.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use async_nats::jetstream::{self, AckKind, consumer::PullConsumer};
 use async_nats::{HeaderMap, jetstream::consumer::pull};
@@ -23,10 +24,15 @@ use tokio_util::sync::CancellationToken;
 use crate::env::NatsEnv;
 use crate::error::{CommonError, Result};
 use crate::events::{Alert, AlertLevel, Envelope};
+use crate::logging::{observe, trace_id};
+use crate::process;
 use crate::subjects::{self, StreamSpec};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const PUBLISH_ACK_TIMEOUT: Duration = Duration::from_secs(10);
+/// How often a busy consumer says what it got through. Single messages are logged one level
+/// deeper (`bus = "debug"`): a first download brings hundreds of thousands.
+const SUMMARY_EVERY: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct Bus {
@@ -105,9 +111,15 @@ impl Bus {
     /// envelope's id goes in `Nats-Msg-Id`, so a second publish of the same event inside
     /// the duplicate window is dropped by the server.
     pub async fn publish<T: Serialize>(&self, subject: &str, envelope: &Envelope<T>) -> Result<()> {
+        let span = process!(debug, "bus.publish", subject, event_id = %envelope.id);
+        observe(span, self.send(subject, envelope)).await
+    }
+
+    async fn send<T: Serialize>(&self, subject: &str, envelope: &Envelope<T>) -> Result<()> {
         let payload = envelope.encode()?;
         let mut headers = HeaderMap::new();
         headers.insert("Nats-Msg-Id", envelope.id.as_str());
+        headers.insert(trace_id::EVENT_HEADER, trace_id::current_or_new().as_str());
         let ack = self
             .js
             .publish_with_headers(subject.to_string(), headers, payload.into())
@@ -291,34 +303,91 @@ pub async fn run_consumer(
     let messages = consumer.messages().await.map_err(CommonError::bus)?;
     tracing::info!(stream = spec.stream, consumer = spec.durable, "consumer started");
 
+    let tally = Tally::default();
     let messages = messages.take_until(cancel.cancelled_owned());
-    messages
-        .for_each_concurrent(spec.concurrency, |next| {
-            let handler = handler.clone();
-            let failed = failed.clone();
-            let bus = bus.clone();
-            let stream_name = spec.stream;
-            async move {
-                match next {
-                    Ok(message) => {
-                        process(&bus, stream_name, message, handler.as_ref(), failed.as_ref()).await
-                    }
-                    Err(error) => tracing::warn!(%error, "consumer stream error"),
-                }
+    let work = messages.for_each_concurrent(spec.concurrency, |next| {
+        let (handler, failed, tally, spec) = (handler.as_ref(), failed.as_ref(), &tally, &spec);
+        async move {
+            match next {
+                Ok(message) => deliver(bus, spec, message, handler, failed, tally).await,
+                Err(error) => tracing::warn!(consumer = spec.durable, %error, "consumer stream error"),
             }
-        })
-        .await;
+        }
+    });
+    tokio::pin!(work);
+    let mut summary = tokio::time::interval(SUMMARY_EVERY);
+    summary.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            () = &mut work => break,
+            _ = summary.tick() => tally.report(spec.durable),
+        }
+    }
+    tally.report(spec.durable);
     tracing::info!(consumer = spec.durable, "consumer stopped");
     Ok(())
 }
 
-async fn process(
+/// What a consumer got through since it last said so.
+#[derive(Default)]
+struct Tally {
+    ok: AtomicU64,
+    retried: AtomicU64,
+    failed: AtomicU64,
+    busy_ms: AtomicU64,
+}
+
+impl Tally {
+    fn count(&self, outcome: &HandlerResult, final_attempt: bool, started: Instant) {
+        let counter = match outcome {
+            Ok(()) => &self.ok,
+            Err(HandlerError::Retry(_)) if !final_attempt => &self.retried,
+            Err(_) => &self.failed,
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
+        let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.busy_ms.fetch_add(elapsed, Ordering::Relaxed);
+    }
+
+    fn report(&self, consumer: &str) {
+        let take = |counter: &AtomicU64| counter.swap(0, Ordering::Relaxed);
+        let (ok, retried, failed) = (take(&self.ok), take(&self.retried), take(&self.failed));
+        let busy_ms = take(&self.busy_ms);
+        let handled = ok + retried + failed;
+        if let Some(avg_ms) = busy_ms.checked_div(handled) {
+            tracing::info!(consumer, ok, retried, failed, avg_ms, "messages handled");
+        }
+    }
+}
+
+/// One message, under the trace its sender gave it.
+async fn deliver(
     bus: &Bus,
-    stream: &str,
+    spec: &ConsumerSpec,
     message: jetstream::Message,
     handler: &dyn Handler,
     failed: &dyn FailedJobSink,
+    tally: &Tally,
 ) {
+    let trace = trace_id::accept(
+        message
+            .headers
+            .as_ref()
+            .and_then(|headers| headers.get(trace_id::EVENT_HEADER))
+            .map(|value| value.as_str()),
+    );
+    trace_id::scope(trace, process(bus, spec, message, handler, failed, tally)).await;
+}
+
+async fn process(
+    bus: &Bus,
+    spec: &ConsumerSpec,
+    message: jetstream::Message,
+    handler: &dyn Handler,
+    failed: &dyn FailedJobSink,
+    tally: &Tally,
+) {
+    let stream = spec.stream;
     let attempt = message.info().map(|info| info.delivered).unwrap_or(1);
     let delivery = Delivery {
         subject: message.subject.to_string(),
@@ -326,7 +395,16 @@ async fn process(
         attempt,
         message,
     };
-    let outcome = handler.handle(&delivery).await;
+    let span = process!(
+        debug,
+        "bus.handle",
+        consumer = spec.durable,
+        subject = %delivery.subject,
+        attempt
+    );
+    let started = Instant::now();
+    let outcome = observe(span, handler.handle(&delivery)).await;
+    tally.count(&outcome, attempt >= subjects::MAX_DELIVER, started);
     let ack = match outcome {
         Ok(()) => delivery.message.ack().await,
         Err(HandlerError::Retry(reason)) if attempt < subjects::MAX_DELIVER => {

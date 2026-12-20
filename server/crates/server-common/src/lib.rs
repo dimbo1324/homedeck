@@ -4,7 +4,7 @@
 //! in `server/contracts/`; this crate is their Rust side. A service is built from these
 //! parts in the same order everywhere:
 //!
-//! 1. [`telemetry::init`] — JSON logs that carry identifiers only, never message text;
+//! 1. [`logging::service`] — JSON logs that carry identifiers only, never message text;
 //! 2. [`env::ServiceEnv::from_env`] and [`config::ServerConfig::load`];
 //! 3. [`bus::Bus::connect`] and, for the one service that provisions them, `ensure_streams`;
 //! 4. [`health::serve`] for `/healthz` and `/readyz`;
@@ -23,14 +23,15 @@ pub mod events;
 pub mod gpu_lock;
 pub mod health;
 pub mod heartbeat;
+pub mod http;
 pub mod ids;
 pub mod links;
 pub mod llm;
+pub mod logging;
 pub mod privacy;
 pub mod secret;
 pub mod shutdown;
 pub mod subjects;
-pub mod telemetry;
 pub mod time;
 
 pub use error::{CommonError, Result};

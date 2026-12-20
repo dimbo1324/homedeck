@@ -27,5 +27,5 @@ mod integration;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    startup::run().await
+    server_common::logging::service(state::SERVICE, startup::run).await
 }

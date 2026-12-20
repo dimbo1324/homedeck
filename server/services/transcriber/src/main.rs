@@ -16,8 +16,7 @@ pub(crate) const SERVICE: &str = "transcriber";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    server_common::telemetry::init(SERVICE);
-    app::run().await
+    server_common::logging::service(SERVICE, app::run).await
 }
 
 #[cfg(test)]

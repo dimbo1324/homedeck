@@ -11,11 +11,14 @@ mod ready;
 
 use server_common::config::ServerConfig;
 use server_common::env::ServiceEnv;
-use server_common::{shutdown, telemetry};
+use server_common::{logging, shutdown};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    telemetry::init(app::SERVICE);
+    logging::service(app::SERVICE, start).await
+}
+
+async fn start() -> anyhow::Result<()> {
     let env = ServiceEnv::from_env(app::SERVICE)?;
     let config = ServerConfig::load(&env.paths.server_toml())?;
     let cancel = shutdown::signal_token();
