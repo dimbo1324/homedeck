@@ -4,6 +4,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::bail;
+use server_common::machine::{self, Machine};
+
+/// Threads left to the other services while a recording is transcribed on the processor.
+const KEEP_THREADS: usize = 2;
 
 fn path_var(name: &str, default: &str) -> PathBuf {
     std::env::var(name)
@@ -52,9 +56,16 @@ impl EngineConfig {
                 },
                 PathBuf::from,
             );
-        let threads: u32 = text_var("TRANSCRIBER_THREADS", "4")
-            .parse()
-            .map_err(|_| anyhow::anyhow!("TRANSCRIBER_THREADS is not a number"))?;
+        let threads: u32 = match std::env::var("TRANSCRIBER_THREADS")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+        {
+            Some(value) => value
+                .trim()
+                .parse()
+                .map_err(|_| anyhow::anyhow!("TRANSCRIBER_THREADS is not a number"))?,
+            None => default_threads(machine::current()),
+        };
         if threads == 0 {
             bail!("TRANSCRIBER_THREADS must be at least 1");
         }
@@ -67,7 +78,7 @@ impl EngineConfig {
                 "TRANSCRIBER_MODEL_RU",
                 "gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf",
             ),
-            general_model: text_var("TRANSCRIBER_MODEL_GENERAL", "ggml-large-v3-q5_0.bin"),
+            general_model: text_var("TRANSCRIBER_MODEL_GENERAL", DEFAULT_GENERAL_MODEL),
             vad_model: text_var("TRANSCRIBER_VAD_MODEL", "ggml-silero-v6.2.0.bin"),
             threads,
             temp_dir: path_var(
@@ -76,6 +87,16 @@ impl EngineConfig {
             ),
         })
     }
+}
+
+/// The general model of both machine profiles (`deploy/machines/`): turbo decodes several
+/// times faster than large-v3 at nearly its accuracy, which matters most without a card.
+pub(crate) const DEFAULT_GENERAL_MODEL: &str = "ggml-large-v3-turbo-q5_0.bin";
+
+/// The engine's threads when `TRANSCRIBER_THREADS` is not set: what the machine (or the
+/// container's share of it) has, less [`KEEP_THREADS`].
+pub(crate) fn default_threads(machine: &Machine) -> u32 {
+    u32::try_from(machine.worker_threads(KEEP_THREADS)).unwrap_or(u32::MAX)
 }
 
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(10 * 60);

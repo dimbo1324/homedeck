@@ -112,6 +112,10 @@ local model runs); every value can be overridden by an environment variable. Lit
 `small` (cloud) beside `smart`; a request for `local-small` becomes `small` where no local
 model runs, unless a `local_only` chat is involved.
 
+The transcriber runs the engine with the threads it is given less two for the other services
+(`TRANSCRIBER_THREADS` overrides) and `ggml-large-v3-turbo-q5_0.bin` as its general model, the
+one both profiles name; it logs what it chose at start (`engine configured`).
+
 ## Decisions taken while writing the code
 
 | Decision | Why |

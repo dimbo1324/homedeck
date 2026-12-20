@@ -28,6 +28,14 @@ const ACK_WAIT: Duration = Duration::from_secs(5 * 60);
 pub(crate) async fn run() -> anyhow::Result<()> {
     let env = ServiceEnv::from_env(SERVICE).context("environment")?;
     let engine = EngineConfig::from_env(&env.paths.models).context("engine configuration")?;
+    let machine = server_common::machine::current();
+    tracing::info!(
+        threads = engine.threads,
+        general_model = %engine.general_model,
+        cpus = machine.cpus,
+        gpu_memory_mb = machine.gpu_memory_mb(),
+        "engine configured"
+    );
     let cancel = shutdown::signal_token();
 
     let pool = server_db::connect(&env.postgres().context("postgres settings")?, SERVICE)
