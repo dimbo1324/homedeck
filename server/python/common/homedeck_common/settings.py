@@ -21,14 +21,14 @@ DEFAULT_TIMEZONE = "America/Montevideo"
 
 
 class SecretNames:
-    PG_PASSWORD = "pg_password"
-    NATS_PASSWORD = "nats_password"
-    INTERNAL_TOKEN = "internal_token"
-    MCP_TOKEN = "mcp_token"
+    PG_PASSWORD = "pg_password"  # noqa: S105
+    NATS_PASSWORD = "nats_password"  # noqa: S105
+    INTERNAL_TOKEN = "internal_token"  # noqa: S105
+    MCP_TOKEN = "mcp_token"  # noqa: S105
     LITELLM_KEY = "litellm_key"
     TG_API_ID = "tg_api_id"
     TG_API_HASH = "tg_api_hash"
-    BOT_TOKEN = "bot_token"
+    BOT_TOKEN = "bot_token"  # noqa: S105
 
 
 def _string_var(env: Mapping[str, str], name: str, default: str) -> str:

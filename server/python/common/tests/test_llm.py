@@ -80,8 +80,10 @@ class TestChat:
         )
         await client.chat(SMART, request)
         body = body_of(http)
-        assert body["tools"] == tools and body["tool_choice"] == "auto"
-        assert body["temperature"] == 0.2 and body["max_tokens"] == 50
+        assert body["tools"] == tools
+        assert body["tool_choice"] == "auto"
+        assert body["temperature"] == 0.2
+        assert body["max_tokens"] == 50
         assert body["response_format"] == {"type": "json_object"}
         assert body["metadata"] == {"tags": ["digest", "weekly"]}
 
@@ -112,9 +114,9 @@ class TestChat:
         self, client: LlmClient
     ) -> None:
         with pytest.raises(TypeError):
-            await client.chat("smart", ChatRequest([ChatMessage.user("u")]))  # type: ignore[arg-type]
+            await client.chat("smart", ChatRequest([ChatMessage.user("u")]))  # pyright: ignore[reportArgumentType]
         with pytest.raises(TypeError):
-            await client.chat(ModelAlias.SMART, ChatRequest([ChatMessage.user("u")]))  # type: ignore[arg-type]
+            await client.chat(ModelAlias.SMART, ChatRequest([ChatMessage.user("u")]))  # pyright: ignore[reportArgumentType]
 
     async def test_a_bad_status_is_an_error_naming_the_alias_but_no_body(
         self, client: LlmClient, http: Recorder
@@ -122,7 +124,8 @@ class TestChat:
         http.add(500, json={"error": "the prompt was: SECRET PROMPT"})
         with pytest.raises(LlmError) as raised:
             await client.chat(SMART, ChatRequest([ChatMessage.user("SECRET PROMPT")]))
-        assert "500" in str(raised.value) and "smart" in str(raised.value)
+        assert "500" in str(raised.value)
+        assert "smart" in str(raised.value)
         assert "SECRET" not in str(raised.value)
 
     @pytest.mark.parametrize(
@@ -162,7 +165,8 @@ class TestChat:
             "gemini/flash",
         )
         assert (event["prompt_tokens"], event["completion_tokens"]) == (11, 4)
-        assert "PROMPT-TEXT" not in str(entries) and "ANSWER-TEXT" not in str(entries)
+        assert "PROMPT-TEXT" not in str(entries)
+        assert "ANSWER-TEXT" not in str(entries)
         assert "sk-test" not in str(entries)
 
 
@@ -172,7 +176,8 @@ class TestChatJson:
     ) -> None:
         http.add(json=completion('{"a": 1}'))
         value, response = await client.chat_json(SMART, ChatRequest([ChatMessage.user("u")]))
-        assert value == {"a": 1} and response.text == '{"a": 1}'
+        assert value == {"a": 1}
+        assert response.text == '{"a": 1}'
         assert body_of(http)["response_format"] == {"type": "json_object"}
 
     async def test_a_fenced_object_is_accepted(self, client: LlmClient, http: Recorder) -> None:

@@ -1,7 +1,7 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar, cast
 
 import pytest
 from common_helpers import LINK_RESULT, MEDIA_REF, NOW, NOW_TEXT, SHA, envelope_bytes
@@ -68,8 +68,9 @@ def check_against_schema(name: str, model: Any, branch: dict[str, Any] | None = 
     definition = branch or schema_for(name)
     assert set(dumped) <= set(definition["properties"]), set(dumped) - set(definition["properties"])
     assert set(definition["required"]) <= set(dumped)
-    assert type(model).model_validate(dumped) == model
-    assert type(model).model_validate_json(model.to_json_bytes()) == model
+    model_type = cast("Any", type(model))
+    assert model_type.model_validate(dumped) == model
+    assert model_type.model_validate_json(model.to_json_bytes()) == model
 
 
 SAMPLES: list[tuple[str, Any]] = [
@@ -158,8 +159,8 @@ SAMPLES: list[tuple[str, Any]] = [
         "job.digest.rewrite",
         DigestRewriteJob(digest_id=1, item_no=2, instructions="shorter", requested_by="tg:1"),
     ),
-    ("job.reindex", ReindexJob(chat_id=5, from_=NOW, requested_by="cli")),
-    ("job.period", PeriodJob(from_=NOW, to=NOW, requested_by="scheduler")),
+    ("job.reindex", ReindexJob.model_validate({"chat_id": 5, "from": NOW, "requested_by": "cli"})),
+    ("job.period", PeriodJob.model_validate({"from": NOW, "to": NOW, "requested_by": "scheduler"})),
     ("heartbeat", Heartbeat(service="bot", at=NOW, version="0.1.0")),
     ("rpc.embed.request", EmbedRequest(texts=["a", "b"], kind=EmbedKind.PASSAGE)),
     (
@@ -180,7 +181,7 @@ class TestPayloadContracts:
         check_against_schema("mediaRef", MediaRef.model_validate(MEDIA_REF))
         check_against_schema("linkResult", LinkResult.model_validate(LINK_RESULT))
 
-    ENRICH = [
+    ENRICH: ClassVar[list[Any]] = [
         TranscriptDone(
             media=MediaRef.model_validate(MEDIA_REF), model="whisper", lang="es", chars=10
         ),
@@ -245,10 +246,11 @@ class TestModelRules:
 
     def test_optional_fields_default_to_none_and_flags_to_false(self) -> None:
         parsed = MsgIngested.model_validate({"chat_id": 1, "msg_id": 2, "date": NOW_TEXT})
-        assert parsed.text is None and parsed.media_type is None
-        assert (
-            parsed.forwarded is False and parsed.url_count == 0 and parsed.text_truncated is False
-        )
+        assert parsed.text is None
+        assert parsed.media_type is None
+        assert parsed.forwarded is False
+        assert parsed.url_count == 0
+        assert parsed.text_truncated is False
 
     def test_a_timestamp_needs_a_zone(self) -> None:
         with pytest.raises(ValidationError):
@@ -269,7 +271,10 @@ class TestModelRules:
             )
 
     def test_from_is_the_wire_name_and_from_underscore_the_python_one(self) -> None:
-        assert ReindexJob(from_=NOW, requested_by="x").to_json_dict()["from"] == NOW_TEXT
+        assert (
+            ReindexJob.model_validate({"from": NOW, "requested_by": "x"}).to_json_dict()["from"]
+            == NOW_TEXT
+        )
         assert ReindexJob.model_validate({"from": NOW_TEXT, "requested_by": "x"}).from_ == NOW
         assert PeriodJob().to_json_dict() == {"from": None, "to": None, "requested_by": ""}
 
@@ -302,7 +307,7 @@ class TestModelRules:
 
 class TestEnvelope:
     def test_the_wire_form_matches_the_envelope_schema(self) -> None:
-        envelope = Envelope.new(
+        envelope = Envelope[Alert].new(
             "evt.alert.warning",
             "svc",
             Alert(level=AlertLevel.WARNING, code="c", service="s", message="m"),
@@ -310,15 +315,19 @@ class TestEnvelope:
         wire = json.loads(envelope.encode())
         jsonschema.Draft202012Validator(ENVELOPE).validate(wire)
         assert set(wire) == {"v", "id", "type", "ts", "source", "payload"}
-        assert wire["v"] == 1 and wire["type"] == "evt.alert.warning" and wire["source"] == "svc"
+        assert wire["v"] == 1
+        assert wire["type"] == "evt.alert.warning"
+        assert wire["source"] == "svc"
 
     def test_with_id_keeps_the_given_id(self) -> None:
-        envelope = Envelope.with_id("msg.ingested:1:2:0", "msg.ingested", "indexer", {"a": 1})
+        envelope = Envelope[dict[str, int]].with_id(
+            "msg.ingested:1:2:0", "msg.ingested", "indexer", {"a": 1}
+        )
         assert envelope.id == "msg.ingested:1:2:0"
         assert envelope.kind == "msg.ingested"
 
     def test_decode_round_trip_with_a_model(self) -> None:
-        original = Envelope.new(
+        original = Envelope[DigestEvent].new(
             "digest.draft",
             "ctl",
             DigestEvent(
@@ -357,7 +366,8 @@ class TestEnvelope:
 class TestIds:
     def test_event_ids_are_ulids(self) -> None:
         first, second = new_event_id(), new_event_id()
-        assert len(first) == 26 and first != second
+        assert len(first) == 26
+        assert first != second
         assert str(ULID.from_str(first)) == first
 
     def test_deterministic_ids_use_the_rust_format(self) -> None:
@@ -378,11 +388,13 @@ class TestClipText:
 
     def test_two_byte_characters_are_never_split(self) -> None:
         clipped, truncated = clip_text("я" * 3000)
-        assert truncated and clipped == "я" * 2048
+        assert truncated
+        assert clipped == "я" * 2048
 
     def test_four_byte_characters_are_never_split(self) -> None:
         clipped, truncated = clip_text("😀" * 2000)
-        assert truncated and clipped == "😀" * 1024
+        assert truncated
+        assert clipped == "😀" * 1024
 
     def test_a_character_straddling_the_limit_is_dropped(self) -> None:
         clipped, _ = clip_text("a" + "я" * 3000)
@@ -401,4 +413,5 @@ class TestClipText:
 
 def test_utc_now_is_aware() -> None:
     now = events.utc_now()
-    assert now.tzinfo is not None and now.utcoffset() == datetime.now(UTC).utcoffset()
+    assert now.tzinfo is not None
+    assert now.utcoffset() == datetime.now(UTC).utcoffset()

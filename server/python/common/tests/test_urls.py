@@ -125,5 +125,6 @@ class TestHelpers:
 
     def test_hash_is_hex_sha256(self) -> None:
         digest = urls.url_hash("https://example.com")
-        assert len(digest) == 64 and int(digest, 16) >= 0
+        assert len(digest) == 64
+        assert int(digest, 16) >= 0
         assert digest == urls.url_hash("https://example.com")

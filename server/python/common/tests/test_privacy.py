@@ -95,7 +95,8 @@ class TestCheckedAlias:
         assert repr(checked) == "CheckedAlias(smart)"
 
     def test_is_local(self) -> None:
-        assert ModelAlias.LOCAL_SMALL.is_local and ModelAlias.SMART_LOCAL.is_local
+        assert ModelAlias.LOCAL_SMALL.is_local
+        assert ModelAlias.SMART_LOCAL.is_local
         assert not ModelAlias.SMART.is_local
 
 
@@ -117,20 +118,19 @@ class FakePool:
 class TestPgLocalOnly:
     async def test_all_known_and_none_local(self) -> None:
         pool = FakePool(row={"known": 2, "local": 0})
-        assert await PgLocalOnly(pool).any_local_only([2, 1, 2]) is False  # type: ignore[arg-type]
+        assert await PgLocalOnly(pool).any_local_only([2, 1, 2]) is False  # pyright: ignore[reportArgumentType]
         assert pool.queries[0][1] == ([1, 2],)
 
     async def test_a_local_only_chat(self) -> None:
-        assert await PgLocalOnly(FakePool(row={"known": 1, "local": 1})).any_local_only([1]) is True  # type: ignore[arg-type]
+        assert await PgLocalOnly(FakePool(row={"known": 1, "local": 1})).any_local_only([1]) is True  # pyright: ignore[reportArgumentType]
 
     async def test_a_chat_the_database_does_not_know_counts_as_local_only(self) -> None:
-        assert (
-            await PgLocalOnly(FakePool(row={"known": 1, "local": 0})).any_local_only([1, 2]) is True
-        )  # type: ignore[arg-type]
+        pool = FakePool(row={"known": 1, "local": 0})
+        assert await PgLocalOnly(pool).any_local_only([1, 2]) is True  # pyright: ignore[reportArgumentType]
 
     async def test_no_row_counts_as_local_only(self) -> None:
-        assert await PgLocalOnly(FakePool(row=None)).any_local_only([1]) is True  # type: ignore[arg-type]
+        assert await PgLocalOnly(FakePool(row=None)).any_local_only([1]) is True  # pyright: ignore[reportArgumentType]
 
     @pytest.mark.parametrize(("value", "expected"), [(True, True), (False, False), (None, False)])
     async def test_anywhere(self, value: Any, expected: bool) -> None:
-        assert await PgLocalOnly(FakePool(value=value)).any_local_only_anywhere() is expected  # type: ignore[arg-type]
+        assert await PgLocalOnly(FakePool(value=value)).any_local_only_anywhere() is expected  # pyright: ignore[reportArgumentType]

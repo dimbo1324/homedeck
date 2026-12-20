@@ -2,13 +2,14 @@
 
 import contextlib
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import structlog
 from structlog.testing import capture_logs
+from structlog.typing import EventDict
 
 SHA = "a" * 64
 NOW = datetime(2026, 12, 20, 15, 4, 5, tzinfo=UTC)
@@ -84,7 +85,7 @@ class RecordingSink:
 
 
 @contextlib.contextmanager
-def captured_logs(monkeypatch: Any, module: Any) -> Iterator[list[dict[str, Any]]]:
+def captured_logs(monkeypatch: Any, module: Any) -> Generator[list[EventDict]]:
     """Captures what `module.log` emits, whatever structlog's caching did to the old logger."""
     with capture_logs() as entries:
         monkeypatch.setattr(module, "log", structlog.get_logger("test"))

@@ -329,7 +329,7 @@ CASES: list[tuple[str, Call, str, str, Any, Any, type]] = [
     ),
     (
         "reindex",
-        lambda c: c.reindex(api.ReindexRequest(chat="5", from_="2026-01-01")),
+        lambda c: c.reindex(api.ReindexRequest.model_validate({"chat": "5", "from": "2026-01-01"})),
         "POST",
         "/v1/reindex",
         {"chat": "5", "from": "2026-01-01"},
@@ -471,7 +471,8 @@ class TestControlApi:
         await other.status()
         assert http.last.headers["x-actor"] == "tg:2"
         assert http.last.headers["authorization"] == "Bearer tok"
-        assert other.actor == "tg:2" and control.actor == "tg:1"
+        assert other.actor == "tg:2"
+        assert control.actor == "tg:1"
         await control.status()
         assert http.last.headers["x-actor"] == "tg:1"
 
@@ -493,7 +494,8 @@ class TestControlApi:
     ) -> None:
         http.add(json=STATUS_REPORT)
         services = await control.services()
-        assert services[0].service == "bot" and services[0].state == "up"
+        assert services[0].service == "bot"
+        assert services[0].state == "up"
 
     async def test_the_second_password_has_no_client_method(
         self, control: ControlApiClient
@@ -554,7 +556,8 @@ class TestErrors:
         http.fail(httpx.ConnectError("refused"))
         with pytest.raises(ApiError) as raised:
             await control.status()
-        assert raised.value.code == "unavailable" and "ConnectError" in raised.value.message
+        assert raised.value.code == "unavailable"
+        assert "ConnectError" in raised.value.message
 
     async def test_a_success_that_is_not_json(
         self, control: ControlApiClient, http: Recorder
@@ -608,7 +611,8 @@ class TestAgent:
             }
         )
         answer = await agent.ask(api.AskRequest(question="q", conversation_id="c0", fresh=True))
-        assert http.last.url.path == "/v1/ask" and http.last.headers["x-actor"] == "tg:1"
+        assert http.last.url.path == "/v1/ask"
+        assert http.last.headers["x-actor"] == "tg:1"
         assert json.loads(http.last.content) == {
             "question": "q",
             "period": None,
@@ -617,8 +621,10 @@ class TestAgent:
             "conversation_id": "c0",
             "fresh": True,
         }
-        assert answer.citations[0].link is None and answer.unverified_citations == ["[9]"]
-        assert answer.cached and answer.took_ms == 1500
+        assert answer.citations[0].link is None
+        assert answer.unverified_citations == ["[9]"]
+        assert answer.cached
+        assert answer.took_ms == 1500
 
     async def test_a_tool_call_wraps_the_arguments(
         self, agent: AgentClient, http: Recorder
@@ -627,7 +633,8 @@ class TestAgent:
         response = await agent.call_tool("list_sources", {"x": 1})
         assert http.last.url.path == "/v1/tools/list_sources"
         assert json.loads(http.last.content) == {"args": {"x": 1}}
-        assert response.truncated and response.result == {"a": 1}
+        assert response.truncated
+        assert response.result == {"a": 1}
 
     async def test_search_messages_parses_a_page(self, agent: AgentClient, http: Recorder) -> None:
         page = {
@@ -638,7 +645,8 @@ class TestAgent:
         }
         http.add(json={"tool": "search_messages", "result": page, "truncated": False, "took_ms": 5})
         result = await agent.search_messages({"query": "q"})
-        assert result.hits[0].snippet == "a «match» here" and result.period is not None
+        assert result.hits[0].snippet == "a «match» here"
+        assert result.period is not None
         assert result.period.label == "last week"
 
     @pytest.mark.parametrize("shape", ["list", "items"])
@@ -659,7 +667,8 @@ class TestAgent:
         result: Any = [item] if shape == "list" else {"items": [item]}
         http.add(json={"tool": "hot_topics", "result": result, "truncated": False, "took_ms": 1})
         topics = await agent.hot_topics({"period": "last week", "k": 10})
-        assert topics[0].title == "T" and topics[0].z_trend is None
+        assert topics[0].title == "T"
+        assert topics[0].z_trend is None
 
     async def test_hot_topics_rejects_other_shapes(
         self, agent: AgentClient, http: Recorder
@@ -696,13 +705,15 @@ class TestDtoDefaults:
                 "created_at": NOW_TEXT,
             }
         )
-        assert view.items == [] and view.published_ids == [] and view.telegraph_url is None
+        assert view.items == []
+        assert view.published_ids == []
+        assert view.telegraph_url is None
         assert api.Confirm().confirm is False
         assert api.TrimRequest(percent=5).confirm is False
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="percent"):
             api.TrimRequest(percent=101)
 
     def test_usage_and_reindex_use_the_from_alias(self) -> None:
         usage = api.UsageReport.model_validate(USAGE)
         assert usage.to_json_dict()["from"] == NOW_TEXT
-        assert api.ReindexRequest(from_="x").to_json_dict()["from"] == "x"
+        assert api.ReindexRequest.model_validate({"from": "x"}).to_json_dict()["from"] == "x"

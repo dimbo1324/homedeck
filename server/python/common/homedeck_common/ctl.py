@@ -21,7 +21,7 @@ class Commands:
     RELOAD_LIBRARY: Final = "reload_library"
     LOGIN_START: Final = "login_start"
     LOGIN_CODE: Final = "login_code"
-    LOGIN_PASSWORD: Final = "login_password"
+    LOGIN_PASSWORD: Final = "login_password"  # noqa: S105
     LOGOUT: Final = "logout"
     LIST_DIALOGS: Final = "list_dialogs"
 

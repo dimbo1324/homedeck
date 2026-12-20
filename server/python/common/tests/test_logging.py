@@ -19,18 +19,18 @@ BOT_TOKEN = "bot123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ_0123456789"
 class TestGuard:
     @pytest.mark.parametrize("key", sorted(FORBIDDEN_KEYS))
     def test_every_forbidden_key_is_dropped(self, key: str) -> None:
-        out = privacy_guard(None, "info", {"event": "e", key: "value", "chat_id": 5})  # type: ignore[arg-type]
+        out = privacy_guard(None, "info", {"event": "e", key: "value", "chat_id": 5})  # pyright: ignore[reportArgumentType]
         assert out[key] == REDACTED
         assert out["chat_id"] == 5
 
     @pytest.mark.parametrize("key", ["text", "phone", "code", "password", "token"])
     def test_the_case_of_the_key_does_not_matter(self, key: str) -> None:
-        out = privacy_guard(None, "info", {"event": "e", key.upper(): "v"})  # type: ignore[arg-type]
+        out = privacy_guard(None, "info", {"event": "e", key.upper(): "v"})  # pyright: ignore[reportArgumentType]
         assert out[key.upper()] == REDACTED
 
     def test_nested_mappings_and_lists_are_guarded(self) -> None:
         event = {"event": "e", "details": {"phone": "+1", "ok": 1, "deep": [{"password": "p"}]}}
-        out = privacy_guard(None, "info", event)  # type: ignore[arg-type]
+        out = privacy_guard(None, "info", event)  # pyright: ignore[reportArgumentType]
         assert out["details"]["phone"] == REDACTED
         assert out["details"]["ok"] == 1
         assert out["details"]["deep"][0]["password"] == REDACTED
@@ -45,17 +45,17 @@ class TestGuard:
         assert scrub_text("plain text") == "plain text"
 
     def test_the_event_message_is_scrubbed_too(self) -> None:
-        out = privacy_guard(None, "info", {"event": f"calling {BOT_TOKEN}"})  # type: ignore[arg-type]
+        out = privacy_guard(None, "info", {"event": f"calling {BOT_TOKEN}"})  # pyright: ignore[reportArgumentType]
         assert BOT_TOKEN not in out["event"]
 
     def test_non_string_values_pass(self) -> None:
-        out = privacy_guard(None, "info", {"event": "e", "n": 3, "f": 1.5, "none": None})  # type: ignore[arg-type]
+        out = privacy_guard(None, "info", {"event": "e", "n": 3, "f": 1.5, "none": None})  # pyright: ignore[reportArgumentType]
         assert (out["n"], out["f"], out["none"]) == (3, 1.5, None)
 
 
 class TestParseLevel:
     @pytest.mark.parametrize(
-        "value,expected",
+        ("value", "expected"),
         [
             (None, logging.INFO),
             ("", logging.INFO),

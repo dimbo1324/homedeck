@@ -44,7 +44,7 @@ MAX_CONNECT_DELAY = 15.0
 class Bus:
     def __init__(self, client: NatsClient, source: str) -> None:
         self._client = client
-        self._js: JetStreamContext = client.jetstream()
+        self._js: JetStreamContext = client.jetstream()  # pyright: ignore[reportUnknownMemberType]
         self._source = source
 
     @classmethod
@@ -56,7 +56,7 @@ class Bus:
         delay = 1.0
         while True:
             try:
-                client = await nats.connect(
+                client = await nats.connect(  # pyright: ignore[reportUnknownMemberType]
                     servers=[nats_env.url],
                     name=service,
                     user=nats_env.user,
@@ -121,7 +121,7 @@ class Bus:
             log.debug("duplicate publish dropped by the server", subject=subject, id=envelope.id)
 
     async def emit(self, subject: str, kind: str, payload: BaseModel) -> None:
-        await self.publish(subject, Envelope.new(kind, self._source, payload))
+        await self.publish(subject, Envelope[Any].new(kind, self._source, payload))
 
     async def publish_core(self, subject: str, payload: BaseModel) -> None:
         """Core NATS, no stream: status and heartbeats nobody needs to replay."""
@@ -135,7 +135,7 @@ class Bus:
         subject: str,
         request: BaseModel,
         reply_type: type[Rep] | TypeAdapter[Rep],
-        timeout: float,
+        timeout: float,  # noqa: ASYNC109
     ) -> Rep:
         try:
             reply = await self._client.request(
@@ -193,11 +193,11 @@ class HandlerError(Exception):
     pass
 
 
-class HandlerRetry(HandlerError):
+class HandlerRetry(HandlerError):  # noqa: N818
     """Try again later (a database that is restarting, a model that timed out)."""
 
 
-class HandlerFatal(HandlerError):
+class HandlerFatal(HandlerError):  # noqa: N818
     """Will never succeed (a payload that does not parse, a file that is gone)."""
 
 
@@ -288,7 +288,7 @@ async def _bind(bus: Bus, spec: ConsumerSpec) -> JetStreamContext.PullSubscripti
             filter_subjects=filters if len(filters) > 1 else None,
         )
         try:
-            await js.add_consumer(spec.stream, config=config)
+            await js.add_consumer(spec.stream, config=config)  # pyright: ignore[reportUnknownMemberType]
         except (NatsError, OSError, TimeoutError) as error:
             raise BusError(
                 f"could not create consumer {spec.durable}: {type(error).__name__}"
@@ -400,7 +400,7 @@ async def _give_up(
     try:
         await failed.record(stream, delivery.subject, delivery.payload, reason, delivery.attempt)
     except Exception as error:
-        log.error("could not record the failed job", error_type=type(error).__name__)
+        log.error("could not record the failed job", error_type=type(error).__name__)  # noqa: TRY400
     try:
         await bus.alert(
             AlertLevel.WARNING,

@@ -2,6 +2,7 @@
 plain `pytest` skips them; run with `pytest -m integration` where Docker exists."""
 
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
@@ -73,16 +74,12 @@ async def bus(nats_url: str) -> AsyncIterator[Bus]:
     connected = await Bus.connect(NatsEnv(nats_url, None, None), "test", asyncio.Event())
     js = connected.jetstream
     for spec in subjects.ALL_STREAMS:
-        try:
+        with contextlib.suppress(Exception):
             await js.delete_stream(spec.name)
-        except Exception:
-            pass
-        await js.add_stream(name=spec.name, subjects=list(spec.subjects))
-    try:
+        await js.add_stream(name=spec.name, subjects=list(spec.subjects))  # pyright: ignore[reportUnknownMemberType]
+    with contextlib.suppress(Exception):
         await js.delete_key_value(subjects.LOCKS_BUCKET)
-    except Exception:
-        pass
-    await js.create_key_value(bucket=subjects.LOCKS_BUCKET, history=1)
+    await js.create_key_value(bucket=subjects.LOCKS_BUCKET, history=1)  # pyright: ignore[reportUnknownMemberType]
     yield connected
     await connected.close()
 
@@ -149,7 +146,7 @@ class TestNats:
         from homedeck_common.events import Envelope
 
         alert = Alert(level=AlertLevel.INFO, code="c", service="s", message="m")
-        envelope = Envelope.with_id("same-id", "digest.draft", "test", alert)
+        envelope = Envelope[Alert].with_id("same-id", "digest.draft", "test", alert)
         await bus.publish("digest.draft", envelope)
         await bus.publish("digest.draft", envelope)
         info = await bus.jetstream.stream_info("DIGEST")
@@ -169,7 +166,7 @@ class TestNats:
             raise HandlerRetry("later")
 
         async def watch() -> None:
-            while not sink.records:
+            while not sink.records:  # noqa: ASYNC110
                 await asyncio.sleep(0.05)
             stop.set()
 
@@ -193,7 +190,7 @@ class TestNats:
         async def answer(msg: Any) -> None:
             await msg.respond(json.dumps({"model": "m", "dim": 1, "vectors": [[1.0]]}).encode())
 
-        await bus.client.subscribe(subjects.RPC_EMBED, cb=answer)
+        await bus.client.subscribe(subjects.RPC_EMBED, cb=answer)  # pyright: ignore[reportUnknownMemberType]
         reply = await bus.request(subjects.RPC_EMBED, EmbedRequest(texts=["a"]), EmbedReply, 5.0)
         assert reply.vectors == [[1.0]]
 

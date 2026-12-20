@@ -17,7 +17,7 @@ class TestSecretStr:
         assert repr(secret) == "SecretStr(<redacted>)"
 
     def test_a_format_spec_still_redacts(self) -> None:
-        assert f"{SecretStr('x'):>12}" == "   <redacted>"
+        assert f"{SecretStr('x'):>12}" == "  <redacted>"
 
     def test_expose_is_the_only_way_out(self) -> None:
         assert SecretStr("v").expose() == "v"

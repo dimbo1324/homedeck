@@ -90,8 +90,8 @@ def parse_level(value: str | None) -> int:
     """`LOG_LEVEL=INFO` or a RUST_LOG-like `info,hyper=warn`: the bare directive wins."""
     if not value:
         return stdlib_logging.INFO
-    for directive in value.split(","):
-        directive = directive.strip().lower()
+    for raw in value.split(","):
+        directive = raw.strip().lower()
         if directive and "=" not in directive and directive in _LEVELS:
             return _LEVELS[directive]
     return stdlib_logging.INFO

@@ -1,6 +1,7 @@
 import asyncio
 import socket
 from types import SimpleNamespace
+from typing import Any
 
 import httpx
 import pytest
@@ -21,7 +22,7 @@ def check(name: str, result: str | None = None, error: Exception | None = None) 
     return ReadinessCheck(name, run)
 
 
-async def client_for(checks: list[ReadinessCheck]) -> AioClient:  # type: ignore[type-arg]
+async def client_for(checks: list[ReadinessCheck]) -> AioClient[Any, Any]:
     client = AioClient(AioServer(build_app(checks)))
     await client.start_server()
     return client
@@ -31,7 +32,8 @@ async def test_healthz_is_ok_without_asking_anything() -> None:
     client = await client_for([check("down", error=RuntimeError())])
     try:
         response = await client.get("/healthz")
-        assert response.status == 200 and await response.text() == "ok"
+        assert response.status == 200
+        assert await response.text() == "ok"
     finally:
         await client.close()
 
@@ -58,7 +60,8 @@ async def test_one_failing_check_makes_it_503_and_names_the_reason() -> None:
     try:
         response = await client.get("/readyz")
         body = await response.json()
-        assert response.status == 503 and body["ready"] is False
+        assert response.status == 503
+        assert body["ready"] is False
         assert body["checks"][1] == {"name": "postgres", "ok": False, "error": "PostgresError"}
     finally:
         await client.close()
@@ -100,8 +103,9 @@ async def test_no_checks_means_ready() -> None:
 
 async def test_nats_check_follows_the_connection() -> None:
     bus = SimpleNamespace(is_connected=True)
-    item = nats_check(bus)  # type: ignore[arg-type]
-    assert item.name == "nats" and await item.check() is None
+    item = nats_check(bus)  # pyright: ignore[reportArgumentType]
+    assert item.name == "nats"
+    assert await item.check() is None
     bus.is_connected = False
     assert await item.check() == "disconnected"
 
@@ -113,6 +117,7 @@ async def test_serve_listens_until_stopped() -> None:
     stop = asyncio.Event()
     task = asyncio.create_task(health.serve(HttpAddr("127.0.0.1", port), [check("a")], stop))
     try:
+        response: httpx.Response | None = None
         async with httpx.AsyncClient() as http:
             for _ in range(50):
                 try:
@@ -120,6 +125,7 @@ async def test_serve_listens_until_stopped() -> None:
                     break
                 except httpx.ConnectError:
                     await asyncio.sleep(0.05)
+            assert response is not None
             assert response.text == "ok"
     finally:
         stop.set()

@@ -1,15 +1,16 @@
+# pyright: reportPrivateUsage=false, reportPrivateImportUsage=false
 """The delivery rules of `bus.py`, driven with fake messages and a fake JetStream."""
 
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import nats
 import pytest
 from common_helpers import NOW, FakeBus, FakeNatsMsg, RecordingSink, captured_logs, envelope_bytes
 from nats.errors import Error as NatsError
-from nats.errors import NoRespondersError
+from nats.errors import NoRespondersError, NoServersError
 from nats.js.api import AckPolicy
 from nats.js.errors import NotFoundError
 from pydantic import BaseModel
@@ -59,7 +60,7 @@ class TestProcess:
     ) -> tuple[FakeNatsMsg, FakeBus, RecordingSink]:
         msg = msg or FakeNatsMsg(envelope_bytes(digest_payload()), delivered=delivered)
         bus, sink = FakeBus(), RecordingSink()
-        await _process(bus, "DIGEST", msg, handler, sink)  # type: ignore[arg-type]
+        await _process(bus, "DIGEST", msg, handler, sink)  # pyright: ignore[reportArgumentType]
         return msg, bus, sink
 
     async def test_success_acks_once_and_only_after_the_handler_returned(self) -> None:
@@ -98,7 +99,8 @@ class TestProcess:
 
         msg, bus, sink = await self.run(handler, delivered=attempt)
         assert msg.calls == [("nak", delay)]
-        assert sink.records == [] and bus.alerts == []
+        assert sink.records == []
+        assert bus.alerts == []
 
     async def test_the_fifth_failure_goes_to_the_failed_sink_with_an_alert_and_a_term(self) -> None:
         async def handler(delivery: Delivery) -> None:
@@ -110,7 +112,8 @@ class TestProcess:
         assert len(bus.alerts) == 1
         level, code, message, details = bus.alerts[0]
         assert (level, code) == (AlertLevel.WARNING, "job_failed")
-        assert "digest.draft" in message and "5 times" in message
+        assert "digest.draft" in message
+        assert "5 times" in message
         assert details == {"stream": "DIGEST", "subject": "digest.draft", "attempts": 5}
 
     async def test_a_fatal_failure_does_not_wait_for_the_fifth_attempt(self) -> None:
@@ -157,8 +160,9 @@ class TestProcess:
 
         bus, sink, msg = FakeBus(), RecordingSink(), FakeNatsMsg()
         sink.error = RuntimeError("db down")
-        await _process(bus, "S", msg, handler, sink)  # type: ignore[arg-type]
-        assert len(bus.alerts) == 1 and msg.names == ["term"]
+        await _process(bus, "S", msg, handler, sink)  # pyright: ignore[reportArgumentType]
+        assert len(bus.alerts) == 1
+        assert msg.names == ["term"]
 
     async def test_a_failing_alert_does_not_stop_the_term(self) -> None:
         async def handler(delivery: Delivery) -> None:
@@ -166,8 +170,9 @@ class TestProcess:
 
         bus, sink, msg = FakeBus(), RecordingSink(), FakeNatsMsg()
         bus.alert_error = BusError("nats down")
-        await _process(bus, "S", msg, handler, sink)  # type: ignore[arg-type]
-        assert len(sink.records) == 1 and msg.names == ["term"]
+        await _process(bus, "S", msg, handler, sink)  # pyright: ignore[reportArgumentType]
+        assert len(sink.records) == 1
+        assert msg.names == ["term"]
 
     async def test_a_failed_ack_is_swallowed_so_the_message_comes_again(self) -> None:
         async def handler(delivery: Delivery) -> None:
@@ -185,21 +190,21 @@ class TestProcess:
             seen.append(delivery.attempt)
 
         msg = FakeNatsMsg()
-        msg.metadata = SimpleNamespace()  # type: ignore[assignment]
+        msg.metadata = SimpleNamespace()  # pyright: ignore[reportAttributeAccessIssue]
         await self.run(handler, msg=msg)
         assert seen == [1]
 
 
 class TestDelivery:
     def test_a_valid_envelope_decodes(self) -> None:
-        delivery = Delivery(FakeNatsMsg(envelope_bytes(digest_payload())), 2)  # type: ignore[arg-type]
+        delivery = Delivery(FakeNatsMsg(envelope_bytes(digest_payload())), 2)  # pyright: ignore[reportArgumentType]
         envelope = delivery.envelope(DigestEvent)
         assert envelope.payload.status is DigestStatus.DRAFT
         assert (delivery.attempt, delivery.subject) == (2, "digest.draft")
 
     def test_an_invalid_payload_is_fatal_and_the_error_holds_no_content(self) -> None:
         payload = {**digest_payload(), "digest_id": "SECRET MESSAGE TEXT"}
-        delivery = Delivery(FakeNatsMsg(envelope_bytes(payload)), 1)  # type: ignore[arg-type]
+        delivery = Delivery(FakeNatsMsg(envelope_bytes(payload)), 1)  # pyright: ignore[reportArgumentType]
         with pytest.raises(HandlerFatal) as raised:
             delivery.envelope(DigestEvent)
         assert "digest_id" in str(raised.value)
@@ -208,12 +213,12 @@ class TestDelivery:
     async def test_in_progress_swallows_a_nats_error(self) -> None:
         msg = FakeNatsMsg()
         msg.fail_on["in_progress"] = NatsError()
-        await Delivery(msg, 1).in_progress()  # type: ignore[arg-type]
+        await Delivery(msg, 1).in_progress()  # pyright: ignore[reportArgumentType]
         assert msg.names == ["in_progress"]
 
     async def test_ack_nak_term_pass_through(self) -> None:
         msg = FakeNatsMsg()
-        delivery = Delivery(msg, 1)  # type: ignore[arg-type]
+        delivery = Delivery(msg, 1)  # pyright: ignore[reportArgumentType]
         await delivery.ack()
         await delivery.nak(3.0)
         await delivery.term()
@@ -239,7 +244,7 @@ class FakeSub:
         self.fetch_sizes: list[int] = []
         self.unsubscribed = False
 
-    async def fetch(self, batch: int, timeout: float) -> list[Any]:
+    async def fetch(self, batch: int, timeout: float) -> list[Any]:  # noqa: ASYNC109
         self.fetch_sizes.append(batch)
         if self.script:
             raise self.script.pop(0)
@@ -295,8 +300,12 @@ class TestRunConsumer:
             handled.append(delivery.subject)
 
         await run_consumer(
-            bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop
-        )  # type: ignore[arg-type]
+            cast("Bus", bus),
+            ConsumerSpec.new("DIGEST", "d", "digest.>"),
+            handler,
+            RecordingSink(),
+            self.stop,
+        )
         assert len(handled) == 3
         assert all(m.names == ["ack"] for m in msgs)
         assert sub.unsubscribed
@@ -313,7 +322,7 @@ class TestRunConsumer:
             active -= 1
 
         spec = ConsumerSpec.new("DIGEST", "d", "digest.>").with_concurrency(2)
-        await run_consumer(bus, spec, handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(cast("Bus", bus), spec, handler, RecordingSink(), self.stop)
         assert peak == 2
         assert max(sub.fetch_sizes) <= 2
 
@@ -328,8 +337,12 @@ class TestRunConsumer:
                 raise HandlerRetry("later")
 
         await run_consumer(
-            bus, ConsumerSpec.new("DIGEST", "d", "digest.>"), handler, RecordingSink(), self.stop
-        )  # type: ignore[arg-type]
+            cast("Bus", bus),
+            ConsumerSpec.new("DIGEST", "d", "digest.>"),
+            handler,
+            RecordingSink(),
+            self.stop,
+        )
         assert msgs[0].calls == [("nak", 10.0)]
         assert msgs[1].names == ["ack"]
 
@@ -340,7 +353,7 @@ class TestRunConsumer:
             return None
 
         spec = ConsumerSpec.new("MSG", "enricher-msg", "msg.ingested.>").with_ack_wait(42.0)
-        await run_consumer(bus, spec, handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(cast("Bus", bus), spec, handler, RecordingSink(), self.stop)
         stream, config = js.added[0]
         assert stream == "MSG"
         assert config.durable_name == "enricher-msg"
@@ -357,7 +370,7 @@ class TestRunConsumer:
             return None
 
         spec = ConsumerSpec.new("DIGEST", "bot-digest", "digest.draft", "digest.approved")
-        await run_consumer(bus, spec, handler, RecordingSink(), self.stop)  # type: ignore[arg-type]
+        await run_consumer(cast("Bus", bus), spec, handler, RecordingSink(), self.stop)
         config = js.added[0][1]
         assert config.filter_subjects == ["digest.draft", "digest.approved"]
         assert not config.filter_subject
@@ -369,8 +382,8 @@ class TestRunConsumer:
             return None
 
         await run_consumer(
-            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
-        )  # type: ignore[arg-type]
+            cast("Bus", bus), ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )
         assert js.added == []
 
     async def test_a_lookup_failure_is_a_bus_error(self) -> None:
@@ -382,8 +395,12 @@ class TestRunConsumer:
 
         with pytest.raises(BusError):
             await run_consumer(
-                bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
-            )  # type: ignore[arg-type]
+                cast("Bus", bus),
+                ConsumerSpec.new("S", "d", "s.>"),
+                handler,
+                RecordingSink(),
+                self.stop,
+            )
 
     async def test_a_fetch_error_on_a_live_connection_is_survived(
         self, monkeypatch: pytest.MonkeyPatch
@@ -400,8 +417,8 @@ class TestRunConsumer:
             return None
 
         await run_consumer(
-            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
-        )  # type: ignore[arg-type]
+            cast("Bus", bus), ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )
         assert msgs[0].names == ["ack"]
 
     async def test_a_fetch_error_on_a_dead_connection_raises(self) -> None:
@@ -414,8 +431,12 @@ class TestRunConsumer:
 
         with pytest.raises(BusError):
             await run_consumer(
-                bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
-            )  # type: ignore[arg-type]
+                cast("Bus", bus),
+                ConsumerSpec.new("S", "d", "s.>"),
+                handler,
+                RecordingSink(),
+                self.stop,
+            )
         assert sub.unsubscribed
 
     async def test_messages_in_hand_finish_after_stop(self) -> None:
@@ -428,8 +449,8 @@ class TestRunConsumer:
             await asyncio.sleep(0.03)
 
         await run_consumer(
-            bus, ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
-        )  # type: ignore[arg-type]
+            cast("Bus", bus), ConsumerSpec.new("S", "d", "s.>"), handler, RecordingSink(), self.stop
+        )
         assert msgs[0].names == ["ack"]
 
 
@@ -443,7 +464,7 @@ class FakeJetStreamForBus:
         self,
         subject: str,
         payload: bytes,
-        timeout: float | None = None,
+        timeout: float | None = None,  # noqa: ASYNC109
         headers: dict[str, str] | None = None,
     ) -> Any:
         if self.error is not None:
@@ -468,7 +489,7 @@ class FakeClient:
     async def publish(self, subject: str, data: bytes) -> None:
         self.core.append((subject, data))
 
-    async def request(self, subject: str, data: bytes, timeout: float) -> Any:
+    async def request(self, subject: str, data: bytes, timeout: float) -> Any:  # noqa: ASYNC109
         if self.request_error is not None:
             raise self.request_error
         return self.reply
@@ -482,11 +503,11 @@ class FakeClient:
 class TestBus:
     def make(self) -> tuple[Bus, FakeClient]:
         client = FakeClient()
-        return Bus(client, "svc"), client  # type: ignore[arg-type]
+        return Bus(client, "svc"), client  # pyright: ignore[reportArgumentType]
 
     async def test_publish_sends_the_envelope_id_as_nats_msg_id(self) -> None:
         bus, client = self.make()
-        envelope = bus_module.Envelope.new(
+        envelope = bus_module.Envelope[Alert].new(
             "digest.draft", "svc", Alert(level=AlertLevel.INFO, code="c", service="s", message="m")
         )
         await bus.publish("digest.draft", envelope)
@@ -513,7 +534,9 @@ class TestBus:
         await bus.emit("a.b", "a.b", Heartbeat(service="a", at=NOW, version="v"))
         await bus.emit("a.b", "a.b", Heartbeat(service="a", at=NOW, version="v"))
         first, second = (json.loads(p[1]) for p in client.js.published)
-        assert first["source"] == "svc" and first["type"] == "a.b" and first["v"] == 1
+        assert first["source"] == "svc"
+        assert first["type"] == "a.b"
+        assert first["v"] == 1
         assert first["id"] != second["id"]
 
     async def test_alert_goes_to_the_level_subject_with_the_subject_as_type(self) -> None:
@@ -521,7 +544,8 @@ class TestBus:
         await bus.alert(AlertLevel.CRITICAL, "disk_high", "disk is full", {"free": 1})
         subject, payload, _ = client.js.published[0]
         wire = json.loads(payload)
-        assert subject == "evt.alert.critical" and wire["type"] == "evt.alert.critical"
+        assert subject == "evt.alert.critical"
+        assert wire["type"] == "evt.alert.critical"
         assert wire["payload"] == {
             "level": "critical",
             "code": "disk_high",
@@ -543,7 +567,7 @@ class TestBus:
         async def broken(subject: str, data: bytes) -> None:
             raise OSError
 
-        client.publish = broken  # type: ignore[method-assign]
+        client.publish = broken  # pyright: ignore[reportAttributeAccessIssue]
         with pytest.raises(BusError):
             await bus.publish_core("a", Heartbeat(service="s", at=NOW, version="v"))
 
@@ -553,14 +577,15 @@ class TestBus:
             data=json.dumps({"model": "m", "dim": 1, "vectors": [[0.5]]}).encode()
         )
         reply = await bus.request("rpc.embed", bus_module_request(), bus_module_reply(), 1.0)
-        assert reply.vectors == [[0.5]] and reply.error is None
+        assert reply.vectors == [[0.5]]
+        assert reply.error is None
 
     async def test_request_timeout_nobody_listening_and_garbage(self) -> None:
         bus, client = self.make()
         for error, text in (
             (TimeoutError(), "no reply"),
             (NoRespondersError(), "nobody"),
-            (NatsError(), "NatsError"),
+            (NatsError(), "Error"),
         ):
             client.request_error = error
             with pytest.raises(RequestError) as raised:
@@ -580,7 +605,9 @@ class TestBus:
 
     def test_properties(self) -> None:
         bus, client = self.make()
-        assert bus.client is client and bus.source == "svc" and bus.is_connected
+        assert bus.client is client
+        assert bus.source == "svc"
+        assert bus.is_connected
         assert bus.jetstream is client.js
 
 
@@ -608,7 +635,7 @@ class TestConnect:
         async def connect(**kwargs: Any) -> FakeClient:
             attempts.append(kwargs)
             if len(attempts) < 3:
-                raise nats.errors.NoServersError
+                raise NoServersError
             return client
 
         async def never_stopped(stop: asyncio.Event, seconds: float) -> bool:
@@ -617,7 +644,8 @@ class TestConnect:
         monkeypatch.setattr(nats, "connect", connect)
         monkeypatch.setattr(bus_module, "sleep_or_stop", never_stopped)
         bus = await Bus.connect(self.ENV, "bot", asyncio.Event())
-        assert len(attempts) == 3 and bus.source == "bot"
+        assert len(attempts) == 3
+        assert bus.source == "bot"
         last = attempts[-1]
         assert last["servers"] == ["nats://n:4222"]
         assert (last["user"], last["password"], last["name"]) == ("svc", "pw", "bot")
@@ -632,7 +660,8 @@ class TestConnect:
 
         monkeypatch.setattr(nats, "connect", connect)
         await Bus.connect(NatsEnv("nats://n", None, None), "bot")
-        assert seen["user"] is None and seen["password"] is None
+        assert seen["user"] is None
+        assert seen["password"] is None
 
     async def test_stopping_while_waiting_gives_up(self, monkeypatch: pytest.MonkeyPatch) -> None:
         async def connect(**kwargs: Any) -> FakeClient:

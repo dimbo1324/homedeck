@@ -1,3 +1,4 @@
+# pyright: reportPrivateImportUsage=false
 import asyncio
 import signal
 from typing import Any
@@ -42,7 +43,8 @@ class TestRunUntilStopped:
 
         asyncio.get_running_loop().call_later(0.02, stop.set)
         code = await run_until_stopped(stop, {"a": worker("a"), "b": worker("b")})
-        assert code == 0 and sorted(finished) == ["a", "b"]
+        assert code == 0
+        assert sorted(finished) == ["a", "b"]
 
     async def test_a_failing_task_stops_the_others_and_gives_a_non_zero_code(self) -> None:
         stop = asyncio.Event()
@@ -57,7 +59,9 @@ class TestRunUntilStopped:
             other_stopped = True
 
         code = await run_until_stopped(stop, {"bad": bad(), "good": good()})
-        assert code == 1 and other_stopped and stop.is_set()
+        assert code == 1
+        assert other_stopped
+        assert stop.is_set()
 
     async def test_a_task_that_returns_on_its_own_is_a_failure(self) -> None:
         stop = asyncio.Event()
@@ -81,7 +85,8 @@ class TestRunUntilStopped:
 
         asyncio.get_running_loop().call_later(0.01, stop.set)
         code = await run_until_stopped(stop, {"stubborn": stubborn()}, grace=0.05)
-        assert cancelled and code == 0
+        assert cancelled
+        assert code == 0
 
     async def test_grace_is_twenty_seconds(self) -> None:
         assert shutdown.GRACE == 20.0
@@ -116,9 +121,7 @@ class TestSignals:
             raise NotImplementedError
 
         monkeypatch.setattr(loop, "add_signal_handler", unsupported, raising=False)
-        monkeypatch.setattr(
-            shutdown.signal, "signal", lambda sig, handler: handlers.__setitem__(sig, handler)
-        )
+        monkeypatch.setattr(shutdown.signal, "signal", handlers.__setitem__)
         stop = asyncio.Event()
         shutdown.install_signal_handlers(stop)
         assert set(handlers) == {signal.SIGTERM, signal.SIGINT}
@@ -152,7 +155,8 @@ class TestHeartbeat:
         await asyncio.sleep(0.08)
         stop.set()
         await asyncio.wait_for(task, 1)
-        assert len(sink.beats) >= 3 and set(sink.beats) == {"bot"}
+        assert len(sink.beats) >= 3
+        assert set(sink.beats) == {"bot"}
 
     async def test_a_stopped_event_means_no_beat(self) -> None:
         sink, stop = FakeSink(), asyncio.Event()
@@ -180,9 +184,10 @@ class TestHeartbeat:
             async def publish_core(self, subject: str, payload: Any) -> None:
                 published.append((subject, payload))
 
-        sink = heartbeat.BusHeartbeat(Bus(), "1.2.3")  # type: ignore[arg-type]
+        sink = heartbeat.BusHeartbeat(Bus(), "1.2.3")  # pyright: ignore[reportArgumentType]
         await sink.beat("linker")
         subject, payload = published[0]
         assert subject == "evt.heartbeat.linker"
         assert (payload.service, payload.version) == ("linker", "1.2.3")
-        assert payload.at.tzinfo is not None and payload.at.year >= NOW.year
+        assert payload.at.tzinfo is not None
+        assert payload.at.year >= NOW.year

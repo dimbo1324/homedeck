@@ -57,7 +57,7 @@ class GpuGuard:
                     subjects.GPU_LOCK_KEY, self._value, last=self._revision
                 )
             except (NatsError, OSError, TimeoutError) as error:
-                log.error(
+                log.error(  # noqa: TRY400
                     "lost the GPU lock while holding it",
                     holder=self._holder,
                     error_type=type(error).__name__,

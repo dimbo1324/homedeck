@@ -53,9 +53,11 @@ async def test_the_request_names_the_alias_carries_the_key_and_the_tags() -> Non
         {"role": "system", "content": "s"},
         {"role": "user", "content": "u"},
     ]
-    assert body["temperature"] == 0.2 and body["max_tokens"] == 50
+    assert body["temperature"] == 0.2
+    assert body["max_tokens"] == 50
     assert body["metadata"] == {"tags": ["service:enricher", "task:x"]}
-    assert "response_format" not in body and "tools" not in body
+    assert "response_format" not in body
+    assert "tools" not in body
     assert sent.headers["authorization"] == "Bearer sekret-key"
     assert (response.text, response.model, response.prompt_tokens, response.completion_tokens) == (
         "hello",
@@ -69,7 +71,7 @@ async def test_the_request_names_the_alias_carries_the_key_and_the_tags() -> Non
 async def test_a_plain_string_is_not_an_alias() -> None:
     route = respx.post(URL).mock(return_value=reply("x"))
     with pytest.raises(TypeError):
-        await client().chat("smart", ChatRequest(messages=[ChatMessage.user("u")]))  # type: ignore[arg-type]
+        await client().chat("smart", ChatRequest(messages=[ChatMessage.user("u")]))  # pyright: ignore[reportArgumentType]
     assert not route.called
 
 
@@ -145,7 +147,8 @@ async def test_tools_are_sent_with_automatic_choice() -> None:
     tool = {"type": "function", "function": {"name": "f"}}
     await client().chat(alias(), ChatRequest(messages=[ChatMessage.user("u")], tools=[tool]))
     body = json.loads(route.calls.last.request.content)
-    assert body["tools"] == [tool] and body["tool_choice"] == "auto"
+    assert body["tools"] == [tool]
+    assert body["tool_choice"] == "auto"
 
 
 @pytest.mark.parametrize(

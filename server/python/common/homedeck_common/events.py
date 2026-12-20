@@ -125,7 +125,7 @@ class MediaType(StrEnum):
         try:
             return cls(value)
         except ValueError:
-            return cls.OTHER
+            return cls("other")
 
     def job_subject(self) -> str | None:
         """The subject a job for this type goes to, or `None` for a type nobody processes."""

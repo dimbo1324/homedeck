@@ -130,10 +130,7 @@ def _split(raw: str) -> _Parts | None:
     slash = next((i for i, char in enumerate(rest) if char in "/\\"), None)
     authority, path = (rest, "") if slash is None else (rest[:slash], rest[slash:])
     userinfo, at, hostport = authority.rpartition("@")
-    if not at:
-        userinfo_value = None
-    else:
-        userinfo_value = userinfo
+    userinfo_value = userinfo if at else None
     if hostport.startswith("["):
         closing = hostport.find("]")
         if closing < 0:

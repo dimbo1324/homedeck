@@ -64,6 +64,7 @@ exclude = ["**/.venv", "**/__pycache__"]
 venvPath = "."
 venv = ".venv"
 reportMissingTypeStubs = false
+extraPaths = ["common/tests", "bot/tests", "enricher/tests", "vision/tests", "linker/tests"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

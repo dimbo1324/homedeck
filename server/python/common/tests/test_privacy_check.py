@@ -103,7 +103,7 @@ class FakePool:
 
 
 async def test_an_unknown_chat_counts_as_local_only() -> None:
-    assert await PgLocalOnly(FakePool(known=1, local=0)).any_local_only([1, 2]) is True  # type: ignore[arg-type]
+    assert await PgLocalOnly(FakePool(known=1, local=0)).any_local_only([1, 2]) is True  # pyright: ignore[reportArgumentType]
 
 
 async def test_known_public_chats_are_not_local_only() -> None:
@@ -114,9 +114,9 @@ async def test_known_public_chats_are_not_local_only() -> None:
 
 
 async def test_one_local_only_chat_is_enough() -> None:
-    assert await PgLocalOnly(FakePool(known=2, local=1)).any_local_only([1, 2]) is True  # type: ignore[arg-type]
+    assert await PgLocalOnly(FakePool(known=2, local=1)).any_local_only([1, 2]) is True  # pyright: ignore[reportArgumentType]
 
 
 async def test_the_anywhere_check_reads_the_flag() -> None:
-    assert await PgLocalOnly(FakePool(0, 0, anywhere=True)).any_local_only_anywhere() is True  # type: ignore[arg-type]
-    assert await PgLocalOnly(FakePool(0, 0, anywhere=False)).any_local_only_anywhere() is False  # type: ignore[arg-type]
+    assert await PgLocalOnly(FakePool(0, 0, anywhere=True)).any_local_only_anywhere() is True  # pyright: ignore[reportArgumentType]
+    assert await PgLocalOnly(FakePool(0, 0, anywhere=False)).any_local_only_anywhere() is False  # pyright: ignore[reportArgumentType]

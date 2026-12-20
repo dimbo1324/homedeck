@@ -98,7 +98,7 @@ class TestServiceEnvDefaults:
 
 class TestHttpAddr:
     def test_parses_ipv4_and_ipv6(self) -> None:
-        assert HttpAddr.parse("0.0.0.0:8080") == HttpAddr("0.0.0.0", 8080)
+        assert HttpAddr.parse("0.0.0.0:8080") == HttpAddr("0.0.0.0", 8080)  # noqa: S104
         assert HttpAddr.parse("[::1]:9000") == HttpAddr("::1", 9000)
 
     def test_renders_back(self) -> None:
@@ -107,7 +107,7 @@ class TestHttpAddr:
 
     @pytest.mark.parametrize(
         "value",
-        ["localhost:80", "0.0.0.0", "0.0.0.0:99999", "0.0.0.0:abc", "[::1]9000", "[::1:9000"],
+        ["localhost:80", "0.0.0.0", "0.0.0.0:99999", "0.0.0.0:abc", "[::1]9000", "[::1:9000"],  # noqa: S104
     )
     def test_rejects_what_rust_would_reject(self, value: str) -> None:
         with pytest.raises(ConfigError):
@@ -134,7 +134,7 @@ class TestPostgresEnv:
             ServiceEnv.from_env("svc", {}).postgres()
 
     @pytest.mark.parametrize(
-        "variable,value", [("PGPORT", "x"), ("PGPORT", "0"), ("PG_MAX_CONNECTIONS", "0")]
+        ("variable", "value"), [("PGPORT", "x"), ("PGPORT", "0"), ("PG_MAX_CONNECTIONS", "0")]
     )
     def test_bad_numbers_are_config_errors(self, variable: str, value: str) -> None:
         with pytest.raises(ConfigError):
@@ -252,7 +252,8 @@ class TestServerConfig:
         path = tmp_path / "s.toml"
         path.write_text('[owner]\ntelegram_ids = [5, 6]\ntimezone = "UTC"\n', encoding="utf-8")
         config = ServerConfig.load(path)
-        assert config.is_owner(5) and config.is_owner(6)
+        assert config.is_owner(5)
+        assert config.is_owner(6)
         assert not config.is_owner(7)
         assert config.timezone() == ZoneInfo("UTC")
 

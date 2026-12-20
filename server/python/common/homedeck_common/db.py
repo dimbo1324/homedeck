@@ -19,7 +19,7 @@ MAX_CONNECT_DELAY = 15.0
 MAX_ERROR_CHARS = 2000
 
 
-async def _init_connection(connection: asyncpg.Connection[Any]) -> None:
+async def _init_connection(connection: "asyncpg.Connection[Any]") -> None:
     for kind in ("json", "jsonb"):
         await connection.set_type_codec(
             kind, encoder=json.dumps, decoder=json.loads, schema="pg_catalog"
@@ -55,7 +55,7 @@ async def connect_pool(
                 await asyncio.sleep(delay)
             delay = min(delay * 2, MAX_CONNECT_DELAY)
             continue
-        if pool is None:
+        if pool is None:  # pyright: ignore[reportUnnecessaryComparison]
             raise DatabaseError("Postgres pool was not created")
         log.info("connected to Postgres", host=pg.host, database=pg.database)
         return pool
@@ -94,7 +94,7 @@ class FailedJobs:
                 attempts,
             )
         except (OSError, asyncpg.PostgresError) as exc:
-            log.error("could not write failed_jobs", error_type=type(exc).__name__)
+            log.error("could not write failed_jobs", error_type=type(exc).__name__)  # noqa: TRY400
 
 
 class PgHeartbeat:
