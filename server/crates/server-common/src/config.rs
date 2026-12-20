@@ -155,13 +155,23 @@ impl Default for DigestSchedule {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HotConfig {
     pub weights: HotWeights,
     pub penalties: HotPenalties,
-    /// Weeks of history a trend's z-score is measured against.
+    /// Equal earlier periods a trend's z-score is measured against (spec §6.8: 8 weeks).
     pub trend_weeks: u32,
+}
+
+impl Default for HotConfig {
+    fn default() -> Self {
+        Self {
+            weights: HotWeights::default(),
+            penalties: HotPenalties::default(),
+            trend_weeks: 8,
+        }
+    }
 }
 
 /// Spec §6.8: `score = w1·ln(1+msgs) + … + w9·relevance − penalties`.
