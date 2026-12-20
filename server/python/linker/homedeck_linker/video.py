@@ -11,9 +11,10 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import yt_dlp
+from yt_dlp.utils import DownloadError
 
 from homedeck_linker.errors import FetchProblem, PermanentError, TransientError, Unsupported
 from homedeck_linker.fetcher import SafeFetcher
@@ -85,20 +86,22 @@ def _options(timeout_s: int) -> dict[str, Any]:
 
 
 def _extract_info(url: str, timeout_s: int) -> dict[str, Any]:
-    with yt_dlp.YoutubeDL(_options(timeout_s)) as downloader:
-        info = downloader.extract_info(url, download=False)
+    params: Any = _options(timeout_s)
+    with yt_dlp.YoutubeDL(params) as downloader:
+        info: Any = downloader.extract_info(url, download=False)
     if not isinstance(info, dict):
         raise PermanentError("the video extractor returned nothing")
-    return info
+    return cast("dict[str, Any]", info)
 
 
 def _pick_tracks(info: dict[str, Any]) -> tuple[str, list[dict[str, Any]]] | None:
     """The subtitle track list of the best language: written subtitles before automatic ones,
     ru, es, en in that order, then any."""
     for field in ("subtitles", "automatic_captions"):
-        available = info.get(field)
-        if not isinstance(available, dict) or not available:
+        value: Any = info.get(field)
+        if not isinstance(value, dict) or not value:
             continue
+        available = cast("dict[Any, Any]", value)
         for wanted in PREFERRED_LANGUAGES:
             for code, tracks in available.items():
                 if (
@@ -106,7 +109,7 @@ def _pick_tracks(info: dict[str, Any]) -> tuple[str, list[dict[str, Any]]] | Non
                     and isinstance(tracks, list)
                     and tracks
                 ):
-                    return str(code), tracks
+                    return str(code), cast("list[dict[str, Any]]", tracks)
     return None
 
 
@@ -137,20 +140,31 @@ def _vtt_to_text(raw: str) -> str:
     return " ".join(lines)
 
 
+def _dict(value: object) -> dict[str, Any]:
+    return cast("dict[str, Any]", value) if isinstance(value, dict) else {}
+
+
+def _list(value: object) -> list[Any]:
+    return cast("list[Any]", value) if isinstance(value, list) else []
+
+
 def _json3_to_text(raw: str) -> str:
     try:
-        document = json.loads(raw)
+        document: Any = json.loads(raw)
     except ValueError:
         return ""
     pieces: list[str] = []
-    for event in document.get("events", []) if isinstance(document, dict) else []:
-        segments = event.get("segs") if isinstance(event, dict) else None
-        if isinstance(segments, list):
-            line = "".join(str(seg.get("utf8", "")) for seg in segments if isinstance(seg, dict))
-            line = line.replace("\n", " ").strip()
-            if line:
-                pieces.append(line)
+    for event in _list(_dict(document).get("events")):
+        line = "".join(str(_dict(seg).get("utf8", "")) for seg in _list(_dict(event).get("segs")))
+        line = line.replace("\n", " ").strip()
+        if line:
+            pieces.append(line)
     return " ".join(pieces)
+
+
+def _text(info: dict[str, Any], key: str) -> str:
+    value = info.get(key)
+    return value if isinstance(value, str) else ""
 
 
 def _duration(seconds: object) -> str | None:
@@ -173,7 +187,7 @@ async def read_video(
             info = await asyncio.to_thread(_extract_info, url, timeout_s)
     except TimeoutError as error:
         raise TransientError("the video extractor took too long") from error
-    except yt_dlp.utils.DownloadError as error:
+    except DownloadError as error:
         message = str(error).lower()
         if any(word in message for word in ("unavailable", "private", "removed", "not available")):
             raise PermanentError("the video is unavailable") from error
@@ -181,12 +195,13 @@ async def read_video(
             raise Unsupported("the video host is not supported") from error
         raise TransientError("the video extractor failed") from error
 
-    title = info.get("title") if isinstance(info.get("title"), str) else None
+    raw_title = info.get("title")
+    title = raw_title if isinstance(raw_title, str) else None
     header = [
         f"Channel: {info['uploader']}" if isinstance(info.get("uploader"), str) else None,
         f"Duration: {_duration(info.get('duration'))}" if _duration(info.get("duration")) else None,
     ]
-    description = info.get("description") if isinstance(info.get("description"), str) else ""
+    description = _text(info, "description")
     picked = _pick_tracks(info)
     subtitles, lang = "", None
     if picked is not None:

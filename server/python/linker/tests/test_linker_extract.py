@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import io
 
 import pytest
@@ -13,9 +14,12 @@ ARTICLE = """<!doctype html><html lang="es"><head><title>Cuentas bancarias en Ur
 Los plazos varían según la sucursal, y algunos bancos piden además el certificado de residencia en trámite.</p>
 <p>La comisión mensual depende del tipo de cuenta, y las transferencias internacionales tienen un costo fijo
 que conviene comparar antes de elegir. Esta nota es un texto inventado para las pruebas del lector de enlaces.</p>
-</article><footer>Contacto | Términos</footer></body></html>"""
+</article><footer>Contacto | Términos</footer></body></html>"""  # noqa: E501
 
-SHELL = '<html><head><title>App</title></head><body><div id="root"></div><script src="/a.js"></script></body></html>'
+SHELL = (
+    '<html><head><title>App</title></head><body><div id="root"></div>'
+    '<script src="/a.js"></script></body></html>'
+)
 
 
 def make_pdf(pages: list[str], title: str | None = None) -> bytes:
@@ -38,10 +42,9 @@ def make_pdf(pages: list[str], title: str | None = None) -> bytes:
                 f"/Resources << /Font << /F1 {font} 0 R >> >> /Contents {content} 0 R >>"
             )
         )
-    objects[pages_id - 1] = (
-        f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode(
-            "latin-1"
-        )
+    refs = " ".join(f"{k} 0 R" for k in kids)
+    objects[pages_id - 1] = f"<< /Type /Pages /Kids [{refs}] /Count {len(kids)} >>".encode(
+        "latin-1"
     )
     info = add(f"<< /Title ({title}) >>") if title else None
     out = bytearray(b"%PDF-1.4\n")
@@ -64,15 +67,18 @@ def test_an_article_gives_its_title_and_main_text_without_the_page_furniture() -
     result = extract.extract_html(ARTICLE, "https://example.org/a", 20_000)
     assert result is not None
     assert result.extractor == "trafilatura"
-    assert result.title and "Cuentas bancarias" in result.title
-    assert "pasaporte" in result.text and "transferencias internacionales" in result.text
+    assert result.title
+    assert "Cuentas bancarias" in result.title
+    assert "pasaporte" in result.text
+    assert "transferencias internacionales" in result.text
     assert "Términos" not in result.text
 
 
 def test_bytes_and_text_give_the_same_text() -> None:
     from_text = extract.extract_html(ARTICLE, "https://example.org/a", 20_000)
     from_bytes = extract.extract_html(ARTICLE.encode(), "https://example.org/a", 20_000)
-    assert from_text is not None and from_bytes is not None
+    assert from_text is not None
+    assert from_bytes is not None
     assert from_text.text == from_bytes.text
 
 
@@ -142,7 +148,8 @@ def test_a_pdf_gives_its_text_and_title() -> None:
     result = extract.extract_pdf(
         make_pdf(["Hello PDF world", "Second page"], title="Mi documento"), 10_000
     )
-    assert "Hello PDF world" in result.text and "Second page" in result.text
+    assert "Hello PDF world" in result.text
+    assert "Second page" in result.text
     assert result.title == "Mi documento"
     assert result.extractor == "pypdf"
 

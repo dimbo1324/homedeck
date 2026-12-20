@@ -45,9 +45,11 @@ def found() -> LinkFound:
 
 def delivery(payload: bytes | None = None, attempt: int = 1) -> Delivery:
     body = (
-        payload if payload is not None else Envelope.new("link.found", "indexer", found()).encode()
+        payload
+        if payload is not None
+        else Envelope[LinkFound].new("link.found", "indexer", found()).encode()
     )
-    return Delivery(SimpleNamespace(subject="link.found", data=body), attempt)  # type: ignore[arg-type]
+    return Delivery(SimpleNamespace(subject="link.found", data=body), attempt)  # pyright: ignore[reportArgumentType]
 
 
 def result(status: str = "ok") -> LinkResult:
@@ -64,7 +66,7 @@ def result(status: str = "ok") -> LinkResult:
 def handler(outcome: Any, bus: FakeBus | None = None) -> tuple[LinkHandler, FakeBus, FakeProcessor]:
     bus = bus or FakeBus()
     processor = FakeProcessor(outcome)
-    return LinkHandler(bus, processor), bus, processor  # type: ignore[arg-type]
+    return LinkHandler(bus, processor), bus, processor  # pyright: ignore[reportArgumentType]
 
 
 async def test_a_result_is_published_on_the_link_subject_with_a_stable_id() -> None:
@@ -75,9 +77,9 @@ async def test_a_result_is_published_on_the_link_subject_with_a_stable_id() -> N
     assert envelope.id == "link:abc123"
     assert envelope.source == "linker"
     payload = envelope.payload
-    assert (
-        isinstance(payload, LinkDone) and payload.link.status == "ok" and payload.internal is None
-    )
+    assert isinstance(payload, LinkDone)
+    assert payload.link.status == "ok"
+    assert payload.internal is None
     assert envelope.encode().decode().count('"kind":"link"') == 1
 
 
@@ -129,12 +131,13 @@ async def test_a_payload_that_does_not_parse_is_fatal_and_its_error_does_not_quo
     with pytest.raises(HandlerFatal) as caught:
         await instance(delivery(payload))
     assert "not json" not in str(caught.value)
-    assert processor.calls == [] and bus.published == []
+    assert processor.calls == []
+    assert bus.published == []
 
 
 async def test_a_job_set_aside_becomes_a_failed_event_with_the_url_hash_only() -> None:
     bus = FakeBus()
-    sink = FailedSink(bus)  # type: ignore[arg-type]
+    sink = FailedSink(bus)  # pyright: ignore[reportArgumentType]
     await sink.record("LINK", "link.found", delivery().payload, "unexpected RuntimeError", 5)
     subject, envelope = bus.published[0]
     assert subject == subjects.ENRICH_FAILED == envelope.kind
@@ -147,9 +150,8 @@ async def test_a_job_set_aside_becomes_a_failed_event_with_the_url_hash_only() -
 
 async def test_an_unreadable_payload_still_produces_a_failed_event_without_a_hash() -> None:
     bus = FakeBus()
-    await FailedSink(bus).record(
-        "LINK", "link.found", b"\xff\xfe garbage", "payload does not parse", 1
-    )  # type: ignore[arg-type]
+    sink = FailedSink(bus)  # pyright: ignore[reportArgumentType]
+    await sink.record("LINK", "link.found", b"\xff\xfe garbage", "payload does not parse", 1)
     _, envelope = bus.published[0]
     assert envelope.payload.model_dump()["url_hash"] is None
     assert envelope.id.startswith("link-failed:LINK:link.found")
@@ -157,12 +159,12 @@ async def test_an_unreadable_payload_still_produces_a_failed_event_without_a_has
 
 async def test_a_long_error_is_cut() -> None:
     bus = FakeBus()
-    await FailedSink(bus).record("LINK", "link.found", delivery().payload, "x" * 5000, 5)  # type: ignore[arg-type]
+    await FailedSink(bus).record("LINK", "link.found", delivery().payload, "x" * 5000, 5)  # pyright: ignore[reportArgumentType]
     assert len(bus.published[0][1].payload.model_dump()["error"]) < 400
 
 
 async def test_a_failed_publish_in_the_sink_reaches_the_consumer_loop_which_logs_it() -> None:
-    sink = FailedSink(FakeBus(fail=True))  # type: ignore[arg-type]
+    sink = FailedSink(FakeBus(fail=True))  # pyright: ignore[reportArgumentType]
     with pytest.raises(BusError):
         await sink.record("LINK", "link.found", delivery().payload, "boom", 5)
     await asyncio.sleep(0)

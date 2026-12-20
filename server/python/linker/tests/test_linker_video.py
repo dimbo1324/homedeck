@@ -1,11 +1,13 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 import time
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
-import yt_dlp
+from yt_dlp.utils import DownloadError
 
 from homedeck_linker import video
 from homedeck_linker.errors import Blocked, PermanentError, TransientError, Unsupported
@@ -57,7 +59,8 @@ def test_the_extractor_never_downloads_and_is_held_to_a_short_list() -> None:
     options = video._options(15)
     assert options["skip_download"] is True
     assert options["noplaylist"] is True
-    assert options["writesubtitles"] is False and options["writeautomaticsub"] is False
+    assert options["writesubtitles"] is False
+    assert options["writeautomaticsub"] is False
     assert options["socket_timeout"] == 15
     assert set(options["allowed_extractors"]) == set(video.EXTRACTORS)
     assert options["cachedir"] is False
@@ -128,7 +131,10 @@ def test_webvtt_becomes_plain_text_without_timings_tags_or_repeats() -> None:
 
 
 def test_json3_becomes_plain_text() -> None:
-    raw = '{"events": [{"segs": [{"utf8": "Hola "}, {"utf8": "mundo"}]}, {"tStartMs": 5}, {"segs": [{"utf8": "\\n"}]}, {"segs": [{"utf8": "adiós"}]}]}'
+    raw = (
+        '{"events": [{"segs": [{"utf8": "Hola "}, {"utf8": "mundo"}]}, {"tStartMs": 5}, '
+        '{"segs": [{"utf8": "\\n"}]}, {"segs": [{"utf8": "adiós"}]}]}'
+    )
     assert video._json3_to_text(raw) == "Hola mundo adiós"
     assert video._json3_to_text("not json") == ""
     assert video._json3_to_text("[]") == ""
@@ -181,20 +187,26 @@ def info() -> dict[str, Any]:
     }
 
 
+def extracting(result: dict[str, Any]) -> Callable[[str, int], dict[str, Any]]:
+    def extract_info(_url: str, _timeout: int) -> dict[str, Any]:
+        return result
+
+    return extract_info
+
+
 async def test_a_video_is_read_into_header_description_and_subtitles(
     monkeypatch: pytest.MonkeyPatch, public: list[tuple[str, int]]
 ) -> None:
-    monkeypatch.setattr(video, "_extract_info", lambda url, timeout: info())
+    monkeypatch.setattr(video, "_extract_info", extracting(info()))
     fetcher = FakeFetcher(
         RawResponse(200, httpx.Headers({}), VTT.encode(), "https://subs.example/es.vtt")
     )
-    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 10_000)  # type: ignore[arg-type]
+    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 10_000)  # pyright: ignore[reportArgumentType]
     assert clip.title == "Cuentas en Uruguay"
     assert clip.lang == "es"
     assert clip.text.startswith("Channel: Canal Uno\nDuration: 12:34")
-    assert (
-        "Una guía." in clip.text and "Subtitles:\nHola a todos hoy hablamos de cuentas" in clip.text
-    )
+    assert "Una guía." in clip.text
+    assert "Subtitles:\nHola a todos hoy hablamos de cuentas" in clip.text
     assert public == [("youtu.be", 443)], "the page host is vetted before the extractor sees it"
     assert fetcher.calls[0][0] == "https://subs.example/es.vtt", (
         "the subtitles go through the guarded fetcher"
@@ -203,11 +215,9 @@ async def test_a_video_is_read_into_header_description_and_subtitles(
 
 
 async def test_the_text_is_cut_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        video, "_extract_info", lambda url, timeout: {**info(), "description": "x" * 5000}
-    )
+    monkeypatch.setattr(video, "_extract_info", extracting({**info(), "description": "x" * 5000}))
     fetcher = FakeFetcher(RawResponse(200, httpx.Headers({}), b"", "u"))
-    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 300)  # type: ignore[arg-type]
+    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 300)  # pyright: ignore[reportArgumentType]
     assert len(clip.text) <= 300
 
 
@@ -223,11 +233,11 @@ async def test_the_text_is_cut_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_a_subtitle_file_that_cannot_be_read_does_not_lose_the_metadata(
     monkeypatch: pytest.MonkeyPatch, response: Any
 ) -> None:
-    monkeypatch.setattr(video, "_extract_info", lambda url, timeout: info())
-    clip = await video.read_video(
-        "https://youtu.be/abc", "youtu.be", 443, FakeFetcher(response), 10_000
-    )  # type: ignore[arg-type]
-    assert "Una guía." in clip.text and "Subtitles:" not in clip.text
+    monkeypatch.setattr(video, "_extract_info", extracting(info()))
+    fetcher = FakeFetcher(response)
+    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 10_000)  # pyright: ignore[reportArgumentType]
+    assert "Una guía." in clip.text
+    assert "Subtitles:" not in clip.text
 
 
 async def test_a_video_without_subtitles_has_only_its_metadata(
@@ -236,24 +246,20 @@ async def test_a_video_without_subtitles_has_only_its_metadata(
     monkeypatch.setattr(
         video,
         "_extract_info",
-        lambda url, timeout: {"title": "T", "description": "D", "language": "EN"},
+        extracting({"title": "T", "description": "D", "language": "EN"}),
     )
-    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # type: ignore[arg-type]
+    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # pyright: ignore[reportArgumentType]
     assert (clip.title, clip.text, clip.lang) == ("T", "D", "en")
 
 
 async def test_json3_subtitles_are_understood(monkeypatch: pytest.MonkeyPatch) -> None:
     data = {**info(), "subtitles": {"ru": tracks(("json3", "https://subs.example/ru.json"))}}
-    monkeypatch.setattr(video, "_extract_info", lambda url, timeout: data)
+    monkeypatch.setattr(video, "_extract_info", extracting(data))
     body = b'{"events": [{"segs": [{"utf8": "privet"}]}]}'
-    clip = await video.read_video(
-        "https://youtu.be/abc",
-        "youtu.be",
-        443,
-        FakeFetcher(RawResponse(200, httpx.Headers({}), body, "u")),
-        1000,
-    )  # type: ignore[arg-type]
-    assert clip.lang == "ru" and "privet" in clip.text
+    fetcher = FakeFetcher(RawResponse(200, httpx.Headers({}), body, "u"))
+    clip = await video.read_video("https://youtu.be/abc", "youtu.be", 443, fetcher, 1000)  # pyright: ignore[reportArgumentType]
+    assert clip.lang == "ru"
+    assert "privet" in clip.text
 
 
 @pytest.mark.parametrize(
@@ -271,11 +277,11 @@ async def test_extractor_failures_are_classified(
     monkeypatch: pytest.MonkeyPatch, message: str, expected: type[Exception]
 ) -> None:
     def fail(url: str, timeout: int) -> dict[str, Any]:
-        raise yt_dlp.utils.DownloadError(message)
+        raise DownloadError(message)
 
     monkeypatch.setattr(video, "_extract_info", fail)
     with pytest.raises(expected) as caught:
-        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # type: ignore[arg-type]
+        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # pyright: ignore[reportArgumentType]
     assert "youtu.be/abc" not in str(caught.value)
 
 
@@ -288,16 +294,16 @@ async def test_a_slow_extractor_is_transient(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(video, "_extract_info", slow)
     with pytest.raises(TransientError):
-        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # type: ignore[arg-type]
+        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # pyright: ignore[reportArgumentType]
     await asyncio.sleep(0.5)
 
 
 async def test_a_video_with_nothing_readable_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(video, "_extract_info", lambda url, timeout: {})
+    monkeypatch.setattr(video, "_extract_info", extracting({}))
     with pytest.raises(Unsupported):
-        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # type: ignore[arg-type]
+        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # pyright: ignore[reportArgumentType]
 
 
 async def test_a_page_host_that_is_not_public_is_never_given_to_the_extractor(
@@ -307,8 +313,13 @@ async def test_a_page_host_that_is_not_public_is_never_given_to_the_extractor(
         raise Blocked("private")
 
     called: list[str] = []
+
+    def spy(url: str, _timeout: int) -> dict[str, Any]:
+        called.append(url)
+        return info()
+
     monkeypatch.setattr(video, "resolve_public", refuse)
-    monkeypatch.setattr(video, "_extract_info", lambda url, timeout: called.append(url) or info())
+    monkeypatch.setattr(video, "_extract_info", spy)
     with pytest.raises(Blocked):
-        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # type: ignore[arg-type]
+        await video.read_video("https://youtu.be/abc", "youtu.be", 443, FakeFetcher(), 1000)  # pyright: ignore[reportArgumentType]
     assert called == []

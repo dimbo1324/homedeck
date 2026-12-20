@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import gzip
 from collections.abc import AsyncIterator
 from typing import Any
@@ -57,12 +58,14 @@ async def test_the_request_goes_to_the_vetted_address_with_the_original_host_and
 
     respx_mock.route(host=PUBLIC).mock(side_effect=answer)
     response = await fetcher.request_once("https://example.org/page?a=1")
-    assert response.status == 200 and response.body == b"<p>hi</p>"
+    assert response.status == 200
+    assert response.body == b"<p>hi</p>"
     request = seen[0]
     assert request.url.host == PUBLIC
     assert request.headers["host"] == "example.org"
     assert request.extensions.get("sni_hostname") == "example.org"
-    assert request.url.path == "/page" and request.url.query == b"a=1"
+    assert request.url.path == "/page"
+    assert request.url.query == b"a=1"
     assert request.headers["user-agent"].startswith("HomeDeckLinker/")
 
 
@@ -422,7 +425,8 @@ async def test_the_hook_sees_every_hop_and_can_stop_the_chain_before_the_request
     with pytest.raises(Skipped):
         await fetcher.get_following("http://example.org/a", before_hop=before)
     assert hops == ["http://example.org/a", "http://other.example/b"]
-    assert first.called and not second.called
+    assert first.called
+    assert not second.called
 
 
 async def test_a_synchronous_hook_is_also_accepted(

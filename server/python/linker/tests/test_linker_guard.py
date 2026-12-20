@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 import ipaddress
 import socket
@@ -12,7 +13,7 @@ from homedeck_linker.errors import Blocked, PermanentError, TransientError
 from homedeck_linker.guard import ALLOWED_PORTS, is_forbidden, resolve_public
 
 BLOCKED = [
-    "0.0.0.0",
+    "0.0.0.0",  # noqa: S104
     "0.1.2.3",
     "10.0.0.1",
     "10.255.255.255",
@@ -204,7 +205,8 @@ async def test_a_public_literal_needs_no_lookup(dns: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "literal", ["127.0.0.1", "10.1.1.1", "[::1]", "::1", "[fe80::1]", "169.254.169.254", "0.0.0.0"]
+    "literal",
+    ["127.0.0.1", "10.1.1.1", "[::1]", "::1", "[fe80::1]", "169.254.169.254", "0.0.0.0"],  # noqa: S104
 )
 async def test_a_private_literal_is_blocked(dns: Any, literal: str) -> None:
     dns({})

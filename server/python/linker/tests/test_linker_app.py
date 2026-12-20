@@ -1,3 +1,6 @@
+# pyright: reportPrivateUsage=false
+from typing import Any
+
 import pytest
 
 from homedeck_common.errors import ConfigError
@@ -13,7 +16,8 @@ def test_the_service_identity_matches_its_nats_user_and_heartbeat_subject() -> N
 def test_the_user_agent_names_the_program_and_no_person() -> None:
     lowered = USER_AGENT.lower()
     assert "robots.txt" in lowered
-    assert "@" not in USER_AGENT and "http" not in lowered
+    assert "@" not in USER_AGENT
+    assert "http" not in lowered
 
 
 def test_the_version_comes_from_the_package_or_is_a_placeholder(
@@ -39,6 +43,9 @@ async def test_an_unusable_configuration_ends_the_process_with_code_two(
     def broken(service: str, environ: object = None) -> ServiceEnv:
         raise ConfigError("bad")
 
-    monkeypatch.setattr(app, "configure_logging", lambda *args, **kwargs: None)
+    def silent(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(app, "configure_logging", silent)
     monkeypatch.setattr(app.ServiceEnv, "from_env", staticmethod(broken))
     assert await app.main() == 2

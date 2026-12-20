@@ -34,7 +34,7 @@ HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 PDF_TYPE = "application/pdf"
 
 
-class Transient(Exception):
+class Transient(Exception):  # noqa: N818
     """Raised out of `process` when the job should be retried later."""
 
 

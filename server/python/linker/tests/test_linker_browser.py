@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 from types import SimpleNamespace
 from typing import Any
 
@@ -52,18 +53,16 @@ def page(
 
 def renderer(outcome: Any) -> tuple[Renderer, FakeFetcher]:
     fetcher = FakeFetcher(outcome)
-    return Renderer(fetcher), fetcher  # type: ignore[arg-type]
+    return Renderer(fetcher), fetcher  # pyright: ignore[reportArgumentType]
 
 
 async def serve(instance: Renderer, req: Any, budget: _PageBudget | None = None) -> FakeRoute:
     route = FakeRoute(req)
-    await instance._serve(route, req, budget or _PageBudget(1000))  # type: ignore[arg-type]
+    await instance._serve(route, req, budget or _PageBudget(1000))  # pyright: ignore[reportArgumentType]
     return route
 
 
-async def test_a_page_request_is_answered_by_the_guarded_fetcher_and_never_goes_out_on_its_own() -> (
-    None
-):
+async def test_a_page_request_goes_through_the_guarded_fetcher_and_never_out_on_its_own() -> None:
     instance, fetcher = renderer(
         page(
             headers={
@@ -90,7 +89,8 @@ async def test_a_page_request_is_answered_by_the_guarded_fetcher_and_never_goes_
     )
     kind, answer = route.events[0]
     assert kind == "fulfill"
-    assert answer["status"] == 200 and answer["body"] == b"<p>hi</p>"
+    assert answer["status"] == 200
+    assert answer["body"] == b"<p>hi</p>"
     assert {name.lower() for name in answer["headers"]} == {"content-type", "location"}
     call = fetcher.calls[0]
     assert call["headers"] == {"accept": "*/*", "accept-language": "es"}
@@ -183,7 +183,8 @@ async def test_the_bytes_of_one_page_are_capped_and_counted() -> None:
     budget = _PageBudget(1000)
     assert budget.bytes_left == 3000
     await serve(instance, request("https://example.org/a"), budget)
-    assert budget.requests == 1 and budget.bytes_left == 2600
+    assert budget.requests == 1
+    assert budget.bytes_left == 2600
     budget.bytes_left = 0
     route = await serve(instance, request("https://example.org/b"), budget)
     assert route.events == [("abort", "blockedbyclient")]

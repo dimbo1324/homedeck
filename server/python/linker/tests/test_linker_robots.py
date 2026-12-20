@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 import time
 from types import SimpleNamespace
@@ -31,7 +32,7 @@ class FakeFetcher:
 
 def checker(outcome: Any) -> tuple[Robots, FakeFetcher]:
     fetcher = FakeFetcher(outcome)
-    return Robots(fetcher), fetcher  # type: ignore[arg-type]
+    return Robots(fetcher), fetcher  # pyright: ignore[reportArgumentType]
 
 
 async def test_a_disallowed_path_is_skipped_and_the_rest_is_allowed() -> None:

@@ -34,7 +34,7 @@ class LinkHandler:
         except Transient as error:
             raise HandlerRetry(str(error)) from error
         done = LinkDone(link=result)
-        envelope = Envelope.with_id(
+        envelope = Envelope[LinkDone].with_id(
             blob_event_id("link", result.url_hash), enrich_subject(done), self._bus.source, done
         )
         await self._publish(enrich_subject(done), envelope)
@@ -64,7 +64,7 @@ class FailedSink:
         )
         event_subject = enrich_subject(done)
         key = url_hash or f"{stream}:{subject}:{attempts}"
-        envelope = Envelope.with_id(
+        envelope = Envelope[FailedDone].with_id(
             blob_event_id("link-failed", key), event_subject, self._bus.source, done
         )
         await self._bus.publish(event_subject, envelope)

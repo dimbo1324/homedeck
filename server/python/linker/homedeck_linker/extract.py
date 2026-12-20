@@ -7,7 +7,7 @@ logs: what comes out of a page is data, never a log line.
 import io
 import re
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import trafilatura
 from pypdf import PdfReader
@@ -42,7 +42,7 @@ def _clean(value: object) -> str | None:
 
 def _field(document: Any, name: str) -> object:
     if isinstance(document, dict):
-        return document.get(name)
+        return cast("dict[str, object]", document).get(name)
     return getattr(document, name, None)
 
 
@@ -50,9 +50,9 @@ def _detect_language(text: str) -> str | None:
     if len(text) < MIN_LANG_CHARS:
         return None
     try:
-        from py3langid.langid import classify
+        from py3langid.langid import classify  # pyright: ignore[reportUnknownVariableType]
 
-        code, _score = classify(text[:3000])
+        code, _score = cast("tuple[str, float]", classify(text[:3000]))
     except (ImportError, ValueError, OSError):
         return None
     return str(code).lower()[:8]
@@ -67,7 +67,7 @@ def extract_html(body: bytes | str, url: str, max_chars: int) -> Extracted | Non
         include_tables=True,
         include_links=False,
         favor_precision=True,
-        deduplicate=True,
+        deduplicate=False,
         with_metadata=True,
     )
     if document is None:

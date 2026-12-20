@@ -1,3 +1,5 @@
+# pyright: reportPrivateUsage=false
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -80,18 +82,34 @@ def make(
 ) -> tuple[Processor, FakeFetcher, FakeRenderer]:
     fetcher = FakeFetcher(outcome)
     browser = renderer or FakeRenderer(("<p>x</p>", None))
-    return Processor(config, fetcher, robots or FakeRobots(), browser), fetcher, browser  # type: ignore[arg-type]
+    return Processor(config, fetcher, robots or FakeRobots(), browser), fetcher, browser  # pyright: ignore[reportArgumentType]
 
 
 def extracted(text: str, title: str | None = "T", lang: str | None = "es") -> extract.Extracted:
     return extract.Extracted(title=title, text=text, lang=lang, extractor="trafilatura")
 
 
+def html_stub(
+    get: Callable[[], extract.Extracted | None],
+) -> Callable[[Any, str, int], extract.Extracted | None]:
+    def stub(_body: Any, _url: str, _max_chars: int) -> extract.Extracted | None:
+        return get()
+
+    return stub
+
+
+def script_stub(get: Callable[[], bool]) -> Callable[[bytes], bool]:
+    def stub(_body: bytes) -> bool:
+        return get()
+
+    return stub
+
+
 @pytest.fixture
 def stub_html(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"result": extracted("a" * 400), "script": False}
-    monkeypatch.setattr(extract, "extract_html", lambda body, url, max_chars: state["result"])
-    monkeypatch.setattr(extract, "looks_script_rendered", lambda body: state["script"])
+    monkeypatch.setattr(extract, "extract_html", html_stub(lambda: state["result"]))
+    monkeypatch.setattr(extract, "looks_script_rendered", script_stub(lambda: state["script"]))
     return state
 
 
@@ -101,7 +119,8 @@ async def test_a_page_becomes_an_ok_result_with_its_final_address_and_type(
     instance, fetcher, _ = make(config, reply())
     event = link()
     result = await instance.process(event, final_attempt=False)
-    assert result.status == "ok" and result.error is None
+    assert result.status == "ok"
+    assert result.error is None
     assert (result.title, result.lang, result.extractor, result.content_type) == (
         "T",
         "es",
@@ -112,10 +131,12 @@ async def test_a_page_becomes_an_ok_result_with_its_final_address_and_type(
     assert result.final_url == "https://example.org/final?id=2"
     assert result.url_hash == event.url_hash
     assert result.domain == "example.org"
-    assert "utm_source" not in result.url and "token=SECRETQUERY" in result.url
+    assert "utm_source" not in result.url
+    assert "token=SECRETQUERY" in result.url
     call = fetcher.calls[0]
     assert call["url"] == urls.normalize(event.url)
-    assert callable(call["gate"]) and callable(call["before_hop"])
+    assert callable(call["gate"])
+    assert callable(call["before_hop"])
 
 
 async def test_telegram_links_are_never_fetched(config: LinkerConfig) -> None:
@@ -137,7 +158,8 @@ async def test_something_that_is_not_a_web_address_is_skipped(config: LinkerConf
         LinkFound(url="http://", url_hash="h", chat_id=1, msg_id=1, date=utc_now()),
         final_attempt=False,
     )
-    assert result.status == "skipped" and result.url_hash == "h"
+    assert result.status == "skipped"
+    assert result.url_hash == "h"
     assert fetcher.calls == []
 
 
@@ -201,7 +223,7 @@ async def test_a_thin_script_shell_is_read_again_in_the_browser_and_the_longer_t
         calls.append(url)
         return extracted("rendered " * 40, title="Rendered")
 
-    instance, fetcher, browser = make(
+    instance, _fetcher, browser = make(
         config, reply(), renderer=FakeRenderer(("<html>x</html>", "Fallback title"))
     )
     first_calls = {"n": 0}
@@ -214,7 +236,8 @@ async def test_a_thin_script_shell_is_read_again_in_the_browser_and_the_longer_t
     result = await instance.process(link(), final_attempt=False)
     assert browser.urls == ["https://example.org/final?utm_source=x&id=2"]
     assert result.extractor == "trafilatura+playwright"
-    assert result.title == "Rendered" and result.text.startswith("rendered")
+    assert result.title == "Rendered"
+    assert (result.text or "").startswith("rendered")
 
 
 async def test_the_browser_is_not_used_when_the_text_is_long_enough_or_the_page_is_not_a_shell(
@@ -240,14 +263,16 @@ async def test_a_browser_that_fails_leaves_the_plain_result(
         config, reply(), renderer=FakeRenderer(BrowserUnavailable("TimeoutError"))
     )
     result = await instance.process(link(), final_attempt=False)
-    assert result.status == "ok" and result.text == "tiny" and result.extractor == "trafilatura"
+    assert result.status == "ok"
+    assert result.text == "tiny"
+    assert result.extractor == "trafilatura"
 
 
 async def test_a_page_with_no_text_even_after_the_browser_is_ok_with_a_note(
     config: LinkerConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(extract, "extract_html", lambda body, url, max_chars: None)
-    monkeypatch.setattr(extract, "looks_script_rendered", lambda body: True)
+    monkeypatch.setattr(extract, "extract_html", html_stub(lambda: None))
+    monkeypatch.setattr(extract, "looks_script_rendered", script_stub(lambda: True))
     instance, _, browser = make(config, reply(), renderer=FakeRenderer(("<html></html>", None)))
     result = await instance.process(link(), final_attempt=False)
     assert (result.status, result.error, result.text) == ("ok", "no readable text", None)
@@ -258,8 +283,8 @@ async def test_a_shorter_rendered_text_does_not_replace_the_plain_one(
     config: LinkerConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     answers = iter([extracted("plain text"), extracted("x")])
-    monkeypatch.setattr(extract, "extract_html", lambda body, url, max_chars: next(answers))
-    monkeypatch.setattr(extract, "looks_script_rendered", lambda body: True)
+    monkeypatch.setattr(extract, "extract_html", html_stub(lambda: next(answers)))
+    monkeypatch.setattr(extract, "looks_script_rendered", script_stub(lambda: True))
     instance, _, _ = make(config, reply())
     assert (await instance.process(link(), final_attempt=False)).text == "plain text"
 
@@ -340,10 +365,8 @@ def test_the_gate_lets_html_and_pdf_through_and_names_the_rest() -> None:
 async def test_logs_carry_the_hash_and_the_domain_and_never_the_url_or_the_page(
     config: LinkerConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        extract, "extract_html", lambda body, url, max_chars: extracted(SECRET_TEXT * 20)
-    )
-    monkeypatch.setattr(extract, "looks_script_rendered", lambda body: False)
+    monkeypatch.setattr(extract, "extract_html", html_stub(lambda: extracted(SECRET_TEXT * 20)))
+    monkeypatch.setattr(extract, "looks_script_rendered", script_stub(lambda: False))
     event = link("https://example.org/private/path?token=SECRETQUERY&x=1")
     allowed = {"event", "log_level", "url_hash", "domain", "status", "took_ms", "reason"}
     with structlog.testing.capture_logs() as captured:
@@ -374,9 +397,8 @@ async def test_error_texts_in_results_never_hold_the_address(config: LinkerConfi
         result = await instance.process(
             link("https://example.org/p?token=SECRETQUERY"), final_attempt=False
         )
-        assert "SECRETQUERY" not in (result.error or "") and "example.org" not in (
-            result.error or ""
-        )
+        assert "SECRETQUERY" not in (result.error or "")
+        assert "example.org" not in (result.error or "")
 
 
 def test_the_result_model_is_complete_for_the_indexer(config: LinkerConfig) -> None:

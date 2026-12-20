@@ -2,7 +2,7 @@
 events and logs, and a page or a URL must not."""
 
 
-class FetchProblem(Exception):
+class FetchProblem(Exception):  # noqa: N818
     """Base of the outcomes that are a result, not a crash. `status` is the `LinkResult` status."""
 
     status = "error"

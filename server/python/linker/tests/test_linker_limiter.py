@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 from types import SimpleNamespace
 from typing import Any

@@ -57,7 +57,7 @@ LAUNCH_ARGS = (
 )
 
 
-class BrowserUnavailable(Exception):
+class BrowserUnavailable(Exception):  # noqa: N818
     pass
 
 

@@ -37,7 +37,7 @@ async def main() -> int:
         env = ServiceEnv.from_env(SERVICE)
         config = ServerConfig.load(env.paths.server_toml())
     except CommonError as error:
-        log.error("configuration is not usable", error=str(error))
+        log.error("configuration is not usable", error=str(error))  # noqa: TRY400
         return 2
     settings = config.linker
     if settings.youtube_audio:

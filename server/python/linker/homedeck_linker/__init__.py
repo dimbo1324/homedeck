@@ -2,4 +2,4 @@
 
 SERVICE = "linker"
 USER_AGENT = "HomeDeckLinker/0.1 (link reader for a private archive; honours robots.txt)"
-ROBOTS_TOKEN = "HomeDeckLinker"
+ROBOTS_TOKEN = "HomeDeckLinker"  # noqa: S105
