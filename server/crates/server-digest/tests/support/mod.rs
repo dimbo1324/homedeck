@@ -196,3 +196,32 @@ pub async fn status_of(pool: &PgPool, id: i64) -> String {
         .await
         .expect("a digest")
 }
+
+pub fn vec_literal(points: &[(usize, f32)]) -> String {
+    let mut values = vec![0.0f32; 1024];
+    for (index, value) in points {
+        values[*index] = *value;
+    }
+    format!("[{}]", values.iter().map(|v| format!("{v}")).collect::<Vec<_>>().join(","))
+}
+
+pub async fn add_embedding(pool: &PgPool, chat_id: i64, msg_id: i64, points: &[(usize, f32)]) {
+    sqlx::query(
+        "INSERT INTO embeddings (chat_id, msg_id, kind, date, model, text_sha256, vec)
+         VALUES ($1, $2, 'text', $3, 'bge-m3', 'x', $4::text::halfvec)",
+    )
+    .bind(chat_id)
+    .bind(msg_id)
+    .bind(server_db::to_db(at("2026-12-03T10:00:00Z")))
+    .bind(vec_literal(points))
+    .execute(pool)
+    .await
+    .expect("an embedding");
+}
+
+/// The newest envelope the bus holds for `subject` on `stream`.
+pub async fn last_envelope(world: &World, stream: &str, subject: &str) -> Value {
+    let stream = world.deps.bus.jetstream().get_stream(stream).await.expect("the stream");
+    let message = stream.get_last_raw_message_by_subject(subject).await.expect("a message on the subject");
+    serde_json::from_slice(&message.payload).expect("an envelope")
+}

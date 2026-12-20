@@ -35,6 +35,12 @@ pub async fn term_z(pool: &PgPool, chat_ids: &[i64], terms: &[String], window: W
     .fetch_all(pool)
     .await?;
 
+    Ok(strongest_z(&term_series(rows, periods)))
+}
+
+/// Per term, the counts of the current period (index 0) and of each earlier one; buckets
+/// outside `0..=periods` are dropped.
+pub fn term_series(rows: Vec<(String, i32, i64)>, periods: usize) -> HashMap<String, Vec<f64>> {
     let mut series: HashMap<String, Vec<f64>> = HashMap::new();
     for (term, bucket, total) in rows {
         let Ok(index) = usize::try_from(bucket) else { continue };
@@ -43,10 +49,29 @@ pub async fn term_z(pool: &PgPool, chat_ids: &[i64], terms: &[String], window: W
         }
         series.entry(term).or_insert_with(|| vec![0.0; periods + 1])[index] = total as f64;
     }
-    Ok(series
+    series
+}
+
+/// The strongest deviation of any term from its own history; no term, no trend.
+pub fn strongest_z(series: &HashMap<String, Vec<f64>>) -> f64 {
+    series
         .values()
         .map(|counts| z_score(counts[0], &counts[1..]))
-        .fold(0.0f64, f64::max))
+        .fold(0.0f64, f64::max)
+}
+
+/// The counts of the `periods` periods before the window, nearest first, from
+/// `(bucket, count)` rows; buckets outside `0..periods` are dropped.
+pub fn cluster_history(rows: Vec<(i32, i64)>, periods: usize) -> Vec<f64> {
+    let mut history = vec![0.0; periods];
+    for (bucket, total) in rows {
+        if let Ok(index) = usize::try_from(bucket)
+            && index < periods
+        {
+            history[index] = total as f64;
+        }
+    }
+    history
 }
 
 /// A cluster's copies in the window against its copies in each of the previous periods.
@@ -71,13 +96,8 @@ pub async fn cluster_z(pool: &PgPool, cluster_id: i64, copies: f64, window: Wind
     .bind(server_db::to_db(earliest))
     .fetch_all(pool)
     .await?;
-    let mut history = vec![0.0; periods];
-    for (bucket, total) in rows {
-        if let Ok(index) = usize::try_from(bucket)
-            && index < periods
-        {
-            history[index] = total as f64;
-        }
-    }
-    Ok(z_score(copies, &history))
+    Ok(z_score(copies, &cluster_history(rows, periods)))
 }
+
+#[cfg(test)]
+mod tests;

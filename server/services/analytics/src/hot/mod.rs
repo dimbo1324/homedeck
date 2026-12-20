@@ -4,12 +4,12 @@
 //! builder and `/hot`. Weights come from `server.toml`, or from the fit over the owner's
 //! feedback once there is enough of it.
 
-mod candidates;
-mod enrich;
+pub mod candidates;
+pub mod enrich;
 pub mod fit;
-mod model;
-mod store;
-mod trend;
+pub mod model;
+pub mod store;
+pub mod trend;
 
 use jiff::{SignedDuration, Timestamp};
 use knowledge_core::hot::{self as formula, Penalties, Weights};
@@ -79,7 +79,7 @@ fn windows_for(job: &PeriodJob, now: Timestamp) -> Vec<Window> {
     }
 }
 
-async fn score_window(
+pub async fn score_window(
     pool: &PgPool,
     window: Window,
     periods: usize,

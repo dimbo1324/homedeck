@@ -4,6 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
+
 use jiff::civil::Date;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
@@ -17,25 +19,51 @@ const KIND_CMS: &str = "cms";
 const KIND_TOPK: &str = "topk";
 const KIND_AUTHORS: &str = "hll_authors";
 
+/// Where a flushed delta goes: Postgres in production, a fake in tests.
+#[async_trait]
+pub trait DeltaStore: Send + Sync {
+    async fn persist(&self, day: Date, chat_id: i64, delta: &DayDelta) -> Result<()>;
+}
+
+pub struct PgDeltaStore(pub PgPool);
+
+#[async_trait]
+impl DeltaStore for PgDeltaStore {
+    async fn persist(&self, day: Date, chat_id: i64, delta: &DayDelta) -> Result<()> {
+        persist(&self.0, day, chat_id, delta).await
+    }
+}
+
 pub struct Flusher {
-    pool: PgPool,
+    store: Arc<dyn DeltaStore>,
     counters: Arc<Counters>,
     gate: tokio::sync::Mutex<()>,
+    interval: Duration,
 }
 
 impl Flusher {
     pub fn new(pool: PgPool, counters: Arc<Counters>) -> Self {
+        Self::with_store(Arc::new(PgDeltaStore(pool)), counters)
+    }
+
+    pub fn with_store(store: Arc<dyn DeltaStore>, counters: Arc<Counters>) -> Self {
         Self {
-            pool,
+            store,
             counters,
             gate: tokio::sync::Mutex::new(()),
+            interval: FLUSH_INTERVAL,
         }
+    }
+
+    pub fn with_interval(mut self, interval: Duration) -> Self {
+        self.interval = interval;
+        self
     }
 
     /// Every [`FLUSH_INTERVAL`] until `cancel` fires. The final flush belongs to the caller,
     /// after the consumers have stopped adding.
     pub async fn run(self: Arc<Self>, cancel: CancellationToken) {
-        let mut ticker = tokio::time::interval(FLUSH_INTERVAL);
+        let mut ticker = tokio::time::interval(self.interval);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         ticker.tick().await;
         loop {
@@ -65,7 +93,7 @@ impl Flusher {
         let mut written = 0usize;
         let mut first_error = None;
         for ((day, chat_id), delta) in deltas {
-            match persist(&self.pool, day, chat_id, &delta).await {
+            match self.store.persist(day, chat_id, &delta).await {
                 Ok(()) => written += 1,
                 Err(error) => {
                     tracing::warn!(chat_id, %day, %error, "a counter delta was not written");
