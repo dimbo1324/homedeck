@@ -22,25 +22,25 @@ waits for a green gate.
 
 ## Foundation (lead)
 
-- [ ] `server/Cargo.toml`: a separate workspace, shared dependency versions, lints
-- [ ] `contracts/`: the event envelope, every subject's payload schema, the HTTP contracts
-- [ ] `server-common`: config, secrets, envelope, subjects, bus, heartbeat, health, telemetry,
+- [+] `server/Cargo.toml`: a separate workspace, shared dependency versions, lints
+- [+] `contracts/`: the event envelope, every subject's payload schema, the HTTP contracts
+- [+] `server-common`: config, secrets, envelope, subjects, bus, heartbeat, health, telemetry,
       shutdown, the GPU lock, the model-alias privacy policy
-- [ ] `server-db`: migrations for the whole schema, the pool, shared repositories
-- [ ] `knowledge-core`: text keys, hashes, SimHash, n-grams, language, periods
-- [ ] `deploy/`: compose profiles, Dockerfiles, NATS users, LiteLLM, Postgres init, examples
-- [ ] `server/README.md` and `server/docs/architecture.md`
+- [+] `server-db`: migrations for the whole schema, the pool, shared repositories
+- [+] `knowledge-core`: text keys, hashes, SimHash, n-grams, language, periods, URLs, hot score
+- [+] `deploy/`: compose profiles, Dockerfiles, NATS users, LiteLLM, Postgres init, examples
+- [+] `server/README.md`, `server/docs/architecture.md`, `server/docs/conventions.md`
 
 ## Services (subagents, each reviewed by the lead)
 
-- [ ] collector and indexer
-- [ ] control-api (scheduler, wake-up, digests workflow) and `hdctl`
-- [ ] server-tools (search, tools, privacy) and agent (assistant loop, MCP, ask)
-- [ ] analytics and server-digest
-- [ ] transcriber
-- [ ] Python: common and bot
-- [ ] Python: enricher, vision, linker
-- [ ] The spec translated into English (`server/docs/SPEC.md`)
+- [+] collector and indexer
+- [+] control-api (scheduler, wake-up, digests workflow) and `hdctl`
+- [+] server-tools (search, tools, privacy) and agent (assistant loop, MCP, ask)
+- [+] analytics and server-digest
+- [+] transcriber
+- [+] Python: common and bot
+- [+] Python: enricher, vision, linker
+- [+] The spec translated into English (`server/docs/SPEC.md`)
 
 ## Tests (owner instruction 2026-12-20: after the business logic, written but not run)
 
@@ -53,7 +53,7 @@ waits for a green gate.
 ## Verification (limited by owner instruction)
 
 - [ ] Every hand-back read and reviewed against the spec and the contracts
-- [ ] Cross-service consistency pass: subjects, payloads, endpoints, table and column names
+- [+] Cross-service consistency pass: subjects, endpoints, binaries and packages, tables, ports
 
 ## Completion
 
