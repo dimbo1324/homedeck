@@ -57,6 +57,17 @@ pub(crate) struct MessageContext {
     pub(crate) duration: Option<f64>,
 }
 
+/// `chat_id, msg_id, date, grouped_id, type, mime, duration`.
+type ContextRow = (
+    i64,
+    i64,
+    jiff_sqlx::Timestamp,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<f64>,
+);
+
 pub(crate) async fn message_context(
     conn: &mut PgConnection,
     keys: &[(i64, i64)],
@@ -66,15 +77,7 @@ pub(crate) async fn message_context(
     }
     let chat_ids: Vec<i64> = keys.iter().map(|key| key.0).collect();
     let msg_ids: Vec<i64> = keys.iter().map(|key| key.1).collect();
-    let rows: Vec<(
-        i64,
-        i64,
-        jiff_sqlx::Timestamp,
-        Option<i64>,
-        Option<String>,
-        Option<String>,
-        Option<f64>,
-    )> = sqlx::query_as(
+    let rows: Vec<ContextRow> = sqlx::query_as(
         "SELECT k.chat_id, k.msg_id, m.date, m.grouped_id, mm.type, mm.mime, mm.duration
          FROM UNNEST($1::bigint[], $2::bigint[]) AS k(chat_id, msg_id)
          JOIN messages m ON m.chat_id = k.chat_id AND m.msg_id = k.msg_id

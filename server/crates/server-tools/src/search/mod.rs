@@ -222,8 +222,8 @@ fn resort(mut fused: Vec<Fused>, has_text: bool, sort: Sort) -> Vec<Fused> {
     if has_text {
         match sort {
             Sort::Relevance => {}
-            Sort::Newest => fused.sort_by(|a, b| b.date.cmp(&a.date)),
-            Sort::Oldest => fused.sort_by(|a, b| a.date.cmp(&b.date)),
+            Sort::Newest => fused.sort_by_key(|item| std::cmp::Reverse(item.date)),
+            Sort::Oldest => fused.sort_by_key(|item| item.date),
         }
     }
     fused

@@ -85,7 +85,7 @@ async fn the_owners_settings_reach_the_chat_and_survive_an_archive_update() {
     chats::update_settings(&db.pool, &key, Some(-1001), Some(false), None, None, Some(false)).await.unwrap();
     let chat = chats::get(&db.pool, -1001).await.unwrap().unwrap();
     assert!(!chat.local_only && !chat.enabled);
-    assert_eq!(chats::library(&db.pool).await.unwrap()[0].local_only, false);
+    assert!(!chats::library(&db.pool).await.unwrap()[0].local_only);
 }
 
 #[tokio::test]

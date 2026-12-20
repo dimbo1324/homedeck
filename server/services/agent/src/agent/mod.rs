@@ -96,22 +96,23 @@ impl Agent {
             })
             .await?;
 
-        if let Some((vector, watermark)) = miss {
-            if unverified.is_empty() && output.tool_calls > 0 {
-                let entry = CachedAnswer {
-                    raw: output.answer.clone(),
-                    answer_md: processed_text.clone(),
-                    citations: citations.clone(),
-                    unverified: Vec::new(),
-                    model: output.model.clone(),
-                };
-                if let Err(error) = self
-                    .cache
-                    .store(&prepared.question, &vector, &cache_scope, &watermark, &entry)
-                    .await
-                {
-                    tracing::warn!(%error, "the answer was not cached");
-                }
+        if let Some((vector, watermark)) = miss
+            && unverified.is_empty()
+            && output.tool_calls > 0
+        {
+            let entry = CachedAnswer {
+                raw: output.answer.clone(),
+                answer_md: processed_text.clone(),
+                citations: citations.clone(),
+                unverified: Vec::new(),
+                model: output.model.clone(),
+            };
+            if let Err(error) = self
+                .cache
+                .store(&prepared.question, &vector, &cache_scope, &watermark, &entry)
+                .await
+            {
+                tracing::warn!(%error, "the answer was not cached");
             }
         }
 

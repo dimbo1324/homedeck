@@ -20,11 +20,11 @@ pub(crate) fn finalize(outcome: &mut ToolOutcome, search: &SearchConfig, agent: 
     if clamped || fitted {
         outcome.truncated = true;
     }
-    if outcome.truncated {
-        if let Value::Object(map) = &mut outcome.value {
-            map.insert("truncated".to_string(), Value::Bool(true));
-            map.entry("note").or_insert_with(|| json!(NOTE));
-        }
+    if outcome.truncated
+        && let Value::Object(map) = &mut outcome.value
+    {
+        map.insert("truncated".to_string(), Value::Bool(true));
+        map.entry("note").or_insert_with(|| json!(NOTE));
     }
     let shown = serde_json::to_string(&outcome.value).unwrap_or_default();
     outcome.sources.retain(|source| shown.contains(&source.marker()));

@@ -100,7 +100,7 @@ pub(crate) async fn get_queues(State(state): State<AppState>) -> ApiResult<Media
             error: clip(&media.error.unwrap_or_default(), ERROR_CHARS),
         }))
         .collect();
-    recent.sort_by(|a, b| b.at.cmp(&a.at));
+    recent.sort_by_key(|item| std::cmp::Reverse(item.at));
     recent.truncate(RECENT);
 
     Ok(Json(MediaQueues {

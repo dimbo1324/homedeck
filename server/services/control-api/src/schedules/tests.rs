@@ -75,12 +75,14 @@ fn a_zero_period_is_raised_to_one_day() {
 
 #[test]
 fn overrides_change_the_time_and_the_switch_of_a_known_job() {
-    let mut config = ServerConfig::default();
-    config.schedules = vec![
-        ScheduleOverride { name: "backup".into(), cron: Some("0 30 4 * * *".into()), enabled: None },
-        ScheduleOverride { name: "golden".into(), cron: None, enabled: Some(true) },
-        ScheduleOverride { name: "digest.weekly".into(), cron: None, enabled: Some(false) },
-    ];
+    let config = ServerConfig {
+        schedules: vec![
+            ScheduleOverride { name: "backup".into(), cron: Some("0 30 4 * * *".into()), enabled: None },
+            ScheduleOverride { name: "golden".into(), cron: None, enabled: Some(true) },
+            ScheduleOverride { name: "digest.weekly".into(), cron: None, enabled: Some(false) },
+        ],
+        ..ServerConfig::default()
+    };
     let specs = build_specs(&config).expect("specs");
     let by_name = |name: &str| specs.iter().find(|spec| spec.name == name).expect("a job");
     assert_eq!(by_name("backup").cron, "0 30 4 * * *");
@@ -91,15 +93,19 @@ fn overrides_change_the_time_and_the_switch_of_a_known_job() {
 
 #[test]
 fn an_override_of_an_unknown_job_is_ignored() {
-    let mut config = ServerConfig::default();
-    config.schedules = vec![ScheduleOverride { name: "nope".into(), cron: Some("* * * * * *".into()), enabled: Some(true) }];
+    let config = ServerConfig {
+        schedules: vec![ScheduleOverride { name: "nope".into(), cron: Some("* * * * * *".into()), enabled: Some(true) }],
+        ..ServerConfig::default()
+    };
     assert_eq!(names(&config), names(&ServerConfig::default()));
 }
 
 #[test]
 fn a_cron_expression_that_does_not_parse_is_an_error_naming_the_job() {
-    let mut config = ServerConfig::default();
-    config.schedules = vec![ScheduleOverride { name: "hot".into(), cron: Some("every day".into()), enabled: None }];
+    let config = ServerConfig {
+        schedules: vec![ScheduleOverride { name: "hot".into(), cron: Some("every day".into()), enabled: None }],
+        ..ServerConfig::default()
+    };
     let error = build_specs(&config).expect_err("an error");
     assert!(error.to_string().contains("hot"));
 }

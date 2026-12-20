@@ -80,7 +80,7 @@ fn asking_for_deleted_or_service_messages_lifts_that_default() {
 fn an_exclusion_is_negated_and_missing_values_survive() {
     let sql = strict("inflation -fraud");
     assert!(sql.contains("NOT COALESCE("), "{sql}");
-    assert!(try_compile("-fraud").unwrap().has_text == false);
+    assert!(!try_compile("-fraud").unwrap().has_text);
     assert!(try_compile("inflation -fraud").unwrap().has_text);
 }
 

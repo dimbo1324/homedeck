@@ -48,7 +48,7 @@ async fn a_flush_writes_sketches_top_terms_and_the_days_line() {
     assert_eq!(top, 3);
 
     let cms: Vec<u8> = sqlx::query_scalar("SELECT data FROM sketches WHERE kind = 'cms'").fetch_one(&db.pool).await.unwrap();
-    assert_eq!(CountMin::decode(&cms).unwrap().total() > 0, true);
+    assert!(CountMin::decode(&cms).unwrap().total() > 0);
     let topk: Vec<u8> = sqlx::query_scalar("SELECT data FROM sketches WHERE kind = 'topk'").fetch_one(&db.pool).await.unwrap();
     assert!(!TopK::decode(&topk).unwrap().is_empty());
     let hll: Vec<u8> = sqlx::query_scalar("SELECT data FROM sketches WHERE kind = 'hll_authors'").fetch_one(&db.pool).await.unwrap();

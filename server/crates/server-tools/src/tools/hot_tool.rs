@@ -85,11 +85,11 @@ async fn titles(ctx: &ToolContext, items: &[StoredItem]) -> Result<HashMap<(Stri
 
     let (mut chat_ids, mut thread_ids) = (Vec::new(), Vec::new());
     for item in of_type("thread") {
-        if let Some((chat, thread)) = item.item_id.split_once(':') {
-            if let (Ok(chat), Ok(thread)) = (chat.parse::<i64>(), thread.parse::<i64>()) {
-                chat_ids.push(chat);
-                thread_ids.push(thread);
-            }
+        if let Some((chat, thread)) = item.item_id.split_once(':')
+            && let (Ok(chat), Ok(thread)) = (chat.parse::<i64>(), thread.parse::<i64>())
+        {
+            chat_ids.push(chat);
+            thread_ids.push(thread);
         }
     }
     if !chat_ids.is_empty() {

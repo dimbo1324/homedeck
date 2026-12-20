@@ -468,7 +468,7 @@ impl Engine {
             wrote = true;
             batches += 1;
             events += count;
-            if batches % COUNTER_EVERY_BATCHES == 0 {
+            if batches.is_multiple_of(COUNTER_EVERY_BATCHES) {
                 chats::refresh_counters(&self.pool, chat_id).await?;
             }
         }

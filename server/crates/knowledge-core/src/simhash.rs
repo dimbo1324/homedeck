@@ -17,7 +17,7 @@ pub const BANDS: usize = 4;
 const SHINGLE_WORDS: usize = 3;
 /// A text with fewer words than this is too short to tell a copy from a coincidence.
 const MIN_WORDS: usize = 8;
-const SEED: u64 = 0x5eed_0f_51_7a_5e;
+const SEED: u64 = 0x5eed_0f51_7a5e;
 
 /// The fingerprint of a text, from its search key; `None` for a text too short.
 pub fn simhash64(text: &str) -> Option<i64> {
