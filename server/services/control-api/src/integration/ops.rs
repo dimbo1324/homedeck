@@ -48,11 +48,19 @@ async fn the_status_report_aggregates_every_source() {
     assert_eq!(report["failed_jobs_24h"], 1);
     assert!(report["collector"].is_null());
     assert!(report["last_wake"].is_null());
-    assert!(
-        report["disk"]["total_bytes"]
-            .as_u64()
-            .is_some_and(|bytes| bytes > 0)
-    );
+    if cfg!(unix) {
+        assert!(
+            report["disk"]["total_bytes"]
+                .as_u64()
+                .is_some_and(|bytes| bytes > 0)
+        );
+    } else {
+        assert!(
+            report["disk"].is_null(),
+            "no disk call off Unix: {}",
+            report["disk"]
+        );
+    }
     guard.release().await;
     let (_, after) = harness.get("/v1/status").await;
     assert!(after["gpu"]["holder"].is_null());
