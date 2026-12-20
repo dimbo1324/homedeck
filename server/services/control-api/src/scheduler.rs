@@ -1,0 +1,72 @@
+//! The scheduler (spec F-SCH-1): a tick every 30 s runs what is due; state and the misfire
+//! policy live in `schedules`. A gap between two ticks longer than the heartbeat's sleep gap
+//! means the machine slept with this process frozen, and goes to the wake-up procedure
+//! instead of the ordinary run.
+
+use std::time::Duration;
+
+use jiff::Timestamp;
+use server_common::heartbeat::SLEEP_GAP;
+
+use crate::jobs;
+use crate::schedules;
+use crate::state::AppState;
+use crate::wake;
+
+const TICK: Duration = Duration::from_secs(30);
+
+/// Runs until shutdown. `startup_gap` is the downtime found at start: the wake-up
+/// procedure runs first, then the ticks begin.
+pub(crate) async fn run(state: AppState, startup_gap: Option<Timestamp>) {
+    if let Some(down_since) = startup_gap {
+        wake::handle(&state, down_since).await;
+    }
+    let mut ticker = tokio::time::interval(TICK);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last_tick = Timestamp::now();
+    loop {
+        tokio::select! {
+            () = state.cancel.cancelled() => return,
+            _ = ticker.tick() => {}
+        }
+        let now = Timestamp::now();
+        let gap = now.as_second() - last_tick.as_second();
+        if u64::try_from(gap).is_ok_and(|gap| gap > SLEEP_GAP.as_secs()) {
+            wake::handle(&state, last_tick).await;
+            last_tick = Timestamp::now();
+            continue;
+        }
+        last_tick = now;
+        run_due(&state, now).await;
+    }
+}
+
+async fn run_due(state: &AppState, now: Timestamp) {
+    let due = match schedules::due(&state.pool, now).await {
+        Ok(due) => due,
+        Err(error) => {
+            tracing::error!(%error, "could not read the due schedules");
+            return;
+        }
+    };
+    for row in due {
+        let Some(cron) = row.cron() else {
+            tracing::error!(job = %row.name, "a schedule holds a cron expression that does not parse");
+            continue;
+        };
+        let zone = row.zone(&state.zone);
+        let scheduled_for = row.next().unwrap_or(now);
+        let next = cron.next_after(now, &zone);
+        match schedules::claim(&state.pool, &row.name, row.next(), next).await {
+            Ok(true) => {}
+            Ok(false) => continue,
+            Err(error) => {
+                tracing::error!(job = %row.name, %error, "could not claim a due run");
+                continue;
+            }
+        }
+        tracing::info!(job = %row.name, "running a scheduled job");
+        let event_id = jobs::scheduled_event_id(&row.name, scheduled_for);
+        jobs::spawn(state, row, event_id, "scheduler".to_string());
+    }
+}

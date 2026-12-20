@@ -401,7 +401,8 @@ impl AlertLevel {
 pub struct Alert {
     pub level: AlertLevel,
     /// A stable machine code: `wake`, `flood_wait`, `disk_high`, `service_down`,
-    /// `job_failed`, `no_access`, `login`, `digest_failed`, `quality_drop`.
+    /// `service_up`, `job_failed`, `no_access`, `login`, `digest_failed`, `backup_failed`,
+    /// `quality_drop`.
     pub code: String,
     pub service: String,
     pub message: String,

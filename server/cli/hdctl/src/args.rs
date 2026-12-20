@@ -1,0 +1,152 @@
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+#[derive(Debug, Parser)]
+#[command(name = "hdctl", version, about = "The HomeDeck Server command line")]
+pub(crate) struct Cli {
+    /// The control API.
+    #[arg(long, global = true, env = "CONTROL_API_URL", default_value = "http://localhost:8080")]
+    pub(crate) api: String,
+    /// The agent (search, ask, hot topics).
+    #[arg(long, global = true, env = "AGENT_URL", default_value = "http://localhost:8090")]
+    pub(crate) agent: String,
+    /// The internal token. Prefer `--token-file` or the environment: an argument shows in `ps`.
+    #[arg(long, global = true, env = "HDCTL_TOKEN", hide_env_values = true)]
+    pub(crate) token: Option<String>,
+    #[arg(long, global = true)]
+    pub(crate) token_file: Option<PathBuf>,
+    /// Print the raw JSON of the answer.
+    #[arg(long, global = true)]
+    pub(crate) json: bool,
+    #[command(subcommand)]
+    pub(crate) command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum Command {
+    /// Services, collector, queues, disk, GPU.
+    Status,
+    #[command(subcommand)]
+    Chats(ChatsCommand),
+    #[command(subcommand)]
+    Telegram(TelegramCommand),
+    /// Search the archive.
+    Search(SearchArgs),
+    /// Ask a question; the agent answers with citations.
+    Ask(AskArgs),
+    /// Hot topics.
+    Hot {
+        /// `day`, `week` or `month`.
+        #[arg(long, default_value = "week")]
+        period: String,
+    },
+    #[command(subcommand)]
+    Digest(DigestCommand),
+    #[command(subcommand)]
+    Jobs(JobsCommand),
+    /// Rebuild the index from the archive.
+    Reindex {
+        #[arg(long)]
+        chat: Option<String>,
+        /// A date (2026-12-01) or an RFC 3339 instant.
+        #[arg(long)]
+        from: Option<String>,
+    },
+    #[command(subcommand)]
+    Backup(BackupCommand),
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum ChatsCommand {
+    List,
+    Add {
+        /// `@name`, `https://t.me/name`, an invitation link or a numeric id.
+        reference: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        /// Default: true for an invitation link, false otherwise.
+        #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+        local_only: Option<bool>,
+    },
+    Remove {
+        reference: String,
+        /// Do not ask.
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Without a reference, pauses the whole collector.
+    Pause { reference: Option<String> },
+    Resume { reference: Option<String> },
+    /// `key=value` pairs: local_only, tags, lang_hint, enabled, name.
+    Set {
+        reference: String,
+        #[arg(required = true, value_name = "KEY=VALUE")]
+        assignments: Vec<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum TelegramCommand {
+    /// Sign in: phone, code, then the 2FA password if the account has one.
+    Login,
+    Logout {
+        #[arg(long, short)]
+        yes: bool,
+    },
+    Dialogs,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct SearchArgs {
+    pub(crate) query: String,
+    /// Words such as `last week` or `прошлая неделя`.
+    #[arg(long)]
+    pub(crate) period: Option<String>,
+    #[arg(long)]
+    pub(crate) chat: Option<String>,
+    #[arg(long, default_value_t = 10)]
+    pub(crate) limit: u32,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct AskArgs {
+    pub(crate) question: String,
+    #[arg(long)]
+    pub(crate) period: Option<String>,
+    #[arg(long)]
+    pub(crate) chat: Option<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum DigestCommand {
+    Create {
+        #[arg(long)]
+        period: Option<String>,
+        #[arg(long)]
+        target: Option<String>,
+    },
+    List {
+        /// building, draft, approved, published, rejected or failed.
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show { id: i64 },
+    Approve { id: i64 },
+    Publish { id: i64 },
+    Reject { id: i64 },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum JobsCommand {
+    List,
+    Run { name: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum BackupCommand {
+    /// Dump Postgres now.
+    Now,
+}

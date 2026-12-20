@@ -1,0 +1,28 @@
+//! The HomeDeck Server control API: the one management API the bot, `hdctl` and MCP call.
+
+mod auth;
+mod backup;
+mod chat_key;
+mod collector;
+mod cron;
+mod digests;
+mod diskinfo;
+mod docker;
+mod effective;
+mod failure;
+mod input;
+mod jobs;
+mod library_sync;
+mod monitor;
+mod queues;
+mod routes;
+mod scheduler;
+mod schedules;
+mod startup;
+mod state;
+mod wake;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    startup::run().await
+}

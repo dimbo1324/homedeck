@@ -147,7 +147,7 @@
       "required": ["level", "code", "service", "message"],
       "properties": {
         "level": { "enum": ["info", "warning", "critical"] },
-        "code": { "type": "string", "description": "wake | flood_wait | disk_high | service_down | job_failed | no_access | login | digest_failed | quality_drop" },
+        "code": { "type": "string", "description": "wake | flood_wait | disk_high | service_down | service_up | job_failed | no_access | login | digest_failed | backup_failed | quality_drop" },
         "service": { "type": "string" },
         "message": { "type": "string" },
         "details": {}

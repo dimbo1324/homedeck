@@ -1,0 +1,80 @@
+use axum::Json;
+use axum::extract::State;
+use jiff::Timestamp;
+use jiff::SignedDuration;
+use serde::Deserialize;
+use server_common::api::{UsageReport, UsageRow};
+use server_db::to_db;
+use sqlx::FromRow;
+
+use crate::failure::{ApiFailure, ApiResult};
+use crate::input::ApiQuery;
+use crate::state::AppState;
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct UsageQuery {
+    period: Option<String>,
+}
+
+#[derive(FromRow)]
+struct Row {
+    provider: String,
+    model_group: String,
+    requests: i64,
+    prompt_tokens: i64,
+    completion_tokens: i64,
+    failures: i64,
+}
+
+/// LiteLLM's spend log, per provider and model group. The column names are LiteLLM's own
+/// (`"LiteLLM_SpendLogs"`, `"startTime"`, `custom_llm_provider`, `model_group`) and are the part
+/// most likely to change between its releases.
+pub(crate) async fn get_usage(
+    State(state): State<AppState>,
+    ApiQuery(query): ApiQuery<UsageQuery>,
+) -> ApiResult<UsageReport> {
+    let hours = match query.period.as_deref().unwrap_or("day") {
+        "day" => 24,
+        "week" => 24 * 7,
+        _ => return Err(ApiFailure::bad_request("period is `day` or `week`")),
+    };
+    let to = Timestamp::now();
+    let from = to
+        .checked_sub(SignedDuration::from_hours(hours))
+        .map_err(ApiFailure::internal)?;
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT COALESCE(custom_llm_provider, '') AS provider,
+                COALESCE(model_group, model, '') AS model_group,
+                count(*)::bigint AS requests,
+                COALESCE(sum(prompt_tokens), 0)::bigint AS prompt_tokens,
+                COALESCE(sum(completion_tokens), 0)::bigint AS completion_tokens,
+                (count(*) FILTER (WHERE metadata->>'status' = 'failure'))::bigint AS failures
+         FROM \"LiteLLM_SpendLogs\"
+         WHERE \"startTime\" >= ($1::timestamptz AT TIME ZONE 'UTC')
+           AND \"startTime\" < ($2::timestamptz AT TIME ZONE 'UTC')
+         GROUP BY 1, 2 ORDER BY requests DESC",
+    )
+    .bind(to_db(from))
+    .bind(to_db(to))
+    .fetch_all(&state.litellm)
+    .await
+    .map_err(|error| {
+        tracing::warn!(%error, "the LiteLLM spend log could not be read");
+        ApiFailure::upstream("the LiteLLM spend log could not be read")
+    })?;
+    Ok(Json(UsageReport {
+        from,
+        to,
+        rows: rows
+            .into_iter()
+            .map(|row| UsageRow {
+                provider: row.provider,
+                model_group: row.model_group,
+                requests: row.requests,
+                prompt_tokens: row.prompt_tokens,
+                completion_tokens: row.completion_tokens,
+                failures: row.failures,
+            })
+            .collect(),
+    }))
+}
