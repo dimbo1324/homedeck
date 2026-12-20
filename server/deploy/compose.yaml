@@ -249,7 +249,7 @@ services:
     volumes:
       - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
       - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
-      - asr-models:/data/models
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/models:/data/models:ro
     networks: [core]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -323,7 +323,6 @@ volumes:
   tg-session: {}
   ollama-models: {}
   hf-models: {}
-  asr-models: {}
   uptime-kuma-data: {}
 
 networks:

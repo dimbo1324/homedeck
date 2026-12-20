@@ -1,0 +1,219 @@
+//! One recording from job to transcript (spec §6.4).
+//!
+//! Order matters for the GPU: everything that waits (the database, ffmpeg) happens before
+//! the lock is taken, and the lock is released the moment the engine has exited.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use jiff::Timestamp;
+use server_common::bus::Bus;
+use server_common::config::ServerConfig;
+use server_common::events::{Envelope, EnrichDone, MediaJob, MediaRef};
+use server_common::{gpu_lock, ids, time};
+use server_db::PgPool;
+use tokio_util::sync::CancellationToken;
+
+use crate::config::EngineConfig;
+use crate::engine::{self, EngineError};
+use crate::media::{self, MediaError, WorkDir};
+use crate::models;
+use crate::store;
+
+/// A failure that repeats from this many deliveries on is final.
+const ENGINE_ATTEMPTS: i64 = 3;
+const GPU_HOLDER: &str = "transcriber";
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Done {
+    Transcribed,
+    /// The transcript of an identical file was reused; no GPU work.
+    Reused,
+    /// Too long for the daytime: waits for the night window.
+    Deferred,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum JobError {
+    /// May succeed later (the GPU wait was cancelled, the database is away).
+    #[error("{0}")]
+    Retry(String),
+    /// Never will; the message is already marked failed.
+    #[error("{0}")]
+    Fatal(String),
+}
+
+fn retry(error: impl std::fmt::Display) -> JobError {
+    JobError::Retry(error.to_string())
+}
+
+pub(crate) struct Worker {
+    pub(crate) pool: PgPool,
+    pub(crate) bus: Bus,
+    pub(crate) engine: EngineConfig,
+    pub(crate) archive: PathBuf,
+    pub(crate) server_toml: PathBuf,
+    pub(crate) cancel: CancellationToken,
+}
+
+fn media_ref(job: &MediaJob) -> MediaRef {
+    MediaRef {
+        chat_id: job.chat_id,
+        msg_id: job.msg_id,
+        date: job.date,
+        sha256: job.sha256.clone(),
+        media_type: job.media_type,
+    }
+}
+
+impl Worker {
+    pub(crate) fn server_config(&self) -> ServerConfig {
+        ServerConfig::load(&self.server_toml).unwrap_or_else(|error| {
+            tracing::warn!(%error, "server.toml could not be read; using the defaults");
+            ServerConfig::default()
+        })
+    }
+
+    pub(crate) fn in_night_window(&self, config: &ServerConfig) -> bool {
+        time::in_daily_window(Timestamp::now(), &config.gpu.night_window, &config.timezone())
+    }
+
+    async fn publish(&self, job: &MediaJob, event: EnrichDone) -> Result<(), JobError> {
+        let subject = event.subject();
+        let envelope = Envelope::with_id(
+            ids::message_event_id(subject, job.chat_id, job.msg_id, 0),
+            subject,
+            self.bus.source(),
+            event,
+        );
+        self.bus.publish(subject, &envelope).await.map_err(retry)
+    }
+
+    async fn publish_done(
+        &self,
+        job: &MediaJob,
+        model: &str,
+        lang: Option<String>,
+        text: &str,
+    ) -> Result<(), JobError> {
+        self.publish(
+            job,
+            EnrichDone::Transcript {
+                media: media_ref(job),
+                model: model.to_string(),
+                lang,
+                chars: text.chars().count(),
+            },
+        )
+        .await
+    }
+
+    /// Records a final failure: the row, the event, and the error for the consumer.
+    async fn fail(&self, job: &MediaJob, reason: String) -> JobError {
+        if let Err(error) = store::mark_failed(&self.pool, job, &reason).await {
+            tracing::warn!(chat_id = job.chat_id, msg_id = job.msg_id, %error, "could not mark a recording failed");
+        }
+        let event = EnrichDone::Failed {
+            stage: "transcribe".to_string(),
+            media: Some(media_ref(job)),
+            url_hash: None,
+            error: reason.clone(),
+        };
+        if let Err(error) = self.publish(job, event).await {
+            tracing::warn!(chat_id = job.chat_id, msg_id = job.msg_id, %error, "could not publish a failure");
+        }
+        tracing::error!(chat_id = job.chat_id, msg_id = job.msg_id, sha256 = %job.sha256, %reason, "transcription failed");
+        JobError::Fatal(reason)
+    }
+
+    /// Runs one job. `night` skips the daytime length rule (the night loop's own jobs).
+    /// `attempt` is the delivery count; an engine failure on the last attempts is final.
+    pub(crate) async fn run_job(
+        self: &Arc<Self>,
+        job: &MediaJob,
+        attempt: i64,
+        night: bool,
+    ) -> Result<Done, JobError> {
+        if let Some(blob) = store::blob(&self.pool, &job.sha256).await.map_err(retry)? {
+            store::finish(&self.pool, job, &blob.text, blob.lang.as_deref(), &blob.model, false)
+                .await
+                .map_err(retry)?;
+            self.publish_done(job, &blob.model, blob.lang, &blob.text).await?;
+            return Ok(Done::Reused);
+        }
+
+        let source = match media::resolve(&self.archive, &job.file_path) {
+            Ok(path) => path,
+            Err(error) => return Err(self.fail(job, error.to_string()).await),
+        };
+        let duration = match job.duration_s.filter(|seconds| *seconds > 0.0) {
+            Some(seconds) => Some(seconds),
+            None => media::probe_duration(&self.engine, &source).await,
+        };
+
+        if !night {
+            let config = self.server_config();
+            let limit = f64::from(config.gpu.voice_max_minutes_daytime) * 60.0;
+            if duration.is_some_and(|seconds| seconds > limit) && !self.in_night_window(&config) {
+                store::mark_deferred(&self.pool, job, duration)
+                    .await
+                    .map_err(retry)?;
+                return Ok(Done::Deferred);
+            }
+        }
+
+        let hint = match job.lang_hint.clone() {
+            Some(hint) => Some(hint),
+            None => store::lang_hint(&self.pool, job.chat_id).await.map_err(retry)?,
+        };
+        let choice = models::choose(hint.as_deref(), &self.engine);
+        let model_path = choice.path(&self.engine);
+        if !model_path.is_file() {
+            let reason = format!("the model file {} is missing", model_path.display());
+            return Err(self.fail(job, reason).await);
+        }
+
+        let work = WorkDir::create(&self.engine.temp_dir).await.map_err(retry)?;
+        let wav = work.path().join("audio.wav");
+        match media::to_wav(&self.engine, &source, &wav, &self.cancel).await {
+            Ok(()) => {}
+            Err(MediaError::Cancelled) => return Err(retry("cancelled")),
+            Err(error) => return Err(self.fail(job, error.to_string()).await),
+        }
+
+        let guard = gpu_lock::acquire(&self.bus, GPU_HOLDER, &self.cancel)
+            .await
+            .map_err(retry)?;
+        let outcome = engine::transcribe(
+            &self.engine,
+            &choice,
+            &wav,
+            work.path(),
+            duration,
+            &self.cancel,
+        )
+        .await;
+        guard.release().await;
+
+        let transcript = match outcome {
+            Ok(transcript) => transcript,
+            Err(EngineError::Cancelled) => return Err(retry("cancelled")),
+            Err(error) if attempt >= ENGINE_ATTEMPTS => {
+                return Err(self.fail(job, error.to_string()).await);
+            }
+            Err(error) => return Err(retry(error)),
+        };
+
+        let lang = transcript
+            .lang
+            .clone()
+            .or_else(|| (choice.language != "auto").then(|| choice.language.clone()));
+        let model = choice.model_name();
+        store::finish(&self.pool, job, &transcript.text, lang.as_deref(), &model, true)
+            .await
+            .map_err(retry)?;
+        self.publish_done(job, &model, lang, &transcript.text).await?;
+        tracing::info!(chat_id = job.chat_id, msg_id = job.msg_id, sha256 = %job.sha256, chars = transcript.text.chars().count(), model = %model, "transcribed");
+        Ok(Done::Transcribed)
+    }
+}
