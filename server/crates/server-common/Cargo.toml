@@ -1,0 +1,29 @@
+[package]
+name = "server-common"
+description = "What every HomeDeck Server service shares: configuration, secrets, the event envelope and subjects, the bus, heartbeat, health, telemetry, shutdown, the GPU lock, the model-alias privacy policy and the HTTP contracts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tokio.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+axum.workspace = true
+async-nats.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+jiff.workspace = true
+ulid.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

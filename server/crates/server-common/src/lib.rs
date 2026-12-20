@@ -1,0 +1,36 @@
+//! What every HomeDeck Server service shares.
+//!
+//! The logical boundaries between services are the subjects of the bus and the contracts
+//! in `server/contracts/`; this crate is their Rust side. A service is built from these
+//! parts in the same order everywhere:
+//!
+//! 1. [`telemetry::init`] — JSON logs that carry identifiers only, never message text;
+//! 2. [`env::ServiceEnv::from_env`] and [`config::ServerConfig::load`];
+//! 3. [`bus::Bus::connect`] and, for the one service that provisions them, `ensure_streams`;
+//! 4. [`health::serve`] for `/healthz` and `/readyz`;
+//! 5. [`heartbeat::run`] beside the work;
+//! 6. [`shutdown::signal_token`], whose cancellation gives every loop its grace period.
+
+pub mod api;
+pub mod bus;
+pub mod cache_keys;
+pub mod config;
+pub mod ctl;
+pub mod env;
+pub mod error;
+pub mod events;
+pub mod gpu_lock;
+pub mod health;
+pub mod heartbeat;
+pub mod ids;
+pub mod links;
+pub mod llm;
+pub mod privacy;
+pub mod secret;
+pub mod shutdown;
+pub mod subjects;
+pub mod telemetry;
+pub mod time;
+
+pub use error::{CommonError, Result};
+pub use secret::SecretString;

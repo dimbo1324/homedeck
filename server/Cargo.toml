@@ -1,0 +1,131 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "services/*", "cli/hdctl"]
+
+# HomeDeck Server: a separate workspace beside the desktop's (owner decision 2026-12-20).
+# The library crates of homedeck are reused by path; their own `workspace = true` fields
+# resolve against the root workspace they belong to. This workspace has its own lock.
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# --- Our own crates ---
+server-common = { path = "crates/server-common" }
+server-db = { path = "crates/server-db" }
+server-tools = { path = "crates/server-tools" }
+server-digest = { path = "crates/server-digest" }
+knowledge-core = { path = "crates/knowledge-core" }
+
+# --- homedeck library crates (root workspace) ---
+homedeck-core = { path = "../crates/homedeck-core" }
+homedeck-chats = { path = "../crates/homedeck-chats" }
+homedeck-knowledge = { path = "../crates/homedeck-knowledge" }
+homedeck-telegram = { path = "../crates/homedeck-telegram" }
+homedeck-transcribe = { path = "../crates/homedeck-transcribe" }
+homedeck-ai = { path = "../crates/homedeck-ai" }
+homedeck-assistant = { path = "../crates/homedeck-assistant" }
+homedeck-security = { path = "../crates/homedeck-security" }
+
+# --- Runtime and services ---
+tokio = { version = "1", features = [
+  "rt-multi-thread",
+  "macros",
+  "signal",
+  "time",
+  "sync",
+  "net",
+  "fs",
+  "process",
+  "io-util",
+] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures = "0.3"
+async-trait = "0.1"
+bytes = "1"
+axum = { version = "0.8", features = ["macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace", "timeout", "limit"] }
+# The event bus. Default features carry the `ring` crypto provider (no aws-lc, whose
+# OpenSSL-licensed part `deny.toml` does not allow).
+async-nats = "0.42"
+# Postgres without TLS: the database is reached only over the internal Docker network.
+# Runtime queries (`query_as` + `FromRow`), never the `query!` macros, so a build needs no
+# live database and no offline query data.
+sqlx = { version = "0.8", default-features = false, features = [
+  "runtime-tokio",
+  "postgres",
+  "macros",
+  "migrate",
+  "json",
+] }
+pgvector = { version = "0.4", features = ["sqlx", "halfvec"] }
+half = "2"
+# The cache (Valkey speaks the Redis protocol). BSD-3-Clause.
+redis = { version = "0.32", default-features = false, features = [
+  "tokio-comp",
+  "connection-manager",
+] }
+# Native roots only: `rustls-tls` would bring `webpki-roots` (CDLA), outside the licence list.
+reqwest = { version = "0.12", default-features = false, features = [
+  "json",
+  "rustls-tls-native-roots",
+  "gzip",
+] }
+ureq = { version = "3", default-features = false, features = ["json"] }
+# MCP over Streamable HTTP (agent). Licence to be confirmed by `cargo deny` before release.
+rmcp = { version = "0.8", features = [
+  "server",
+  "macros",
+  "transport-streamable-http-server",
+] }
+schemars = "1"
+utoipa = { version = "5", features = ["axum_extras"] }
+utoipa-axum = "0.2"
+
+# --- Data ---
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+jiff = { version = "0.2", features = ["serde"] }
+jiff-sqlx = { version = "0.1", features = ["postgres"] }
+ulid = { version = "1", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+# xxHash: MIT. (`xxhash-rust` is BSL-1.0, which `deny.toml` does not allow.)
+twox-hash = { version = "2", default-features = false, features = ["xxhash64", "std"] }
+regex = "1"
+url = "2"
+lingua = { version = "1.7", default-features = false, features = [
+  "russian",
+  "spanish",
+  "english",
+] }
+unicode-normalization = "0.1"
+
+# --- Errors, logs, command line ---
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

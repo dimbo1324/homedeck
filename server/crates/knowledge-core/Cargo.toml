@@ -1,0 +1,26 @@
+[package]
+name = "knowledge-core"
+description = "The pure logic of finding things in the archive, shared by the indexer, analytics and the agent: text keys and hashes, SimHash, terms, language, periods, URLs, and the query language compiled for Postgres."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The query parser, periods and duplicate keys are homedeck-knowledge's own, reused rather
+# than copied. That crate also carries its SQLite index; moving the pure modules into a crate
+# of their own (spec §2) touches the desktop and waits for a session that can build it.
+[dependencies]
+homedeck-chats.workspace = true
+homedeck-knowledge.workspace = true
+jiff.workspace = true
+lingua.workspace = true
+regex.workspace = true
+serde.workspace = true
+sha2.workspace = true
+hex.workspace = true
+twox-hash.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

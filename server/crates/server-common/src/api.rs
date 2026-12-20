@@ -1,0 +1,531 @@
+//! The HTTP contracts of the control API and the agent: the bodies `hdctl` sends and reads,
+//! and that the Python bot mirrors (`server/contracts/http/`). One definition, three clients.
+//!
+//! Every request carries `Authorization: Bearer <internal_token>` and `X-Actor`
+//! (`tg:<id>`, `cli`, `mcp`, `system`), which is what the audit log records. Dangerous
+//! actions additionally require `"confirm": true` in their body; the bot only sends it after
+//! the owner pressed a confirmation button within 60 s (spec §6.12).
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::config::DigestMode;
+use crate::events::DigestStatus;
+
+pub const HEADER_ACTOR: &str = "x-actor";
+pub const HEADER_CHANNEL: &str = "x-channel";
+
+/// The body of every error response.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApiError {
+    /// `unauthorized`, `forbidden`, `not_found`, `bad_request`, `conflict`,
+    /// `confirmation_required`, `collector_unavailable`, `upstream`, `internal`.
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Confirm {
+    #[serde(default)]
+    pub confirm: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Accepted {
+    pub accepted: bool,
+    pub detail: Option<String>,
+    /// For work that runs elsewhere: the job's event id.
+    pub job_id: Option<String>,
+}
+
+// ===================================================================== control API: status
+
+/// `GET /v1/status` (spec §6.12 `/status`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StatusReport {
+    pub at: Timestamp,
+    pub uptime_s: i64,
+    pub services: Vec<ServiceHealth>,
+    pub collector: Option<crate::ctl::CollectorStatus>,
+    /// When the collector's status was last heard.
+    pub collector_seen_at: Option<Timestamp>,
+    pub queues: Vec<QueueDepth>,
+    pub disk: Option<DiskUsage>,
+    pub gpu: GpuState,
+    /// The last wake-up, if the machine was down since the control API last ran.
+    pub last_wake: Option<WakeSummary>,
+    pub failed_jobs_24h: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ServiceHealth {
+    pub service: String,
+    pub last_heartbeat: Option<Timestamp>,
+    /// `up`, `late` (no heartbeat for 60 s), `down` (180 s), `unknown`.
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QueueDepth {
+    pub stream: String,
+    pub consumer: String,
+    pub pending: u64,
+    pub ack_pending: u64,
+    pub redelivered: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskUsage {
+    pub path: String,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GpuState {
+    /// Who holds the GPU lock right now, if anyone.
+    pub holder: Option<String>,
+    pub night_window: String,
+    pub in_night_window: bool,
+}
+
+/// The wake-up summary (spec F-SCH-3), also sent to the bot as an alert.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WakeSummary {
+    pub at: Timestamp,
+    pub down_since: Timestamp,
+    pub downtime_s: i64,
+    pub chats_catching_up: usize,
+    pub missed_jobs: Vec<MissedJob>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MissedJob {
+    pub name: String,
+    pub missed_runs: u32,
+    /// `run_once`, `skip`, `run_all`.
+    pub misfire: String,
+    /// What was done about it: `ran`, `skipped`, `too_old`.
+    pub action: String,
+}
+
+// ====================================================================== control API: chats
+
+/// One source as the bot lists it: the library entry merged with what the archive,
+/// the database and the collector know.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChatView {
+    /// The `chats.toml` reference, with an invitation hash replaced by `+…`.
+    pub reference: String,
+    pub name: Option<String>,
+    pub chat_id: Option<i64>,
+    pub title: Option<String>,
+    pub username: Option<String>,
+    /// `channel`, `supergroup`, `group`.
+    pub kind: Option<String>,
+    pub enabled: bool,
+    pub local_only: bool,
+    pub tags: Vec<String>,
+    pub lang_hint: Option<String>,
+    pub messages: i64,
+    pub first_at: Option<Timestamp>,
+    pub last_at: Option<Timestamp>,
+    pub phase: Option<String>,
+    pub paused: bool,
+    /// Seconds between the newest archived message and now, when the chat is live.
+    pub lag_s: Option<i64>,
+    pub resolution: Option<String>,
+}
+
+/// `POST /v1/chats` (spec S1: `/add @uy_bancos`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AddChat {
+    /// `@username`, `https://t.me/name`, `https://t.me/+hash`, or a numeric id.
+    pub reference: String,
+    pub name: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// `None`: true for an invitation link (a private chat), false otherwise.
+    pub local_only: Option<bool>,
+    pub lang_hint: Option<String>,
+}
+
+/// `PATCH /v1/chats/{key}`; `key` is a chat id, a reference or a library name.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct UpdateChat {
+    pub enabled: Option<bool>,
+    pub local_only: Option<bool>,
+    pub tags: Option<Vec<String>>,
+    pub lang_hint: Option<String>,
+    pub name: Option<String>,
+}
+
+/// `POST /v1/collector/trim`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TrimRequest {
+    pub percent: u8,
+    pub chat: Option<String>,
+    #[serde(default)]
+    pub confirm: bool,
+}
+
+/// `POST /v1/collector/check`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CheckRequest {
+    #[serde(default)]
+    pub repair: bool,
+}
+
+/// `POST /v1/chats/{key}/recheck`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RecheckRequest {
+    pub days: Option<u32>,
+}
+
+// ================================================================= control API: telegram
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginStart {
+    pub phone: String,
+}
+
+/// The bot sends the code with separators (`1 2 3 4 5`), since Telegram voids a code
+/// that is itself sent as a message; the control API removes them.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginCode {
+    pub code: String,
+}
+
+/// Only `hdctl` sends this; the bot never asks for the second password (F-COL-5).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginPassword {
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginState {
+    /// `code_sent`, `password_needed`, `signed_in`, `failed`.
+    pub step: String,
+    pub problem: Option<String>,
+}
+
+// ================================================================== control API: digests
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestView {
+    pub id: i64,
+    pub status: DigestStatus,
+    pub target: String,
+    pub period_from: Timestamp,
+    pub period_to: Timestamp,
+    pub content_md: Option<String>,
+    pub items: Vec<DigestItemView>,
+    pub model: Option<String>,
+    pub created_at: Timestamp,
+    pub decided_at: Option<Timestamp>,
+    pub publish_at: Option<Timestamp>,
+    pub published_ids: Vec<i64>,
+    pub telegraph_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestItemView {
+    pub no: u32,
+    pub rubric: String,
+    pub title: String,
+    pub body: String,
+    pub links: Vec<String>,
+    pub score: f64,
+    pub removed: bool,
+}
+
+/// `POST /v1/digests`: build a draft now (spec `/digest [period] [channel]`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BuildDigest {
+    /// Words such as `week`, `last 3 days`, `прошлая неделя`; default: the last 7 days.
+    pub period: Option<String>,
+    pub target: Option<String>,
+    #[serde(default)]
+    pub chat_tags: Vec<String>,
+    #[serde(default)]
+    pub chats: Vec<String>,
+    pub style: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RewriteDigest {
+    pub item_no: Option<u32>,
+    pub instructions: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EditDigest {
+    pub content_md: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestFeedback {
+    pub item_no: u32,
+    /// `up` or `down`.
+    pub verdict: String,
+}
+
+/// What the bot reports after it posted an approved digest.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestPublished {
+    pub message_ids: Vec<i64>,
+    pub telegraph_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestModeView {
+    pub mode: DigestMode,
+    pub auto_publish_after_hours: u32,
+}
+
+/// The digest as Telegram HTML parts, ready for the Bot API (≤ 4096 characters each).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestRendering {
+    pub parts_html: Vec<String>,
+    /// A long digest also gets a Telegraph page; these are its nodes (Telegraph's format).
+    pub telegraph_title: Option<String>,
+    pub telegraph_nodes: Option<Value>,
+}
+
+// ===================================================================== control API: other
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JobView {
+    pub name: String,
+    pub cron: String,
+    pub timezone: String,
+    pub enabled: bool,
+    pub misfire: String,
+    pub last_run_at: Option<Timestamp>,
+    pub next_run_at: Option<Timestamp>,
+    pub last_result: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReindexRequest {
+    pub chat: Option<String>,
+    pub from: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupResult {
+    pub file: String,
+    pub bytes: u64,
+    pub took_s: f64,
+    pub kept: usize,
+}
+
+/// `GET /v1/media/queues` (spec `/media`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MediaQueues {
+    pub queues: Vec<QueueDepth>,
+    /// `(media type, status) → count` from `message_media`.
+    pub by_status: Vec<MediaStatusCount>,
+    pub links_by_status: Vec<MediaStatusCount>,
+    pub recent_errors: Vec<RecentError>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MediaStatusCount {
+    pub kind: String,
+    pub status: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecentError {
+    pub at: Timestamp,
+    pub stage: String,
+    pub key: String,
+    pub error: String,
+}
+
+/// `GET /v1/usage?period=day|week` (spec `/usage`), from LiteLLM's spend log.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UsageReport {
+    pub from: Timestamp,
+    pub to: Timestamp,
+    pub rows: Vec<UsageRow>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UsageRow {
+    pub provider: String,
+    pub model_group: String,
+    pub requests: i64,
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+    pub failures: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InterestsView {
+    pub threshold: f32,
+    pub topics: Vec<InterestTopicView>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InterestTopicView {
+    pub name: String,
+    pub description: String,
+    pub positive: Vec<String>,
+    pub negative: Vec<String>,
+    /// Examples added from feedback buttons, beside the ones in `interests.toml`.
+    pub learned_positive: usize,
+    pub learned_negative: usize,
+}
+
+/// `POST /v1/interests/examples`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AddInterestExample {
+    pub topic: String,
+    pub text: String,
+    /// `positive` or `negative`.
+    pub polarity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LogLines {
+    pub service: String,
+    pub lines: Vec<String>,
+}
+
+/// `GET /v1/settings` and the body of `PATCH /v1/settings` (only what the bot may change).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SettingsPatch {
+    pub digest_mode: Option<DigestMode>,
+    pub auto_publish_after_hours: Option<u32>,
+    pub default_target: Option<String>,
+    pub relevance_threshold: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SettingsView {
+    pub timezone: String,
+    pub digest_mode: DigestMode,
+    pub auto_publish_after_hours: u32,
+    pub default_target: String,
+    pub relevance_threshold: f32,
+    pub schedules: Vec<JobView>,
+}
+
+/// `POST /v1/audit`: what the bot reports itself, e.g. a stranger it ignored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuditRecord {
+    pub action: String,
+    #[serde(default)]
+    pub params: Value,
+    pub result: String,
+}
+
+// ==================================================================================== agent
+
+/// `POST /v1/ask` (spec S3, `/ask`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AskRequest {
+    pub question: String,
+    /// Words for a period, fixed for the whole answer.
+    pub period: Option<String>,
+    #[serde(default)]
+    pub chats: Vec<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Continue an earlier conversation.
+    pub conversation_id: Option<String>,
+    /// Skip the semantic answer cache.
+    #[serde(default)]
+    pub fresh: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AskResponse {
+    pub conversation_id: String,
+    /// Markdown with `[n]` markers that refer to `citations`.
+    pub answer_md: String,
+    pub citations: Vec<Citation>,
+    /// Markers the model wrote that no tool returned: shown as a warning, never as a link.
+    pub unverified_citations: Vec<String>,
+    pub model: String,
+    pub cached: bool,
+    pub tool_calls: usize,
+    pub took_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Citation {
+    pub n: u32,
+    pub chat_id: i64,
+    pub msg_id: i64,
+    pub chat_title: String,
+    pub date: Timestamp,
+    pub link: Option<String>,
+    pub snippet: String,
+}
+
+/// `POST /v1/tools/{name}`: the same tools the agent and MCP use, for the bot and `hdctl`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolCallRequest {
+    #[serde(default)]
+    pub args: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolCallResponse {
+    pub tool: String,
+    pub result: Value,
+    pub truncated: bool,
+    pub took_ms: u64,
+}
+
+/// One search hit as `search_messages` returns it (spec F-SR-4).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchHit {
+    pub chat_id: i64,
+    pub chat_title: String,
+    pub msg_id: i64,
+    pub date: Timestamp,
+    /// The matching fragment, with matches wrapped in `«…»`.
+    pub snippet: String,
+    pub link: Option<String>,
+    /// `text`, `voice`, `photo`, `link`, `document`.
+    pub kind: String,
+    pub copies: i64,
+    pub copy_chats: i64,
+    pub score: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchPage {
+    pub hits: Vec<SearchHit>,
+    pub total_estimate: Option<i64>,
+    pub period: Option<ResolvedPeriodView>,
+    pub took_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResolvedPeriodView {
+    pub from: Timestamp,
+    pub to: Timestamp,
+    pub label: String,
+}
+
+/// One item of `hot_topics` (spec §6.8).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HotItem {
+    /// `thread`, `topic`, `dup_cluster`.
+    pub item_type: String,
+    pub item_id: String,
+    pub title: String,
+    pub score: f64,
+    pub messages: i64,
+    pub authors: i64,
+    pub chats: Vec<String>,
+    pub z_trend: Option<f64>,
+    pub sample_links: Vec<String>,
+}

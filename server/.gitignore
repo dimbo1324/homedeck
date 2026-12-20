@@ -1,0 +1,18 @@
+/target/
+
+# The owner's original spec, in Russian. The repository is English (language policy,
+# 2026-11-28); `docs/SPEC.md` is its translation. Kept on disk, never committed.
+/docs/*HomeDeck_Server.md
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# Local deployment state
+/deploy/.env
+/deploy/secrets/

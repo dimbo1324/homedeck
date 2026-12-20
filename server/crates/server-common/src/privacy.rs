@@ -1,0 +1,110 @@
+//! Which model may see which chat (spec F-LLM-4): when a task touches at least one chat
+//! marked `local_only`, its model is local, whatever the caller asked for.
+//!
+//! The check lives here, once, rather than on the conscience of each service. It is a
+//! type boundary, not a convention (`.ai/universal/04`): [`crate::llm::LlmClient`] accepts
+//! only a [`CheckedAlias`], and the only way to make one is [`check`]. Behind LiteLLM a
+//! cloud model and a local one share one address, so the host cannot tell them apart; the
+//! alias is the guarantee.
+
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+
+use crate::error::{CommonError, Result};
+
+/// The model aliases LiteLLM serves (spec F-LLM-2); the concrete models are in
+/// `deploy/litellm/config.yaml` and change without touching code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ModelAlias {
+    /// Ollama on the GPU: classification, extraction, picture descriptions, topic labels.
+    #[serde(rename = "local-small")]
+    LocalSmall,
+    /// The free cloud chain, ending in `local-small`: answers and digests.
+    #[serde(rename = "smart")]
+    Smart,
+    /// What `smart` becomes for a task that touches a `local_only` chat.
+    #[serde(rename = "smart-local")]
+    SmartLocal,
+}
+
+impl ModelAlias {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::LocalSmall => "local-small",
+            Self::Smart => "smart",
+            Self::SmartLocal => "smart-local",
+        }
+    }
+
+    pub fn is_local(self) -> bool {
+        !matches!(self, Self::Smart)
+    }
+}
+
+/// The chats a task reads.
+#[derive(Debug, Clone)]
+pub enum Scope {
+    /// Exactly these chats.
+    Chats(Vec<i64>),
+    /// Every chat of the archive (an unfiltered question, a digest over all chats).
+    AllChats,
+}
+
+/// Answers "is any of these chats local only?" from the database.
+#[async_trait]
+pub trait LocalOnlyLookup: Send + Sync {
+    async fn any_local_only(&self, chat_ids: &[i64]) -> Result<bool>;
+    async fn any_local_only_anywhere(&self) -> Result<bool>;
+}
+
+/// An alias that passed [`check`]. Its field is private: nothing outside this module can
+/// build one, so no model call can skip the check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckedAlias {
+    alias: ModelAlias,
+}
+
+impl CheckedAlias {
+    pub fn alias(self) -> ModelAlias {
+        self.alias
+    }
+
+    pub fn as_str(self) -> &'static str {
+        self.alias.as_str()
+    }
+
+    /// A task that reads no chat at all (a prompt about the owner's own interests profile):
+    /// nothing private is in it, so the requested alias stands.
+    pub fn without_chat_data(alias: ModelAlias) -> Self {
+        Self { alias }
+    }
+}
+
+/// The alias a task may use. A lookup that fails refuses the call rather than guessing: a
+/// wrong guess sends a private chat to a cloud provider.
+pub async fn check(
+    requested: ModelAlias,
+    scope: &Scope,
+    lookup: &dyn LocalOnlyLookup,
+) -> Result<CheckedAlias> {
+    if requested.is_local() {
+        return Ok(CheckedAlias { alias: requested });
+    }
+    let touches_local_only = match scope {
+        Scope::Chats(chat_ids) if chat_ids.is_empty() => {
+            return Err(CommonError::Privacy(
+                "an empty chat scope is ambiguous; use Scope::AllChats".to_string(),
+            ));
+        }
+        Scope::Chats(chat_ids) => lookup.any_local_only(chat_ids).await,
+        Scope::AllChats => lookup.any_local_only_anywhere().await,
+    }
+    .map_err(|error| CommonError::Privacy(format!("local_only lookup failed: {error}")))?;
+    Ok(CheckedAlias {
+        alias: if touches_local_only {
+            ModelAlias::SmartLocal
+        } else {
+            requested
+        },
+    })
+}
