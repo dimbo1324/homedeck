@@ -9,7 +9,7 @@ addresses that carry an IPv4 one are judged by the IPv4 inside.
 import asyncio
 import ipaddress
 import socket
-from typing import Final
+from typing import Any, Final
 
 from homedeck_linker.errors import Blocked, PermanentError, TransientError
 
@@ -92,6 +92,12 @@ def _literal(host: str) -> Address | None:
         return None
 
 
+async def _lookup(name: str, port: int) -> list[tuple[Any, ...]]:
+    return await asyncio.get_running_loop().getaddrinfo(
+        name, port, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP
+    )
+
+
 async def resolve_public(host: str, port: int) -> list[Address]:
     """The addresses of `host`, all of which are public; raises `Blocked` if any is not.
 
@@ -109,12 +115,7 @@ async def resolve_public(host: str, port: int) -> list[Address]:
     if not name or name == "localhost" or name.endswith(_LOCAL_SUFFIXES):
         raise Blocked("the host name is local")
     try:
-        infos = await asyncio.wait_for(
-            asyncio.get_running_loop().getaddrinfo(
-                name, port, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP
-            ),
-            timeout=DNS_TIMEOUT,
-        )
+        infos = await asyncio.wait_for(_lookup(name, port), timeout=DNS_TIMEOUT)
     except TimeoutError as error:
         raise TransientError("the name server did not answer") from error
     except socket.gaierror as error:
