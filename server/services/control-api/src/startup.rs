@@ -67,7 +67,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
 
     schedules::seed(&pool, &specs, &state.config.owner.timezone, &zone).await?;
     if let Err(failure) = library_sync::ensure_rows(&state).await {
-        tracing::warn!(?failure, "library entries could not be reconciled at start");
+        tracing::warn!(reason = %failure, "library entries could not be reconciled at start");
     }
 
     let gap = startup_gap(&pool).await?;

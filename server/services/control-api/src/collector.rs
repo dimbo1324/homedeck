@@ -59,7 +59,7 @@ fn refusal(code: &str, message: &str) -> ApiFailure {
 /// failure here only delays the pick-up.
 pub(crate) async fn reload_library(state: &AppState, caller: &Caller) {
     if let Err(failure) = call(state, commands::RELOAD_LIBRARY, request_for(caller)).await {
-        tracing::info!(?failure, "the collector was not told to reload the library");
+        tracing::info!(reason = %failure, "the collector was not told to reload the library");
     }
 }
 

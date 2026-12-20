@@ -84,6 +84,13 @@ impl ApiFailure {
     }
 }
 
+/// The code only: the message may quote what the caller sent, and this is what a log line gets.
+impl Display for ApiFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.code)
+    }
+}
+
 impl IntoResponse for ApiFailure {
     fn into_response(self) -> Response {
         let body = ApiError {

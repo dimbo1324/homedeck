@@ -7,6 +7,8 @@ use jiff::Timestamp;
 use serde_json::json;
 use server_common::events::{AlertLevel, Heartbeat};
 use server_common::heartbeat::DOWN_AFTER;
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
 use server_common::subjects;
 use server_db::heartbeat;
 
@@ -55,9 +57,13 @@ pub(crate) async fn run_relay(state: AppState) {
             tracing::warn!("a heartbeat named a service other than its subject");
             continue;
         }
-        if let Err(error) =
-            heartbeat::record(&state.pool, &beat.service, Timestamp::now(), &beat.version).await
-        {
+        let span = process!(trace, "control.heartbeat", service = %beat.service);
+        let recorded = observe(
+            span,
+            heartbeat::record(&state.pool, &beat.service, Timestamp::now(), &beat.version),
+        )
+        .await;
+        if let Err(error) = recorded {
             tracing::warn!(service = %beat.service, %error, "could not record a heartbeat");
         }
     }
@@ -81,18 +87,20 @@ pub(crate) async fn run_service_monitor(state: AppState) {
             () = state.cancel.cancelled() => return,
             _ = ticker.tick() => {}
         }
-        check(&state).await;
+        trace_id::scope(trace_id::current_or_new(), check(&state)).await;
     }
 }
 
 pub(crate) async fn check(state: &AppState) {
-    let beats = match heartbeat::all(&state.pool).await {
-        Ok(beats) => beats,
-        Err(error) => {
-            tracing::warn!(%error, "could not read the heartbeats");
-            return;
-        }
-    };
+    let span = process!(debug, "control.service_check");
+    if let Err(error) = observe(span, look(state)).await {
+        tracing::warn!(%error, "could not read the heartbeats");
+    }
+}
+
+async fn look(state: &AppState) -> Result<(), server_db::DbError> {
+    let beats = heartbeat::all(&state.pool).await?;
+    let mut raised = 0;
     let now = Timestamp::now();
     let quiet = state.is_quiet();
     let mut alerted = state.down_alerted.lock().await;
@@ -117,6 +125,7 @@ pub(crate) async fn check(state: &AppState) {
                 &beat.service,
             )
             .await;
+            raised += 1;
         } else if !down && was_down {
             alerted.insert(beat.service.clone(), false);
             raise(
@@ -127,17 +136,28 @@ pub(crate) async fn check(state: &AppState) {
                 &beat.service,
             )
             .await;
+            raised += 1;
         }
     }
+    if raised == 0 {
+        skipped();
+    } else {
+        note("raised", raised);
+    }
+    Ok(())
 }
 
-async fn raise(state: &AppState, level: AlertLevel, code: &str, message: String, service: &str) {
-    if let Err(error) = state
-        .bus
-        .alert(level, code, message, json!({ "service": service }))
-        .await
-    {
-        tracing::warn!(%error, code, "could not raise an alert");
+async fn raise(state: &AppState, level: AlertLevel, alert: &str, message: String, service: &str) {
+    let span = process!("control.alert", alert, service);
+    let raised = observe(span, async {
+        state
+            .bus
+            .alert(level, alert, message, json!({ "service": service }))
+            .await
+    })
+    .await;
+    if let Err(error) = raised {
+        tracing::warn!(%error, alert, "could not raise an alert");
     }
 }
 

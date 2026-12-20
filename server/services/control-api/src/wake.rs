@@ -10,6 +10,8 @@ use server_common::api::{MissedJob, WakeSummary};
 use server_common::ctl::CollectorStatus;
 use server_common::events::AlertLevel;
 use server_common::heartbeat::DOWN_AFTER;
+use server_common::logging::{note, observe};
+use server_common::process;
 use server_db::to_db;
 
 use crate::jobs;
@@ -24,13 +26,26 @@ const RUN_ALL_CAP: usize = 24;
 pub(crate) async fn handle(state: &AppState, down_since: Timestamp) {
     let woke_at = Timestamp::now();
     let downtime_s = (woke_at.as_second() - down_since.as_second()).max(0);
+    let span = process!("control.wake", downtime_s);
+    if let Err(error) = observe(span, wake(state, down_since, woke_at, downtime_s)).await {
+        tracing::error!(%error, "could not record the wake event");
+    }
+}
+
+async fn wake(
+    state: &AppState,
+    down_since: Timestamp,
+    woke_at: Timestamp,
+    downtime_s: i64,
+) -> Result<(), sqlx::Error> {
     let quiet = i64::try_from(DOWN_AFTER.as_secs()).unwrap_or(180) + 60;
     state.quiet_for(quiet);
-    tracing::info!(downtime_s, "waking up after a gap in the heartbeat");
 
     let chats = wait_for_collector(state, woke_at).await;
     let now = Timestamp::now();
     let missed_jobs = apply_misfire(state, down_since, now).await;
+    note("chats_catching_up", chats.unwrap_or(0));
+    note("missed_jobs", missed_jobs.len());
     let summary = WakeSummary {
         at: now,
         down_since,
@@ -48,9 +63,6 @@ pub(crate) async fn handle(state: &AppState, down_since: Timestamp) {
     .bind(&details)
     .execute(&state.pool)
     .await;
-    if let Err(error) = stored {
-        tracing::error!(%error, "could not record the wake event");
-    }
 
     let message = message(&summary, chats);
     if let Err(error) = state
@@ -60,6 +72,7 @@ pub(crate) async fn handle(state: &AppState, down_since: Timestamp) {
     {
         tracing::warn!(%error, "could not raise the wake alert");
     }
+    stored.map(|_| ())
 }
 
 /// The number of chats still catching up, once the collector has said something new; `None`
@@ -91,13 +104,22 @@ fn catching_up(status: &CollectorStatus) -> usize {
 }
 
 async fn apply_misfire(state: &AppState, down_since: Timestamp, now: Timestamp) -> Vec<MissedJob> {
-    let rows = match schedules::all(&state.pool).await {
-        Ok(rows) => rows,
+    let span = process!(debug, "control.wake_misfire");
+    match observe(span, misfire(state, down_since, now)).await {
+        Ok(report) => report,
         Err(error) => {
             tracing::error!(%error, "could not read the schedules after a wake-up");
-            return Vec::new();
+            Vec::new()
         }
-    };
+    }
+}
+
+async fn misfire(
+    state: &AppState,
+    down_since: Timestamp,
+    now: Timestamp,
+) -> Result<Vec<MissedJob>, server_db::DbError> {
+    let rows = schedules::all(&state.pool).await?;
     let mut report = Vec::new();
     for row in rows.into_iter().filter(|row| row.enabled) {
         let Some(cron) = row.cron() else {
@@ -133,7 +155,8 @@ async fn apply_misfire(state: &AppState, down_since: Timestamp, now: Timestamp) 
             action: action.to_string(),
         });
     }
-    report
+    note("missed_jobs", report.len());
+    Ok(report)
 }
 
 /// What to do about the runs a schedule missed while the system was down.

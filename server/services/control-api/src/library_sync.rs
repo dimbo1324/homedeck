@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use homedeck_chats::library::{ChatEntry, Library, load_library};
 use homedeck_chats::refs::display_ref;
 use server_common::ctl::{CollectorStatus, LibraryEntryWire};
+use server_common::logging::{note, observe};
+use server_common::process;
 use server_db::chats::{self, NewLibraryEntry};
 
 use crate::failure::ApiFailure;
@@ -63,9 +65,10 @@ pub(crate) async fn on_status(state: &AppState, status: &CollectorStatus) {
         }
         *seen = Some(fingerprint);
     }
-    if let Err(failure) = apply(state, &status.library).await {
+    let span = process!("control.library_sync", entries = status.library.len());
+    if let Err(failure) = observe(span, apply(state, &status.library)).await {
         tracing::warn!(
-            ?failure,
+            reason = %failure,
             "the library resolutions could not be stored; will retry"
         );
         *state.library_seen.lock().await = None;
@@ -75,7 +78,9 @@ pub(crate) async fn on_status(state: &AppState, status: &CollectorStatus) {
 async fn apply(state: &AppState, wire: &[LibraryEntryWire]) -> Result<(), ApiFailure> {
     ensure_rows(state).await?;
     let library = load_current(state).await?;
-    for (entry, resolved) in pair(&library.entries, wire) {
+    let pairs = pair(&library.entries, wire);
+    note("resolved", pairs.len());
+    for (entry, resolved) in pairs {
         let key = chats::ref_key(&entry.reference);
         chats::resolve_library_entry(&state.pool, &key, resolved.chat_id, &resolved.status).await?;
     }
