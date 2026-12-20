@@ -1,0 +1,79 @@
+"""The aiogram dispatcher: owner-only access, the routers in their order, and the error
+handlers. The plain-text catch-all (`ask`) must be included last."""
+
+from aiogram import F, Dispatcher, Router
+from aiogram.enums import ChatType
+from aiogram.filters import ExceptionTypeFilter
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.types import BotCommand
+from redis.asyncio import Redis
+
+from homedeck_bot.access import OwnerOnlyMiddleware
+from homedeck_bot.context import BotContext
+from homedeck_bot.errors import on_api_error, on_unexpected_error
+from homedeck_bot.handlers import (
+    ask,
+    chats,
+    common,
+    confirm,
+    digests,
+    interests,
+    jobs,
+    login,
+    search,
+    settings,
+    status,
+)
+from homedeck_common.clients import ControlApiClient
+from homedeck_common.errors import ApiError
+
+ALLOWED_UPDATES = ["message", "callback_query"]
+
+COMMANDS = [
+    BotCommand(command="status", description="Состояние сервера"),
+    BotCommand(command="chats", description="Чаты и управление"),
+    BotCommand(command="add", description="Добавить чат"),
+    BotCommand(command="pause", description="Пауза сбора"),
+    BotCommand(command="resume", description="Продолжить сбор"),
+    BotCommand(command="search", description="Поиск по архиву"),
+    BotCommand(command="ask", description="Вопрос агенту"),
+    BotCommand(command="hot", description="Горячие темы"),
+    BotCommand(command="digest", description="Собрать дайджест"),
+    BotCommand(command="digests", description="Дайджесты и режим"),
+    BotCommand(command="jobs", description="Расписание задач"),
+    BotCommand(command="media", description="Очереди медиа и ссылок"),
+    BotCommand(command="usage", description="Расход LLM"),
+    BotCommand(command="interests", description="Профиль интересов"),
+    BotCommand(command="login", description="Вход в Telegram"),
+    BotCommand(command="logs", description="Лог сервиса"),
+    BotCommand(command="settings", description="Настройки"),
+    BotCommand(command="help", description="Справка"),
+]
+
+
+def build_dispatcher(
+    ctx: BotContext, storage: BaseStorage, control: ControlApiClient, redis: Redis
+) -> Dispatcher:
+    dispatcher = Dispatcher(storage=storage, ctx=ctx)
+    dispatcher.update.outer_middleware(
+        OwnerOnlyMiddleware(frozenset(ctx.owners), control, redis)
+    )
+    routers: list[Router] = [
+        common.router,
+        login.router,
+        chats.router,
+        digests.router,
+        settings.router,
+        interests.router,
+        jobs.router,
+        status.router,
+        search.router,
+        confirm.router,
+        ask.router,
+    ]
+    for router in routers:
+        router.message.filter(F.chat.type == ChatType.PRIVATE)
+        dispatcher.include_router(router)
+    dispatcher.errors.register(on_api_error, ExceptionTypeFilter(ApiError))
+    dispatcher.errors.register(on_unexpected_error)
+    return dispatcher

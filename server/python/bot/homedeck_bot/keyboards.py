@@ -1,0 +1,215 @@
+"""Callback data and inline keyboards. Callback data is at most 64 bytes, so a chat is named by
+a short key and long payloads wait in Valkey behind a token."""
+
+import hashlib
+from collections.abc import Sequence
+
+from aiogram.filters.callback_data import CallbackData
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+from homedeck_bot import texts
+from homedeck_bot.fmt import truncate
+from homedeck_common.api import ChatView, DigestView, JobView, SettingsView
+from homedeck_common.events import DigestStatus
+from homedeck_common.settings import DigestMode
+
+CHATS_PER_PAGE = 8
+
+
+class ChatCb(CallbackData, prefix="ch"):
+    action: str
+    key: str = ""
+    page: int = 0
+
+
+class DigestCb(CallbackData, prefix="dg"):
+    action: str
+    id: int
+    n: int = 0
+
+
+class ConfirmCb(CallbackData, prefix="cf"):
+    token: str
+    yes: bool
+
+
+class PageCb(CallbackData, prefix="sp"):
+    token: str
+    page: int
+
+
+class JobCb(CallbackData, prefix="jb"):
+    name: str
+
+
+class AskCb(CallbackData, prefix="aq"):
+    token: str
+
+
+class SettingsCb(CallbackData, prefix="st"):
+    action: str
+
+
+class InterestCb(CallbackData, prefix="in"):
+    action: str
+    idx: int = 0
+
+
+def chat_key(chat: ChatView) -> str:
+    """The short key a callback carries: the chat id, or a hash of an unresolved reference."""
+    if chat.chat_id is not None:
+        return str(chat.chat_id)
+    return hashlib.sha1(chat.reference.encode(), usedforsecurity=False).hexdigest()[:12]
+
+
+def api_key(chat: ChatView) -> str:
+    """What the control API accepts as `{key}`: a chat id, else the library name, else the
+    reference."""
+    if chat.chat_id is not None:
+        return str(chat.chat_id)
+    return chat.name or chat.reference
+
+
+def chat_label(chat: ChatView) -> str:
+    return chat.title or chat.name or chat.reference
+
+
+def find_by_key(chats: Sequence[ChatView], key: str) -> ChatView | None:
+    return next((chat for chat in chats if chat_key(chat) == key), None)
+
+
+def confirm_kb(token: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=texts.CONFIRM_YES, callback_data=ConfirmCb(token=token, yes=True))
+    builder.button(text=texts.CONFIRM_NO, callback_data=ConfirmCb(token=token, yes=False))
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def chats_list_kb(chats: Sequence[ChatView], page: int) -> InlineKeyboardMarkup:
+    pages = max((len(chats) + CHATS_PER_PAGE - 1) // CHATS_PER_PAGE, 1)
+    page = min(max(page, 0), pages - 1)
+    builder = InlineKeyboardBuilder()
+    for chat in chats[page * CHATS_PER_PAGE : (page + 1) * CHATS_PER_PAGE]:
+        mark = "⏸ " if chat.paused else ("🔒 " if chat.local_only else "")
+        builder.button(
+            text=truncate(mark + chat_label(chat), 40),
+            callback_data=ChatCb(action="open", key=chat_key(chat), page=page),
+        )
+    builder.adjust(1)
+    if pages > 1:
+        nav: list[InlineKeyboardButton] = []
+        if page > 0:
+            nav.append(
+                InlineKeyboardButton(
+                    text="◀", callback_data=ChatCb(action="page", page=page - 1).pack()
+                )
+            )
+        nav.append(InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"))
+        if page < pages - 1:
+            nav.append(
+                InlineKeyboardButton(
+                    text="▶", callback_data=ChatCb(action="page", page=page + 1).pack()
+                )
+            )
+        builder.row(*nav)
+    return builder.as_markup()
+
+
+def chat_card_kb(chat: ChatView, page: int) -> InlineKeyboardMarkup:
+    key = chat_key(chat)
+    builder = InlineKeyboardBuilder()
+    pause = ("▶ Продолжить", "resume") if chat.paused else ("⏸ Пауза", "pause")
+    builder.button(text=pause[0], callback_data=ChatCb(action=pause[1], key=key, page=page))
+    builder.button(text="🔍 Перепроверить", callback_data=ChatCb(action="recheck", key=key, page=page))
+    builder.button(text="🏷 Теги", callback_data=ChatCb(action="tags", key=key, page=page))
+    local = "🔓 Снять local_only" if chat.local_only else "🔒 Включить local_only"
+    builder.button(text=local, callback_data=ChatCb(action="local", key=key, page=page))
+    builder.button(text="🗑 Удалить", callback_data=ChatCb(action="delete", key=key, page=page))
+    builder.button(text="◀ К списку", callback_data=ChatCb(action="page", page=page))
+    builder.adjust(2, 2, 1, 1)
+    return builder.as_markup()
+
+
+def pager_kb(token: str, page: int, pages: int) -> InlineKeyboardMarkup | None:
+    if pages <= 1:
+        return None
+    row: list[InlineKeyboardButton] = []
+    if page > 0:
+        row.append(
+            InlineKeyboardButton(text="◀ Назад", callback_data=PageCb(token=token, page=page - 1).pack())
+        )
+    row.append(InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"))
+    if page < pages - 1:
+        row.append(
+            InlineKeyboardButton(text="Вперёд ▶", callback_data=PageCb(token=token, page=page + 1).pack())
+        )
+    return InlineKeyboardMarkup(inline_keyboard=[row])
+
+
+def digest_kb(view: DigestView) -> InlineKeyboardMarkup:
+    """Buttons under a draft: the five actions, one remove button per visible item, and a
+    thumbs pair per item."""
+    builder = InlineKeyboardBuilder()
+    identifier = view.id
+    builder.button(text=texts.DIGEST_BTN_PUBLISH, callback_data=DigestCb(action="publish", id=identifier))
+    builder.button(text=texts.DIGEST_BTN_REWRITE, callback_data=DigestCb(action="rewrite", id=identifier))
+    builder.button(text=texts.DIGEST_BTN_EDIT, callback_data=DigestCb(action="edit", id=identifier))
+    builder.button(text=texts.DIGEST_BTN_REJECT, callback_data=DigestCb(action="reject", id=identifier))
+    builder.adjust(2, 2)
+    visible = [item for item in view.items if not item.removed]
+    if visible:
+        remove = InlineKeyboardBuilder()
+        for item in visible:
+            remove.button(
+                text=texts.DIGEST_REMOVE_ITEM.format(n=item.no),
+                callback_data=DigestCb(action="rm", id=identifier, n=item.no),
+            )
+        remove.adjust(2)
+        builder.attach(remove)
+        for item in visible:
+            feedback = InlineKeyboardBuilder()
+            feedback.button(text=f"№{item.no} 👍", callback_data=DigestCb(action="up", id=identifier, n=item.no))
+            feedback.button(text=f"№{item.no} 👎", callback_data=DigestCb(action="down", id=identifier, n=item.no))
+            feedback.adjust(2)
+            builder.attach(feedback)
+    return builder.as_markup()
+
+
+def digests_list_kb(views: Sequence[DigestView], mode: DigestMode) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for view in views:
+        status = texts.DIGEST_STATUS_NAMES.get(view.status.value, view.status.value)
+        builder.button(
+            text=f"№{view.id} · {status}", callback_data=DigestCb(action="open", id=view.id)
+        )
+    builder.adjust(1)
+    toggle = "Переключить на manual" if mode is DigestMode.AUTO else "Переключить на auto"
+    builder.row(InlineKeyboardButton(text=toggle, callback_data=SettingsCb(action="mode").pack()))
+    return builder.as_markup()
+
+
+def jobs_kb(jobs: Sequence[JobView]) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for job in jobs:
+        builder.button(text=f"▶ {truncate(job.name, 30)}", callback_data=JobCb(name=job.name))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def settings_kb(view: SettingsView) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    toggle = "Режим → manual" if view.digest_mode is DigestMode.AUTO else "Режим → auto"
+    builder.button(text=toggle, callback_data=SettingsCb(action="mode"))
+    builder.button(text="Авто −1 ч", callback_data=SettingsCb(action="hours_down"))
+    builder.button(text="Авто +1 ч", callback_data=SettingsCb(action="hours_up"))
+    builder.button(text="Порог −0.05", callback_data=SettingsCb(action="thr_down"))
+    builder.button(text="Порог +0.05", callback_data=SettingsCb(action="thr_up"))
+    builder.button(text="Канал публикации", callback_data=SettingsCb(action="target"))
+    builder.adjust(1, 2, 2, 1)
+    return builder.as_markup()
+
+
+def is_draft(view: DigestView) -> bool:
+    return view.status is DigestStatus.DRAFT
