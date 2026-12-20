@@ -41,6 +41,16 @@ impl AgentError {
     }
 }
 
+impl AgentError {
+    pub(crate) fn reason(&self) -> &'static str {
+        match self {
+            Self::Timeout(_) => "timeout",
+            Self::ShuttingDown => "shutting_down",
+            other => other.code(),
+        }
+    }
+}
+
 impl From<ToolError> for AgentError {
     fn from(error: ToolError) -> Self {
         match error {

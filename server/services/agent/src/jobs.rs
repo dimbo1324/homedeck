@@ -12,7 +12,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use server_common::bus::{ConsumerSpec, Delivery, Handler, HandlerError, HandlerResult};
-use server_common::events::{DigestBuildJob, DigestRewriteJob};
+use server_common::events::{DigestBuildJob, DigestRewriteJob, Envelope};
+use server_common::logging::{note, observe, skipped};
+use server_common::process;
 use server_common::subjects::{self, consumers};
 use server_db::PgPool;
 use server_digest::{DigestDeps, DigestError};
@@ -80,39 +82,71 @@ async fn with_keepalive<T>(delivery: &Delivery, work: impl Future<Output = T>) -
     }
 }
 
+impl DigestJobs {
+    async fn build(
+        &self,
+        delivery: &Delivery,
+        envelope: &Envelope<DigestBuildJob>,
+    ) -> HandlerResult {
+        if self.already_done(&envelope.id).await? {
+            note("redelivered", true);
+            skipped();
+            return Ok(());
+        }
+        let built = with_keepalive(
+            delivery,
+            server_digest::build(&self.deps, &envelope.payload),
+        )
+        .await;
+        let id = built.map_err(classify)?;
+        note("digest_id", id);
+        self.mark_done(&envelope.id).await;
+        Ok(())
+    }
+
+    async fn rewrite(
+        &self,
+        delivery: &Delivery,
+        envelope: &Envelope<DigestRewriteJob>,
+    ) -> HandlerResult {
+        if self.already_done(&envelope.id).await? {
+            note("redelivered", true);
+            skipped();
+            return Ok(());
+        }
+        let rewritten = with_keepalive(
+            delivery,
+            server_digest::rewrite(&self.deps, &envelope.payload),
+        )
+        .await;
+        rewritten.map_err(classify)?;
+        self.mark_done(&envelope.id).await;
+        Ok(())
+    }
+}
+
 #[async_trait]
 impl Handler for DigestJobs {
     async fn handle(&self, delivery: &Delivery) -> HandlerResult {
         match delivery.subject.as_str() {
             subjects::JOB_DIGEST_BUILD => {
                 let envelope = delivery.envelope::<DigestBuildJob>()?;
-                if self.already_done(&envelope.id).await? {
-                    return Ok(());
-                }
-                let built = with_keepalive(
-                    delivery,
-                    server_digest::build(&self.deps, &envelope.payload),
-                )
-                .await;
-                let id = built.map_err(classify)?;
-                tracing::info!(digest_id = id, requested_by = %envelope.payload.requested_by, "digest draft built");
-                self.mark_done(&envelope.id).await;
-                Ok(())
+                let span = process!(
+                    "agent.digest_job",
+                    kind = "build",
+                    requested_by = %envelope.payload.requested_by
+                );
+                observe(span, self.build(delivery, &envelope)).await
             }
             subjects::JOB_DIGEST_REWRITE => {
                 let envelope = delivery.envelope::<DigestRewriteJob>()?;
-                if self.already_done(&envelope.id).await? {
-                    return Ok(());
-                }
-                let rewritten = with_keepalive(
-                    delivery,
-                    server_digest::rewrite(&self.deps, &envelope.payload),
-                )
-                .await;
-                rewritten.map_err(classify)?;
-                tracing::info!(digest_id = envelope.payload.digest_id, "digest rewritten");
-                self.mark_done(&envelope.id).await;
-                Ok(())
+                let span = process!(
+                    "agent.digest_job",
+                    kind = "rewrite",
+                    digest_id = envelope.payload.digest_id,
+                    requested_by = %envelope.payload.requested_by
+                );
+                observe(span, self.rewrite(delivery, &envelope)).await
             }
             other => Err(HandlerError::fatal(format!(
                 "the agent does not handle {other}"

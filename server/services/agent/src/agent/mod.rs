@@ -2,6 +2,7 @@
 
 mod cache;
 mod citations;
+mod observed;
 mod prompt;
 mod run;
 mod store;
@@ -66,8 +67,13 @@ impl Agent {
         actor: &str,
         request: AskRequest,
     ) -> Result<AskResponse, AgentError> {
+        observed::ask(self.answer(actor, request)).await
+    }
+
+    async fn answer(&self, actor: &str, request: AskRequest) -> Result<AskResponse, AgentError> {
         let started = Instant::now();
         let prepared = self.prepare(&request).await?;
+        observed::note_conversation(&prepared.conversation_id);
         let cache_scope = CacheScope::new(
             prepared.state.chat_ids.as_deref(),
             prepared.pinned.as_ref(),
@@ -144,14 +150,12 @@ impl Agent {
             }
         }
 
-        tracing::info!(
-            conversation = %prepared.conversation_id,
-            tool_calls = output.tool_calls,
-            citations = citations.len(),
-            unverified = unverified.len(),
-            alias = output.alias.as_str(),
-            "answered"
-        );
+        observed::note_answered(&observed::Answered {
+            tool_calls: output.tool_calls,
+            citations: citations.len(),
+            unverified: unverified.len(),
+            alias: output.alias.as_str(),
+        });
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
             answer_md: processed_text,
@@ -283,7 +287,7 @@ impl Agent {
                 model: &answer.model,
             })
             .await?;
-        tracing::info!(conversation = %prepared.conversation_id, "answered from the cache");
+        observed::note_cached(answer.citations.len());
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
             answer_md: answer.answer_md,
