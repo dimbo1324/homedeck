@@ -478,7 +478,7 @@ impl Engine {
         note("batches", batches);
         note("events", events);
         note("records", records);
-        Ok(PartResult::Done { changed: wrote, events, dropped })
+        Ok(PartResult::Done { changed: wrote || dropped > 0, events, dropped })
     }
 }
 

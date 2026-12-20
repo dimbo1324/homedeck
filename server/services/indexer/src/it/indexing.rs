@@ -120,6 +120,21 @@ async fn a_rewritten_part_is_read_whole_and_rows_it_no_longer_holds_are_dropped(
 
 #[tokio::test]
 #[ignore = "needs Docker"]
+async fn a_rewritten_part_left_empty_still_refreshes_the_chat_counters() {
+    let env = Env::start(true).await;
+    let long = |id: i64| message(id, NOV, &format!("message number {id} with enough text"));
+    env.write_chat(&[("2026-11_001", vec![long(1), long(2)])]);
+    env.pass().await;
+    assert_eq!(env.scalar::<i64>("SELECT message_count FROM chats WHERE chat_id = -1001").await, 2);
+
+    env.write_chat(&[("2026-11_001", vec![])]);
+    env.pass().await;
+    assert_eq!(env.scalar::<i64>("SELECT count(*) FROM messages").await, 0);
+    assert_eq!(env.scalar::<i64>("SELECT message_count FROM chats WHERE chat_id = -1001").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
 async fn a_part_that_vanished_takes_its_rows_with_it() {
     let env = Env::start(true).await;
     let october = message(1, "2026-10-05T10:00:00Z", "an october message with https://example.org/old");
