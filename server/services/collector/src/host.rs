@@ -1,0 +1,242 @@
+//! The facade's lifecycle. `TelegramService::start` refuses to start without credentials,
+//! with a damaged settings file, or while another process holds the archive; a daemon must
+//! outlive all of those, so the host reports the reason through the status, keeps answering
+//! commands with it, and tries again every [`RETRY`].
+
+use std::path::Path;
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::{Duration, Instant};
+
+use homedeck_telegram::{
+    ForeignWriterProbe, SecretString as TelegramSecret, ServiceConfig, ServiceEvent,
+    TelegramError, TelegramService,
+};
+use server_common::ctl::CollectorReply;
+use server_common::env::{ServiceEnv, secret_names};
+use server_common::secret::read_optional_secret;
+use server_common::shutdown::GRACE;
+use tokio::sync::mpsc::UnboundedSender;
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
+
+use crate::convert::{error_reply, status_from};
+use crate::pump;
+use crate::settings;
+use crate::status::{StatusCache, blank, run_state};
+
+const RETRY: Duration = Duration::from_secs(30);
+const DRAIN_COMMANDS: Duration = Duration::from_secs(5);
+const SESSION_FILE: &str = "session.sqlite";
+
+/// There is no ChatImport inside the container, so there is no second writer to look for.
+struct NoForeignWriter;
+
+impl ForeignWriterProbe for NoForeignWriter {
+    fn chatimport_running(&self) -> bool {
+        false
+    }
+}
+
+/// Why the facade is not running, as the status and the command replies tell it.
+#[derive(Debug, Clone)]
+pub(crate) struct Failure {
+    pub(crate) code: String,
+    pub(crate) message: String,
+    state: &'static str,
+}
+
+impl Failure {
+    fn not_configured(message: &str) -> Self {
+        Self {
+            code: "not_configured".to_string(),
+            message: message.to_string(),
+            state: run_state::NOT_CONFIGURED,
+        }
+    }
+
+    fn error(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.to_string(),
+            message: message.into(),
+            state: run_state::ERROR,
+        }
+    }
+
+    fn from_start(error: &TelegramError) -> Self {
+        match error {
+            TelegramError::NotConfigured => {
+                Self::not_configured("api_id is not set in telegram.json or the tg_api_id secret")
+            }
+            other => Self::error(other.code(), other.to_string()),
+        }
+    }
+}
+
+pub(crate) struct Host {
+    env: ServiceEnv,
+    cache: Arc<StatusCache>,
+    events: UnboundedSender<ServiceEvent>,
+    service: RwLock<Option<Arc<TelegramService>>>,
+    failure: RwLock<Option<Failure>>,
+}
+
+impl Host {
+    pub(crate) fn new(
+        env: ServiceEnv,
+        cache: Arc<StatusCache>,
+        events: UnboundedSender<ServiceEvent>,
+    ) -> Self {
+        Self {
+            env,
+            cache,
+            events,
+            service: RwLock::new(None),
+            failure: RwLock::new(None),
+        }
+    }
+
+    pub(crate) fn current(&self) -> Option<Arc<TelegramService>> {
+        self.service
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The reply to a command while the facade is not running.
+    pub(crate) fn not_running(&self) -> CollectorReply {
+        let failure = self
+            .failure
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        match failure {
+            Some(failure) => error_reply(&failure.code, failure.message),
+            None => error_reply("not_running", "the collector is starting"),
+        }
+    }
+
+    fn record(&self, failure: Failure) {
+        tracing::warn!(code = %failure.code, retry_in_s = RETRY.as_secs(), "the collector cannot start");
+        self.cache
+            .set(blank(failure.state, vec![failure.message.clone()]));
+        *self.failure.write().unwrap_or_else(PoisonError::into_inner) = Some(failure);
+    }
+
+    fn build_config(&self) -> Result<ServiceConfig, Failure> {
+        let secrets_unreadable = |error: server_common::CommonError| {
+            tracing::error!(%error, "a Telegram secret could not be read");
+            Failure::error("secret_unreadable", "a Telegram secret could not be read")
+        };
+        let api_id = read_optional_secret(secret_names::TG_API_ID)
+            .map_err(secrets_unreadable)?
+            .map(|secret| secret.expose().trim().parse::<i64>())
+            .transpose()
+            .map_err(|_| Failure::error("bad_api_id", "the tg_api_id secret is not a number"))?;
+        let api_hash = read_optional_secret(secret_names::TG_API_HASH)
+            .map_err(secrets_unreadable)?
+            .filter(|secret| !secret.is_empty());
+        let settings = settings::load(&self.env.paths.telegram_json(), api_id)
+            .map_err(|error| Failure::error("invalid_settings", error.to_string()))?;
+        if settings.telegram.api_id <= 0 || api_hash.is_none() {
+            return Err(Failure::not_configured(
+                "api_id and api_hash are not configured (secrets tg_api_id and tg_api_hash)",
+            ));
+        }
+        let paths = &self.env.paths;
+        prepare_dir(&paths.archive)?;
+        prepare_dir(&paths.session)?;
+        Ok(ServiceConfig {
+            archive_root: paths.archive.clone(),
+            library_path: paths.chats_toml(),
+            session_path: paths.session.join(SESSION_FILE),
+            settings,
+            api_hash: api_hash.map(|secret| TelegramSecret::new(secret.expose())),
+            probe: Arc::new(NoForeignWriter),
+        })
+    }
+
+    async fn start_once(&self, cancel: &CancellationToken) -> Result<JoinHandle<()>, Failure> {
+        let config = self.build_config()?;
+        let (sender, receiver) = crossbeam_channel::unbounded();
+        let service = tokio::task::spawn_blocking(move || TelegramService::start(config, sender))
+            .await
+            .map_err(|_| Failure::error("thread", "the collector's start task failed"))?
+            .map_err(|error| Failure::from_start(&error))?;
+        self.cache.set(status_from(&service.status()));
+        *self.service.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(service));
+        *self.failure.write().unwrap_or_else(PoisonError::into_inner) = None;
+        tracing::info!("the collector started");
+        Ok(pump::spawn(receiver, self.events.clone(), cancel.clone()))
+    }
+
+    fn take_service(&self) -> Option<Arc<TelegramService>> {
+        self.service
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    /// Stops the facade within [`GRACE`]: the live buffers are flushed and the archive lock
+    /// released. Commands still running get a few seconds to finish first, because `stop`
+    /// needs the only reference.
+    async fn stop(&self) {
+        let Some(service) = self.take_service() else {
+            return;
+        };
+        let stopped = tokio::task::spawn_blocking(move || {
+            let limit = Instant::now() + DRAIN_COMMANDS;
+            while Arc::strong_count(&service) > 1 && Instant::now() < limit {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            match Arc::try_unwrap(service) {
+                Ok(service) => service.stop(GRACE),
+                Err(shared) => drop(shared),
+            }
+        })
+        .await;
+        if stopped.is_err() {
+            tracing::error!("the collector's stop task failed");
+        }
+    }
+
+    async fn discard(&self) {
+        let Some(service) = self.take_service() else {
+            return;
+        };
+        let _ = tokio::task::spawn_blocking(move || drop(service)).await;
+    }
+
+    /// Starts the facade, restarts it when it ends by itself, and stops it on `cancel`.
+    pub(crate) async fn run(self: Arc<Self>, cancel: CancellationToken) {
+        while !cancel.is_cancelled() {
+            match self.start_once(&cancel).await {
+                Ok(mut pump) => {
+                    tokio::select! {
+                        () = cancel.cancelled() => {
+                            self.stop().await;
+                            let _ = pump.await;
+                            return;
+                        }
+                        _ = &mut pump => {
+                            tracing::error!("the collector's event channel closed; restarting it");
+                            self.discard().await;
+                            self.record(Failure::error("service_ended", "the collector ended unexpectedly"));
+                        }
+                    }
+                }
+                Err(failure) => self.record(failure),
+            }
+            tokio::select! {
+                () = cancel.cancelled() => break,
+                () = tokio::time::sleep(RETRY) => {}
+            }
+        }
+    }
+}
+
+fn prepare_dir(path: &Path) -> Result<(), Failure> {
+    std::fs::create_dir_all(path).map_err(|error| {
+        tracing::error!(%error, path = %path.display(), "could not create a folder");
+        Failure::error("io", "a data folder could not be created")
+    })
+}
