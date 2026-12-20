@@ -27,7 +27,7 @@ class EmbedResponder:
         self._service = service
 
     async def run(self, stop: asyncio.Event) -> None:
-        subscription = await self._bus.client.subscribe(
+        subscription = await self._bus.client.subscribe(  # pyright: ignore[reportUnknownMemberType]
             subjects.RPC_EMBED, queue="enricher", cb=self._on_request
         )
         log.info("rpc.embed is answered")

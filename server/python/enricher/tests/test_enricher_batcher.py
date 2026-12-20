@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 
 import pytest
@@ -53,7 +54,8 @@ async def test_each_submitter_gets_its_own_result() -> None:
     outcomes = await asyncio.wait_for(
         asyncio.gather(*(batcher.submit(i) for i in range(3)), return_exceptions=True), timeout=5
     )
-    assert outcomes[0] is None and outcomes[1] is None
+    assert outcomes[0] is None
+    assert outcomes[1] is None
     assert isinstance(outcomes[2], HandlerRetry)
     stop.set()
     await asyncio.wait_for(task, timeout=5)

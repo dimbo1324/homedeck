@@ -96,7 +96,7 @@ class EnrichHandler:
         version = int(sha[:12], 16)
         for chat_id, msg_id, _ in targets:
             done = EmbeddingDone(chat_id=chat_id, msg_id=msg_id, target=target, model=tag)
-            envelope = Envelope.with_id(
+            envelope = Envelope[EmbeddingDone].with_id(
                 message_event_id(f"embedding.{kind}", chat_id, msg_id, version),
                 subjects.ENRICH_EMBEDDING,
                 self._bus.source,

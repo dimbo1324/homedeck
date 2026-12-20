@@ -1,6 +1,6 @@
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import numpy as np
@@ -56,7 +56,8 @@ async def test_labels_are_refined_by_the_local_model_and_cut_to_length() -> None
 
     await topics.refine_labels(clusters, [1, 2], llm(), FakeLookup(local=True), progress)
     assert json.loads(route.calls.last.request.content)["model"] == "local-small"
-    assert clusters[0].label.startswith("Очень") and len(clusters[0].label) <= topics.LABEL_CHARS
+    assert clusters[0].label.startswith("Очень")
+    assert len(clusters[0].label) <= topics.LABEL_CHARS
     assert ticks == [1]
 
 
@@ -134,7 +135,8 @@ async def test_every_message_is_loaded_below_the_cap(pool: Any) -> None:
     start, end = await seed(pool, 60)
     corpus = await topics.load_corpus(pool, "bge-m3", start, end)
     assert corpus is not None
-    assert len(corpus.msg_ids) == 60 and corpus.embeddings.shape == (60, 1024)
+    assert len(corpus.msg_ids) == 60
+    assert corpus.embeddings.shape == (60, 1024)
     assert np.allclose(corpus.embeddings[0], vector_for(str(corpus.msg_ids[0])), atol=1e-4)
 
 
@@ -146,7 +148,8 @@ async def test_above_the_cap_the_sample_is_bounded_and_repeatable(
     monkeypatch.setattr(topics, "MAX_DOCS", 40)
     first = await topics.load_corpus(pool, "bge-m3", start, end)
     second = await topics.load_corpus(pool, "bge-m3", start, end)
-    assert first is not None and second is not None
+    assert first is not None
+    assert second is not None
     assert topics.MIN_DOCS <= len(first.msg_ids) <= 50
     assert sorted(first.msg_ids) == sorted(second.msg_ids)
 
@@ -176,12 +179,12 @@ def test_well_separated_groups_become_topics() -> None:
         ["аренда", "квартира", "жильё"],
     ]
     texts: list[str] = []
-    rows: list[np.ndarray] = []
+    rows: list[np.ndarray[Any, Any]] = []
     for group in range(3):
         for n in range(80):
             noise = rng.normal(0, 0.02, 1024).astype(np.float32)
-            vector = centres[group] + noise
-            rows.append(vector / np.linalg.norm(vector))
+            vector: np.ndarray[Any, Any] = centres[group] + noise
+            rows.append(cast("np.ndarray[Any, Any]", vector / np.linalg.norm(vector)))
             texts.append(" ".join(vocab[group] * 2) + f" вариант{n % 5}")
     corpus = topics.Corpus(
         list(range(240)), list(range(240)), texts, np.stack(rows).astype(np.float32)

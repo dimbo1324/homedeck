@@ -1,4 +1,6 @@
+# pyright: reportPrivateUsage=false
 import asyncio
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
@@ -7,6 +9,13 @@ import pytest
 from homedeck_common import subjects
 from homedeck_enricher import app
 from homedeck_enricher.app import _threads
+
+
+def returns(factory: Callable[[], Any]) -> Callable[..., Any]:
+    def call(*_args: Any, **_kwargs: Any) -> Any:
+        return factory()
+
+    return call
 
 
 class Closable:
@@ -31,9 +40,10 @@ class Wiring:
         order = self.order
         outer = self
 
-        monkeypatch.setattr(
-            app, "configure_logging", lambda service: order.append(f"logging:{service}")
-        )
+        def configure_logging(service: str) -> None:
+            order.append(f"logging:{service}")
+
+        monkeypatch.setattr(app, "configure_logging", configure_logging)
 
         class Env:
             @staticmethod
@@ -94,12 +104,12 @@ class Wiring:
         monkeypatch.setattr(
             app,
             "EmbeddingCache",
-            SimpleNamespace(from_url=lambda _url, _tag: Closable(order, "cache")),
+            SimpleNamespace(from_url=returns(lambda: Closable(order, "cache"))),
         )
-        monkeypatch.setattr(app, "LlmClient", lambda _url, _key: Closable(order, "llm"))
-        monkeypatch.setattr(app, "PgLocalOnly", lambda _pool: object())
-        monkeypatch.setattr(app, "FailedJobs", lambda _pool: object())
-        monkeypatch.setattr(app, "PgHeartbeat", lambda _pool, _version: object())
+        monkeypatch.setattr(app, "LlmClient", returns(lambda: Closable(order, "llm")))
+        monkeypatch.setattr(app, "PgLocalOnly", returns(object))
+        monkeypatch.setattr(app, "FailedJobs", returns(object))
+        monkeypatch.setattr(app, "PgHeartbeat", returns(object))
 
         class ProfileStub:
             def __init__(self, *_args: Any) -> None:
@@ -112,7 +122,7 @@ class Wiring:
                 return None
 
         monkeypatch.setattr(app, "ProfileManager", ProfileStub)
-        monkeypatch.setattr(app, "RelevanceStage", lambda *_a: object())
+        monkeypatch.setattr(app, "RelevanceStage", returns(object))
 
         class PipelineStub:
             def __init__(self, *_args: Any) -> None:
@@ -122,9 +132,9 @@ class Wiring:
                 order.append("batcher")
 
         monkeypatch.setattr(app, "MsgPipeline", PipelineStub)
-        monkeypatch.setattr(app, "MsgHandler", lambda _batcher: "msg-handler")
-        monkeypatch.setattr(app, "EnrichHandler", lambda *_a: "enrich-handler")
-        monkeypatch.setattr(app, "JobsHandler", lambda *_a: "jobs-handler")
+        monkeypatch.setattr(app, "MsgHandler", returns(lambda: "msg-handler"))
+        monkeypatch.setattr(app, "EnrichHandler", returns(lambda: "enrich-handler"))
+        monkeypatch.setattr(app, "JobsHandler", returns(lambda: "jobs-handler"))
 
         class ResponderStub:
             def __init__(self, *_args: Any) -> None:
@@ -182,7 +192,8 @@ async def test_the_service_starts_in_the_documented_order_and_stops_in_reverse()
     assert order.index("signals") < order.index("pool") < order.index("bus:enricher")
     assert order.index("bus:enricher") < order.index("model") < order.index("profile")
     consumers = [i for i, entry in enumerate(order) if entry.startswith("consumer:")]
-    assert len(consumers) == 3 and min(consumers) > order.index("profile")
+    assert len(consumers) == 3
+    assert min(consumers) > order.index("profile")
     closing = [entry for entry in order if entry.startswith("close:")]
     assert closing == ["close:llm", "close:cache", "close:bus", "close:pool"]
     assert wiring.task_names == ["health", "heartbeat", "workers"]
@@ -201,7 +212,8 @@ async def test_the_consumers_have_the_documented_names_filters_and_limits(
     )
     assert msg_handler == "msg-handler"
     enrich, enrich_handler = wiring.specs["enricher-enrich"]
-    assert enrich.stream == "ENRICH" and enrich.concurrency == 4
+    assert enrich.stream == "ENRICH"
+    assert enrich.concurrency == 4
     assert enrich.filter_subjects == (
         subjects.ENRICH_TRANSCRIPT,
         subjects.ENRICH_OCR,

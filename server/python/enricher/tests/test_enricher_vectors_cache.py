@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import numpy as np
 import pytest
 from enricher_fakes import DIM, vector_for
@@ -42,7 +43,9 @@ def test_the_cache_form_is_float16_and_round_trips_closely() -> None:
     vector = vector_for("a")
     data = to_cache_bytes(vector)
     assert len(data) == DIM * 2
-    assert np.allclose(from_cache_bytes(data), vector, atol=1e-3)
+    restored = from_cache_bytes(data)
+    assert restored is not None
+    assert np.allclose(restored, vector, atol=1e-3)
 
 
 def test_a_cache_value_of_the_wrong_size_is_a_miss() -> None:
@@ -83,9 +86,11 @@ async def test_an_unreachable_cache_is_a_miss_not_an_error(
 
     monkeypatch.setattr(cache._client, "mget", broken)
     assert await cache.get_many(["a"]) == {}
-    monkeypatch.setattr(
-        cache._client, "pipeline", lambda **_: (_ for _ in ()).throw(RedisError("down"))
-    )
+
+    def pipeline_down(**_kwargs: object) -> None:
+        raise RedisError("down")
+
+    monkeypatch.setattr(cache._client, "pipeline", pipeline_down)
     await cache.put_many({"a": vector_for("a")})
 
 

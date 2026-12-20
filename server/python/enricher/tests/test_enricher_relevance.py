@@ -54,8 +54,8 @@ def stage(
 ) -> RelevanceStage:
     profile = InterestProfile({"banks": topic([basis(0)], [basis(1)])})
     return RelevanceStage(
-        pool,  # type: ignore[arg-type]
-        bus,  # type: ignore[arg-type]
+        pool,  # pyright: ignore[reportArgumentType]
+        bus,  # pyright: ignore[reportArgumentType]
         profile_stub(profile, threshold),
         LlmClient("http://litellm.test", SecretStr("k"), timeout=5.0),
         lookup or FakeLookup(),
@@ -89,7 +89,9 @@ async def test_a_message_below_the_floor_leaves_no_trace() -> None:
     route = respx.post(URL).mock(return_value=llm_answer(GOOD))
     pool, bus = FakePool(), FakeBus()
     await stage(pool, bus).run([candidate(0.2)])
-    assert pool.calls == [] and bus.published == [] and not route.called
+    assert pool.calls == []
+    assert bus.published == []
+    assert not route.called
 
 
 @respx.mock
@@ -112,11 +114,9 @@ async def test_above_the_threshold_the_model_is_asked_once_and_decides() -> None
     body = json.loads(route.calls.last.request.content)
     assert body["model"] == "smart"
     (write,) = pool.with_prefix("execute", "decided_by = 'llm'")
-    assert (
-        write[2][2] == "banks"
-        and write[2][3] == 0.9
-        and write[2][5] == "Открытие счёта нерезидентом."
-    )
+    assert write[2][2] == "banks"
+    assert write[2][3] == 0.9
+    assert write[2][5] == "Открытие счёта нерезидентом."
     payload = bus.published[-1][1].payload
     assert (payload.decided_by, payload.score, payload.topic) == ("llm", 0.9, "banks")
     assert bus.published[-1][1].id == "relevance:5:9:1"

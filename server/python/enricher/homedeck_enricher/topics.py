@@ -216,7 +216,8 @@ async def load_corpus(
     pool: "asyncpg.Pool[Any]", model: str, start: datetime, end: datetime
 ) -> Corpus | None:
     total = await pool.fetchval(
-        "SELECT count(*) FROM embeddings WHERE kind = 'text' AND model = $1 AND date >= $2 AND date < $3",
+        "SELECT count(*) FROM embeddings "
+        "WHERE kind = 'text' AND model = $1 AND date >= $2 AND date < $3",
         model,
         start,
         end,
@@ -233,7 +234,8 @@ async def load_corpus(
             "ON m.chat_id = e.chat_id AND m.msg_id = e.msg_id AND m.date = e.date "
             "WHERE e.kind = 'text' AND e.model = $1 AND e.date >= $2 AND e.date < $3 "
             "AND m.deleted_at IS NULL AND m.text IS NOT NULL "
-            "AND (hashtext(e.chat_id::text || ':' || e.msg_id::text)::bigint & 2147483647) % $4::bigint = 0",
+            "AND (hashtext(e.chat_id::text || ':' || e.msg_id::text)::bigint & 2147483647) "
+            "% $4::bigint = 0",
             model,
             start,
             end,
@@ -264,7 +266,7 @@ def fit_clusters(corpus: Corpus) -> list[Cluster]:
     from bertopic.vectorizers import ClassTfidfTransformer
     from hdbscan import HDBSCAN
     from sklearn.feature_extraction.text import CountVectorizer
-    from umap import UMAP
+    from umap.umap_ import UMAP
 
     count = len(corpus.texts)
     min_cluster = max(8, min(50, count // 500))
@@ -305,7 +307,7 @@ def fit_clusters(corpus: Corpus) -> list[Cluster]:
         centroid = (centre / norm if norm else centre).astype(np.float32)
         similarity = vectors @ centroid
         order = np.argsort(-similarity)
-        words = model.get_topic(topic_id) or []
+        words: Any = model.get_topic(topic_id) or []
         clusters.append(
             Cluster(
                 keywords=[str(word) for word, _ in words[:KEYWORDS]],
@@ -385,7 +387,8 @@ async def store_clusters(
         )
         for cluster in clusters:
             topic_id = await connection.fetchval(
-                "INSERT INTO topics (period_from, period_to, label, keywords, size, centroid, model) "
+                "INSERT INTO topics "
+                "(period_from, period_to, label, keywords, size, centroid, model) "
                 "VALUES ($1, $2, $3, $4, $5, $6::text::halfvec, $7) RETURNING topic_id",
                 start,
                 end,

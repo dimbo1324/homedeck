@@ -36,6 +36,9 @@ class EmbeddingService:
         """One vector per text, in order: from the cache when it has one."""
         hashes = [text_sha256(text) for text in texts]
         found = await self.cached(list(dict.fromkeys(hashes)))
-        missing = {sha: text for sha, text in zip(hashes, texts, strict=True) if sha not in found}
+        missing: dict[str, str] = {}
+        for sha, text in zip(hashes, texts, strict=True):
+            if sha not in found:
+                missing.setdefault(sha, text)
         found.update(await self.compute(missing))
         return [found[sha] for sha in hashes]

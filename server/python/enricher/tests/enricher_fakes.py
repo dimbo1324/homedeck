@@ -4,7 +4,6 @@ needs no model, a bus that keeps what it publishes."""
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
@@ -82,7 +81,7 @@ class FakePool:
     def _answer(self, sql: str) -> Any:
         for fragment, value in self.answers.items():
             if fragment in sql:
-                return value() if isinstance(value, Callable) else value
+                return value() if callable(value) else value
         return None
 
     @asynccontextmanager
@@ -136,7 +135,7 @@ class FakeLookup:
 def fake_service(embedder: FakeEmbedder, cache: Any) -> Any:
     from homedeck_enricher.service import EmbeddingService
 
-    return EmbeddingService(embedder, cache)  # type: ignore[arg-type]
+    return EmbeddingService(embedder, cache)  # pyright: ignore[reportArgumentType]
 
 
 def profile_stub(profile: Any, threshold: float = 0.45) -> Any:

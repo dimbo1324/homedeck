@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import numpy as np
 import pytest
 from enricher_fakes import DIM, FakeEmbedder, fake_service, vector_for
@@ -64,4 +65,5 @@ async def test_the_service_reports_the_models_tag_and_state(
     cache: EmbeddingCache, embedder: FakeEmbedder
 ) -> None:
     service = fake_service(embedder, cache)
-    assert service.tag == "bge-m3" and service.loaded
+    assert service.tag == "bge-m3"
+    assert service.loaded

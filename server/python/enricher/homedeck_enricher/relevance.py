@@ -124,7 +124,8 @@ class RelevanceStage:
             messages=[
                 ChatMessage.system(_SYSTEM),
                 ChatMessage.user(
-                    f"Interest: {topic} — {description}\n\nMessage:\n{clip(item.text, PROMPT_CHARS)}"
+                    f"Interest: {topic} — {description}\n\n"
+                    f"Message:\n{clip(item.text, PROMPT_CHARS)}"
                 ),
             ],
             temperature=0.1,
@@ -148,7 +149,8 @@ class RelevanceStage:
             summary.strip()[:600] if isinstance(summary, str) and summary.strip() else None
         )
         await self._pool.execute(
-            "INSERT INTO relevance (chat_id, msg_id, profile_topic, score, model, decided_by, summary) "
+            "INSERT INTO relevance "
+            "(chat_id, msg_id, profile_topic, score, model, decided_by, summary) "
             "VALUES ($1, $2, $3, $4, $5, 'llm', $6) "
             "ON CONFLICT (chat_id, msg_id, profile_topic) DO UPDATE SET "
             "score = EXCLUDED.score, model = EXCLUDED.model, decided_by = 'llm', "
@@ -175,7 +177,7 @@ class RelevanceStage:
             decided_by=decided_by,
         )
         version = 1 if decided_by == "llm" else 0
-        envelope = Envelope.with_id(
+        envelope = Envelope[RelevanceDone].with_id(
             message_event_id("relevance", item.chat_id, item.msg_id, version),
             subjects.ENRICH_RELEVANCE,
             self._bus.source,

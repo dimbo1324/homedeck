@@ -158,7 +158,8 @@ class ProfileManager:
     async def _fill_vectors(self) -> None:
         while True:
             rows = await self._pool.fetch(
-                "SELECT id, text FROM interest_examples WHERE vec IS NULL OR model IS DISTINCT FROM $1 "
+                "SELECT id, text FROM interest_examples "
+                "WHERE vec IS NULL OR model IS DISTINCT FROM $1 "
                 "ORDER BY id LIMIT $2",
                 self._service.tag,
                 FILL_BATCH,
@@ -168,7 +169,8 @@ class ProfileManager:
             vectors = await self._service.vectors([r["text"] for r in rows])
             async with self._pool.acquire() as connection, connection.transaction():
                 await connection.executemany(
-                    "UPDATE interest_examples SET vec = $2::text::halfvec, model = $3 WHERE id = $1",
+                    "UPDATE interest_examples SET vec = $2::text::halfvec, model = $3 "
+                    "WHERE id = $1",
                     [
                         (row["id"], to_literal(vector), self._service.tag)
                         for row, vector in zip(rows, vectors, strict=True)

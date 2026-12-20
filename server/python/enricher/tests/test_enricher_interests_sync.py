@@ -45,7 +45,8 @@ async def test_the_file_is_synchronised_embedded_and_resynchronised_on_change(
     }
     assert await pool.fetchval("SELECT count(*) FROM interest_examples WHERE vec IS NULL") == 0
     profile = manager.profile.topics["banks"]
-    assert profile.positives.shape == (2, 1024) and profile.negatives.shape == (1, 1024)
+    assert profile.positives.shape == (2, 1024)
+    assert profile.negatives.shape == (1, 1024)
     assert profile.description == "Банки Уругвая"
 
     embedded = sum(len(call) for call in embedder.calls)
@@ -55,7 +56,8 @@ async def test_the_file_is_synchronised_embedded_and_resynchronised_on_change(
     path.write_text(SECOND, encoding="utf-8")
     await manager.refresh()
     texts = {text for _, _, text, _ in await rows(pool)}
-    assert "Как открыть счёт" not in texts and "Комиссия за перевод" in texts
+    assert "Как открыть счёт" not in texts
+    assert "Комиссия за перевод" in texts
 
 
 @pytest.mark.integration
@@ -65,7 +67,8 @@ async def test_feedback_examples_survive_a_file_change_and_get_their_vectors(
     path = tmp_path / "interests.toml"
     path.write_text(FIRST, encoding="utf-8")
     await pool.execute(
-        "INSERT INTO interest_examples (topic, polarity, text, source) VALUES ('banks', 'positive', 'пример из кнопки', 'feedback')"
+        "INSERT INTO interest_examples (topic, polarity, text, source) "
+        "VALUES ('banks', 'positive', 'пример из кнопки', 'feedback')"
     )
     manager = ProfileManager(pool, path, fake_service(FakeEmbedder(), cache), 0.45)
     await manager.refresh()

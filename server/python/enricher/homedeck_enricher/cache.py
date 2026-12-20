@@ -18,7 +18,8 @@ class EmbeddingCache:
 
     @classmethod
     def from_url(cls, url: str, model: str) -> "EmbeddingCache":
-        return cls(Redis.from_url(url, decode_responses=False, socket_timeout=3), model)
+        client = Redis.from_url(url, decode_responses=False, socket_timeout=3)  # pyright: ignore[reportUnknownMemberType]
+        return cls(client, model)
 
     async def aclose(self) -> None:
         await self._client.aclose()

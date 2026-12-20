@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -10,6 +10,7 @@ from homedeck_common.bus import Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.errors import BusError
 from homedeck_common.events import Envelope, MsgEdited, MsgIngested
 from homedeck_enricher import msg_consumer, store
+from homedeck_enricher.batcher import MicroBatcher
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.msg_consumer import MsgHandler, MsgItem, MsgPipeline
 from homedeck_enricher.textrules import text_sha256
@@ -65,7 +66,7 @@ def pipeline(
     embedder: FakeEmbedder, cache: EmbeddingCache, bus: FakeBus | None = None
 ) -> tuple[MsgPipeline, FakeRelevance, FakeBus]:
     relevance, bus = FakeRelevance(), bus or FakeBus()
-    return MsgPipeline(FakePool(), bus, fake_service(embedder, cache), relevance), relevance, bus  # type: ignore[arg-type]
+    return MsgPipeline(FakePool(), bus, fake_service(embedder, cache), relevance), relevance, bus  # pyright: ignore[reportArgumentType]
 
 
 def item(
@@ -141,7 +142,9 @@ async def test_a_redelivery_writes_nothing_but_still_announces(
     fake_store.known[(5, 1)] = (text_sha256(TEXT), "bge-m3")
     pipe, relevance, bus = pipeline(embedder, cache)
     assert await pipe.process([item()]) == [None]
-    assert embedder.calls == [] and fake_store.upserts == [] and relevance.seen == []
+    assert embedder.calls == []
+    assert fake_store.upserts == []
+    assert relevance.seen == []
     assert len(bus.published) == 1
 
 
@@ -150,7 +153,9 @@ async def test_a_message_that_is_not_worth_an_embedding_is_skipped(
 ) -> None:
     pipe, _, bus = pipeline(embedder, cache)
     assert await pipe.process([item(text="ок"), item(2, text=None)]) == [None, None]
-    assert embedder.calls == [] and bus.published == [] and fake_store.deleted == []
+    assert embedder.calls == []
+    assert bus.published == []
+    assert fake_store.deleted == []
 
 
 async def test_an_edit_that_leaves_nothing_to_embed_removes_the_stale_embedding(
@@ -199,15 +204,17 @@ class FakeBatcher:
 
 
 def delivery(subject: str, payload: bytes) -> Delivery:
-    return Delivery(SimpleNamespace(subject=subject, data=payload), 1)  # type: ignore[arg-type]
+    return Delivery(SimpleNamespace(subject=subject, data=payload), 1)  # pyright: ignore[reportArgumentType]
 
 
 async def test_an_ingested_event_becomes_a_batch_item() -> None:
     batcher = FakeBatcher()
     event = MsgIngested(chat_id=5, msg_id=9, date=DATE, text=TEXT, text_hash=42)
-    await MsgHandler(batcher)(
-        delivery("msg.ingested.5", Envelope.new("msg.ingested.5", "indexer", event).encode())
-    )  # type: ignore[arg-type]
+    await MsgHandler(cast("MicroBatcher[MsgItem]", batcher))(
+        delivery(
+            "msg.ingested.5", Envelope[MsgIngested].new("msg.ingested.5", "indexer", event).encode()
+        )
+    )
     assert batcher.items == [MsgItem(5, 9, DATE, TEXT, 42, 0)]
 
 
@@ -217,15 +224,15 @@ async def test_an_edited_event_is_versioned_by_its_edit_time() -> None:
     event = MsgEdited(
         chat_id=5, msg_id=9, date=DATE, edit_date=edit_date, text="новый текст сообщения"
     )
-    await MsgHandler(batcher)(
-        delivery("msg.edited.5", Envelope.new("msg.edited.5", "indexer", event).encode())
-    )  # type: ignore[arg-type]
+    await MsgHandler(cast("MicroBatcher[MsgItem]", batcher))(
+        delivery("msg.edited.5", Envelope[MsgEdited].new("msg.edited.5", "indexer", event).encode())
+    )
     assert batcher.items[0].version == int(edit_date.timestamp())
 
 
 async def test_other_subjects_are_ignored_and_a_broken_payload_is_fatal() -> None:
     batcher = FakeBatcher()
-    handler = MsgHandler(batcher)  # type: ignore[arg-type]
+    handler = MsgHandler(cast("MicroBatcher[MsgItem]", batcher))
     await handler(delivery("msg.deleted.5", b"{}"))
     assert batcher.items == []
     with pytest.raises(HandlerFatal):

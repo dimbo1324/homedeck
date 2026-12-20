@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -32,7 +33,7 @@ LONG = "Расшифровка голосового сообщения про о
 
 
 def delivery(subject: str, envelope: Envelope[Any]) -> Delivery:
-    return Delivery(SimpleNamespace(subject=subject, data=envelope.encode()), 1)  # type: ignore[arg-type]
+    return Delivery(SimpleNamespace(subject=subject, data=envelope.encode()), 1)  # pyright: ignore[reportArgumentType]
 
 
 @pytest.fixture
@@ -58,14 +59,16 @@ def handler(
     pool: FakePool, cache: EmbeddingCache, embedder: FakeEmbedder
 ) -> tuple[EnrichHandler, FakeBus]:
     bus = FakeBus()
-    return EnrichHandler(pool, bus, fake_service(embedder, cache)), bus  # type: ignore[arg-type]
+    return EnrichHandler(pool, bus, fake_service(embedder, cache)), bus  # pyright: ignore[reportArgumentType]
 
 
 def ocr(chat: int = 5, msg: int = 7) -> Envelope[Any]:
     media = MediaRef(
         chat_id=chat, msg_id=msg, date=NOW, sha256="ab" * 32, media_type=MediaType.PHOTO
     )
-    return Envelope.new("enrich.done.ocr", "vision", OcrDone(media=media, model="m", chars=10))
+    return Envelope[OcrDone].new(
+        "enrich.done.ocr", "vision", OcrDone(media=media, model="m", chars=10)
+    )
 
 
 def link(status: str = "ok", text: str | None = LONG) -> Envelope[Any]:
@@ -78,7 +81,7 @@ def link(status: str = "ok", text: str | None = LONG) -> Envelope[Any]:
         text=text,
         fetched_at=NOW,
     )
-    return Envelope.new("enrich.done.link", "linker", LinkDone(link=result))
+    return Envelope[LinkDone].new("enrich.done.link", "linker", LinkDone(link=result))
 
 
 async def test_media_text_is_embedded_as_kind_media(
@@ -110,7 +113,8 @@ async def test_nothing_is_embedded_when_there_is_no_row_or_no_real_text(
         entry, bus = handler(FakePool({"FROM message_media": answer}), cache, embedder)
         await entry(delivery("enrich.done.ocr", ocr()))
         assert bus.published == []
-    assert recorded["upserts"] == [] and embedder.calls == []
+    assert recorded["upserts"] == []
+    assert embedder.calls == []
 
 
 async def test_an_embedding_already_stored_for_the_same_text_is_kept(
@@ -121,7 +125,9 @@ async def test_an_embedding_already_stored_for_the_same_text_is_kept(
         FakePool({"FROM message_media": {"text": LONG, "description": None}}), cache, embedder
     )
     await entry(delivery("enrich.done.ocr", ocr()))
-    assert recorded["upserts"] == [] and embedder.calls == [] and len(bus.published) == 1
+    assert recorded["upserts"] == []
+    assert embedder.calls == []
+    assert len(bus.published) == 1
 
 
 async def test_a_link_text_is_embedded_once_for_every_message_that_carries_it(
@@ -148,7 +154,8 @@ async def test_a_link_that_gave_no_text_is_skipped(
         embedder,
     )
     await entry(delivery("enrich.done.link", envelope))
-    assert bus.published == [] and embedder.calls == []
+    assert bus.published == []
+    assert embedder.calls == []
 
 
 async def test_a_database_failure_asks_for_a_retry(
@@ -180,7 +187,7 @@ class StubService:
 
 
 def responder(service: StubService) -> EmbedResponder:
-    return EmbedResponder(FakeBus(), service)  # type: ignore[arg-type]
+    return EmbedResponder(FakeBus(), service)  # pyright: ignore[reportArgumentType]
 
 
 async def test_a_query_gets_one_vector_per_text() -> None:
@@ -193,7 +200,8 @@ async def test_a_query_gets_one_vector_per_text() -> None:
 
 async def test_an_empty_request_gets_an_empty_reply() -> None:
     reply = await responder(StubService())._answer(EmbedRequest(texts=[]).to_json_bytes())
-    assert reply.vectors == [] and reply.error is None
+    assert reply.vectors == []
+    assert reply.error is None
 
 
 @pytest.mark.parametrize(
@@ -218,7 +226,9 @@ async def test_bad_requests_and_failures_are_answered_with_an_error(
     request_bytes: bytes, service: StubService, fragment: str
 ) -> None:
     reply = await responder(service)._answer(request_bytes)
-    assert reply.vectors == [] and reply.error is not None and fragment in reply.error
+    assert reply.vectors == []
+    assert reply.error is not None
+    assert fragment in reply.error
     assert EmbedReply.model_validate_json(reply.to_json_bytes()).error == reply.error
 
 
@@ -226,7 +236,8 @@ async def test_the_limit_itself_is_allowed() -> None:
     reply = await responder(StubService())._answer(
         EmbedRequest(texts=["x"] * rpc.MAX_TEXTS).to_json_bytes()
     )
-    assert reply.error is None and len(reply.vectors) == rpc.MAX_TEXTS
+    assert reply.error is None
+    assert len(reply.vectors) == rpc.MAX_TEXTS
 
 
 @pytest.fixture
@@ -250,11 +261,11 @@ def topics_run(monkeypatch: pytest.MonkeyPatch) -> list[tuple[datetime, datetime
 
 
 def jobs_handler() -> JobsHandler:
-    return JobsHandler(FakePool(), None, None, "bge-m3")  # type: ignore[arg-type]
+    return JobsHandler(FakePool(), None, None, "bge-m3")  # pyright: ignore[reportArgumentType]
 
 
 def job_delivery(subject: str, job: PeriodJob) -> Delivery:
-    return delivery(subject, Envelope.new(subject, "scheduler", job))
+    return delivery(subject, Envelope[PeriodJob].new(subject, "scheduler", job))
 
 
 async def test_the_default_period_is_the_last_seven_days(
@@ -269,9 +280,13 @@ async def test_an_explicit_period_is_used_and_a_reversed_one_is_ignored(
     topics_run: list[tuple[datetime, datetime]],
 ) -> None:
     start, end = NOW - timedelta(days=2), NOW
-    await jobs_handler()(job_delivery("job.topics", PeriodJob(**{"from": start}, to=end)))
+    await jobs_handler()(
+        job_delivery("job.topics", PeriodJob.model_validate({"from": start, "to": end}))
+    )
     assert topics_run == [(start, end)]
-    await jobs_handler()(job_delivery("job.topics", PeriodJob(**{"from": end}, to=start)))
+    await jobs_handler()(
+        job_delivery("job.topics", PeriodJob.model_validate({"from": end, "to": start}))
+    )
     assert len(topics_run) == 1
 
 

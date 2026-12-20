@@ -49,7 +49,7 @@ class Embedder:
         torch.set_num_threads(self._threads)
         model = SentenceTransformer(self._model_id, device="cpu")
         model.max_seq_length = MAX_SEQ_LENGTH
-        dimension = model.get_sentence_embedding_dimension()
+        dimension = model.get_embedding_dimension()
         if dimension != DIM:
             raise RuntimeError(f"the model has {dimension} dimensions where {DIM} are stored")
         self._model = model

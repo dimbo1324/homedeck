@@ -156,7 +156,7 @@ class MsgPipeline:
             target=EmbeddingTarget.TEXT,
             model=self._service.tag,
         )
-        envelope = Envelope.with_id(
+        envelope = Envelope[EmbeddingDone].with_id(
             message_event_id("embedding", item.chat_id, item.msg_id, item.version),
             subjects.ENRICH_EMBEDDING,
             self._bus.source,

@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 from pathlib import Path
 from typing import Any
 
@@ -94,7 +95,8 @@ async def test_an_unchanged_file_is_not_synchronised_twice(
     await profile._sync_file()
     first = len(pool.calls)
     await profile._sync_file()
-    assert first > 0 and len(pool.calls) == first
+    assert first > 0
+    assert len(pool.calls) == first
 
 
 async def test_a_broken_file_is_remembered_and_keeps_the_last_profile(

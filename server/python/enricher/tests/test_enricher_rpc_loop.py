@@ -59,7 +59,7 @@ class Service:
 async def started() -> tuple[FakeClient, asyncio.Event, asyncio.Task[None]]:
     client = FakeClient()
     stop = asyncio.Event()
-    responder = EmbedResponder(SimpleNamespace(client=client), Service())  # type: ignore[arg-type]
+    responder = EmbedResponder(SimpleNamespace(client=client), Service())  # pyright: ignore[reportArgumentType]
     task = asyncio.create_task(responder.run(stop))
     await asyncio.wait_for(client.subscribed.wait(), timeout=5)
     return client, stop, task

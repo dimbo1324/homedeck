@@ -1,3 +1,4 @@
+# pyright: reportPrivateUsage=false
 import asyncio
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ def manager(
     pool: FakePool, cache: EmbeddingCache, embedder: FakeEmbedder | None = None
 ) -> tuple[ProfileManager, FakeEmbedder]:
     embedder = embedder or FakeEmbedder()
-    return ProfileManager(pool, Path("absent.toml"), fake_service(embedder, cache), 0.45), embedder  # type: ignore[arg-type]
+    return ProfileManager(pool, Path("absent.toml"), fake_service(embedder, cache), 0.45), embedder  # pyright: ignore[reportArgumentType]
 
 
 async def test_examples_without_a_vector_are_embedded_in_batches_until_none_are_left(
@@ -47,7 +48,8 @@ async def test_nothing_to_fill_makes_no_embedding_and_no_update(cache: Embedding
     pool = FakePool({"vec IS NULL OR": []})
     profile, embedder = manager(pool, cache)
     await profile._fill_vectors()
-    assert embedder.calls == [] and pool.with_prefix("executemany") == []
+    assert embedder.calls == []
+    assert pool.with_prefix("executemany") == []
 
 
 async def test_stored_vectors_become_positive_and_negative_matrices_per_topic(
@@ -65,10 +67,12 @@ async def test_stored_vectors_become_positive_and_negative_matrices_per_topic(
     profile._descriptions = {"banks": "Банки Уругвая"}
     await profile._load()
     banks, docs = profile.profile.topics["banks"], profile.profile.topics["docs"]
-    assert banks.positives.shape == (2, 1024) and banks.negatives.shape == (1, 1024)
+    assert banks.positives.shape == (2, 1024)
+    assert banks.negatives.shape == (1, 1024)
     assert np.allclose(banks.positives[1], basis(1))
     assert banks.description == "Банки Уругвая"
-    assert docs.description == "docs" and docs.negatives.shape == (0, 1024)
+    assert docs.description == "docs"
+    assert docs.negatives.shape == (0, 1024)
     assert pool.with_prefix("fetch", "vec IS NOT NULL")[0][2] == ("bge-m3",)
 
 
