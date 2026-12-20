@@ -15,6 +15,7 @@ mod network_isolation;
 mod packaging_assets;
 mod report_redaction;
 mod scripts;
+mod server;
 mod sync_agents;
 
 use std::collections::BTreeMap;
@@ -41,6 +42,8 @@ Commands:
   install-hooks           Install the formatting pre-commit hook
   package                 Build the platform's installer(s) (NSIS; deb/rpm/AppImage; app/dmg)
   golden                  Regenerate golden references by running legacy (needs Python)
+  server [--quick] [--docker]  HomeDeck Server only (server/): Rust and Python checks;
+                          --docker also runs the tests that need Docker
   doctor                  Read-only environment diagnostics
 ";
 
@@ -255,7 +258,7 @@ fn step(root: &Path, label: &str, program: &str, args: &[&str]) -> Result<(), St
     }
 }
 
-/// Runs the full ten (or, `--quick`, six) gate sections, **not** stopping at the first
+/// Runs the full twelve (or, `--quick`, eight) gate sections, **not** stopping at the first
 /// failure (audit 2026-09-07, G-2) — a version bump the gate's own installer check would
 /// have caught two sections ago used to hide behind whichever check happened to run
 /// first; running every section and reporting all of them lets one gate invocation say
@@ -316,6 +319,10 @@ fn gate(root: &Path, quick: bool) -> Result<(), String> {
     if !quick {
         timed_section!("dev scripts", || scripts::gate_checks(root));
     }
+    timed_section!("server rust", || server::rust_checks(root, quick, false));
+    timed_section!("server python", || server::python_checks(
+        root, quick, false
+    ));
     timed_section!("agents sync", || sync_agents::run(root, true)
         .map_err(|error| format!("sync-agents: {error}")));
     // Source-only, so it runs in the quick gate too: a report that starts reading raw
@@ -413,6 +420,19 @@ fn main() -> ExitCode {
         "install-hooks" => hooks::install(&root).map_err(|error| format!("install-hooks: {error}")),
         "package" => frontend::package(&root).map_err(|error| format!("package: {error}")),
         "golden" => golden::run(&root).map_err(|error| format!("golden: {error}")),
+        "server" => {
+            let (quick, docker) = (has("--quick"), has("--docker"));
+            let rust = server::rust_checks(&root, quick, docker);
+            let python = server::python_checks(&root, quick, docker);
+            match (rust, python) {
+                (Ok(()), Ok(())) => Ok(()),
+                (rust, python) => Err([rust.err(), python.err()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(", ")),
+            }
+        }
         "doctor" => {
             doctor(&root);
             Ok(())

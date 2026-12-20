@@ -6,6 +6,15 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-20 — HomeDeck Server in the gate
+
+**Changed.** `project/11-commands.md` names the command `cargo xtask server [--docker]`, and
+`project/15-command-reference.md` describes the two new gate sections, `server rust` and
+`server python`. **Why.** The server
+is a separate Cargo workspace and a uv workspace (Q70), so the root sections never reached it,
+and "the full gate is green" said nothing about it. **Decided by** the owner's instruction of
+2026-12-20 to build, test and run the server (Q71); the change adds checks and loosens none.
+
 ## 2026-12-16 — the knowledge base in the maps; invariant I12 as a guardrail
 
 **Changed.** `project/16-repository-map.md` says what stage T4 put in `homedeck-knowledge`

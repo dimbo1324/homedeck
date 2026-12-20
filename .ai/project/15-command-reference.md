@@ -203,6 +203,16 @@ deleted first. Under CI, the same summary is appended to `$GITHUB_STEP_SUMMARY`
 automatically, and `target/gate-logs/latest/` uploads as a build artifact when the gate
 step fails (`.github/workflows/ci.yml`).
 
+## HomeDeck Server's sections
+
+`server/` is its own Cargo workspace and uv workspace (Q70), so the root sections never reach
+it. The gate has two sections for it: `server rust` (fmt, clippy with warnings denied, tests,
+`cargo deny` against the root `deny.toml`) and `server python` (ruff, ruff format, pyright,
+pytest). `cargo xtask server` runs only those; with `--docker` it adds the tests that need
+Docker (`#[ignore]` in Rust, `HOMEDECK_INTEGRATION=1` in Python), which the gate leaves out so
+that it runs on a machine without Docker. A missing `uv` skips the Python section with a
+notice, and fails it under `CI`.
+
 ## Platform notes
 
 Target: **Windows 10/11, macOS and Linux**, as of the owner decision 2026-09-06, which
