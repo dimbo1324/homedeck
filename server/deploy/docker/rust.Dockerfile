@@ -52,15 +52,54 @@ FROM runtime AS agent
 COPY --from=builder /out/agent /usr/local/bin/agent
 ENTRYPOINT ["/usr/local/bin/agent"]
 
-# The control API also runs nightly backups with pg_dump.
+# The control API also runs nightly backups with pg_dump, which refuses a server newer than
+# itself: the client comes from PostgreSQL's own repository, at the server's major version.
 FROM runtime AS control-api
+ARG PG_MAJOR=17
 USER root
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client-15 \
+ && apt-get install -y --no-install-recommends gnupg \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}" \
+ && apt-get purge -y gnupg && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 USER homedeck
 COPY --from=builder /out/control-api /usr/local/bin/control-api
 ENTRYPOINT ["/usr/local/bin/control-api"]
+
+# CrispASR for the processor: a machine without an NVIDIA card (owner decision 2026-12-20,
+# Q71). The default target in compose.yaml; compose.gpu.yaml switches to the CUDA one.
+FROM debian:bookworm-slim AS crispasr-cpu
+ARG CRISPASR_REPO=https://github.com/CrispStrobe/CrispASR.git
+ARG CRISPASR_REF=main
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone --depth 1 --branch "${CRISPASR_REF}" "${CRISPASR_REPO}" /crispasr
+WORKDIR /crispasr
+RUN cmake -B build -DCMAKE_BUILD_TYPE=Release \
+ && cmake --build build --config Release -j"$(nproc)" \
+ && mkdir -p /opt/crispasr \
+ && find build -maxdepth 3 -type f -name 'crispasr*' -perm -u+x -exec cp {} /opt/crispasr/ \; \
+ && find build -type f -name '*.so*' -exec cp {} /opt/crispasr/ \;
+
+FROM debian:bookworm-slim AS transcriber-cpu
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg libgomp1 tzdata \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin homedeck
+COPY --from=crispasr-cpu /opt/crispasr /opt/crispasr
+ENV LD_LIBRARY_PATH=/opt/crispasr \
+    CRISPASR_BIN=/opt/crispasr/crispasr \
+    FFMPEG_BIN=/usr/bin/ffmpeg
+COPY --from=builder /out/transcriber /usr/local/bin/transcriber
+USER homedeck
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/transcriber"]
 
 # CrispASR built with CUDA for the RTX 3050 (spec F-TR-1). Under WSL2 the NVIDIA card is
 # reliable through CUDA, not Vulkan, so the desktop's Vulkan builds are not used here.

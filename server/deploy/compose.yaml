@@ -161,6 +161,8 @@ services:
 
   # ------------------------------------------------------------------ AI
 
+  # Only where a local model runs (profile local-llm, HOMEDECK_LOCAL_MODEL=on); otherwise
+  # every model call goes to the cloud and a local_only chat is given to no model.
   ollama:
     <<: *service
     image: ollama/ollama:latest
@@ -170,14 +172,15 @@ services:
       OLLAMA_NUM_PARALLEL: "1"
     volumes: [ollama-models:/root/.ollama]
     networks: [core, egress]
-    profiles: [ai]
+    profiles: [local-llm]
 
   litellm:
     <<: *service
     image: ghcr.io/berriai/litellm:main-stable
     entrypoint: ["/bin/sh", "/app/entrypoint.sh"]
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      # config.yaml with a local model, config.cloud.yaml without (deploy/machines/*.env).
+      - ./litellm/${LITELLM_CONFIG:-config.cloud.yaml}:/app/config.yaml:ro
       - ./litellm/entrypoint.sh:/app/entrypoint.sh:ro
     secrets: [pg_password, litellm_key, gemini_api_key, groq_api_key, openrouter_api_key, mistral_api_key]
     networks: [core, egress]
@@ -239,9 +242,10 @@ services:
 
   # ------------------------------------------------------------------ media
 
+  # On the processor unless compose.gpu.yaml gives it the NVIDIA card.
   transcriber:
     <<: *service
-    build: { <<: *rust-build, target: transcriber }
+    build: { <<: *rust-build, target: transcriber-cpu }
     environment:
       HOMEDECK_SERVICE: transcriber
       NATS_USER: svc

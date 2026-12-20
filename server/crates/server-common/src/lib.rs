@@ -28,6 +28,7 @@ pub mod ids;
 pub mod links;
 pub mod llm;
 pub mod logging;
+pub mod machine;
 pub mod privacy;
 pub mod secret;
 pub mod shutdown;

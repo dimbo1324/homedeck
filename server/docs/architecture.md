@@ -69,7 +69,11 @@ Delivery: durable pull consumers, explicit ack, five attempts with pauses of 10 
 - **Model calls**: `LlmClient` accepts only a `CheckedAlias`, which only `privacy::check` can
   make; a task touching a `local_only` chat gets `smart-local` (no cloud fallback in
   LiteLLM's configuration). A chat the database does not know yet counts as local only.
-- **Logs**: identifiers only.
+- **Logs**: identifiers only, one shape for every service, a trace id across services
+  (`docs/logging.md`); a guard redacts what slips through.
+- **No local model, no model**: on a machine without one, a task touching a `local_only`
+  chat is refused by `privacy::check` (`LocalModelUnavailable`) and left undone, never sent
+  to a cloud alias.
 - **The linker** is on the `sandbox` network with NATS alone, as a NATS user that may only
   consume its own jobs and publish link results; it cannot reach Postgres or command the
   collector, and it refuses private and local addresses on every hop.
@@ -91,6 +95,23 @@ The control API is the only migrator and the only provisioner of streams; the ot
 services wait for it to be healthy. Nightly `pg_dump` is run by the control API itself
 (it carries the Postgres client) rather than by a separate container.
 
+## Machines
+
+The same images and the same code run on two kinds of machine (Q71), chosen by a file of
+`deploy/machines/` that `deploy/setup.ps1` copies into `.env`:
+
+| | `nvidia.env` (ASUS TUF F16, RTX 3050 6 GB) | `cpu.env` (a PC without an NVIDIA card) |
+|---|---|---|
+| Compose files | `compose.yaml` + `compose.gpu.yaml` | `compose.yaml` |
+| Speech | CrispASR on CUDA, under the GPU lock | CrispASR on the processor (`transcriber-cpu`) |
+| Local model | Ollama (profile `local-llm`), `config.yaml` | none, `config.cloud.yaml` |
+| `local_only` chats | summarised and classified locally | collected, indexed, searched; no model |
+
+`server_common::machine` tells a worker what it has (threads, memory, the card, whether a
+local model runs); every value can be overridden by an environment variable. LiteLLM serves
+`small` (cloud) beside `smart`; a request for `local-small` becomes `small` where no local
+model runs, unless a `local_only` chat is involved.
+
 ## Decisions taken while writing the code
 
 | Decision | Why |
@@ -100,6 +121,8 @@ services wait for it to be healthy. Nightly `pg_dump` is run by the control API 
 | The model gateway is called with `reqwest` from `server-common`, not through `homedeck-ai-api` | That crate allows plain HTTP only to loopback, and `http://litellm:4000` is not loopback; widening its policy would loosen a desktop rule. |
 | `knowledge-core` depends on `homedeck-knowledge` instead of extracting its pure modules | Extraction changes the desktop crate, which cannot be built and checked in this session. |
 | Runtime sqlx queries only | A build needs neither a database nor offline query data. |
+| `sqlx` 0.9.1, not 0.8 | 0.8's optional SQLite half links another `libsqlite3-sys` than homedeck's `rusqlite`; cargo allows one per lock. Every dynamic SQL string is marked `AssertSqlSafe` after reading what it interpolates. |
+| Logging over `tracing` with our own JSON layer | One flat line per finished process with the fields of the processes around it, a trace id carried by bus and HTTP headers, settings re-read while running; Python writes the same shape. |
 | Docker build cache mounts instead of cargo-chef | cargo-chef cannot skeletonise path dependencies outside the workspace root. |
 | NATS users `svc` and `linker` | The service that reads the open web gets the narrowest permissions. |
 | A chat added by invitation link is `local_only` by default | A private group is the case the flag exists for; the safe default. |

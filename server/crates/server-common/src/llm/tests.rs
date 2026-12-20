@@ -82,9 +82,9 @@ async fn tools_ask_for_automatic_choice() {
         tools: vec![json!({ "type": "function", "function": { "name": "t" } })],
         ..ChatRequest::default()
     };
-    client(&server).await.chat(alias(ModelAlias::LocalSmall).await, request).await.unwrap();
+    client(&server).await.chat(alias(ModelAlias::Smart).await, request).await.unwrap();
     let body = sent(&server).await;
-    assert_eq!(body["model"], "local-small");
+    assert_eq!(body["model"], "smart");
     assert_eq!(body["tool_choice"], "auto");
     assert_eq!(body["tools"][0]["function"]["name"], "t");
 }

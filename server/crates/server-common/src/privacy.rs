@@ -25,6 +25,10 @@ pub enum ModelAlias {
     /// What `smart` becomes for a task that touches a `local_only` chat.
     #[serde(rename = "smart-local")]
     SmartLocal,
+    /// The free cloud chain of small models: what `local-small` becomes on a machine that
+    /// serves no local model.
+    #[serde(rename = "small")]
+    Small,
 }
 
 impl ModelAlias {
@@ -33,11 +37,28 @@ impl ModelAlias {
             Self::LocalSmall => "local-small",
             Self::Smart => "smart",
             Self::SmartLocal => "smart-local",
+            Self::Small => "small",
         }
     }
 
     pub fn is_local(self) -> bool {
-        !matches!(self, Self::Smart)
+        matches!(self, Self::LocalSmall | Self::SmartLocal)
+    }
+
+    /// The local alias of the same size.
+    fn local(self) -> Self {
+        match self {
+            Self::Smart | Self::SmartLocal => Self::SmartLocal,
+            Self::Small | Self::LocalSmall => Self::LocalSmall,
+        }
+    }
+
+    /// The cloud alias of the same size.
+    fn cloud(self) -> Self {
+        match self {
+            Self::Smart | Self::SmartLocal => Self::Smart,
+            Self::Small | Self::LocalSmall => Self::Small,
+        }
     }
 }
 
@@ -74,20 +95,38 @@ impl CheckedAlias {
     }
 
     /// A task that reads no chat at all (a prompt about the owner's own interests profile):
-    /// nothing private is in it, so the requested alias stands.
+    /// nothing private is in it, so the requested alias stands, or its cloud twin where no
+    /// local model runs.
     pub fn without_chat_data(alias: ModelAlias) -> Self {
-        Self { alias }
+        let local_model = crate::machine::current().local_model;
+        Self { alias: if alias.is_local() && !local_model { alias.cloud() } else { alias } }
     }
 }
 
 /// The alias a task may use. A lookup that fails refuses the call rather than guessing: a
 /// wrong guess sends a private chat to a cloud provider.
+///
+/// | Asked | A `local_only` chat in scope | Local model | Result |
+/// |---|---|---|---|
+/// | local | — | yes | the alias asked for, no lookup |
+/// | any | yes | yes | the local alias of that size |
+/// | any | yes | no | [`CommonError::LocalModelUnavailable`] |
+/// | any | no | — | the alias asked for; a local one becomes its cloud twin without a local model |
 pub async fn check(
     requested: ModelAlias,
     scope: &Scope,
     lookup: &dyn LocalOnlyLookup,
 ) -> Result<CheckedAlias> {
-    if requested.is_local() {
+    check_on(requested, scope, lookup, crate::machine::current().local_model).await
+}
+
+async fn check_on(
+    requested: ModelAlias,
+    scope: &Scope,
+    lookup: &dyn LocalOnlyLookup,
+    local_model: bool,
+) -> Result<CheckedAlias> {
+    if requested.is_local() && local_model {
         return Ok(CheckedAlias { alias: requested });
     }
     let touches_local_only = match scope {
@@ -100,13 +139,13 @@ pub async fn check(
         Scope::AllChats => lookup.any_local_only_anywhere().await,
     }
     .map_err(|error| CommonError::Privacy(format!("local_only lookup failed: {error}")))?;
-    Ok(CheckedAlias {
-        alias: if touches_local_only {
-            ModelAlias::SmartLocal
-        } else {
-            requested
-        },
-    })
+    let alias = match (touches_local_only, local_model) {
+        (true, true) => requested.local(),
+        (true, false) => return Err(CommonError::LocalModelUnavailable),
+        (false, true) => requested,
+        (false, false) => requested.cloud(),
+    };
+    Ok(CheckedAlias { alias })
 }
 
 #[cfg(test)]

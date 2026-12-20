@@ -66,7 +66,7 @@ A service never depends on another service.
 
 ## Privacy and safety
 
-- **Logs carry identifiers only**: `chat_id`, `msg_id`, `sha256`, `url_hash`, counts,
+- **Logs carry identifiers only** (`docs/logging.md`): `chat_id`, `msg_id`, `sha256`, `url_hash`, counts,
   durations. Never a message text, a name, a username of a group member, a phone number, an
   invitation hash, a code, a password or a token — not in logs, not in error texts, not in
   `Debug` output. `SecretString` keeps secrets out of `Debug`.
@@ -137,6 +137,15 @@ the `core` network) → bus → health server (`/healthz`, `/readyz`) → heartb
 
 ## Owner instructions in force (2026-12-20)
 
-The code is being written ahead of the first build: nothing is compiled or run yet, and
-tests are written after the business logic. Expect the first build to need fixes; record
-any API you were unsure of in your hand-back so the fixer knows where to look.
+Building, running, container images and experiments are allowed (Q71). The workers adapt to
+the machine they run on (`server_common::machine`, `deploy/machines/`): an NVIDIA card is
+used when present and never required. Cloud model APIs are always connected; a `local_only`
+chat still reaches no cloud model.
+
+## Logging
+
+`docs/logging.md` is binding. In short: a unit of work is a process
+(`observe(process!("<area>.<name>", ids…), work)`) that logs one line when it ends; `msg`
+is a fixed phrase and values are fields; a service's `main` is `logging::service`; nothing
+private is ever logged, and the guard in `contracts/logging/guard.json` is a safety net, not
+permission.

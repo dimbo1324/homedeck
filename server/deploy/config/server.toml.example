@@ -74,3 +74,14 @@ answer_cache_hours = 24
 # [[schedules]]
 # name = "golden"
 # enabled = true
+
+[logging]                       # docs/logging.md; re-read every 15 s, no restart needed
+level = "info"                  # off | error | warn | info | debug | trace
+starts = false                  # also a line when a process starts
+
+# [logging.services]            # deeper for one service
+# indexer = "debug"
+
+# [logging.areas]               # deeper for one part, in every service
+# bus = "debug"
+# llm = "debug"

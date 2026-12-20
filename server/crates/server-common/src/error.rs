@@ -36,6 +36,10 @@ pub enum CommonError {
 
     #[error("model call refused: {0}")]
     Privacy(String),
+    /// A `local_only` chat would need a local model, and this machine serves none: the work
+    /// is left undone rather than sent to a cloud provider.
+    #[error("a local_only chat needs a local model, and none runs here")]
+    LocalModelUnavailable,
 
     #[error("model gateway: {0}")]
     Llm(String),

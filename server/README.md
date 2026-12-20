@@ -20,8 +20,8 @@ It reuses the library crates of homedeck — the collector (`homedeck-telegram`)
 format (`homedeck-chats`), the query language and periods (`homedeck-knowledge`),
 transcription (`homedeck-transcribe`) — without the desktop application.
 
-> **State (2026-12-20):** the codebase is being written ahead of its first build, by owner
-> instruction: nothing has been compiled or run yet, and tests follow the business logic.
+> **State (2026-12-20):** the Rust workspace builds and its unit tests run; the first start
+> of the whole stack and its end-to-end check are in progress.
 
 ## Documents
 
@@ -30,6 +30,7 @@ transcription (`homedeck-transcribe`) — without the desktop application.
 | [docs/SPEC.md](docs/SPEC.md) | The specification: goals, data, requirements, stages, acceptance |
 | [docs/architecture.md](docs/architecture.md) | The services, the bus, the data flow, the deployment |
 | [docs/conventions.md](docs/conventions.md) | How code here is written (binding) |
+| [docs/logging.md](docs/logging.md) | How every process is logged, and how to log more |
 | [contracts/](contracts/) | Event schemas and HTTP contracts |
 | [deploy/](deploy/) | Compose files, Dockerfiles, configuration examples |
 
@@ -52,16 +53,15 @@ transcription (`homedeck-transcribe`) — without the desktop application.
 Infrastructure: NATS JetStream, Postgres 17 with pgvector, Valkey, Ollama, LiteLLM, and for
 operations Uptime Kuma, Dozzle and a Docker socket proxy.
 
-## Running it (once it builds)
+## Running it
 
 ```powershell
-# one time: secrets (one value per file) and the data folder
-mkdir C:\homedeck\secrets, D:\homedeck-data\config
-copy server\deploy\config\*.example D:\homedeck-data\config\   # then drop the .example suffix
+# one time: picks the machine profile (NVIDIA card or not), writes deploy\.env, creates the
+# data folder, the secrets folder and the internal secrets, and says what is left to fill in
+powershell -ExecutionPolicy Bypass -File server\deploy\setup.ps1
 
 cd server\deploy
-copy .env.example .env          # set COMPOSE_PROFILES, TAILSCALE_IP
-docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
+docker compose up -d --build    # the compose files and profiles come from .env
 
 # sign in to Telegram (the code is sent to your Telegram app)
 docker compose exec control-api hdctl telegram login
