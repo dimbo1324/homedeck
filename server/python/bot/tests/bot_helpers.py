@@ -2,7 +2,9 @@
 factories for aiogram messages and callbacks. Invented data only."""
 
 import itertools
+import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import create_autospec
 from zoneinfo import ZoneInfo
@@ -37,6 +39,7 @@ from homedeck_common.api import (
     SettingsView,
     StatusReport,
 )
+from homedeck_common.bus import Delivery
 from homedeck_common.clients import AgentClient, ControlApiClient
 from homedeck_common.settings import DigestMode, ServerConfig
 
@@ -138,13 +141,21 @@ def make_state(user_id: int = OWNER) -> FSMContext:
 
 def make_control() -> Any:
     control = create_autospec(ControlApiClient, instance=True)
-    control.for_actor.side_effect = lambda actor: control
+
+    def for_actor(_actor: str) -> Any:
+        return control
+
+    control.for_actor.side_effect = for_actor
     return control
 
 
 def make_agent() -> Any:
     agent = create_autospec(AgentClient, instance=True)
-    agent.for_actor.side_effect = lambda actor: agent
+
+    def for_actor(_actor: str) -> Any:
+        return agent
+
+    agent.for_actor.side_effect = for_actor
     return agent
 
 
@@ -345,3 +356,58 @@ def ask_response(**changes: Any) -> AskResponse:
     }
     data.update(changes)
     return AskResponse.model_validate(data)
+
+
+# --- bus doubles ---
+
+
+def digest_event_payload(
+    digest_id: int = 12, status: str = "approved", **changes: Any
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "digest_id": digest_id,
+        "status": status,
+        "target": "@digest_channel",
+        "period_from": NOW_TEXT,
+        "period_to": NOW_TEXT,
+    }
+    data.update(changes)
+    return data
+
+
+def make_delivery(
+    subject: str, payload: dict[str, Any], event_id: str = "evt-1", attempt: int = 1
+) -> Delivery:
+    body = {
+        "v": 1,
+        "id": event_id,
+        "type": subject,
+        "ts": NOW_TEXT,
+        "source": "test",
+        "payload": payload,
+    }
+    msg = SimpleNamespace(subject=subject, data=json.dumps(body).encode())
+    return Delivery(msg, attempt)  # pyright: ignore[reportArgumentType]
+
+
+class DedupPool:
+    """The two statements of `homedeck_common.db.seen` / `first_time`, over a set."""
+
+    def __init__(self) -> None:
+        self.handled: set[tuple[str, str]] = set()
+        self.read_error: Exception | None = None
+        self.write_error: Exception | None = None
+
+    async def fetchval(self, _query: str, consumer: str, event_id: str) -> int | None:
+        if self.read_error is not None:
+            raise self.read_error
+        return 1 if (consumer, event_id) in self.handled else None
+
+    async def execute(self, _query: str, consumer: str, event_id: str) -> str:
+        if self.write_error is not None:
+            raise self.write_error
+        key = (consumer, event_id)
+        if key in self.handled:
+            return "INSERT 0 0"
+        self.handled.add(key)
+        return "INSERT 0 1"

@@ -80,8 +80,9 @@ def status(report: StatusReport, tz: ZoneInfo) -> str:
         )
         lines.append(f"<b>Сборщик:</b> {esc(collector.run_state)}{seen}")
         lines.extend(_collector_chat(chat, report.at) for chat in collector.chats)
-        for wait in collector.flood_waits:
-            lines.append(f"⏳ FloodWait {wait.seconds} с (чат {wait.chat_id})")
+        lines.extend(
+            f"⏳ FloodWait {wait.seconds} с (чат {wait.chat_id})" for wait in collector.flood_waits
+        )
         lines.extend(f"⚠️ {esc(truncate(warning, 160))}" for warning in collector.warnings)
     busy = _queues(report.queues, only_busy=True)
     lines.append("")
@@ -144,7 +145,8 @@ def search_hit(number: int, hit: SearchHit, tz: ZoneInfo) -> str:
     copies = f" · копий: {hit.copies} в {hit.copy_chats} чатах" if hit.copies > 1 else ""
     link = f'<a href="{esc_attr(hit.link)}">открыть</a>' if hit.link else "ссылки нет"
     return (
-        f"<b>{number}. {esc(truncate(hit.chat_title, 40))}</b>{kind} · {fmt_dt(hit.date, tz)}{copies}\n"
+        f"<b>{number}. {esc(truncate(hit.chat_title, 40))}</b>{kind} · "
+        f"{fmt_dt(hit.date, tz)}{copies}\n"
         f"{snippet}\n{link}"
     )
 
@@ -242,7 +244,8 @@ def jobs(items: Sequence[JobView], tz: ZoneInfo) -> str:
         result = f"\n   итог: {esc(truncate(job.last_result, 100))}" if job.last_result else ""
         blocks.append(
             f"<b>{esc(job.name)}</b>{flag}\n   {esc(job.cron)} ({esc(job.timezone)})\n"
-            f"   прошлый: {fmt_dt(job.last_run_at, tz)}\n   следующий: {fmt_dt(job.next_run_at, tz)}{result}"
+            f"   прошлый: {fmt_dt(job.last_run_at, tz)}\n"
+            f"   следующий: {fmt_dt(job.next_run_at, tz)}{result}"
         )
     return "\n".join(blocks)
 
@@ -261,11 +264,11 @@ def media(queues: MediaQueues, tz: ZoneInfo) -> str:
             lines.extend(f"• {esc(kind)} — {', '.join(items)}" for kind, items in grouped.items())
     if queues.recent_errors:
         lines.append("\n<b>Последние ошибки</b>")
-        for error in queues.recent_errors[:10]:
-            lines.append(
-                f"• {fmt_dt(error.at, tz)} {esc(error.stage)} {esc(truncate(error.key, 24))}: "
-                f"{esc(truncate(error.error, 120))}"
-            )
+        lines.extend(
+            f"• {fmt_dt(error.at, tz)} {esc(error.stage)} {esc(truncate(error.key, 24))}: "
+            f"{esc(truncate(error.error, 120))}"
+            for error in queues.recent_errors[:10]
+        )
     return "\n".join(lines)
 
 
@@ -288,12 +291,12 @@ def interests(view: InterestsView) -> str:
     if not view.topics:
         return texts.INTERESTS_EMPTY
     lines = [f"<b>Профиль интересов</b>\nПорог релевантности: {view.threshold:.2f}"]
-    for topic in view.topics:
-        lines.append(
-            f"\n<b>{esc(topic.name)}</b> — {esc(truncate(topic.description, 140))}\n"
-            f"   примеров: +{len(topic.positive)} / −{len(topic.negative)}; "
-            f"из кнопок: +{topic.learned_positive} / −{topic.learned_negative}"
-        )
+    lines.extend(
+        f"\n<b>{esc(topic.name)}</b> — {esc(truncate(topic.description, 140))}\n"
+        f"   примеров: +{len(topic.positive)} / −{len(topic.negative)}; "
+        f"из кнопок: +{topic.learned_positive} / −{topic.learned_negative}"
+        for topic in view.topics
+    )
     return "\n".join(lines)
 
 

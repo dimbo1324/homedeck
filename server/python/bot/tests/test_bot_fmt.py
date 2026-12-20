@@ -147,12 +147,10 @@ class TestMarkdown:
 
     def test_html_in_the_input_is_escaped(self) -> None:
         out = markdown_to_html("<script>alert(1)</script> & **ok**")
-        assert (
-            "<script>" not in out
-            and "&lt;script&gt;" in out
-            and "&amp;" in out
-            and "<b>ok</b>" in out
-        )
+        assert "<script>" not in out
+        assert "&lt;script&gt;" in out
+        assert "&amp;" in out
+        assert "<b>ok</b>" in out
 
     def test_headings_bullets_and_quotes(self) -> None:
         out = markdown_to_html("# Title\n- one\n* two\n> quoted")
@@ -176,7 +174,9 @@ class TestMarkdown:
     def test_verified_citations_become_links_and_unknown_markers_stay_text(self) -> None:
         out = markdown_to_html("a [1] b [2] c [7]", citation_links={1: "https://t.me/pub/5"})
         assert '<a href="https://t.me/pub/5">[1]</a>' in out
-        assert "[2]" in out and "[7]" in out and out.count("<a ") == 1
+        assert "[2]" in out
+        assert "[7]" in out
+        assert out.count("<a ") == 1
 
     def test_a_citation_url_with_quotes_cannot_break_the_attribute(self) -> None:
         out = markdown_to_html("[1]", citation_links={1: 'https://x/"onmouseover="y'})

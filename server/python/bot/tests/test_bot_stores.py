@@ -58,7 +58,8 @@ class TestConfirmations:
     async def test_tokens_are_unique_and_fit_callback_data(self, redis: Any) -> None:
         store = ConfirmationStore(redis)
         tokens = {await store.create(1, "x", {}) for _ in range(20)}
-        assert len(tokens) == 20 and all(len(t) <= 16 for t in tokens)
+        assert len(tokens) == 20
+        assert all(len(t) <= 16 for t in tokens)
 
     async def test_discard(self, redis: Any) -> None:
         store = ConfirmationStore(redis)
@@ -69,7 +70,8 @@ class TestConfirmations:
     async def test_non_dict_params_become_empty(self, redis: Any) -> None:
         await redis.set("confirm:odd", json.dumps({"action": "a", "user_id": 1, "params": [1]}))
         pending = await ConfirmationStore(redis).consume("odd", 1)
-        assert pending is not None and pending.params == {}
+        assert pending is not None
+        assert pending.params == {}
 
 
 class TestTokenStore:
@@ -110,7 +112,8 @@ class TestAlertCollapse:
 
     async def test_different_alerts_do_not_collapse(self, redis: Any) -> None:
         collapser = AlertCollapser(redis)
-        assert (await collapser.admit("a"))[0] and (await collapser.admit("b"))[0]
+        assert (await collapser.admit("a"))[0]
+        assert (await collapser.admit("b"))[0]
 
     async def test_after_the_window_the_next_alert_reports_how_many_were_swallowed(
         self, redis: Any

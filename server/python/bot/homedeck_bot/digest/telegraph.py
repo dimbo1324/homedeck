@@ -2,7 +2,7 @@
 through `createAccount`; its access token lives only in Valkey and is never logged."""
 
 import json
-from typing import Final
+from typing import Any, Final, cast
 
 import httpx
 from redis.asyncio import Redis
@@ -11,7 +11,7 @@ from homedeck_common.errors import CommonError
 from homedeck_common.logging import get_logger
 
 API: Final = "https://api.telegra.ph"
-TOKEN_KEY: Final = "bot:telegraph:token"
+TOKEN_KEY: Final = "bot:telegraph:token"  # noqa: S105
 MAX_CONTENT_BYTES: Final = 60_000
 TITLE_LIMIT: Final = 256
 
@@ -32,16 +32,18 @@ class TelegraphClient:
     async def _call(self, method: str, data: dict[str, str]) -> dict[str, object]:
         try:
             response = await self._http.post(f"{API}/{method}", data=data, timeout=30.0)
-            body = response.json()
+            body: Any = response.json()
         except httpx.HTTPError as error:
             raise TelegraphError(f"unreachable ({type(error).__name__})") from error
         except ValueError as error:
             raise TelegraphError("unreadable reply") from error
-        if not isinstance(body, dict) or body.get("ok") is not True:
-            code = body.get("error") if isinstance(body, dict) else None
-            raise TelegraphError(str(code or "rejected"))
-        result = body.get("result")
-        return result if isinstance(result, dict) else {}
+        if not isinstance(body, dict):
+            raise TelegraphError("rejected")
+        reply = cast("dict[str, Any]", body)
+        if reply.get("ok") is not True:
+            raise TelegraphError(str(reply.get("error") or "rejected"))
+        result = reply.get("result")
+        return cast("dict[str, object]", result) if isinstance(result, dict) else {}
 
     async def _token(self) -> str:
         existing = await self._redis.get(TOKEN_KEY)

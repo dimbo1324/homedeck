@@ -15,7 +15,7 @@ from homedeck_bot.keyboards import (
     PageCb,
     SettingsCb,
 )
-from homedeck_common.api import JobView
+from homedeck_common.api import ChatView, JobView
 from homedeck_common.settings import DigestMode
 
 NOW_TEXT = "2026-12-20T15:04:05Z"
@@ -38,7 +38,10 @@ class TestChatKeys:
 
     def test_an_unresolved_chat_is_keyed_by_a_hash_and_addressed_by_name(self) -> None:
         chat = chat_view(chat_id=None, reference="https://t.me/+secret", name="docs")
-        assert kb.chat_key(chat) == hashlib.sha1(b"https://t.me/+secret").hexdigest()[:12]
+        assert (
+            kb.chat_key(chat)
+            == hashlib.sha1(b"https://t.me/+secret", usedforsecurity=False).hexdigest()[:12]
+        )
         assert len(kb.chat_key(chat)) == 12
         assert kb.api_key(chat) == "docs"
         assert kb.api_key(chat_view(chat_id=None, name=None, reference="@x_chat")) == "@x_chat"
@@ -55,7 +58,7 @@ class TestChatKeys:
 
 
 class TestChatList:
-    def chats(self, count: int) -> list:  # type: ignore[type-arg]
+    def chats(self, count: int) -> list[ChatView]:
         return [chat_view(chat_id=-100 - i, title=f"Chat {i}") for i in range(count)]
 
     def test_one_page_has_no_navigation(self) -> None:
@@ -84,11 +87,9 @@ class TestChatList:
             [chat_view(paused=True), chat_view(local_only=True, chat_id=2), chat_view(chat_id=3)], 0
         )
         labels = [b[0] for b in buttons(markup)]
-        assert (
-            labels[0].startswith("⏸ ")
-            and labels[1].startswith("🔒 ")
-            and labels[2] == "Example chat"
-        )
+        assert labels[0].startswith("⏸ ")
+        assert labels[1].startswith("🔒 ")
+        assert labels[2] == "Example chat"
 
     def test_buttons_open_the_chat_on_the_same_page(self) -> None:
         data = ChatCb.unpack(buttons(kb.chats_list_kb(self.chats(20), 1))[0][1] or "")
@@ -128,7 +129,8 @@ class TestOtherKeyboards:
             (texts.CONFIRM_NO, ConfirmCb(token="tok123", yes=False).pack()),
         ]
         yes = ConfirmCb.unpack(buttons(markup)[0][1] or "")
-        assert yes.yes is True and yes.token == "tok123"
+        assert yes.yes is True
+        assert yes.token == "tok123"
 
     def test_pager(self) -> None:
         assert kb.pager_kb("t", 0, 1) is None
@@ -136,10 +138,8 @@ class TestOtherKeyboards:
         assert [b[0] for b in first] == ["1/3", "Вперёд ▶"]
         middle = buttons(kb.pager_kb("t", 1, 3))
         assert [b[0] for b in middle] == ["◀ Назад", "2/3", "Вперёд ▶"]
-        assert (
-            PageCb.unpack(middle[0][1] or "").page == 0
-            and PageCb.unpack(middle[2][1] or "").page == 2
-        )
+        assert PageCb.unpack(middle[0][1] or "").page == 0
+        assert PageCb.unpack(middle[2][1] or "").page == 2
         last = buttons(kb.pager_kb("t", 2, 3))
         assert [b[0] for b in last] == ["◀ Назад", "3/3"]
 
@@ -162,7 +162,8 @@ class TestOtherKeyboards:
     def test_settings_buttons(self) -> None:
         manual = buttons(kb.settings_kb(settings_view(DigestMode.MANUAL)))
         auto = buttons(kb.settings_kb(settings_view(DigestMode.AUTO)))
-        assert manual[0][0] == "Режим → auto" and auto[0][0] == "Режим → manual"
+        assert manual[0][0] == "Режим → auto"
+        assert auto[0][0] == "Режим → manual"
         assert [SettingsCb.unpack(d or "").action for _, d in manual] == [
             "mode",
             "hours_down",
@@ -181,9 +182,8 @@ class TestOtherKeyboards:
         assert buttons(kb.digests_list_kb([], DigestMode.AUTO))[-1][0] == "Переключить на manual"
 
     def test_is_draft(self) -> None:
-        assert kb.is_draft(digest_view(status="draft")) and not kb.is_draft(
-            digest_view(status="approved")
-        )
+        assert kb.is_draft(digest_view(status="draft"))
+        assert not kb.is_draft(digest_view(status="approved"))
 
 
 class TestDigestKeyboard:
@@ -198,12 +198,10 @@ class TestDigestKeyboard:
         assert [p for p in pairs if p[0] == "up"] == [("up", 1), ("up", 2), ("up", 3)]
         assert [p for p in pairs if p[0] == "down"] == [("down", 1), ("down", 2), ("down", 3)]
         labels = [b[0] for b in buttons(markup)]
-        assert (
-            texts.DIGEST_BTN_PUBLISH in labels
-            and "Убрать пункт 2" in labels
-            and "№3 👍" in labels
-            and "№3 👎" in labels
-        )
+        assert texts.DIGEST_BTN_PUBLISH in labels
+        assert "Убрать пункт 2" in labels
+        assert "№3 👍" in labels
+        assert "№3 👎" in labels
 
     def test_removed_items_have_no_buttons(self) -> None:
         markup = kb.digest_kb(digest_view(items=[item(1), item(2, removed=True)]))
@@ -231,7 +229,8 @@ class TestCallbackData:
         ]
         for markup in markups:
             for _, data in buttons(markup):
-                assert data is not None and len(data.encode()) <= 64, data
+                assert data is not None, data
+                assert len(data.encode()) <= 64, data
         assert len(AskCb(token="x" * 8).pack().encode()) <= 64
         assert len(InterestCb(action="topic", idx=99).pack().encode()) <= 64
 

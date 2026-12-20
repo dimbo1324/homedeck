@@ -45,7 +45,7 @@ log = get_logger(__name__)
 
 async def _poll(dispatcher: Dispatcher, bot: Bot, stop: asyncio.Event) -> None:
     polling = asyncio.create_task(
-        dispatcher.start_polling(bot, handle_signals=False, allowed_updates=ALLOWED_UPDATES)
+        dispatcher.start_polling(bot, handle_signals=False, allowed_updates=ALLOWED_UPDATES)  # pyright: ignore[reportUnknownMemberType]
     )
     waiter = asyncio.create_task(stop.wait())
     try:
@@ -82,7 +82,7 @@ async def run() -> int:
 
     pool = await db.connect_pool(env.postgres(), stop)
     bus = await Bus.connect(env.nats, SERVICE, stop)
-    redis = Redis.from_url(env.valkey_url, decode_responses=True)
+    redis = Redis.from_url(env.valkey_url, decode_responses=True)  # pyright: ignore[reportUnknownMemberType]
     storage = RedisStorage.from_url(env.valkey_url, state_ttl=FSM_TTL, data_ttl=FSM_TTL)
     http = httpx.AsyncClient()
     token = env.internal_token()
@@ -133,7 +133,7 @@ async def run() -> int:
             },
         )
     except CommonError as error:
-        log.error("bot stopped on an error", error_type=type(error).__name__)
+        log.error("bot stopped on an error", error_type=type(error).__name__)  # noqa: TRY400
         return 1
     finally:
         await _close(bot, control, agent, http, redis, storage, bus, pool)
@@ -141,7 +141,7 @@ async def run() -> int:
 
 async def _ping_redis(redis: Redis) -> str | None:
     try:
-        await redis.ping()
+        await redis.ping()  # pyright: ignore[reportUnknownMemberType]
     except Exception as error:
         return type(error).__name__
     return None

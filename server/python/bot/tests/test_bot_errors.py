@@ -16,7 +16,8 @@ class TestText:
     @pytest.mark.parametrize("code", ["bad_request", "conflict", "upstream"])
     def test_these_codes_show_the_servers_detail_cut_short(self, code: str) -> None:
         text = api_error_text(ApiError(400, code, "x" * 500))
-        assert text.endswith("…") and len(text) < 300
+        assert text.endswith("…")
+        assert len(text) < 300
 
     @pytest.mark.parametrize("code", ["not_found", "internal", "unavailable", "forbidden"])
     def test_other_codes_never_echo_the_server_message(self, code: str) -> None:
@@ -52,10 +53,8 @@ class TestHandlers:
         )
         await on_api_error(event, bot)
         assert bot.sent == []
-        assert (
-            bot.answers[0].show_alert is True
-            and bot.answers[0].text == texts.API_ERRORS["not_found"]
-        )
+        assert bot.answers[0].show_alert is True
+        assert bot.answers[0].text == texts.API_ERRORS["not_found"]
 
     async def test_other_exceptions_are_not_its_business(self, bot: FakeBot) -> None:
         event = ErrorEvent(update=make_update(message=make_message(bot)), exception=ValueError("x"))

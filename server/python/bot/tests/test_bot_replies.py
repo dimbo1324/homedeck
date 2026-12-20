@@ -2,7 +2,7 @@ import pytest
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.methods import EditMessageText, SendMessage
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, LinkPreviewOptions
 from bot_helpers import FakeBot, make_callback, make_message
 
 from homedeck_bot import replies
@@ -16,7 +16,8 @@ async def test_html_is_sent_with_previews_off_by_default(bot: FakeBot) -> None:
     sent = await replies.send_html(bot, 5, "<b>hi</b>")
     call = bot.sent[0]
     assert (call.chat_id, call.text, call.parse_mode) == (5, "<b>hi</b>", ParseMode.HTML)
-    assert call.link_preview_options is not None and call.link_preview_options.is_disabled is True
+    assert isinstance(call.link_preview_options, LinkPreviewOptions)
+    assert call.link_preview_options.is_disabled is True
     assert len(sent) == 1
 
 
@@ -44,7 +45,8 @@ async def test_html_telegram_cannot_parse_is_resent_as_plain_text(bot: FakeBot) 
     bot.fail(SendMessage, bad_request("Bad Request: can't parse entities: Unsupported start tag"))
     await replies.send_html(bot, 5, "<b>a &amp; b</b>")
     assert len(bot.sent) == 2
-    assert bot.sent[1].text == "a & b" and bot.sent[1].parse_mode is None
+    assert bot.sent[1].text == "a & b"
+    assert bot.sent[1].parse_mode is None
 
 
 async def test_other_bad_requests_are_not_swallowed(bot: FakeBot) -> None:
@@ -71,17 +73,16 @@ async def test_edit_replaces_the_text_and_keeps_the_keyboard(bot: FakeBot) -> No
     markup = InlineKeyboardMarkup(inline_keyboard=[])
     await replies.edit_html(make_message(bot), "<b>new</b>", markup)
     edit = bot.edits[0]
-    assert (
-        edit.text == "<b>new</b>"
-        and edit.parse_mode == ParseMode.HTML
-        and edit.reply_markup == markup
-    )
+    assert edit.text == "<b>new</b>"
+    assert edit.parse_mode == ParseMode.HTML
+    assert edit.reply_markup == markup
 
 
 async def test_not_modified_is_not_an_error(bot: FakeBot) -> None:
     bot.fail(EditMessageText, bad_request("Bad Request: message is not modified"))
     await replies.edit_html(make_message(bot), "same")
-    assert len(bot.edits) == 1 and bot.sent == []
+    assert len(bot.edits) == 1
+    assert bot.sent == []
 
 
 async def test_edit_falls_back_to_plain_text_on_a_parse_error(bot: FakeBot) -> None:
@@ -96,7 +97,8 @@ async def test_edit_of_a_long_text_sends_the_rest_below_with_the_keyboard(bot: F
     text = "\n".join("line " + "y" * 90 for _ in range(150))
     await replies.edit_html(make_message(bot), text, markup)
     assert bot.edits[0].reply_markup is None
-    assert bot.sent and bot.sent[-1].reply_markup == markup
+    assert bot.sent
+    assert bot.sent[-1].reply_markup == markup
 
 
 async def test_other_edit_errors_propagate(bot: FakeBot) -> None:
@@ -107,7 +109,8 @@ async def test_other_edit_errors_propagate(bot: FakeBot) -> None:
 
 async def test_toast_cuts_the_text_to_telegrams_limit(bot: FakeBot) -> None:
     await replies.toast(make_callback(bot, "x"), "z" * 500, alert=True)
-    assert len(bot.answers[0].text or "") == 190 and bot.answers[0].show_alert is True
+    assert len(bot.answers[0].text or "") == 190
+    assert bot.answers[0].show_alert is True
 
 
 async def test_callback_message(bot: FakeBot) -> None:

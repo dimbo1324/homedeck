@@ -124,8 +124,8 @@ async def resume_command(message: Message, command: CommandObject, ctx: BotConte
 @router.message(Command("trim"))
 async def trim_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
     arguments = (command.args or "").split(maxsplit=1)
-    percent = parse_count(arguments[0], 0, 0, 99) if arguments else 0
-    if percent < 1:
+    percent = parse_count(arguments[0], 0, 0, 100) if arguments else 0
+    if not 1 <= percent <= 99:
         await reply(message, texts.TRIM_USAGE)
         return
     user_id = _uid(message)

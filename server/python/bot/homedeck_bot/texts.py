@@ -176,7 +176,7 @@ LOGIN_CODE_NO_SEPARATORS: Final = (
 )
 LOGIN_OK: Final = "✅ Вход выполнен."
 LOGIN_PASSWORD_NEEDED: Final = (
-    "Нужен пароль 2FA. Бот его не запрашивает: выполните на сервере "
+    "Нужен пароль 2FA. Бот его не запрашивает: выполните на сервере "  # noqa: S105
     "<code>hdctl telegram login</code>."
 )
 LOGIN_FAILED: Final = "Вход не удался: {problem}"

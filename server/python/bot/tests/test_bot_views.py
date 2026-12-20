@@ -33,10 +33,12 @@ class TestStatus:
         assert is_balanced(text)
         assert texts.STATUS_TITLE in text
         assert "Время работы: 1 ч 1 мин" in text
-        assert "🟢 bot" in text and "🔴 linker — нет сигнала" in text
+        assert "🟢 bot" in text
+        assert "🔴 linker — нет сигнала" in text
         assert "<b>Сборщик:</b> running" in text
         assert "catch_up, последний id 99, 50%" in text
-        assert "no access &lt;x&gt;" in text and "w &amp; w" in text
+        assert "no access &lt;x&gt;" in text
+        assert "w &amp; w" in text
         assert "FloodWait 30 с" in text
         assert "enricher-msg (MSG): ждут 3, в работе 1, повторов 2" in text
         assert "idle" not in text
@@ -58,7 +60,9 @@ class TestStatus:
         text = views.status(report, TZ)
         assert texts.STATUS_NO_COLLECTOR in text
         assert "<b>Очереди</b>: пусто" in text
-        assert "Диск" not in text and "Упавших" not in text and "пробуждение" not in text
+        assert "Диск" not in text
+        assert "Упавших" not in text
+        assert "пробуждение" not in text
 
     def test_the_last_wake_is_reported_with_its_downtime(self) -> None:
         assert "Последнее пробуждение: 20.12.2026 15:04:05 UTC, простой 1 мин" in views.status(
@@ -70,10 +74,13 @@ class TestChats:
     def test_card(self) -> None:
         card = views.chat_card(chat_view(title="A <b> chat"), TZ)
         assert "<b>A &lt;b&gt; chat</b>" in card
-        assert "@example_chat" in card and "supergroup" in card
+        assert "@example_chat" in card
+        assert "supergroup" in card
         assert "Состояние: включён, фаза: live" in card
-        assert "Сообщений: 10" in card and "Отставание: 3 с" in card
-        assert "local_only: нет" in card and "Теги: banks" in card
+        assert "Сообщений: 10" in card
+        assert "Отставание: 3 с" in card
+        assert "local_only: нет" in card
+        assert "Теги: banks" in card
         assert is_balanced(card)
 
     def test_card_states(self) -> None:
@@ -93,12 +100,10 @@ class TestChats:
             ),
             TZ,
         )
-        assert (
-            "<b>@example_chat</b>" in bare
-            and "Теги: —" in bare
-            and "id: —" in bare
-            and "pending" in bare
-        )
+        assert "<b>@example_chat</b>" in bare
+        assert "Теги: —" in bare
+        assert "id: —" in bare
+        assert "pending" in bare
 
     def test_overview_counts_active_chats(self) -> None:
         text = views.chats_overview([chat_view(), chat_view(paused=True), chat_view(enabled=False)])
@@ -133,12 +138,15 @@ class TestSearch:
     def test_a_hit_without_a_link_or_copies(self) -> None:
         plain = self.HIT.model_copy(update={"link": None, "copies": 1, "kind": "text"})
         text = views.search_hit(1, plain, TZ)
-        assert "ссылки нет" in text and "копий" not in text and "[text]" not in text
+        assert "ссылки нет" in text
+        assert "копий" not in text
+        assert "[text]" not in text
 
     def test_a_page_has_the_total_and_numbers_continue(self) -> None:
         text = views.search_page([self.HIT, self.HIT], 11, TZ, 42)
         assert text.startswith("<i>Найдено: 42</i>")
-        assert "<b>11. " in text and "<b>12. " in text
+        assert "<b>11. " in text
+        assert "<b>12. " in text
 
 
 class TestHot:
@@ -162,7 +170,8 @@ class TestHot:
         text = views.hot([topic])
         assert "<b>1. Fees &lt;up&gt;</b>" in text
         assert "счёт 3.1 · сообщений 20 · авторов 7, тренд z=+2.5" in text
-        assert "One, Two, Three" in text and "Four" not in text
+        assert "One, Two, Three" in text
+        assert "Four" not in text
         assert text.count("<a href") == 2
         no_trend = topic.model_copy(update={"z_trend": None})
         assert "тренд" not in views.hot([no_trend])
@@ -172,8 +181,10 @@ class TestAsk:
     def test_verified_citations_are_links_and_unverified_are_a_warning(self) -> None:
         text = views.ask_answer(ask_response(), TZ)
         assert '<a href="https://t.me/pub/5">[1]</a>' in text
-        assert "[2]" in text and '">[2]</a>' not in text
-        assert "[9]" in text and '">[9]</a>' not in text
+        assert "[2]" in text
+        assert '">[2]</a>' not in text
+        assert "[9]" in text
+        assert '">[9]</a>' not in text
         assert texts.ASK_UNVERIFIED.format(markers="[9]") in text
         assert is_balanced(text)
 
@@ -192,14 +203,17 @@ class TestAsk:
         text = views.ask_answer(
             ask_response(citations=[], unverified_citations=[], answer_md="plain"), TZ
         )
-        assert texts.ASK_SOURCES not in text and "⚠️" not in text and text.startswith("plain")
+        assert texts.ASK_SOURCES not in text
+        assert "⚠️" not in text
+        assert text.startswith("plain")
 
     def test_a_link_the_model_wrote_itself_is_never_clickable(self) -> None:
         response = ask_response(
             answer_md="[click](https://phish.example/x) [1]", unverified_citations=[]
         )
         text = views.ask_answer(response, TZ)
-        assert "phish.example/x" not in text and "click (phish.example)" in text
+        assert "phish.example/x" not in text
+        assert "click (phish.example)" in text
 
     def test_markup_in_a_title_cannot_break_the_message(self) -> None:
         response = ask_response(
@@ -227,7 +241,8 @@ class TestDigests:
         )
         text = views.digest_card(view, TZ)
         assert "<b>Дайджест №12</b> — черновик" in text
-        assert "Канал: @digest_channel" in text and "Пунктов: 1" in text
+        assert "Канал: @digest_channel" in text
+        assert "Пунктов: 1" in text
         assert "Публикация: 20.12.2026 15:04:05 UTC" in text
         assert f'<a href="https://telegra.ph/x">{texts.TELEGRAPH_LINK}</a>' in text
 
@@ -235,7 +250,8 @@ class TestDigests:
         views_ = [digest_view(status="published"), digest_view(status="draft", digest_id=13)]
         text = views.digests_list(views_, "auto", 6, TZ)
         assert "Режим: <b>auto</b> (публикация через 6 ч)" in text
-        assert "№12 · опубликован · @digest_channel" in text and "№13 · черновик" in text
+        assert "№12 · опубликован · @digest_channel" in text
+        assert "№13 · черновик" in text
         assert texts.DIGESTS_EMPTY in views.digests_list([], "manual", 6, TZ)
         assert "публикация через" not in views.digests_list([], "manual", 6, TZ)
 
@@ -255,11 +271,9 @@ class TestMisc:
             }
         )
         text = views.jobs([job], TZ)
-        assert (
-            "<b>digest_weekly</b> (выключена)" in text
-            and "прошлый: —" in text
-            and "ok &lt;1&gt;" in text
-        )
+        assert "<b>digest_weekly</b> (выключена)" in text
+        assert "прошлый: —" in text
+        assert "ok &lt;1&gt;" in text
         assert views.jobs([], TZ) == texts.JOBS_EMPTY
 
     def test_media(self) -> None:
@@ -286,12 +300,16 @@ class TestMisc:
         )
         text = views.media(queues, TZ)
         assert "transcriber (MEDIA): ждут 4" in text
-        assert "voice — done: 3, failed: 1" in text and "link — ok: 2" in text
-        assert "ocr" in text and "bad &lt;e&gt;" in text and is_balanced(text)
+        assert "voice — done: 3, failed: 1" in text
+        assert "link — ok: 2" in text
+        assert "ocr" in text
+        assert "bad &lt;e&gt;" in text
+        assert is_balanced(text)
 
     def test_media_without_data(self) -> None:
         text = views.media(MediaQueues(), TZ)
-        assert "пусто" in text and "Последние ошибки" not in text
+        assert "пусто" in text
+        assert "Последние ошибки" not in text
 
     def test_usage(self) -> None:
         day = UsageReport.model_validate(
@@ -332,21 +350,17 @@ class TestMisc:
             }
         )
         text = views.interests(view)
-        assert (
-            "Порог релевантности: 0.45" in text
-            and "+1 / −2" in text
-            and "+4 / −5" in text
-            and "…" in text
-        )
+        assert "Порог релевантности: 0.45" in text
+        assert "+1 / −2" in text
+        assert "+4 / −5" in text
+        assert "…" in text
         assert views.interests(InterestsView(threshold=0.5, topics=[])) == texts.INTERESTS_EMPTY
 
     def test_settings(self) -> None:
         text = views.settings(settings_view(DigestMode.AUTO, 8, 0.5), TZ)
-        assert (
-            "Режим дайджестов: <b>auto</b>" in text
-            and "через: 8 ч" in text
-            and "Порог релевантности: 0.50" in text
-        )
+        assert "Режим дайджестов: <b>auto</b>" in text
+        assert "через: 8 ч" in text
+        assert "Порог релевантности: 0.50" in text
         assert "Канал по умолчанию: @digest_channel" in text
 
     def test_alert(self) -> None:

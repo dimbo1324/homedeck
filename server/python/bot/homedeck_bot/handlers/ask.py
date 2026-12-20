@@ -1,6 +1,6 @@
 """`/ask`, plain text and `/hot`: the agent answers with tools; the bot only renders."""
 
-from typing import Any
+from typing import Any, cast
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, StateFilter
@@ -67,7 +67,7 @@ async def ask_again(query: CallbackQuery, callback_data: AskCb, ctx: BotContext)
         ctx,
         message.chat.id,
         query.from_user.id,
-        str(stored["q"]),
+        str(cast("dict[str, Any]", stored)["q"]),
         new_conversation=False,
         fresh=True,
     )

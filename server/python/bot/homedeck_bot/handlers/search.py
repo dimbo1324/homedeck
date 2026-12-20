@@ -1,7 +1,7 @@
 """`/search`: results come back once (up to 50, the tool's ceiling), wait in Valkey for an
 hour and are shown ten to a page."""
 
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
@@ -54,7 +54,7 @@ async def search_page(query: CallbackQuery, callback_data: PageCb, ctx: BotConte
     if message is None or not isinstance(stored, list):
         await toast(query, texts.SEARCH_EXPIRED, alert=True)
         return
-    hits = [SearchHit.model_validate(item) for item in stored]
+    hits = [SearchHit.model_validate(item) for item in cast("list[Any]", stored)]
     text, pages = _render(hits, callback_data.page, ctx)
     page = min(max(callback_data.page, 0), pages - 1)
     await edit_html(message, text, pager_kb(callback_data.token, page, pages))

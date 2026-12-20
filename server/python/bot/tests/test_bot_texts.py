@@ -13,11 +13,11 @@ from homedeck_bot.fmt import is_balanced
 PACKAGE = Path(__file__).resolve().parents[1] / "homedeck_bot"
 CONSTANTS = {name: value for name, value in vars(texts).items() if name.isupper()}
 STRINGS = {name: value for name, value in CONSTANTS.items() if isinstance(value, str)}
-FORMATTED = {
+_ALL_FIELDS = {
     name: {field for _, field, _, _ in string.Formatter().parse(value) if field}
     for name, value in STRINGS.items()
 }
-FORMATTED = {name: fields for name, fields in FORMATTED.items() if fields}
+FORMATTED = {name: fields for name, fields in _ALL_FIELDS.items() if fields}
 
 
 def source_without_texts() -> str:

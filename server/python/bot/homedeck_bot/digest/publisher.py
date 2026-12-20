@@ -12,7 +12,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -51,7 +51,7 @@ class PublishOutcome(StrEnum):
     NOT_APPROVED = "not_approved"
 
 
-class PublishRetry(Exception):
+class PublishRetry(Exception):  # noqa: N818
     """A transient failure: Telegram or the control API is not ready; try again later."""
 
     def __init__(self, reason: str, delay: float | None = None) -> None:
@@ -59,7 +59,7 @@ class PublishRetry(Exception):
         self.delay = delay
 
 
-class PublishFatal(Exception):
+class PublishFatal(Exception):  # noqa: N818
     """The digest cannot be published as it stands (the bot is not the channel's admin, the
     channel does not exist, the digest vanished)."""
 
@@ -82,6 +82,10 @@ class Progress:
             return cls(str(data["mode"]), data.get("url"), [int(i) for i in data.get("ids", [])])
         except (ValueError, KeyError, TypeError):
             return None
+
+
+def _as_text(value: bytes | str | None) -> str | None:
+    return value.decode() if isinstance(value, bytes) else value
 
 
 def parse_target(target: str) -> int | str:
@@ -138,7 +142,7 @@ class DigestPublisher:
             raise PublishFatal("the digest has no text to publish")
         target = parse_target(view.target)
         key = f"bot:digest:progress:{digest_id}"
-        progress = Progress.load(await self._redis.get(key))
+        progress = Progress.load(_as_text(await self._redis.get(key)))
         if progress is None:
             progress = await self._plan(rendering)
             await self._redis.set(key, progress.dump(), ex=PROGRESS_TTL)
@@ -204,8 +208,11 @@ class DigestPublisher:
     async def run_scheduler(self, stop: asyncio.Event) -> None:
         """Publishes digests whose `publish_at` has come, unless they were rejected meanwhile."""
         while not stop.is_set():
-            due = await self._redis.zrangebyscore(SCHEDULE_KEY, 0, time.time())
-            for raw in due:
+            due: Any = await self._redis.zrangebyscore(  # pyright: ignore[reportUnknownMemberType]
+                SCHEDULE_KEY, 0, time.time()
+            )
+            for member in cast("list[bytes | str]", due):
+                raw = _as_text(member) or ""
                 digest_id = int(raw)
                 try:
                     await self.publish(digest_id)

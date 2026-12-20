@@ -1,17 +1,18 @@
 import json
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandObject
 from aiogram.methods import DeleteMessage
+from aiogram.types import InlineKeyboardMarkup
 from bot_helpers import FakeBot, chat_view, make_callback, make_message, make_state
 
 from homedeck_bot import texts
 from homedeck_bot.handlers import chats, confirm
 from homedeck_bot.keyboards import ChatCb, chat_key
 from homedeck_bot.states import TagsFlow
-from homedeck_common.api import AddChat, RecheckRequest, UpdateChat
+from homedeck_common.api import AddChat, ChatView, RecheckRequest, UpdateChat
 
 CHAT = chat_view()
 KEY = chat_key(CHAT)
@@ -22,7 +23,7 @@ def command(name: str, args: str | None) -> CommandObject:
 
 
 class TestMatching:
-    CHATS = [
+    CHATS: ClassVar[list[ChatView]] = [
         chat_view(chat_id=1, title="Banks Uruguay", name="banks", username="bancos_uy"),
         chat_view(chat_id=2, title="Documents", name="docs", username="docs_uy"),
         chat_view(chat_id=3, title="Banks Spain", name="banks_es", username=None),
@@ -78,7 +79,8 @@ class TestAdd:
         await chats.add_command(make_message(bot), command("add", "@uy_bancos"), ctx)
         body: AddChat = control.add_chat.call_args.args[0]
         assert body.reference == "@uy_bancos"
-        assert texts.ADD_DONE in bot.texts[0] and "Example chat" in bot.texts[0]
+        assert texts.ADD_DONE in bot.texts[0]
+        assert "Example chat" in bot.texts[0]
         assert bot.deleted == []
 
     async def test_an_invitation_message_is_deleted_and_never_echoed(
@@ -141,11 +143,9 @@ class TestPauseResume:
             chat_view(chat_id=2, title="Banks B", name="b", username=None),
         ]
         await chats.pause_command(make_message(bot), command("pause", "banks"), ctx)
-        assert (
-            texts.CHAT_AMBIGUOUS in bot.texts[0]
-            and "Banks A" in bot.texts[0]
-            and "Banks B" in bot.texts[0]
-        )
+        assert texts.CHAT_AMBIGUOUS in bot.texts[0]
+        assert "Banks A" in bot.texts[0]
+        assert "Banks B" in bot.texts[0]
         control.pause.assert_not_called()
 
 
@@ -159,11 +159,9 @@ class TestTrim:
         self, bot: FakeBot, ctx: Any, control: Any, redis: Any
     ) -> None:
         await chats.trim_command(make_message(bot), command("trim", "20"), ctx)
-        assert (
-            "20%" in bot.texts[0]
-            and texts.TRIM_SCOPE_ALL in bot.texts[0]
-            and texts.CONFIRM_NOTE in bot.texts[0]
-        )
+        assert "20%" in bot.texts[0]
+        assert texts.TRIM_SCOPE_ALL in bot.texts[0]
+        assert texts.CONFIRM_NOTE in bot.texts[0]
         control.trim.assert_not_called()
         keys = [key async for key in redis.scan_iter("confirm:*")]
         assert len(keys) == 1
@@ -177,7 +175,7 @@ class TestTrim:
         control.list_chats.return_value = [CHAT]
         await chats.trim_command(make_message(bot), command("trim", "5 example"), ctx)
         assert "в чате «Example chat»" in bot.texts[0]
-        key = [k async for k in redis.scan_iter("confirm:*")][0]
+        key = await anext(redis.scan_iter("confirm:*"))
         assert json.loads(await redis.get(key))["params"] == {
             "percent": 5,
             "chat": "-1001234567890",
@@ -203,15 +201,18 @@ class TestButtons:
     ) -> None:
         control.list_chats.return_value = [CHAT]
         await self.press(bot, ctx, state, action="page", page=0)
-        assert "Всего: 1" in bot.edits[0].text and bot.edits[0].reply_markup is not None
+        assert "Всего: 1" in str(bot.edits[0].text)
+        assert bot.edits[0].reply_markup is not None
 
     async def test_open_shows_the_card_with_actions(
         self, bot: FakeBot, ctx: Any, control: Any, state: Any
     ) -> None:
         control.list_chats.return_value = [CHAT]
         await self.press(bot, ctx, state, action="open", key=KEY, page=1)
-        assert "<b>Example chat</b>" in bot.edits[0].text
-        assert len(bot.edits[0].reply_markup.inline_keyboard) == 4
+        assert "<b>Example chat</b>" in str(bot.edits[0].text)
+        markup = bot.edits[0].reply_markup
+        assert isinstance(markup, InlineKeyboardMarkup)
+        assert len(markup.inline_keyboard) == 4
 
     @pytest.mark.parametrize(
         ("action", "method", "toast"),
@@ -259,7 +260,7 @@ class TestButtons:
         await self.press(bot, ctx, state, action="local", key=KEY)
         control.update_chat.assert_not_called()
         assert texts.LOCAL_OFF_ASK in bot.texts[0]
-        key = [k async for k in redis.scan_iter("confirm:*")][0]
+        key = await anext(redis.scan_iter("confirm:*"))
         assert json.loads(await redis.get(key))["action"] == confirm.CHAT_LOCAL_OFF
 
     async def test_delete_needs_a_confirmation(
@@ -269,7 +270,7 @@ class TestButtons:
         await self.press(bot, ctx, state, action="delete", key=KEY)
         control.delete_chat.assert_not_called()
         assert texts.DELETE_ASK in bot.texts[0]
-        key = [k async for k in redis.scan_iter("confirm:*")][0]
+        key = await anext(redis.scan_iter("confirm:*"))
         stored = json.loads(await redis.get(key))
         assert (stored["action"], stored["params"]) == (
             confirm.CHAT_DELETE,
@@ -281,7 +282,8 @@ class TestButtons:
     ) -> None:
         control.list_chats.return_value = []
         await self.press(bot, ctx, state, action="open", key="999")
-        assert bot.answers[0].text == texts.STALE_BUTTON and bot.answers[0].show_alert is True
+        assert bot.answers[0].text == texts.STALE_BUTTON
+        assert bot.answers[0].show_alert is True
 
     async def test_an_unknown_action_is_stale(
         self, bot: FakeBot, ctx: Any, control: Any, state: Any
@@ -332,5 +334,6 @@ class TestTagsDialogue:
         await state.update_data(chat_key="gone")
         control.list_chats.return_value = []
         await chats.on_tags(make_message(bot, "a"), ctx, state)
-        assert bot.texts == [texts.CHAT_NOT_FOUND] and await state.get_state() is None
+        assert bot.texts == [texts.CHAT_NOT_FOUND]
+        assert await state.get_state() is None
         control.update_chat.assert_not_called()

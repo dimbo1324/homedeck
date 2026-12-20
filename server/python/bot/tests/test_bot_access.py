@@ -89,7 +89,8 @@ async def test_a_strangers_button_press_is_ignored_too(
     probe = Probe()
     update = make_update(callback=make_callback(bot, "cf:token:1", STRANGER))
     assert await make_middleware(control, redis)(probe, update, {}) is None
-    assert probe.calls == 0 and bot.calls == []
+    assert probe.calls == 0
+    assert bot.calls == []
     control.audit.assert_awaited_once()
 
 
@@ -117,12 +118,12 @@ async def test_bots_and_updates_without_a_user_are_dropped_without_audit(
     probe = Probe()
     assert await middleware(probe, make_update(message=robot), {}) is None
     assert await middleware(probe, Update(update_id=2), {}) is None
-    assert await middleware(probe, object(), {}) is None  # type: ignore[arg-type]
+    assert await middleware(probe, object(), {}) is None  # pyright: ignore[reportArgumentType]
     assert probe.calls == 0
     control.audit.assert_not_called()
 
 
 def test_update_user(bot: FakeBot) -> None:
-    assert update_user(make_update(message=make_message(bot, "x", 7))).id == 7  # type: ignore[union-attr]
-    assert update_user(make_update(callback=make_callback(bot, "d", 8))).id == 8  # type: ignore[union-attr]
+    assert update_user(make_update(message=make_message(bot, "x", 7))).id == 7  # pyright: ignore[reportOptionalMemberAccess]
+    assert update_user(make_update(callback=make_callback(bot, "d", 8))).id == 8  # pyright: ignore[reportOptionalMemberAccess]
     assert update_user(Update(update_id=1)) is None
