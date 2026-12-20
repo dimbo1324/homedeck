@@ -101,6 +101,34 @@ A service never depends on another service.
   rule), `asyncio` throughout, `ruff` and `pyright` clean.
 - Shared code is in `homedeck_common`; services never import each other.
 
+## Tests
+
+The aim is full coverage of the logic; what cannot be covered is named, not hidden.
+
+- **Rust unit tests** live beside the code as `#[cfg(test)] mod tests;` with the body in a
+  sibling `tests.rs` (or `<module>/tests.rs`), so production files stay short. Test files are
+  exempt from the size limits. Name a test after the behaviour it pins
+  (`a_rewritten_part_is_read_again`), not after the function.
+- **Pure logic first**: every parser, mapper, formula, sketch, renderer and validator gets
+  table tests plus `proptest` properties where an invariant exists (a hash is stable, a
+  sketch never under-counts, a cron next-run is strictly later, a URL normalises idempotently).
+- **Database and bus code** gets integration tests under the crate's `tests/` with
+  `testcontainers` (`pgvector/pgvector:pg17` with the migrations applied, `nats:2.11` with
+  JetStream). Each test creates its own schema state; nothing depends on test order. These
+  are marked `#[ignore = "needs Docker"]` so a plain `cargo test` stays hermetic; the gate runs
+  them with `--include-ignored` where Docker exists.
+- **HTTP** handlers are tested through the router (`tower::ServiceExt::oneshot`) and external
+  HTTP (LiteLLM, the Docker proxy, Telegraph) through `wiremock` — never the real network.
+- **The collector** is tested through homedeck-telegram's scripted gateway where its facade
+  allows, otherwise through the mapping functions.
+- **Python**: `pytest` with `pytest-asyncio` (auto mode), `hypothesis` for properties, `respx`
+  for httpx, `fakeredis` for Valkey, aiogram handlers driven with fake updates; container tests
+  are marked `@pytest.mark.integration` and skipped by default. Tests live in `<package>/tests/`.
+- **Privacy is tested, not assumed**: a test proves no log line carries a message text, that a
+  `local_only` chat never reaches a cloud alias, that the linker refuses private addresses on
+  every hop, that strangers get no reply.
+- Fixtures contain only invented data (no real messages, names or numbers).
+
 ## Service skeleton
 
 Every service, in this order: telemetry → environment and `server.toml` → Postgres (if on
