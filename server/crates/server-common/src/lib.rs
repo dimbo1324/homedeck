@@ -16,6 +16,7 @@ pub mod bus;
 pub mod cache_keys;
 pub mod config;
 pub mod ctl;
+pub mod digest_render;
 pub mod env;
 pub mod error;
 pub mod events;

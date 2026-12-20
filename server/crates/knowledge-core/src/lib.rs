@@ -2,6 +2,7 @@
 //! function here is deterministic, which is what lets the indexer, analytics and the agent
 //! agree on a hash, a term or a period.
 
+pub mod hot;
 pub mod lang;
 pub mod period;
 pub mod query;
