@@ -127,3 +127,6 @@ fn renumber_in_order(items: &mut [StoredItem], live: &[usize]) {
         items[*index].view.no = position as u32 + 1;
     }
 }
+
+#[cfg(test)]
+mod tests;

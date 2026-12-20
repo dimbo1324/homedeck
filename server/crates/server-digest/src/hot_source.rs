@@ -178,3 +178,6 @@ async fn from_hot_items(pool: &PgPool, from: Timestamp, to: Timestamp, scope: &[
         })
         .collect())
 }
+
+#[cfg(test)]
+mod tests;

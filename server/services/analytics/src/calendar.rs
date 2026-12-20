@@ -36,3 +36,6 @@ pub fn next_month(first_of_month: Date) -> Result<Date> {
 pub fn whole_seconds(at: Timestamp) -> Timestamp {
     Timestamp::from_second(at.as_second()).unwrap_or(at)
 }
+
+#[cfg(test)]
+mod tests;

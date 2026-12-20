@@ -170,3 +170,6 @@ pub fn extractive(context: &ItemContext, hints: &Hints<'_>) -> Composed {
         model: None,
     }
 }
+
+#[cfg(test)]
+mod tests;

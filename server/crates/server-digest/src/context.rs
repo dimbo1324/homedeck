@@ -157,3 +157,6 @@ pub fn render(context: &ItemContext) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,10 +7,10 @@ mod context;
 mod editorial;
 mod error;
 mod guard;
-mod hot_source;
+pub mod hot_source;
 mod profile;
 mod rewrite;
-mod scope;
+pub mod scope;
 mod store;
 
 use std::sync::Arc;

@@ -34,3 +34,6 @@ pub(crate) fn hash64(seed: u64, bytes: &[u8]) -> u64 {
     hasher.write(bytes);
     hasher.finish()
 }
+
+#[cfg(test)]
+mod tests;

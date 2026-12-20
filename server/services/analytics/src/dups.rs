@@ -415,3 +415,6 @@ async fn leave_cluster(conn: &mut PgConnection, chat_id: i64, msg_id: i64) -> Re
     .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

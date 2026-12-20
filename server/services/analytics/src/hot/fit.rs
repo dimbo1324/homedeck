@@ -162,3 +162,6 @@ pub fn fit(samples: &[Sample], target_total: f64) -> Option<Weights> {
         relevance: scaled[8],
     })
 }
+
+#[cfg(test)]
+mod tests;

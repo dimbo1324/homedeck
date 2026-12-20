@@ -119,3 +119,6 @@ impl Counters {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -289,3 +289,6 @@ pub async fn refresh(conn: &mut PgConnection, chat_id: i64, thread_id: i64) -> R
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests;

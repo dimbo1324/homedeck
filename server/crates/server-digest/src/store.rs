@@ -117,3 +117,6 @@ pub async fn finish_rewrite(pool: &PgPool, id: i64, content_md: &str, items: &[S
     .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

@@ -103,3 +103,6 @@ pub fn base_features(msgs: i64, authors: i64, replies: i64, views: i64, forwards
         ..Features::default()
     }
 }
+
+#[cfg(test)]
+mod tests;

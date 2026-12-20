@@ -227,3 +227,6 @@ async fn save(conn: &mut PgConnection, day: &str, chat_id: i64, kind: &str, data
     .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

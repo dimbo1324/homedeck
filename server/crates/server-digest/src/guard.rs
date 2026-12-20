@@ -60,3 +60,6 @@ pub fn grams(text: &str) -> HashSet<String> {
 pub fn copies_from(text: &str, private_grams: &HashSet<String>) -> bool {
     !private_grams.is_empty() && grams(text).iter().any(|gram| private_grams.contains(gram))
 }
+
+#[cfg(test)]
+mod tests;

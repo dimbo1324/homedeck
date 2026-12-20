@@ -105,3 +105,6 @@ async fn score_window(
     scored.sort_by(|a, b| b.score.total_cmp(&a.score));
     Ok(scored)
 }
+
+#[cfg(test)]
+mod tests;
