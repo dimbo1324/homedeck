@@ -55,7 +55,8 @@ USER homedeck
 EXPOSE 8080
 ENTRYPOINT ["python", "-m", "homedeck_vision"]
 
-# The linker runs on the official Playwright image (spec §10.3): one headless Chromium.
+# The linker runs on the official Playwright image (spec §10.3): one headless Chromium. The
+# browser is installed for the Playwright version the lock resolves, so the two always match.
 FROM mcr.microsoft.com/playwright/python:${PLAYWRIGHT_VERSION} AS linker
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -68,6 +69,7 @@ COPY server/python/ /app/
 RUN --mount=type=cache,target=/root/.cache/uv \
     if [ -f uv.lock ]; then uv sync --frozen --no-dev --package homedeck-linker; \
     else uv sync --no-dev --package homedeck-linker; fi \
+ && python -m playwright install chromium \
  && useradd --system --uid 10001 --create-home --shell /usr/sbin/nologin homedeck
 USER homedeck
 EXPOSE 8080
