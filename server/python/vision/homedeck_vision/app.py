@@ -80,7 +80,7 @@ async def run() -> int:
             },
         )
     except CommonError as error:
-        log.error("vision stopped on an error", error_type=type(error).__name__)
+        log.error("vision stopped on an error", error_type=type(error).__name__)  # noqa: TRY400
         return 1
     finally:
         with contextlib.suppress(Exception):

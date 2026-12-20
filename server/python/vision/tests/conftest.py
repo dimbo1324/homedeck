@@ -1,4 +1,4 @@
-# pyright: basic
+# pyright: basic, reportPrivateImportUsage=false
 """Fixtures of the vision tests, and the integration switch."""
 
 import asyncio
@@ -17,9 +17,9 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if os.environ.get("RUN_INTEGRATION") == "1":
+    if os.environ.get("HOMEDECK_INTEGRATION") == "1":
         return
-    skip = pytest.mark.skip(reason="integration test: set RUN_INTEGRATION=1 (needs Docker)")
+    skip = pytest.mark.skip(reason="integration test: set HOMEDECK_INTEGRATION=1 (needs Docker)")
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip)

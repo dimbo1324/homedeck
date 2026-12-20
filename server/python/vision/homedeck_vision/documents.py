@@ -60,14 +60,13 @@ def _clip(text: str, limit: int) -> str:
 def _pdf_text_layer(path: Path, config: VisionConfig) -> tuple[str, int]:
     try:
         reader = PdfReader(str(path), strict=False)
-        if reader.is_encrypted and not reader.decrypt(""):
-            raise UnsupportedDocumentError("an encrypted PDF")
-        total = len(reader.pages)
-        parts: list[str] = []
-        for page in reader.pages[: config.max_pages]:
-            parts.append(page.extract_text() or "")
-    except UnsupportedDocumentError:
-        raise
+        locked = reader.is_encrypted and not reader.decrypt("")
+        total = 0 if locked else len(reader.pages)
+        parts = (
+            []
+            if locked
+            else [page.extract_text() or "" for page in reader.pages[: config.max_pages]]
+        )
     except (
         PyPdfError,
         OSError,
@@ -77,6 +76,8 @@ def _pdf_text_layer(path: Path, config: VisionConfig) -> tuple[str, int]:
         NotImplementedError,
     ) as error:
         raise UnreadableDocumentError(type(error).__name__) from error
+    if locked:
+        raise UnsupportedDocumentError("an encrypted PDF")
     return "\n\n".join(parts), min(total, config.max_pages)
 
 
@@ -105,9 +106,11 @@ def _docx(path: Path, config: VisionConfig) -> tuple[str, int]:
         raise UnreadableDocumentError(type(error).__name__) from error
     limit = config.max_pages * CHARS_PER_PAGE
     parts: list[str] = [str(paragraph.text) for paragraph in document.paragraphs]
-    for table in document.tables:
-        for row in table.rows:
-            parts.append(" | ".join(str(cell.text).strip() for cell in row.cells))
+    parts.extend(
+        " | ".join(str(cell.text).strip() for cell in row.cells)
+        for table in document.tables
+        for row in table.rows
+    )
     text = "\n".join(part for part in parts if part.strip())[:limit]
     pages = max(1, -(-len(text) // CHARS_PER_PAGE))
     return text, pages

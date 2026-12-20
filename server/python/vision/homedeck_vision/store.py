@@ -146,7 +146,8 @@ async def share_description(
     """The album's description on every member that has none yet; each member's own job
     finishes it (status, blob, event) when it runs."""
     await pool.execute(
-        "UPDATE message_media SET description = $3, model = COALESCE(model, $4), updated_at = now() "
+        "UPDATE message_media SET description = $3, model = COALESCE(model, $4), "
+        "updated_at = now() "
         "WHERE chat_id = $1 AND msg_id = ANY($2::bigint[]) AND description IS NULL",
         chat_id,
         msg_ids,

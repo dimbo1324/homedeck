@@ -1,6 +1,7 @@
-# pyright: basic
+# pyright: basic, reportPrivateImportUsage=false
 import base64
 import io
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ def save(
     return path
 
 
-def data(words: list[tuple[str, float, int]]) -> dict[str, list[Any]]:
+def data(words: Sequence[tuple[str, float | str, int]]) -> dict[str, list[Any]]:
     """Tesseract's `image_to_data` dict for words `(text, confidence, line)` in one block."""
     return {
         "text": [w[0] for w in words],

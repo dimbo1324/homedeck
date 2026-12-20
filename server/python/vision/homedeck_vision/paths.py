@@ -12,11 +12,11 @@ def resolve_archive_file(root: Path, relative: str) -> Path:
     on the way (invariant I7) and anything that resolves outside the root are refused."""
     if not relative or "\\" in relative or "\x00" in relative:
         raise UnsafePathError("not a relative archive path")
-    parts = PurePosixPath(relative)
-    if parts.is_absolute() or any(part in ("", ".", "..") for part in parts.parts):
+    parts = relative.split("/")
+    if PurePosixPath(relative).is_absolute() or any(part in ("", ".", "..") for part in parts):
         raise UnsafePathError("not a relative archive path")
     current = root
-    for part in parts.parts:
+    for part in parts:
         current = current / part
         if current.is_symlink():
             raise UnsafePathError("a link on the path")

@@ -1,4 +1,4 @@
-# pyright: basic
+# pyright: basic, reportPrivateImportUsage=false
 import importlib
 import io
 import zipfile
@@ -21,8 +21,10 @@ def pdf_with_text(text: str) -> bytes:
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
-        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>"
+        ),
         b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]
@@ -194,7 +196,8 @@ def test_a_docx_gives_its_paragraphs_and_tables(tmp_path: Path) -> None:
     result = documents.extract(path, make_config())
     assert result.model == "python-docx"
     assert result.text.splitlines()[:2] == ["First paragraph.", "Second paragraph."]
-    assert "a | b" in result.text and "c | d" in result.text
+    assert "a | b" in result.text
+    assert "c | d" in result.text
     assert result.pages == 1
 
 

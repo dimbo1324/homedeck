@@ -1,6 +1,6 @@
 # pyright: basic
 import json
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -19,7 +19,7 @@ class CountingLookup:
     def __init__(self) -> None:
         self.asked = 0
 
-    async def any_local_only(self, _chat_ids: Any) -> bool:
+    async def any_local_only(self, chat_ids: Any) -> bool:
         self.asked += 1
         return True
 
@@ -50,7 +50,7 @@ class FakeLlm:
 
 async def test_the_alias_is_always_local_small_and_the_lookup_is_never_needed() -> None:
     llm, lookup = FakeLlm(), CountingLookup()
-    await Describer(llm, lookup).describe(-1001, ["data:image/jpeg;base64,AAA"])
+    await Describer(cast("LlmClient", llm), lookup).describe(-1001, ["data:image/jpeg;base64,AAA"])
     alias, _ = llm.requests[0]
     assert isinstance(alias, CheckedAlias)
     assert alias.alias is ModelAlias.LOCAL_SMALL
@@ -60,7 +60,9 @@ async def test_the_alias_is_always_local_small_and_the_lookup_is_never_needed() 
 
 async def test_the_picture_goes_as_an_openai_style_multimodal_message() -> None:
     llm = FakeLlm()
-    await Describer(llm, CountingLookup()).describe(-1001, ["data:image/jpeg;base64,AAA"])
+    await Describer(cast("LlmClient", llm), CountingLookup()).describe(
+        -1001, ["data:image/jpeg;base64,AAA"]
+    )
     _, request = llm.requests[0]
     wire = request.messages[0].to_wire()
     assert wire["role"] == "user"
@@ -78,7 +80,7 @@ def test_the_prompt_is_the_one_the_spec_gives() -> None:
 
 async def test_an_album_is_one_call_with_every_picture_and_the_album_prompt() -> None:
     llm = FakeLlm()
-    await Describer(llm, CountingLookup()).describe(-1001, ["u1", "u2", "u3"])
+    await Describer(cast("LlmClient", llm), CountingLookup()).describe(-1001, ["u1", "u2", "u3"])
     content = llm.requests[0][1].messages[0].to_wire()["content"]
     assert content[0]["text"] == describe.ALBUM_PROMPT
     assert [part["image_url"]["url"] for part in content[1:]] == ["u1", "u2", "u3"]
@@ -87,18 +89,23 @@ async def test_an_album_is_one_call_with_every_picture_and_the_album_prompt() ->
 
 async def test_the_answer_is_trimmed_clipped_and_named_by_the_model() -> None:
     llm = FakeLlm(text="  " + "я" * 5000 + "\x00  ", model="gemma")
-    result = await Describer(llm, CountingLookup()).describe(-1001, ["u"])
+    result = await Describer(cast("LlmClient", llm), CountingLookup()).describe(-1001, ["u"])
     assert result is not None
     assert len(result.text) == describe.MAX_DESCRIPTION_CHARS
     assert "\x00" not in result.text
     assert result.model == "gemma"
 
 
-async def test_an_empty_answer_is_no_description_and_a_missing_model_name_falls_back_to_the_alias() -> (
-    None
-):
-    assert await Describer(FakeLlm(text="  \n"), CountingLookup()).describe(-1001, ["u"]) is None
-    result = await Describer(FakeLlm(model=""), CountingLookup()).describe(-1001, ["u"])
+async def test_an_empty_answer_is_no_description_and_a_missing_model_name_uses_the_alias() -> None:
+    assert (
+        await Describer(cast("LlmClient", FakeLlm(text="  \n")), CountingLookup()).describe(
+            -1001, ["u"]
+        )
+        is None
+    )
+    result = await Describer(cast("LlmClient", FakeLlm(model="")), CountingLookup()).describe(
+        -1001, ["u"]
+    )
     assert result is not None
     assert result.model == "local-small"
 
@@ -107,7 +114,7 @@ async def test_a_gateway_error_is_passed_up_for_the_caller_to_retry() -> None:
     llm = FakeLlm()
     llm.error = LlmError("LiteLLM is not reachable")
     with pytest.raises(LlmError):
-        await Describer(llm, CountingLookup()).describe(-1001, ["u"])
+        await Describer(cast("LlmClient", llm), CountingLookup()).describe(-1001, ["u"])
 
 
 def test_a_multimodal_message_is_still_a_chat_message_and_serialises_its_parts() -> None:
@@ -140,7 +147,8 @@ async def test_through_the_real_client_the_request_reaches_litellm_as_local_smal
         )
     finally:
         await client.aclose()
-    assert result is not None and result.text == "a red bicycle"
+    assert result is not None
+    assert result.text == "a red bicycle"
     body = json.loads(route.calls[0].request.content)
     assert body["model"] == "local-small"
     assert body["messages"][0]["content"][1]["image_url"]["url"] == "data:image/jpeg;base64,AAA"

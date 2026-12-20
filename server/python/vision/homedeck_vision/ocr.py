@@ -8,6 +8,7 @@ import base64
 import io
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 import pytesseract
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -68,17 +69,20 @@ def recognize(path: Path, config: VisionConfig) -> OcrResult:
     if config.tesseract_cmd:
         pytesseract.pytesseract.tesseract_cmd = config.tesseract_cmd
     image = _prepare(_open(path))
-    data = pytesseract.image_to_data(
-        image,
-        lang=config.ocr_languages,
-        config="--psm 3",
-        output_type=pytesseract.Output.DICT,
-        timeout=TESSERACT_TIMEOUT_S,
+    data = cast(
+        "dict[str, list[Any]]",
+        pytesseract.image_to_data(  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            image,
+            lang=config.ocr_languages,
+            config="--psm 3",
+            output_type=pytesseract.Output.DICT,
+            timeout=TESSERACT_TIMEOUT_S,
+        ),
     )
     lines: dict[tuple[int, int, int], list[str]] = {}
     confidences: list[float] = []
-    for index, word in enumerate(data["text"]):
-        word = str(word).strip()
+    for index, raw_word in enumerate(data["text"]):
+        word = str(raw_word).strip()
         if not word:
             continue
         try:
