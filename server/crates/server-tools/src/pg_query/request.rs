@@ -82,3 +82,6 @@ pub fn request_fragment(filter: &RequestFilter<'_>) -> Result<Fragment> {
     }
     Ok(Fragment::all(parts))
 }
+
+#[cfg(test)]
+mod tests;

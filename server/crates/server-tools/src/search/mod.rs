@@ -362,3 +362,6 @@ fn from_cache(ctx: &ToolContext, page: CachedPage) -> SearchResult {
         chats: page.chats,
     }
 }
+
+#[cfg(test)]
+mod tests;

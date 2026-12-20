@@ -1,0 +1,118 @@
+use std::path::PathBuf;
+
+use pretty_assertions::assert_eq;
+
+use super::*;
+
+fn write(dir: &tempfile::TempDir, text: &str) -> PathBuf {
+    let path = dir.path().join("server.toml");
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn the_defaults_are_the_documented_ones() {
+    let config = ServerConfig::default();
+    assert_eq!(config.owner.timezone, DEFAULT_TIMEZONE);
+    assert_eq!(config.digest.mode, DigestMode::Manual);
+    assert_eq!(config.digest.top_n, 7);
+    assert_eq!(config.digest.max_per_chat, 3);
+    assert_eq!(config.digest.schedule.len(), 1);
+    assert_eq!(config.digest.schedule[0].cron, "0 0 10 * * Sun");
+    assert_eq!(config.relevance.threshold, 0.45);
+    assert_eq!(config.search.rrf_k, 60.0);
+    assert_eq!(config.search.max_results, 50);
+    assert_eq!(config.agent.max_rounds, 8);
+    assert_eq!(config.agent.answer_cache_similarity, 0.92);
+    assert_eq!(config.gpu.night_window, "01:00-07:00");
+}
+
+#[test]
+fn a_missing_file_is_the_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = ServerConfig::load(&dir.path().join("absent.toml")).unwrap();
+    assert_eq!(config.digest.top_n, 7);
+}
+
+#[test]
+fn a_partial_file_keeps_the_other_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[search]\nrrf_k = 30.0\n");
+    let config = ServerConfig::load(&path).unwrap();
+    assert_eq!(config.search.rrf_k, 30.0);
+    assert_eq!(config.search.max_results, 50);
+    assert_eq!(config.agent.max_rounds, 8);
+}
+
+#[test]
+fn a_file_that_does_not_parse_is_an_error_not_the_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[owner\ntelegram_ids = ");
+    assert!(matches!(ServerConfig::load(&path), Err(CommonError::Config(_))));
+}
+
+#[test]
+fn an_unknown_timezone_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[owner]\ntimezone = \"Mars/Olympus\"\n");
+    let error = ServerConfig::load(&path).unwrap_err().to_string();
+    assert!(error.contains("owner.timezone"), "{error}");
+}
+
+#[test]
+fn a_threshold_outside_zero_and_one_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    for value in ["1.5", "-0.1"] {
+        let path = write(&dir, &format!("[relevance]\nthreshold = {value}\n"));
+        let error = ServerConfig::load(&path).unwrap_err().to_string();
+        assert!(error.contains("relevance.threshold"), "{error}");
+    }
+}
+
+#[test]
+fn a_digest_with_no_items_or_no_quota_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    for field in ["top_n", "max_per_chat"] {
+        let path = write(&dir, &format!("[digest]\n{field} = 0\n"));
+        assert!(ServerConfig::load(&path).is_err(), "{field}");
+    }
+}
+
+#[test]
+fn the_shipped_example_parses_and_says_what_it_documents() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../deploy/config/server.toml.example");
+    let config = ServerConfig::load(&path).unwrap();
+    assert_eq!(config.owner.telegram_ids, [123456789]);
+    assert_eq!(config.digest.default_target, "@my_digest_channel");
+    assert_eq!(config.digest.schedule.len(), 1);
+    assert_eq!(config.digest.schedule[0].chats_tags, ["banks", "docs", "rent"]);
+    assert_eq!(config.hot.trend_weeks, 8);
+    assert_eq!(config.hot.weights.relevance, 2.0);
+    assert_eq!(config.hot.penalties.service, 5.0);
+    assert_eq!(config.linker.max_bytes, 5_000_000);
+    assert_eq!(config.search.cache_seconds, 60);
+    assert_eq!(config.agent.answer_cache_hours, 24);
+}
+
+#[test]
+fn the_owner_is_known_by_telegram_id() {
+    let mut config = ServerConfig::default();
+    config.owner.telegram_ids = vec![42];
+    assert!(config.is_owner(42));
+    assert!(!config.is_owner(43));
+}
+
+#[test]
+fn the_zone_is_the_configured_one() {
+    assert_eq!(ServerConfig::default().timezone().iana_name(), Some(DEFAULT_TIMEZONE));
+}
+
+#[test]
+fn schedule_overrides_are_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[[schedules]]\nname = \"golden\"\nenabled = false\n");
+    let config = ServerConfig::load(&path).unwrap();
+    assert_eq!(config.schedules.len(), 1);
+    assert_eq!(config.schedules[0].enabled, Some(false));
+    assert_eq!(config.schedules[0].cron, None);
+}

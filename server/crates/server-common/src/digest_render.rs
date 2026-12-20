@@ -152,3 +152,6 @@ fn split_chars(text: &str, limit: usize) -> Vec<String> {
     }
     parts
 }
+
+#[cfg(test)]
+mod tests;

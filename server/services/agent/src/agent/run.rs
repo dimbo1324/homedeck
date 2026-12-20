@@ -186,3 +186,6 @@ fn finish(
         alias: alias.alias(),
     })
 }
+
+#[cfg(test)]
+mod tests;

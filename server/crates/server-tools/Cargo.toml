@@ -28,5 +28,11 @@ regex.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+pretty_assertions.workspace = true
+proptest.workspace = true
+testcontainers.workspace = true
+wiremock.workspace = true
+
 [lints]
 workspace = true

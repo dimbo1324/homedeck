@@ -329,3 +329,6 @@ pub struct ScheduleOverride {
     pub cron: Option<String>,
     pub enabled: Option<bool>,
 }
+
+#[cfg(test)]
+mod tests;

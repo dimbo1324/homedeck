@@ -137,3 +137,6 @@ impl ConversationStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

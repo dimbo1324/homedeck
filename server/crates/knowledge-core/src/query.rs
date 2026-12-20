@@ -48,3 +48,6 @@ fn collect_filters(expr: &Expr, out: &mut Vec<(FilterName, String)>) {
         Expr::Text(_) => {}
     }
 }
+
+#[cfg(test)]
+mod tests;

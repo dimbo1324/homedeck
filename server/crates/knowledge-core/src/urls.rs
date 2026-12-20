@@ -139,3 +139,6 @@ pub fn tme_message(normalized: &str) -> Option<TmeMessage> {
 pub fn is_telegram(normalized: &str) -> bool {
     matches!(domain(normalized).as_deref(), Some("t.me" | "telegram.me"))
 }
+
+#[cfg(test)]
+mod tests;

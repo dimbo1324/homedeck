@@ -77,3 +77,6 @@ pub fn detect(text: &str) -> Lang {
         _ => Lang::Other,
     }
 }
+
+#[cfg(test)]
+mod tests;

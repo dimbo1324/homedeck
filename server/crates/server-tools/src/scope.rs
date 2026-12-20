@@ -129,3 +129,6 @@ pub async fn resolve_one_chat(pool: &PgPool, reference: &str) -> Result<i64> {
         ))),
     }
 }
+
+#[cfg(test)]
+mod tests;

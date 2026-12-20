@@ -365,3 +365,6 @@ fn backoff_for(attempt: i64) -> Duration {
         .copied()
         .unwrap_or(subjects::BACKOFF[subjects::BACKOFF.len() - 1])
 }
+
+#[cfg(test)]
+mod tests;

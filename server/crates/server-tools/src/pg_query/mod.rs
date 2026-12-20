@@ -120,3 +120,6 @@ impl Fragment {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

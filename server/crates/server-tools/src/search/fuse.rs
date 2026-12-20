@@ -49,3 +49,6 @@ pub(crate) fn rrf(lists: &[&[Candidate]], k: f64) -> Vec<Fused> {
     });
     out
 }
+
+#[cfg(test)]
+mod tests;

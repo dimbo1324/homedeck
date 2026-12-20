@@ -50,3 +50,6 @@ pub(crate) async fn put(env: &ToolEnv, key: &str, page: &CachedPage) {
         tracing::warn!(%error, "search cache write failed");
     }
 }
+
+#[cfg(test)]
+mod tests;

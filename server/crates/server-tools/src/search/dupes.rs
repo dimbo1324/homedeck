@@ -182,3 +182,6 @@ pub(crate) fn copy_counts(entry: &Collapsed, groups: &Groups) -> (i64, i64) {
         .count();
     (copies, i64::try_from(chats).unwrap_or(i64::MAX))
 }
+
+#[cfg(test)]
+mod tests;

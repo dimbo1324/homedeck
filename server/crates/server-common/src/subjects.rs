@@ -186,3 +186,6 @@ pub mod consumers {
     pub const BOT_DIGEST: &str = "bot-digest";
     pub const BOT_ALERT: &str = "bot-alert";
 }
+
+#[cfg(test)]
+mod tests;

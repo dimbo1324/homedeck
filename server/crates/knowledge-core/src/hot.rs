@@ -168,3 +168,6 @@ fn cosine(a: &[f32], b: &[f32]) -> f64 {
     }
     if na == 0.0 || nb == 0.0 { 0.0 } else { dot / (na.sqrt() * nb.sqrt()) }
 }
+
+#[cfg(test)]
+mod tests;

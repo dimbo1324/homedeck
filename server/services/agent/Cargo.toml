@@ -38,5 +38,12 @@ thiserror.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+pretty_assertions.workspace = true
+wiremock.workspace = true
+testcontainers.workspace = true
+futures.workspace = true
+tower = { version = "0.5", features = ["util"] }
+
 [lints]
 workspace = true

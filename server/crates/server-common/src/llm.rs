@@ -244,3 +244,6 @@ struct WireUsage {
     #[serde(default)]
     completion_tokens: u32,
 }
+
+#[cfg(test)]
+mod tests;

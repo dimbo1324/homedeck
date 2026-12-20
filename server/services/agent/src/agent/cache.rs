@@ -205,3 +205,6 @@ impl AnswerCache {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -21,3 +21,6 @@ pub fn member_message_link(chat_id: i64, username: Option<&str>, msg_id: i64) ->
         .unwrap_or_else(|| chat_id.unsigned_abs().to_string());
     format!("https://t.me/c/{internal}/{msg_id}")
 }
+
+#[cfg(test)]
+mod tests;

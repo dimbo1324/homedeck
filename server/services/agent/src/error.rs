@@ -91,3 +91,6 @@ impl IntoResponse for AgentError {
         (self.status(), Json(body)).into_response()
     }
 }
+
+#[cfg(test)]
+mod tests;

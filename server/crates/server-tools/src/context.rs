@@ -185,3 +185,6 @@ impl ToolContext {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

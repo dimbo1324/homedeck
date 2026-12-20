@@ -378,3 +378,6 @@ fn citation(number: u32, key: (i64, i64), info: Option<&SourceInfo>) -> Citation
 fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
+
+#[cfg(test)]
+mod tests;

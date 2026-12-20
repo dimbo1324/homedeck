@@ -90,3 +90,6 @@ async fn call_tool(
         took_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
     }))
 }
+
+#[cfg(test)]
+mod tests;

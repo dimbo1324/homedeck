@@ -77,3 +77,6 @@ pub(crate) async fn build(ctx: &ToolContext, spec: FilterSpec<'_>) -> Result<Bui
         periods: compiled.periods,
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -41,3 +41,6 @@ pub async fn ensure(pool: &PgPool, at: Timestamp) -> Result<String> {
 fn month_key(at: Timestamp) -> String {
     at.strftime("%Y-%m").to_string()
 }
+
+#[cfg(test)]
+mod tests;

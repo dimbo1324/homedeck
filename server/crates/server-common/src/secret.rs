@@ -74,3 +74,6 @@ fn read_file(path: &Path) -> Result<SecretString> {
     })?;
     Ok(SecretString::new(text.trim()))
 }
+
+#[cfg(test)]
+mod tests;

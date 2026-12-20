@@ -134,3 +134,6 @@ pub struct LibraryEntryWire {
     pub status: String,
     pub chat_id: Option<i64>,
 }
+
+#[cfg(test)]
+mod tests;

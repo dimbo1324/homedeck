@@ -57,3 +57,6 @@ pub fn process(answer: &str, returned: &HashSet<(i64, i64)>) -> Processed {
         unverified,
     }
 }
+
+#[cfg(test)]
+mod tests;

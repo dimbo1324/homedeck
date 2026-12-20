@@ -72,3 +72,6 @@ pub fn hamming(a: i64, b: i64) -> u32 {
 pub fn is_near_copy(a: i64, b: i64) -> bool {
     hamming(a, b) <= MAX_DISTANCE
 }
+
+#[cfg(test)]
+mod tests;

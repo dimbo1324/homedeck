@@ -23,5 +23,10 @@ thiserror.workspace = true
 tracing.workspace = true
 tokio.workspace = true
 
+[dev-dependencies]
+pretty_assertions.workspace = true
+proptest.workspace = true
+testcontainers.workspace = true
+
 [lints]
 workspace = true

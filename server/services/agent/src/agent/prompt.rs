@@ -61,3 +61,6 @@ pub fn system_prompt(
 
 pub const FINAL_ROUND_NOTE: &str = "No more tool calls are allowed in this answer. Answer now with \
 what you have found, and say what is missing.";
+
+#[cfg(test)]
+mod tests;

@@ -132,6 +132,23 @@ impl Tool for DraftDigest {
     }
 }
 
+/// Whether the caller may read the text of a digest: every chat behind its items must be
+/// readable by the caller. A digest built from a `local_only` chat is not shown to a caller
+/// whose model is a cloud one; one whose items record no chats cannot be vouched for.
+pub(crate) fn digest_visible(access: &Access, items: &Value) -> bool {
+    if matches!(access, Access::All) {
+        return true;
+    }
+    let Some(items) = items.as_array().filter(|items| !items.is_empty()) else {
+        return true;
+    };
+    items.iter().all(|item| {
+        item.get("chat_ids")
+            .and_then(Value::as_array)
+            .is_some_and(|ids| !ids.is_empty() && ids.iter().all(|id| id.as_i64().is_some_and(|id| access.allows(id))))
+    })
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct ListArgs {
@@ -187,6 +204,7 @@ impl Tool for ListDigests {
             _ => None,
         };
         let limit = i64::try_from(bounded(args.limit, 10, 1, 20)).unwrap_or(10);
+        let access = ctx.access().await?;
         let rows: Vec<DigestRow> = sqlx::query_as(
             "SELECT id, status, period_from, period_to, target_chat, model, created_at, decided_at,
                     content_md, items
@@ -200,9 +218,11 @@ impl Tool for ListDigests {
         let digests: Vec<Value> = rows
             .into_iter()
             .map(|row| {
+                let visible = digest_visible(&access, &row.items);
                 let titles: Vec<String> = row
                     .items
                     .as_array()
+                    .filter(|_| visible)
                     .map(|items| {
                         items
                             .iter()
@@ -223,10 +243,18 @@ impl Tool for ListDigests {
                     "created_at": server_db::from_db(row.created_at),
                     "decided_at": server_db::opt_from_db(row.decided_at),
                     "item_titles": titles,
-                    "preview": row.content_md.as_deref().map(|text| privacy::line(text, PREVIEW_CHARS)),
+                    "preview": row
+                        .content_md
+                        .as_deref()
+                        .filter(|_| visible)
+                        .map(|text| privacy::line(text, PREVIEW_CHARS)),
+                    "content_withheld": !visible,
                 })
             })
             .collect();
         Ok(ToolOutcome::new(json!({ "digests": digests })))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -135,3 +135,6 @@ pub fn router(
     let guarded = from_fn_with_state(bearer, require).layer(service);
     Router::new().nest_service("/mcp", guarded)
 }
+
+#[cfg(test)]
+mod tests;

@@ -150,3 +150,6 @@ pub(crate) async fn fetch_messages(
         .await?;
     Ok(rows.into_iter().map(|row| ((row.chat_id, row.msg_id), row)).collect())
 }
+
+#[cfg(test)]
+mod tests;

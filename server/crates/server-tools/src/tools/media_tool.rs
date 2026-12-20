@@ -118,3 +118,6 @@ impl Tool for GetMediaText {
         .with_chats(vec![chat_id]))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -194,3 +194,6 @@ fn urlencode(value: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

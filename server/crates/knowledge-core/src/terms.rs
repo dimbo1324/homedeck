@@ -59,3 +59,6 @@ pub fn terms(text: &str) -> Vec<String> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

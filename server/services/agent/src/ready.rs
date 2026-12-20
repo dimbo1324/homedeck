@@ -38,3 +38,6 @@ impl ReadinessCheck for LitellmReady {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

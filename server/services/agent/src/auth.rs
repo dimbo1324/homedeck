@@ -54,3 +54,6 @@ pub async fn require(State(bearer): State<Bearer>, request: Request, next: Next)
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

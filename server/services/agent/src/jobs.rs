@@ -109,3 +109,6 @@ impl Handler for DigestJobs {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

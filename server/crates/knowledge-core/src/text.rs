@@ -86,3 +86,6 @@ fn find(haystack: &[char], needle: &[char]) -> Option<usize> {
     }
     (0..=haystack.len() - needle.len()).find(|&i| haystack[i..i + needle.len()] == *needle)
 }
+
+#[cfg(test)]
+mod tests;

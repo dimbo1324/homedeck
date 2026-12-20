@@ -47,3 +47,6 @@ pub fn resolve_shorthand(text: &str, now: Timestamp, zone: &TimeZone) -> Option<
         other => resolve_period(other, now, zone),
     }
 }
+
+#[cfg(test)]
+mod tests;

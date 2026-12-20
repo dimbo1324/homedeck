@@ -32,3 +32,6 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
         dot / (norm_a.sqrt() * norm_b.sqrt())
     }
 }
+
+#[cfg(test)]
+mod tests;

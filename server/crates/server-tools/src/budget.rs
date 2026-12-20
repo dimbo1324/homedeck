@@ -115,3 +115,6 @@ fn shrink_strings(value: &mut Value, max_chars: usize) {
         clamp_strings(value, limit);
     }
 }
+
+#[cfg(test)]
+mod tests;

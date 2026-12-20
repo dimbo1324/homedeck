@@ -77,3 +77,6 @@ fn parse_hhmm(text: &str) -> Option<i32> {
     let minutes: i32 = minutes.parse().ok()?;
     ((0..24).contains(&hours) && (0..60).contains(&minutes)).then_some(hours * 60 + minutes)
 }
+
+#[cfg(test)]
+mod tests;

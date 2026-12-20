@@ -91,3 +91,6 @@ pub async fn serve(addr: SocketAddr, router: Router, cancel: CancellationToken) 
         .await
         .map_err(|error| CommonError::Health(error.to_string()))
 }
+
+#[cfg(test)]
+mod tests;

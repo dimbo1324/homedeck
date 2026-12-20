@@ -49,3 +49,6 @@ pub fn redact_params(params: Value) -> Value {
         other => other,
     }
 }
+
+#[cfg(test)]
+mod tests;

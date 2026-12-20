@@ -120,3 +120,6 @@ impl Aliases {
         pairs
     }
 }
+
+#[cfg(test)]
+mod tests;

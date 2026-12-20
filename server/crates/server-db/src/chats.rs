@@ -337,3 +337,6 @@ impl server_common::privacy::LocalOnlyLookup for PgLocalOnly {
         Ok(exists)
     }
 }
+
+#[cfg(test)]
+mod tests;

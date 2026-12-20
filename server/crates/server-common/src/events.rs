@@ -482,3 +482,6 @@ pub struct EmbedReply {
     pub vectors: Vec<Vec<f32>>,
     pub error: Option<String>,
 }
+
+#[cfg(test)]
+mod tests;

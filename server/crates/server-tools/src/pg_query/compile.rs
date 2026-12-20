@@ -288,3 +288,6 @@ fn topic_filter(value: &str) -> Fragment {
             .text(" || '%')"),
     }
 }
+
+#[cfg(test)]
+mod tests;

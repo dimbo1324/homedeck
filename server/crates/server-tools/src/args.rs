@@ -146,3 +146,6 @@ impl MessageRef {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

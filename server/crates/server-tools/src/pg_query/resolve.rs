@@ -36,3 +36,6 @@ pub async fn chat_filters(pool: &PgPool, query: &Query) -> Result<HashMap<String
     }
     Ok(resolved)
 }
+
+#[cfg(test)]
+mod tests;

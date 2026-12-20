@@ -84,3 +84,6 @@ pub(crate) fn schema_chats() -> Value {
 pub(crate) fn schema_tags() -> Value {
     json!({ "type": "array", "items": { "type": "string" }, "maxItems": 10, "description": "Chat tags (see list_sources)." })
 }
+
+#[cfg(test)]
+mod tests;

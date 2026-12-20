@@ -21,3 +21,6 @@ async fn main() -> anyhow::Result<()> {
     let cancel = shutdown::signal_token();
     app::run(env, config, cancel).await
 }
+
+#[cfg(test)]
+mod test_support;
