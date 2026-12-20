@@ -182,6 +182,43 @@ Binding for every task from now on; most are not built yet (see Q72 for what exi
    so it asks for an explicit confirmation, is audited, and exists only as the owner's button,
    never as an agent or MCP tool.
 
+## Owner requirements: run by one person (2026-12-20, Q73)
+
+The owner builds and runs the system alone, so it reports on itself, checks itself and says
+what to do. Binding for every task from now on; none of it is built yet unless noted.
+
+1. **A morning report of the system on itself**, scheduled, in the bot: services up, disk space,
+   the last backup, errors of the day, queues, model spending (`/status` exists on demand).
+2. **A monthly restore drill**: the latest backup restored into a throwaway database,
+   checked, dropped, the result reported in the bot.
+3. **`/menu` in the bot**: every action as buttons, grouped (search, questions, presets,
+   digests, collection, upkeep, cleanup), so no command has to be remembered.
+4. **`hdctl doctor`**: checks Docker, secrets, model files, disk space, ports and API access,
+   and says what to fix.
+5. **A runbook**, `server/docs/runbook.md`: what to do when the bot is silent, a disk is full,
+   Telegram limits collection, a backup must be restored, a token must be changed.
+6. **The project's state lives in the repository**, not on the desktop: the handoff between
+   sessions is a committed file in `docs/__arch__/` (English, like every file; the report to the
+   owner stays Russian in the chat).
+7. **One command checks the system after an update**: an invented archive, indexed, searched,
+   answered by the agent; the result says "all works" or where it broke.
+8. **Memory limits for every container and a light mode** (vision or local models off) for a
+   machine short of memory.
+9. **A spending guard**: a daily token limit for paid APIs, and a warning when the free model
+   chain is exhausted and answers get worse.
+10. **Ratings of the agent's answers** (👍/👎 under each) written to the log.
+11. **A weekly evolution report** from the logs: slowest processes, frequent errors, most used
+    tools and presets, trends (with Q72's requirement on logs).
+12. **A table of what works without what**: without internet, an NVIDIA card, a local model,
+    Telegram.
+13. **Retention in one place of the settings**: how long logs, link pages, backups and
+    transcripts are kept (today: link pages 30 days, the newest 14 backups).
+14. **A version and "what's new"**: after an update the bot says what changed.
+15. **Secret reminders**: the bot token and the API keys are checked as still valid, with a
+    warning ahead of expiry.
+16. **An export of knowledge to Markdown** (digests, notes, reports) into a folder Obsidian can
+    open.
+
 ## Logging
 
 `docs/logging.md` is binding. In short: a unit of work is a process

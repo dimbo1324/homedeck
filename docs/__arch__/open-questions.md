@@ -856,6 +856,18 @@ What exists on that date: a nightly `pg_dump -Fc` into one file, the newest four
 alerts in the collector and the control API's monitor; the process logging of
 `docs/logging.md`. Not built: zip volumes, presets, movable storage with parts, cleanup buttons.
 
+### 2026-12-20 — HomeDeck Server: run by one person (Q73)
+
+The owner, who builds and runs the system alone, accepted all sixteen of the lead's proposals
+in the chat on 2026-12-20; they are binding rules in `server/docs/conventions.md` ("Owner
+requirements: run by one person"): a morning self-report, a monthly restore drill, `/menu`,
+`hdctl doctor`, a runbook, the session handoff committed in `docs/__arch__/` (English), a
+one-command check after an update, container memory limits and a light mode, a spending guard,
+ratings of the agent's answers, a weekly evolution report from the logs, a table of what works
+without what, retention settings in one place, a version with "what's new", secret reminders,
+and an export of knowledge to Markdown. Item 6 changes how sessions hand over: from the next
+handoff on, the state file is in the repository, not on the desktop.
+
 ---
 
 ## Open questions
