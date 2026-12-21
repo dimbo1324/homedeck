@@ -82,6 +82,10 @@ async def _usage(message: Message, ctx: BotContext, user_id: int, state: FSMCont
     await status.show_usage(message, ctx, user_id)
 
 
+async def _spending(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await status.show_spending(message, ctx, user_id)
+
+
 async def _status(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
     await status.show_status(message, ctx, user_id)
 
@@ -140,6 +144,7 @@ ACTIONS: Final[dict[str, Action]] = {
     "pause": _pause,
     "resume": _resume,
     "usage": _usage,
+    "spending": _spending,
     "status": _status,
     "jobs": _jobs,
     "media": _media,
