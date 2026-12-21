@@ -8,6 +8,7 @@ mod editorial;
 mod error;
 mod guard;
 pub mod hot_source;
+mod observed;
 pub mod profile;
 mod rewrite;
 pub mod scope;

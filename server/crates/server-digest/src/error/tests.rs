@@ -11,6 +11,23 @@ fn what_may_succeed_later_is_transient() {
 }
 
 #[test]
+fn a_reason_is_a_fixed_word_that_quotes_nothing() {
+    assert_eq!(
+        DigestError::Llm("a private title".into()).reason(),
+        "model_gateway"
+    );
+    assert_eq!(
+        DigestError::Invalid("a private title".into()).reason(),
+        "invalid_request"
+    );
+    assert_eq!(DigestError::NothingToReport.reason(), "nothing_to_report");
+    assert_eq!(
+        DigestError::Database(sqlx::Error::PoolTimedOut).reason(),
+        "database"
+    );
+}
+
+#[test]
 fn what_will_never_succeed_is_not() {
     assert!(!DigestError::NotFound(1).is_transient());
     assert!(!DigestError::Invalid("x".into()).is_transient());

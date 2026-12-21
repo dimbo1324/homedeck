@@ -8,11 +8,14 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 use server_common::digest_render::RUBRICS;
 use server_common::llm::{ChatMessage, ChatRequest};
+use server_common::logging::note;
 use server_common::privacy::{self, ModelAlias, Scope};
+use server_common::process;
 
 use crate::DigestDeps;
 use crate::error::Result;
 use crate::guard;
+use crate::observed::observed;
 use crate::store::StoredItem;
 
 const TITLE_CHARS: usize = 120;
@@ -44,6 +47,22 @@ pub(crate) fn default_title(from: Timestamp, to: Timestamp, zone: &TimeZone) -> 
 /// Edits `items` in place. With `renumber`, the items take their editorial order as their
 /// numbers (a new digest); without it the numbers stay, since feedback refers to them.
 pub(crate) async fn edit(
+    deps: &DigestDeps,
+    items: &mut [StoredItem],
+    fallback_title: String,
+    renumber: bool,
+    instructions: Option<&str>,
+) -> Result<Edited> {
+    let span = process!(debug, "digest.editorial", renumber);
+    observed(span, async {
+        let edited = arrange(deps, items, fallback_title, renumber, instructions).await?;
+        note("model", edited.model.as_deref().unwrap_or("none"));
+        Ok(edited)
+    })
+    .await
+}
+
+async fn arrange(
     deps: &DigestDeps,
     items: &mut [StoredItem],
     fallback_title: String,

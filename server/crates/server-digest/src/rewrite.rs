@@ -1,6 +1,8 @@
 use server_common::api::DigestItemView;
 use server_common::digest_render;
 use server_common::events::DigestRewriteJob;
+use server_common::logging::note;
+use server_common::process;
 use server_common::time::display;
 
 use crate::DigestDeps;
@@ -9,6 +11,7 @@ use crate::compose::{self, Composition, Hints};
 use crate::context;
 use crate::editorial;
 use crate::error::{DigestError, Result};
+use crate::observed::observed;
 use crate::profile::MemberId;
 use crate::store::{self, StoredItem};
 
@@ -16,6 +19,11 @@ use crate::store::{self, StoredItem};
 /// appended. Removed items stay removed; numbers never change, because feedback refers to
 /// them. The result is a draft again, and `digest.draft` is emitted.
 pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), DigestError> {
+    let span = process!("digest.rewrite", digest_id = job.digest_id);
+    observed(span, rewrite_items(deps, job)).await
+}
+
+async fn rewrite_items(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), DigestError> {
     let row = store::load(&deps.pool, job.digest_id).await?;
     if !matches!(row.status.as_str(), "draft" | "approved") {
         return Err(DigestError::Invalid(format!(
@@ -46,6 +54,8 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
         return Err(DigestError::NothingToReport);
     }
 
+    note("items", targets.len());
+    let mut kept = 0usize;
     let mut model: Option<String> = None;
     for index in targets {
         let item = &mut items[index];
@@ -61,6 +71,7 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
                 item_no = item.view.no,
                 "an item's messages are gone; kept as it was"
             );
+            kept += 1;
             continue;
         }
         let hints = Hints {
@@ -83,6 +94,7 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
                     item_no = item.view.no,
                     "no acceptable rewrite; the item is kept as it was"
                 );
+                kept += 1;
             }
             Composition::Unavailable => {
                 return Err(DigestError::Llm(
@@ -92,6 +104,7 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
         }
     }
 
+    note("kept", kept);
     let title = row
         .title()
         .unwrap_or_else(|| editorial::default_title(from, to, &deps.zone));
@@ -122,6 +135,6 @@ pub async fn rewrite(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), Di
     )
     .await?;
     emit_draft(deps, job.digest_id, &row.target_chat, from, to).await?;
-    tracing::info!(digest_id = job.digest_id, "digest rewritten");
+    note("model", model.as_deref().unwrap_or("smart"));
     Ok(())
 }

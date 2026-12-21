@@ -13,11 +13,14 @@ use knowledge_core::period::Period;
 use knowledge_core::text::{search_key, snippet};
 use serde_json::{Value, json};
 use server_common::api::{ResolvedPeriodView, SearchHit};
+use server_common::logging::note;
+use server_common::process;
 use server_common::time::display;
 
 use crate::context::{Access, SourceInfo, ToolContext};
 use crate::embed::embed_query;
 use crate::error::{Result, ToolError};
+use crate::observed::observed;
 use crate::privacy;
 use crate::render::{MessageRow, fetch_messages};
 use cache::CachedPage;
@@ -79,6 +82,10 @@ struct Entry {
 }
 
 pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<SearchResult> {
+    observed(process!(debug, "search.hybrid"), search(ctx, params)).await
+}
+
+async fn search(ctx: &ToolContext, params: SearchParams) -> Result<SearchResult> {
     let started = Instant::now();
     let built = filters::build(
         ctx,
@@ -102,8 +109,11 @@ pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<Se
         "offset": params.offset,
     }));
     if let Some(page) = cache::get(&ctx.env, &key).await {
+        note("cached", true);
+        note("hits", page.sources.len());
         return Ok(from_cache(ctx, page));
     }
+    note("cached", false);
 
     let pool = &ctx.env.pool;
     let mut notes = Vec::new();
@@ -150,7 +160,11 @@ pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<Se
         );
         None
     });
+    note("keyword", keyword.len());
+    note("trigram", trigram.as_ref().map_or(0, |list| list.len()));
+    note("vector", vector.as_ref().map_or(0, |list| list.len()));
     let degraded = !notes.is_empty();
+    note("degraded", degraded);
 
     let complete = keyword.len() < LIST_LIMIT as usize && trigram.is_none() && vector.is_none();
     let empty: Vec<Candidate> = Vec::new();
@@ -167,6 +181,7 @@ pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<Se
     let total = complete.then_some(entries.len());
     let (hits, sources) = present(ctx, entries, &built, params.limit, params.offset).await?;
 
+    note("hits", hits.len());
     let value = page_json(hits, total, params.period.as_ref(), &built, notes, started);
     let page = CachedPage {
         chats: sources.iter().map(|source| source.chat_id).collect(),
@@ -182,6 +197,20 @@ pub(crate) async fn hybrid(ctx: &ToolContext, params: SearchParams) -> Result<Se
 /// Only the nearest by meaning (spec `semantic_search`). Without the embedding service there
 /// is nothing to fall back on, so that is an error the caller can read.
 pub(crate) async fn semantic(
+    ctx: &ToolContext,
+    question: &str,
+    period: Option<Period>,
+    access: Access,
+    limit: usize,
+) -> Result<SearchResult> {
+    observed(
+        process!(debug, "search.semantic"),
+        nearest(ctx, question, period, access, limit),
+    )
+    .await
+}
+
+async fn nearest(
     ctx: &ToolContext,
     question: &str,
     period: Option<Period>,
@@ -206,9 +235,11 @@ pub(crate) async fn semantic(
         )
     })?;
     let list = lists::vector(&ctx.env.pool, &built.relaxed, &vector).await?;
+    note("vector", list.len());
     let fused = rrf(&[&list], ctx.env.config.search.rrf_k);
     let entries = group(ctx, fused, true).await?;
     let (hits, sources) = present(ctx, entries, &built, limit, 0).await?;
+    note("hits", hits.len());
     let value = page_json(hits, None, period.as_ref(), &built, Vec::new(), started);
     Ok(from_cache(
         ctx,

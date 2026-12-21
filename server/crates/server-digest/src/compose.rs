@@ -6,12 +6,15 @@ use std::collections::HashSet;
 use serde::Deserialize;
 use server_common::digest_render::RUBRICS;
 use server_common::llm::{ChatMessage, ChatRequest};
+use server_common::logging::note;
 use server_common::privacy::{self, ModelAlias, Scope};
+use server_common::process;
 
 use crate::DigestDeps;
 use crate::context::{self, ItemContext};
 use crate::error::Result;
 use crate::guard;
+use crate::observed::observed;
 
 const MAX_LINKS: usize = 3;
 const TITLE_CHARS: usize = 120;
@@ -67,6 +70,31 @@ const STRICTER: &str = " Your previous answer repeated the wording of a private 
 Paraphrase completely and stay general: no sequence of eight or more consecutive words may be taken from the messages.";
 
 pub(crate) async fn compose(
+    deps: &DigestDeps,
+    chat_ids: &[i64],
+    context: &ItemContext,
+    hints: &Hints<'_>,
+    instructions: Option<&str>,
+) -> Result<Composition> {
+    observed(
+        process!(debug, "digest.compose", members = context.members.len()),
+        async {
+            let composition = write(deps, chat_ids, context, hints, instructions).await?;
+            note(
+                "result",
+                match composition {
+                    Composition::Written(_) => "written",
+                    Composition::Extractive(_) => "extractive",
+                    Composition::Unavailable => "unavailable",
+                },
+            );
+            Ok(composition)
+        },
+    )
+    .await
+}
+
+async fn write(
     deps: &DigestDeps,
     chat_ids: &[i64],
     context: &ItemContext,
