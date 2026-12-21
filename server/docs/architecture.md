@@ -157,15 +157,13 @@ that was never pruned is pruned only by a number the owner wrote (0 means for ev
 |---|---|---|
 | `backups`, `log_archives` | absent: `[backup] keep` (14), `keep_logs` (0 = all) | the backup job, as before; the new key wins |
 | `link_pages_days` | 30 | the indexer sets `links.expires_at` this far ahead; the page is fetched again after it, never deleted |
-| `transcripts_days` | 0 | the `retention` job clears `message_media.text` of voice, video notes and audio older than this and sets `error` to say why; the recording stays |
+| `transcripts_days` | 0 | the `retention` job clears `message_media.text` (and the search text derived from it) of voice, video notes and audio older than this and sets `error` to say why; the recording stays |
 | `figures_days`, `reports_days`, `spending_days` | 0 | the `retention` job drops old `process_figures` and `storage_samples`, `system_reports`, `model_spending` and `model_chain_days` rows |
 
 The `retention` job runs daily at 03:40 in the control API's scheduler (`server_db::retention`,
 `control-api/src/pruning.rs`), logs one `control.job` line with the counts removed, and
 touches neither the collected archive nor the messages. Raw container logs are rotated by
-Docker (`compose.yaml`) and archived nightly; the archives are the log retention. Known limit:
-a transcript removed from `message_media` stays in `messages.aux_text` until that message is
-reindexed.
+Docker (`compose.yaml`) and archived nightly; the archives are the log retention. A removed transcript also leaves `messages.aux_text`, `tsv` and the message's media embeddings in the same transaction (`hd_rebuild_aux`, migration 0008, shared with the indexer); a reindex of the same file keeps the row `done` with its reason, so it is not transcribed again.
 
 ## Decisions taken while writing the code
 
