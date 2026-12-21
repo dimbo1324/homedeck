@@ -26,7 +26,7 @@ use crate::cleanup::CleanupGate;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
 use crate::storage::StorageGate;
 use crate::{
-    collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, storage,
+    collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, spending, storage,
 };
 
 const DEFAULT_LITELLM_DATABASE: &str = "litellm";
@@ -134,6 +134,7 @@ fn start_loops(state: &AppState, gap: Option<Timestamp>) {
     state.tasks.spawn(scheduler::run(state.clone(), gap));
     state.tasks.spawn(reports::disk_watch::run(state.clone()));
     state.tasks.spawn(storage::watch::run(state.clone()));
+    state.tasks.spawn(spending::watch::run(state.clone()));
 }
 
 fn litellm_pool(postgres: &PostgresEnv) -> anyhow::Result<PgPool> {

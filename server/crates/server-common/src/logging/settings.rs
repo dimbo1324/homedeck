@@ -53,7 +53,7 @@ pub const AREAS: &[(&str, &[&str])] = &[
     ("digest", &["server_digest"]),
     ("gpu", &["server_common::gpu_lock"]),
     ("http", &["server_common::http", "tower_http"]),
-    ("llm", &["server_common::llm"]),
+    ("llm", &["server_common::llm", "server_common::spending"]),
     ("privacy", &["server_common::privacy"]),
     (
         "search",

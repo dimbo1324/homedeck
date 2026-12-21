@@ -14,11 +14,13 @@ use server_common::health::{self, NatsReady, ReadinessCheck};
 use server_common::llm::LlmClient;
 use server_common::privacy::LocalOnlyLookup;
 use server_common::secret::read_secret;
+use server_common::spending::Spending;
 use server_common::{heartbeat, shutdown};
 use server_db::PgReady;
 use server_db::chats::PgLocalOnly;
 use server_db::failed_jobs::PgFailedJobs;
 use server_db::heartbeat::PgHeartbeat;
+use server_db::spending::PgSpending;
 use server_digest::DigestDeps;
 use server_tools::privacy::Aliases;
 use server_tools::{ToolEnv, default_registry};
@@ -64,7 +66,13 @@ pub(crate) async fn run(
     let pool = server_db::connect(&env.postgres()?, SERVICE).await?;
     let bus = Bus::connect(&env.nats, SERVICE).await?;
     let valkey = connect_valkey(&env.valkey_url).await;
-    let llm = LlmClient::new(&env.litellm_url, env.litellm_key()?, LLM_TIMEOUT)?;
+    let spending = Spending::new(
+        config.spending.clone(),
+        config.spending_zone(),
+        Arc::new(PgSpending(pool.clone())),
+    );
+    let llm =
+        LlmClient::new(&env.litellm_url, env.litellm_key()?, LLM_TIMEOUT)?.with_spending(spending);
     let lookup: Arc<dyn LocalOnlyLookup> = Arc::new(PgLocalOnly(pool.clone()));
     let zone = config.timezone();
     let internal = Bearer::new(env.internal_token()?);

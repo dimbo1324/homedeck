@@ -43,6 +43,7 @@ from homedeck_common.api import (
     StorageOverview,
     StorageSwitchPlan,
     StorageSwitchResult,
+    SpendingReport,
     UsageReport,
     Verdict,
     WeeklyReport,
@@ -65,6 +66,12 @@ def wire_services(control: Any, agent: Any) -> None:
     control.media_queues.return_value = MediaQueues()
     control.usage.return_value = UsageReport.model_validate(
         {"from": "2026-12-20T15:04:05Z", "to": "2026-12-20T15:04:05Z", "rows": []}
+    )
+    control.spending.return_value = SpendingReport(
+        at=datetime(2026, 12, 21, 7, 0, tzinfo=UTC),
+        day="2026-12-21",
+        zone="UTC",
+        warn_percent=80,
     )
     control.digest_mode.return_value = DigestModeView(
         mode=DigestMode.MANUAL, auto_publish_after_hours=6

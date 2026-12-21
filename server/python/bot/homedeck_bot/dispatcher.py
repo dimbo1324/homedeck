@@ -52,6 +52,7 @@ COMMANDS = [
     BotCommand(command="jobs", description="Расписание задач"),
     BotCommand(command="media", description="Очереди медиа и ссылок"),
     BotCommand(command="usage", description="Расход LLM"),
+    BotCommand(command="spending", description="Токены за сегодня и лимиты"),
     BotCommand(command="interests", description="Профиль интересов"),
     BotCommand(command="login", description="Вход в Telegram"),
     BotCommand(command="logs", description="Лог сервиса"),

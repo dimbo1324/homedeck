@@ -36,6 +36,68 @@ docker compose logs -f --tail 100 <service>  # and follow it
 - Services whose logs the bot may show: collector, indexer, control-api, agent, analytics,
   transcriber, enricher, vision, linker, bot, litellm, ollama, nats, valkey, postgres.
 
+## Check everything: `hdctl doctor`
+
+The first thing to run when something is wrong and the cause is not clear. It looks at Docker,
+the `.env` and compose files, the secret files, the speech model files, free disk space, the
+published ports, the API token, `/healthz` and `/readyz` of every service and the clock, and
+prints what to fix under each problem. It needs no token and no running service.
+
+```powershell
+cd server\deploy
+hdctl doctor                      # on the host: Docker, folders, secrets, ports, clock
+docker compose exec control-api hdctl doctor     # inside: every service's /readyz
+docker compose exec agent hdctl doctor --models  # one tiny call per model alias
+```
+
+(On the host `hdctl` is `cargo run -p hdctl --` from `server\`, or the built binary.) Reading it:
+
+- **`problem`** has a sentence under it saying what to do; do those first, from the top. The
+  command exits with 1 while any problem is left, so it can also gate a script.
+- **`warning`** works but will hurt later (a disk under 10 % free, a secret file ending with a
+  line break, a container still starting).
+- **`not checked`** is a gap, not a pass: the place `hdctl` runs in cannot see it. A container
+  cannot see the host's `.env`, ports or Docker; the host cannot ask services that publish no
+  port. Run it in the other place to fill the gap.
+- A secret is judged by its file only (present, filled, no byte-order mark), never printed; the
+  report carries no key, token or message text. `--models` makes one call of a few tokens per
+  alias and drops what comes back.
+- `Clock skew` over a few seconds means the Docker machine's clock drifted (usual after the laptop
+  slept): `w32tm /resync` as administrator, then restart Docker Desktop.
+
+## Prove it works after an update: `hdctl check`
+
+After `git pull` and `docker compose up -d --build`, run this on the host, from the repository
+(it writes into the archive folder, which a container mounts read-only):
+
+```powershell
+hdctl check                 # from server\deploy or anywhere below the repository
+hdctl check --wait 300      # a slow machine: wait longer for the index
+```
+
+It writes an invented chat, waits until the indexer has read it, searches it in Russian, Spanish and
+English, asks the agent one question, checks that the answer cites the invented chat, and removes the
+chat again. The last line is either `All works.` or `It broke at "<step>"` with what to do. Reading it:
+
+- **A step after the break shows `not run`**; fix the first break and run it again. The cleanup runs
+  after a break too, so the archive and the index are left as they were.
+- **`skipped` is not a failure.** The question to the agent is skipped, with the reason, when no
+  provider key file in the secrets folder is filled or the model gateway refuses (a refused key, a
+  spent quota). `hdctl doctor --models` says which.
+- **`Wait for the index` breaks**: the message names the indexer's state. `docker compose ps indexer`,
+  then its log. A slow machine needs `--wait 300`.
+- **A search breaks while the index is fine**: the text index is behind, `hdctl reindex
+  --chat=-9000000000000001` rebuilds the chat's part of it.
+- **`Clean up` breaks**: run `hdctl check` again; it begins by clearing what is left. By hand: delete the
+  folder `homedeck_selfcheck_-9000000000000001` from `<data>\archive` (nothing else), then `hdctl check`
+  purges the index.
+- The invented chat is dated 2001 so that no report, digest or hot-topic window counts it while it
+  exists; the empty month tables of 2001 stay in the database. Its link to `example.org` may be
+  fetched once by the linker. Everything it adds is removed by `POST /v1/selfcheck/purge`, which
+  only the owner's doors (the bot and `hdctl`) may call and which is audited.
+- The agent's question is limited to that chat and skips the answer cache, so a real model answers; it
+  costs a few thousand tokens of one provider each time.
+
 ## The bot is silent
 
 1. Is it running? `docker compose ps bot`. If not, `docker compose up -d bot`.
@@ -52,6 +114,28 @@ docker compose logs -f --tail 100 <service>  # and follow it
    `healthy`; the bot and every other service wait for them.
 
 ## A disk is full
+
+The disk watch looks at every volume behind the data folders every ten minutes and the bot
+tells you before it comes to this. There are two thresholds in `[storage]` of `server.toml`,
+in percent of the volume's size: `warn_free_percent` (default 10) and `critical_free_percent`
+(default 5); `0 < critical < warn <= 50`.
+
+What the bot says, in Russian: **"Мало места на диске"** (a warning) below the first threshold,
+**"Почти нет места на диске"** (critical) below the second. The message names the volume's free
+space and the threshold, what is kept on it (archive, backups, exports...), how much each of
+those folders takes (measured once a day, so a fresh install says that the sizes are not measured
+yet) and what can be freed. It speaks once, not at every pass:
+
+- a warning that turns critical is said again at once;
+- the same level is repeated after 24 hours if it still holds;
+- it stops, and speaks again only on a new fall, once the volume is 2 points above the warning
+  threshold; a critical one that has risen above the critical threshold by 2 points is quietly
+  downgraded to a warning;
+- on the archive disk, while the collector's own guard says the disk is below its low
+  watermark, the watch stays silent: the collector already stopped writing and said so.
+
+The morning report lists a volume below a threshold among its reasons, and the weekly report
+forecasts when each volume would fill at the rate of the last weeks.
 
 `/status` shows the free space of the data disk. Free it in this order, the safest first:
 
@@ -95,6 +179,62 @@ recreate the services that read it (a plain `restart` may keep the old value):
 
 A secret that was shown anywhere (a screenshot, a chat) is compromised: change it, do not just
 delete the message.
+
+## Answers got worse, or the free models ran out
+
+The bot says "Бесплатные модели … исчерпаны" (alert `models_exhausted`), or answers are thinner
+than usual. Behind each alias LiteLLM tries a list of free models in turn (`router_settings.fallbacks`
+in `deploy/litellm/config.yaml`); when the first ones hit their per-minute or per-day limits, the
+answer comes from a weaker one, or from none.
+
+1. `/spending` (or `hdctl spending`): the *Цепочки моделей* block says `degraded` (answers come from
+   the weaker models) or `exhausted` (no model answered), with today's counts. The bot says it
+   once per day per alias, and says one line when a clean answer follows.
+2. `docker compose logs --tail 100 litellm`: which provider answers 429 (rate limit) and which
+   a key problem (401/403): see "Change a token or a key".
+3. Usually it passes by itself: the free tiers reset every minute or day. Meanwhile ask less, or
+   wait; digests and the link summaries skip their model step and say so in the log.
+4. If it keeps happening, add a provider to the chain in `config.yaml` (`docker compose up -d
+   --force-recreate litellm`) or lower `rpm` of the first model so LiteLLM spreads the load
+   sooner. A paid model at the end of the chain is the owner's choice: list its alias in
+   `[spending] paid_aliases` first, so it has a limit.
+5. When `exhausted_after_fallbacks` (default 2) is too early or too late for the length of your
+   chain, change it in `[spending]`; it only decides when a reply counts as a worse answer.
+
+## The daily token limit is reached
+
+The bot says "Дневной лимит токенов модели … исчерпан" (alert `spending_limit`, preceded by
+`spending_warn` at `warn_percent`). From then until the counting day changes, a call to that paid
+alias is refused:
+
+- on a machine with a local model, the call goes to the local twin (`smart-local`,
+  `local-small`) instead: slower, answers may be thinner;
+- without one, a `smart` call goes to the free `small` chain;
+- when `small` is itself paid and at its limit, the step is skipped and says why: the agent answers with an error naming the
+  limit, a digest keeps its score order and drops the editorial pass, a link keeps no summary, a
+  picture is stored without a description (status in the `error` column of its media row).
+
+A `local_only` chat is never affected: it only ever reaches the local model.
+
+What is counted: the tokens a reply reports (a reply without a usage block is counted by an
+estimate and marked as one), against the alias the caller asked for, even when LiteLLM fell back
+to another model of the chain (that model is named in `/spending`), and also when LiteLLM's own
+cache returned the answer (it repeats the original usage). So the count errs on the high side,
+never the low one; the limit is per alias, not per provider.
+
+1. `/spending`: tokens per alias against the limit, the models that answered, how many calls were
+   refused, and how many replies were counted by an estimate (no usage block in the reply).
+2. To go on today: raise the number in `<data>\config\server.toml` (`[spending] daily_tokens` or
+   `[spending.limits]`, `0` means no limit), then recreate what reads it:
+   `docker compose up -d --force-recreate agent control-api enricher vision`. Services read the
+   file at start, so the new limit counts from then on; the tokens already used stay counted.
+3. The day changes at midnight of `[spending] day_zone` (`utc` by default, as the reports; `owner`
+   or an IANA name otherwise).
+4. The count could not be read (Postgres down): a limited call is refused, on purpose, since
+   guessing "fine" is the one mistake that costs money. Fix Postgres first; free aliases and local
+   models carry on.
+5. "Cleanup > database" also empties the counts (`model_spending`), which starts today's tokens
+   from zero: do not use it to get around a limit you meant to keep.
 
 ## A service keeps restarting
 

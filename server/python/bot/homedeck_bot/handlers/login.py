@@ -10,7 +10,7 @@ from aiogram.types import Message
 
 from homedeck_bot import texts
 from homedeck_bot.context import BotContext
-from homedeck_bot.fmt import esc, truncate
+from homedeck_bot.fmt import esc, fmt_duration, truncate
 from homedeck_bot.handlers import confirm
 from homedeck_bot.parsing import has_code_separators, looks_like_bare_code, normalize_phone
 from homedeck_bot.replies import reply
@@ -59,13 +59,27 @@ async def _report(message: Message, state: FSMContext, result: LoginState) -> No
     elif result.step == "password_needed":
         await state.clear()
         await reply(message, texts.LOGIN_PASSWORD_NEEDED)
+    elif result.step == "code_sent" and result.problem == "code_expired":
+        await state.clear()
+        await reply(message, texts.LOGIN_FAILED.format(problem=_problem(result)))
     elif result.step == "code_sent":
         await state.set_state(LoginFlow.code)
-        await reply(message, texts.LOGIN_CODE_PROMPT)
+        text = (
+            texts.LOGIN_CODE_PROMPT
+            if result.problem is None
+            else texts.LOGIN_CODE_AGAIN.format(problem=_problem(result))
+        )
+        await reply(message, text)
     else:
         await state.clear()
-        problem = esc(truncate(result.problem or "неизвестная причина", 160))
-        await reply(message, texts.LOGIN_FAILED.format(problem=problem))
+        await reply(message, texts.LOGIN_FAILED.format(problem=_problem(result)))
+
+
+def _problem(result: LoginState) -> str:
+    if result.wait_seconds is not None:
+        return texts.LOGIN_WAIT.format(wait=fmt_duration(result.wait_seconds))
+    code = result.problem or "неизвестная причина"
+    return esc(truncate(texts.LOGIN_PROBLEMS.get(code, code), 160))
 
 
 @router.message(LoginFlow.phone, F.text, ~F.text.startswith("/"))

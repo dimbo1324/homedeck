@@ -56,6 +56,7 @@ impl From<CommonError> for DigestError {
     fn from(error: CommonError) -> Self {
         match error {
             CommonError::Llm(reason) => Self::Llm(reason),
+            CommonError::Spending(refusal) => Self::Llm(refusal.to_string()),
             CommonError::Privacy(reason) => Self::Privacy(reason),
             CommonError::Bus(reason) => Self::Bus(reason),
             CommonError::Request { .. } => Self::Bus(error.to_string()),

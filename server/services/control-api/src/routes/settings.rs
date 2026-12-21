@@ -1,5 +1,4 @@
 use axum::Json;
-use axum::body::Bytes;
 use axum::extract::State;
 use server_common::api::{SettingsPatch, SettingsView};
 use server_common::config::DigestMode;
@@ -8,7 +7,7 @@ use server_db::settings::{self, keys};
 use crate::digests::routes::apply_mode;
 use crate::effective;
 use crate::failure::{ApiFailure, ApiResult};
-use crate::input::{ApiQuery, ConfirmQuery, body_confirm, require_confirm};
+use crate::input::{ApiJson, ApiQuery, ConfirmQuery, require_confirm};
 use crate::schedules;
 use crate::state::AppState;
 
@@ -32,11 +31,8 @@ pub(crate) async fn get_settings(State(state): State<AppState>) -> ApiResult<Set
 pub(crate) async fn patch_settings(
     State(state): State<AppState>,
     ApiQuery(query): ApiQuery<ConfirmQuery>,
-    body: Bytes,
+    ApiJson(patch): ApiJson<SettingsPatch>,
 ) -> ApiResult<SettingsView> {
-    let patch: SettingsPatch = serde_json::from_slice(&body).map_err(|_| {
-        ApiFailure::bad_request("the request body is not valid JSON for this endpoint")
-    })?;
     let current = effective::load(&state).await?;
 
     if let Some(hours) = patch.auto_publish_after_hours
@@ -64,7 +60,7 @@ pub(crate) async fn patch_settings(
         patch.digest_mode == Some(DigestMode::Auto) && current.digest_mode != DigestMode::Auto;
     if enabling_auto {
         require_confirm(
-            query.confirm || body_confirm(&body),
+            query.confirm || patch.confirm,
             "enabling automatic publication",
         )?;
     }

@@ -10,7 +10,7 @@ from homedeck_common.llm import ChatMessage, ChatResponse, LlmClient, LlmError
 from homedeck_common.privacy import CheckedAlias, ModelAlias
 from homedeck_common.secrets import SecretStr
 from homedeck_vision import describe
-from homedeck_vision.describe import Describer, MultimodalMessage
+from homedeck_vision.describe import Describer
 
 pytestmark = pytest.mark.usefixtures("with_local_model")
 
@@ -35,6 +35,11 @@ class FakeLlm:
         self.text, self.model = text, model
         self.requests: list[tuple[CheckedAlias, Any]] = []
         self.error: Exception | None = None
+
+    async def chat_degrading(
+        self, alias: CheckedAlias, request: Any, local_model: bool
+    ) -> tuple[ChatResponse, CheckedAlias]:
+        return await self.chat(alias, request), alias
 
     async def chat(self, alias: CheckedAlias, request: Any) -> ChatResponse:
         self.requests.append((alias, request))
@@ -117,12 +122,6 @@ async def test_a_gateway_error_is_passed_up_for_the_caller_to_retry() -> None:
     llm.error = LlmError("LiteLLM is not reachable")
     with pytest.raises(LlmError):
         await Describer(cast("LlmClient", llm), CountingLookup()).describe(-1001, ["u"])
-
-
-def test_a_multimodal_message_is_still_a_chat_message_and_serialises_its_parts() -> None:
-    message = MultimodalMessage(role="user", parts=({"type": "text", "text": "hi"},))
-    assert isinstance(message, ChatMessage)
-    assert message.to_wire() == {"role": "user", "content": [{"type": "text", "text": "hi"}]}
 
 
 @respx.mock

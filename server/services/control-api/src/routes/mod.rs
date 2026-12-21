@@ -10,7 +10,9 @@ mod jobs;
 mod logs;
 mod media;
 mod reports;
+mod selfcheck;
 mod settings;
+mod spending;
 pub(crate) mod status;
 mod storage;
 pub(crate) mod usage;
@@ -88,6 +90,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/backups", get(jobs::backup_list))
         .route("/v1/media/queues", get(media::get_queues))
         .route("/v1/usage", get(usage::get_usage))
+        .route("/v1/spending", get(spending::get_spending))
         .route("/v1/reports/morning", get(reports::morning))
         .route("/v1/reports/weekly", get(reports::weekly))
         .route("/v1/interests", get(interests::get_interests))
@@ -107,6 +110,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/storage", get(storage::overview))
         .route("/v1/storage/switch/prepare", post(storage::prepare))
         .route("/v1/storage/switch/run", post(storage::run))
+        .route("/v1/selfcheck/purge", post(selfcheck::purge))
         .route("/v1/audit", post(audit::record))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

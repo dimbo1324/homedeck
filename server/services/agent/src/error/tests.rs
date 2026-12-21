@@ -88,3 +88,15 @@ async fn the_response_is_the_api_error_json() {
     assert_eq!(body.code, "not_found");
     assert_eq!(body.message, "there is no such conversation");
 }
+
+#[test]
+fn a_refused_paid_call_is_an_upstream_error_that_names_the_limit() {
+    let refusal = server_common::spending::Refusal::LimitReached {
+        alias: "smart".into(),
+        used: 10,
+        limit: 10,
+    };
+    let error = AgentError::from(server_common::CommonError::Spending(refusal));
+    assert!(matches!(error, AgentError::Upstream(_)));
+    assert!(error.to_string().contains("daily token limit"), "{error}");
+}

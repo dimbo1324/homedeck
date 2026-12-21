@@ -1,5 +1,6 @@
 """Shared test doubles and sample data for homedeck_common's tests. Invented data only."""
 
+import asyncio
 import contextlib
 import io
 import json
@@ -10,12 +11,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import asyncpg
 import structlog
 from structlog.testing import capture_logs
 from structlog.typing import EventDict
 
 from homedeck_common.logging import configure_logging
 from homedeck_common.machine import Gpu, Machine
+from homedeck_common.spending import ChainOutcome, ChainRecord, UsageRecord
 
 SHA = "a" * 64
 NOW = datetime(2026, 12, 20, 15, 4, 5, tzinfo=UTC)
@@ -347,3 +350,32 @@ class Logs:
 
 WITH_LOCAL = Machine(cpus=4, memory_mb=16_000, gpu=Gpu("RTX 3050", 4096), local_model=True)
 CLOUD_ONLY = Machine(cpus=4, memory_mb=8_000, gpu=None, local_model=False)
+
+
+class MemoryLedger:
+    def __init__(self) -> None:
+        self.usage: list[UsageRecord] = []
+        self.chain: list[ChainRecord] = []
+        self.broken = False
+        self.fail_writes = False
+
+    async def used_tokens(self, day: str, alias: str) -> int:
+        if self.broken:
+            raise OSError("the ledger is down")
+        return sum(
+            record.tokens_in + record.tokens_out
+            for record in self.usage
+            if record.day == day and record.alias == alias
+        )
+
+    async def add_usage(self, record: UsageRecord) -> None:
+        await asyncio.sleep(0)
+        if self.fail_writes:
+            raise asyncpg.PostgresError("down")
+        self.usage.append(record)
+
+    async def note_chain(self, record: ChainRecord) -> None:
+        self.chain.append(record)
+
+    def outcomes(self) -> list[ChainOutcome]:
+        return [record.outcome for record in self.chain]

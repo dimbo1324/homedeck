@@ -7,7 +7,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{QueueDepth, ServiceHealth, UsageRow};
+use super::{QueueDepth, ServiceHealth, SpendingReport, SpendingWeek, UsageRow};
 
 /// A scheduled report's alert (`evt.alert.info`): the code says which report is ready, the bot
 /// fetches it through the API.
@@ -31,6 +31,9 @@ pub mod reason {
     pub const MODEL_FAILURES: &str = "model_failures";
     pub const COLLECTION_STOPPED: &str = "collection_stopped";
     pub const PART_OFFLINE: &str = "part_offline";
+    pub const SPENDING_WARN: &str = "spending_warn";
+    pub const SPENDING_LIMIT: &str = "spending_limit";
+    pub const MODELS_EXHAUSTED: &str = "models_exhausted";
 }
 
 /// Codes of the weekly report's `observations`.
@@ -50,6 +53,7 @@ pub mod observation {
     pub const BACKUPS_GROWING: &str = "backups_growing";
     pub const MESSAGES_DROPPED: &str = "messages_dropped";
     pub const ANSWERS_RATED_WORSE: &str = "answers_rated_worse";
+    pub const LIMIT_HIT_OFTEN: &str = "limit_hit_often";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +138,9 @@ pub struct MorningReport {
     /// False when the model gateway's spend log could not be read.
     pub models_known: bool,
     pub models: Vec<UsageRow>,
+    /// Today's tokens against the limits; absent when the ledger could not be read.
+    #[serde(default)]
+    pub spending: Option<SpendingReport>,
     pub next_jobs: Vec<NextJob>,
 }
 
@@ -203,6 +210,8 @@ pub struct WeeklyReport {
     pub models: Vec<ModelWeek>,
     #[serde(default)]
     pub ratings: RatingsWeek,
+    #[serde(default)]
+    pub spending: Vec<SpendingWeek>,
     pub growth: Vec<GrowthLine>,
     pub disk_forecasts: Vec<DiskForecast>,
     pub observations: Vec<Finding>,

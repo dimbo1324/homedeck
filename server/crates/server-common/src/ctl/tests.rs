@@ -33,6 +33,7 @@ fn every_reply_round_trips() {
         CollectorReply::Login {
             step: "code_sent".into(),
             problem: None,
+            wait_seconds: None,
         },
         CollectorReply::Dialogs { dialogs: vec![] },
         CollectorReply::Wiped {

@@ -272,7 +272,8 @@ class TestBackup:
         await backup.backup_command(make_message(bot, "/backup"), ctx)
         assert bot.texts[0] == texts.BACKUP_RUNNING
         shown = bot.texts[1]
-        assert "том 1" in shown and "том 2" in shown
+        assert "том 1" in shown
+        assert "том 2" in shown
         assert "3.0 МБ" in shown
         assert "docker proxy down" in shown
         assert "/data/backups" not in shown

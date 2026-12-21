@@ -161,6 +161,7 @@ class LoginPassword(Model):
 class LoginState(Model):
     step: str
     problem: str | None = None
+    wait_seconds: NonNegative | None = None
 
 
 # --- digests ---
@@ -190,6 +191,7 @@ class DigestView(Model):
     publish_at: Timestamp | None = None
     published_ids: list[int] = Field(default_factory=list[int])
     telegraph_url: str | None = None
+    title: str | None = None
 
 
 class BuildDigest(Model):
@@ -222,6 +224,12 @@ class DigestPublished(Model):
 class DigestModeView(Model):
     mode: DigestMode
     auto_publish_after_hours: NonNegative
+
+
+class DigestModeUpdate(Model):
+    mode: DigestMode
+    auto_publish_after_hours: NonNegative | None = None
+    confirm: bool = False
 
 
 class DigestRendering(Model):
@@ -313,6 +321,7 @@ class MediaStatusCount(Model):
     kind: str
     status: str
     count: int
+    reason: str | None = None
 
 
 class RecentError(Model):
@@ -374,6 +383,7 @@ class SettingsPatch(Model):
     auto_publish_after_hours: NonNegative | None = None
     default_target: str | None = None
     relevance_threshold: float | None = None
+    confirm: bool = False
 
 
 class SettingsView(Model):
@@ -465,6 +475,7 @@ class SearchHit(Model):
     date: Timestamp
     snippet: str
     link: str | None = None
+    link_public: bool = False
     kind: str = "text"
     copies: int = 1
     copy_chats: int = 1
@@ -646,6 +657,10 @@ class StorageSwitchResult(Model):
 
 ALERT_CODE_REPORT_MORNING: Final = "report_morning"
 ALERT_CODE_REPORT_WEEKLY: Final = "report_weekly"
+ALERT_CODE_SPENDING_WARN: Final = "spending_warn"
+ALERT_CODE_SPENDING_LIMIT: Final = "spending_limit"
+ALERT_CODE_MODELS_EXHAUSTED: Final = "models_exhausted"
+ALERT_CODE_MODELS_RECOVERED: Final = "models_recovered"
 
 
 class ReportKind(StrEnum):
@@ -705,6 +720,68 @@ class NextJob(Model):
     at: Timestamp
 
 
+class SpendingStatus(StrEnum):
+    FREE = "free"
+    UNLIMITED = "unlimited"
+    OK = "ok"
+    WARNING = "warning"
+    LIMIT_REACHED = "limit_reached"
+
+
+class ChainState(StrEnum):
+    OK = "ok"
+    DEGRADED = "degraded"
+    EXHAUSTED = "exhausted"
+
+
+class ModelUse(Model):
+    model: str = ""
+    calls: int
+    tokens: int
+
+
+class AliasSpending(Model):
+    alias: str
+    paid: bool
+    limit: NonNegative | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    calls: int = 0
+    estimated_calls: int = 0
+    estimated_tokens: int = 0
+    percent: float | None = None
+    status: SpendingStatus
+    refused: int = 0
+    models: list[ModelUse] = Field(default_factory=list[ModelUse])
+
+
+class ChainFigure(Model):
+    alias: str
+    state: ChainState
+    clean: int = 0
+    degraded: int = 0
+    exhausted: int = 0
+
+
+class SpendingReport(Model):
+    at: Timestamp
+    day: str
+    zone: str
+    warn_percent: int
+    aliases: list[AliasSpending] = Field(default_factory=list[AliasSpending])
+    chains: list[ChainFigure] = Field(default_factory=list[ChainFigure])
+
+
+class SpendingWeek(Model):
+    alias: str
+    tokens: int
+    days_warned: NonNegative = 0
+    days_at_limit: NonNegative = 0
+    refused: int = 0
+    degraded: int = 0
+    exhausted: int = 0
+
+
 class MorningReport(Model):
     at: Timestamp
     verdict: Verdict
@@ -718,6 +795,7 @@ class MorningReport(Model):
     collected: CollectedFigure = Field(default_factory=CollectedFigure)
     models_known: bool = True
     models: list[UsageRow] = Field(default_factory=list[UsageRow])
+    spending: SpendingReport | None = None
     next_jobs: list[NextJob] = Field(default_factory=list[NextJob])
 
 
@@ -805,6 +883,7 @@ class WeeklyReport(Model):
     presets: UsageRanking = Field(default_factory=UsageRanking)
     models: list[ModelWeek] = Field(default_factory=list[ModelWeek])
     ratings: RatingsWeek = Field(default_factory=RatingsWeek)
+    spending: list[SpendingWeek] = Field(default_factory=list[SpendingWeek])
     growth: list[GrowthLine] = Field(default_factory=list[GrowthLine])
     disk_forecasts: list[DiskForecast] = Field(default_factory=list[DiskForecast])
     observations: list[Finding] = Field(default_factory=list[Finding])

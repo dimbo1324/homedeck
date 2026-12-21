@@ -124,7 +124,11 @@ async fn arrange(
         tags: vec!["service:digest".to_string(), "task:editorial".to_string()],
         ..ChatRequest::default()
     };
-    let (reply, response): (Reply, _) = match deps.llm.chat_json(alias, request).await {
+    let (reply, response): (Reply, _) = match deps
+        .llm
+        .chat_json_degrading(alias, request, deps.local_model)
+        .await
+    {
         Ok(answer) => answer,
         Err(error) => {
             tracing::warn!(%error, "the editorial pass failed; keeping score order");

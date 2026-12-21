@@ -16,6 +16,8 @@ pub mod keys {
     pub const HOT_WEIGHTS_FITTED: &str = "hot.weights.fitted";
     pub const CONTROL_API_STARTED_AT: &str = "control_api.started_at";
     /// The instant up to which the container logs are archived; moved only after an archive is written.
+    /// What the spending watch has already told the owner today (`spending_watch::Memory`).
+    pub const SPENDING_WATCH_STATE: &str = "spending.watch.state";
     pub const LOG_ARCHIVE_UNTIL: &str = "backup.log_archive_until";
 }
 

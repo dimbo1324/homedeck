@@ -18,7 +18,7 @@ use crate::state::AppState;
 
 pub(crate) mod disk_watch;
 pub(crate) mod figures;
-mod format;
+pub(crate) mod format;
 mod morning;
 pub(crate) mod store;
 mod volumes;

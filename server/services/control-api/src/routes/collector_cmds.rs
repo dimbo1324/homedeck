@@ -163,7 +163,15 @@ pub(crate) async fn check(
 
 fn login_state(reply: CollectorReply) -> ApiResult<LoginState> {
     match reply {
-        CollectorReply::Login { step, problem } => Ok(Json(LoginState { step, problem })),
+        CollectorReply::Login {
+            step,
+            problem,
+            wait_seconds,
+        } => Ok(Json(LoginState {
+            step,
+            problem,
+            wait_seconds,
+        })),
         _ => Err(unexpected()),
     }
 }

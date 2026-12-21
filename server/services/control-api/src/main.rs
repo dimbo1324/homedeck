@@ -21,6 +21,8 @@ mod reports;
 mod routes;
 mod scheduler;
 mod schedules;
+mod selfcheck;
+mod spending;
 mod startup;
 mod state;
 mod storage;

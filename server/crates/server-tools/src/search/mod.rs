@@ -347,6 +347,7 @@ async fn present(
             date,
             snippet: lit.clone(),
             link: Some(link),
+            link_public: public,
             kind: row.kind().to_string(),
             copies: entry.copies,
             copy_chats: entry.copy_chats,
@@ -358,7 +359,6 @@ async fn present(
                 "ref".to_string(),
                 json!(crate::context::marker(row.chat_id, row.msg_id)),
             );
-            map.insert("link_public".to_string(), json!(public));
             map.insert(
                 "date_local".to_string(),
                 json!(display(date, &ctx.env.zone)),

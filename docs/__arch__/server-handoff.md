@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T16:50-03:00 (paused by the owner; nobody is working).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T17:25-03:00 (two subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -40,17 +40,17 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
   | Branch | What | State |
   |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the control API's unit tests (about 215) are merged; the rest is listed in "Paused" |
-  | `feat/next-doctor` | `hdctl doctor`, the one-command check | one incomplete commit, pushed, **not merged** |
-  | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard not started |
-  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged |
-  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
-  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | not started |
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | done, merged; its worktree is removed |
+  | `feat/next-doctor` | `hdctl doctor`, the one-command check | done, merged; its worktree is removed |
+  | `feat/next-answers` | ratings of answers, the spending guard | done, merged; its worktree is removed |
+  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | steps 1 to 4 written (step 1 merged); fixes and steps 5 to 8 being written (beta) |
+  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export, the degradation table | being written (delta) |
+  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | done, merged; its worktree is removed |
 
   All but `feat/next-doctor` stand at the tip of `feat/server-next`.
   `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
   given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
-  storage. **At most two subagents at once** (owner, 2026-12-21): they share the usage limit.
+  storage, 0010 the digest's job id (merged). **Three subagents at once** (owner, 2026-12-21, evening; it was two before): they share the usage limit.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -65,7 +65,10 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 4. Cloud model APIs are always connected. A `local_only` chat never reaches a cloud model:
    without a local model its steps are skipped and reported as skipped (the lead's reading, the
    owner's to reverse).
-5. Subagents run on Claude Sonnet 5.5 and every delivery is strictly reviewed; work
+5. The lead runs on Claude Opus 5.6 at effort `high`, three subagents on Claude Sonnet 5.6 at effort
+   `medium` (owner, 2026-12-21). The app reads the agents' definitions from the main checkout when a
+   session starts, and its alias `sonnet` means Sonnet 5.5: until the definitions that pin
+   `claude-sonnet-5-6` (on `feat/server-next`) are in `main`, subagents run on 5.5. Every delivery is strictly reviewed; work
    autonomously.
 6. Touch nothing of Telegram on this machine; stop no process that is not ours.
 7. Reports to the owner are Russian, files are English.
@@ -142,7 +145,7 @@ percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come wi
 the runbook's disk section, `contracts/http/`.
 
 The control API's unit tests of all this are written and merged; what is still missing is in
-"Paused" below.
+"Where each piece stopped" below.
 
 **Ratings of answers** (complete, with tests): migration `0006_answer_ratings.sql` (an id, the
 alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
@@ -150,37 +153,43 @@ alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
 report's `ratings`. Look first at `ADD COLUMN id bigserial UNIQUE` with the foreign key on it, and
 clap's `#[value(name = "none")]`.
 
+**`hdctl doctor` and `hdctl check`** (complete, with tests): `cli/hdctl/src/doctor/`, `check/`,
+`server_common::selfcheck`, `POST /v1/selfcheck/purge` (the chat's id is a constant of the server). The
+check writes into the archive folder on the host: once storage in parts is merged it must write into
+the **active** part. Look first at `doctor/services.rs`, `check/steps.rs`, the tests that script polling
+with `up_to_n_times`.
+
+**The spending guard** (complete, with tests): `[spending]` (nothing is paid until the owner lists
+`paid_aliases`), migration `0007_model_spending.sql`, `server_common::spending`,
+`homedeck_common/spending.py`, the control API's `spending/`, `/spending`, `hdctl spending`. A refused
+`smart` call goes to the local twin, or to `small` where no local model runs. Unproven: LiteLLM's reply
+header `x-litellm-attempted-fallbacks`; without it only a 429 or a 5xx counts as the chain running out.
+
 **Storage in parts, step 1** (`server_common::storage`, `homedeck_common/storage.py`,
 `contracts/storage/keys.json`): the registry, part numbers in keys and media paths, which part is
 online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
 then delete nothing. Look first at the `toml` round trip of `jiff::Timestamp`.
 
-## Paused: where each piece stopped
+**Contract gaps** (complete, with tests): the sign-in steps now leave the collector in the words the
+bot and `hdctl` wait for (`code_sent`, `password_needed`, `signed_in`, `failed`; before this they
+were `need_code`, …, so no sign-in could have finished), with `wait_seconds`; `CheckIssueWire.repaired`;
+`DigestModeUpdate` and `SettingsPatch.confirm`; `SearchHit.link_public`; pictures in Python's
+`ChatMessage`; the reason of `deferred` media; `DigestView.title`, and an edit that drops the heading
+keeps the stored one; `digests.job_id` (migration 0010), so a job delivered again, or retried after a
+failure, goes on with its own row; CrispASR pinned to `v0.8.61`. Look first at `ON CONFLICT (job_id) DO
+UPDATE … WHERE` in `server-digest/src/store.rs` and the `GROUP BY 1, 2, 4` in `routes/media.rs`.
 
-Take them up in this order, at most two at once; each brief names the branch and the section of
+## Where each piece stopped
+
+Take them up in this order, at most three at once; each brief names the branch and the section of
 this file.
 
-1. **`feat/next-report-tests`**, still to write: tests of `hdctl`'s `commands/report.rs`, of the
-   Python side (`report_views.py`, `/report`, the `report_*` codes in `consumers.py`, the two client
-   methods), of `routes/reports.rs`; Docker tests (migration 0005, the upsert with the log watermark
-   run twice, both reports over seeded rows, the routes, one alert and not one every ten minutes);
-   the test over the sources that neither `services/agent` nor `server-tools` can reach a cleanup;
-   `logging.md`, the runbook's disk section, `contracts/http/control-api.md`.
-2. **`feat/next-doctor`** (merge `feat/server-next` into it first). Written in
-   `cli/hdctl/src/`: `layout.rs`, `doctor/{finding,render,stack,docker_api,docker,setup,secrets,
-   models,disk,ports}.rs` with tests; **not wired in**, so never even parsed as part of the crate.
-   Design: each check has an async `gather` that fills a facts enum and a pure `judge(facts) ->
-   Vec<Finding>`; a warning or problem cannot be built without a fix; `Mode` is host or container,
-   and what a mode cannot see is "not checked". To write: `doctor/services.rs` (`/healthz`,
-   `/readyz`, the failing dependency), `doctor/clock.rs`, `doctor/model_calls.rs` (`--models`),
-   `doctor/mod.rs`, the wiring in `main.rs`, `args.rs`, `commands/mod.rs` before the token is
-   resolved, README and runbook. Then the one-command check, not started. The lead's decision for
-   its cleanup: a narrow control API call that purges only the reserved test chat from the index
-   (confirmed and audited like a cleanup), not emptied files that the indexer happens to notice.
-   Unverified: `jiff::fmt::rfc2822::parse`, `TimeZone::iana_name`, the named pipe client.
-3. **`feat/next-answers`**: the spending guard (item 3 below), migration `0007`.
+1. Tests and documents of the reports: written and merged. Look first at `control-api/src/integration/reports.rs`
+   (the disk watch test asserts nothing on a machine with more than half of the disk free).
+2. `hdctl doctor`, `hdctl check` and the spending guard: written and merged, see "Unbuilt".
+3. (done)
 4. **`feat/next-storage`**: steps 2 to 8 of the design.
-5. **`feat/next-upkeep`** and **`feat/next-contracts`**: items 4 to 7 and 9 below.
+5. **`feat/next-upkeep`**: items 4 to 7 below.
 
 ## What is left to write
 
@@ -198,9 +207,17 @@ In this order; one item, one branch or a few commits. Each is specified in
    weekly report's `ratings`). Look first at `ALTER TABLE agent_turns ADD COLUMN id bigserial UNIQUE`,
    the `FOR UPDATE` in `agent/ratings.rs`, and `answer_ratings` being in `DATA_TABLES` of
    `cleanup/database.rs` (added, so the TRUNCATE of `agent_turns` works).
-3. The spending guard (item 9): a daily token limit per provider, counted where
-   `LlmClient` (Rust and Python) sees the reply's usage; at the limit the paid alias is refused and
-   the owner told; a warning when the free chain is exhausted (LiteLLM's fallbacks).
+3. The spending guard (item 9): **written, unbuilt** on `feat/next-answers` (migration 0007,
+   `[spending]` in `server.toml`, `server_common::spending` and `homedeck_common/spending.py`, the
+   ledger `server_db::spending::PgSpending`, `GET /v1/spending`, `hdctl spending`, the bot's
+   `/spending`, the control API's `spending::watch` raising `spending_warn`, `spending_limit`,
+   `models_exhausted`, `models_recovered`). Look first at: `LlmClient::chat_degrading` and its call
+   sites (agent `run.rs`, digest `editorial.rs`, `link_tool.rs`); the `x-litellm-attempted-fallbacks`
+   header (assumed, never seen against a real LiteLLM: if it is absent a fallback is not noticed,
+   only a 429 or a 5xx counts as the chain running out); the `$3::bigint` casts in
+   `server-db/src/spending.rs` and `spending.py`; `model_spending` and `model_chain_days` being in
+   `DATA_TABLES` of `cleanup/database.rs`. The count is read per alias, never per provider; a count
+   that cannot be read refuses a limited call (fail closed).
 4. Memory limits and the light mode (item 8): `mem_limit` in `compose.yaml` from what was measured
    (eight services took 320 MB; the enricher needs about 3 GB for bge-m3), and
    `deploy/machines/light.env` without `media`.
@@ -214,7 +231,7 @@ In this order; one item, one branch or a few commits. Each is specified in
    and told to the owner; the code follows it in eight steps (shared module; the collector's
    switch; the indexer; transcriber and vision; the control API; the doors; `storage.ps1`;
    documents). The rule that matters most: a part that is not online never causes a deletion.
-9. The contract gaps listed under "Next, in order".
+9. The contract gaps: **written, unbuilt, merged**.
 
 ## Designing and reviewing against Q72 and Q73
 
@@ -241,10 +258,7 @@ In this order; one item, one branch or a few commits. Each is specified in
    the whole path: a voice message transcribed, a question answered with citations, a digest.
    `server/deploy/smoke/invented_archive.py` writes the invented chat; the check itself is still
    by hand (Q73, item 7, makes it one command).
-3. Contract gaps: `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`
-   in `DigestModeView`/`SettingsPatch`, `SearchHit.link_public`, a multimodal `ChatMessage` in
-   Python, the `deferred` status in `/media`, the digest's heading, a repeated digest build
-   creating a new row.
+3. Contract gaps: written, see "Unbuilt".
 4. Q72, what is left: disk watch and storage in parts (the largest; containers see only what is
    mounted, so moving to a new disk means recreating them with another mount), cleanup buttons,
    a check that video notes are really transcribed.
@@ -284,7 +298,7 @@ In this order; one item, one branch or a few commits. Each is specified in
   listed in `[mcp] allowed_hosts` of `server.toml`, or MCP answers 403.
 - An image that builds may still not run: CrispASR built, and missed its libraries. Run the
   program inside the image before calling it done.
-- CrispASR is cloned from its `main` (`CRISPASR_REF`): pin it to a release.
+- CrispASR is pinned (`CRISPASR_REF`); after raising it, run the program inside the image.
 - The pre-commit hook is not installed in a worktree: format by hand.
 - A patch for `git apply` written by Python on Windows needs `newline=""`.
 - `AGENTS.md` is within 60 bytes of its budget: a longer rule goes into an extended module.

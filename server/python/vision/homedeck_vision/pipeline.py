@@ -27,7 +27,7 @@ from homedeck_common.events import (
     enrich_subject,
     message_event_id,
 )
-from homedeck_common.llm import LlmError
+from homedeck_common.llm import LlmError, SpendingRefusedError
 from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_common.privacy import LocalModelUnavailableError, PrivacyError
 from homedeck_common.shutdown import sleep_or_stop
@@ -42,6 +42,9 @@ log = get_logger(__name__)
 GPU_HOLDER = "vision"
 #: Said in the `error` column of a done row whose picture was not described (Q72 item 2).
 NO_DESCRIPTION = "no description: this machine has no local model for a private chat"
+#: The same, when the day's token limit of the paid picture model is reached and nothing local
+#: can stand in (Q73 item 9); the picture is not retried.
+SPENDING_LIMIT_DESCRIPTION = "no description: the daily token limit of the picture model is reached"
 #: An OCR failure on this delivery or later is final.
 OCR_ATTEMPTS = 3
 
@@ -219,6 +222,9 @@ class Pipeline:
             except LocalModelUnavailableError:
                 missing = NO_DESCRIPTION
                 note("llm_skipped", "no_local_model")
+            except SpendingRefusedError:
+                missing = SPENDING_LIMIT_DESCRIPTION
+                note("llm_skipped", "spending_limit")
         await self._finish_photo(
             job,
             text,
@@ -266,7 +272,7 @@ class Pipeline:
                 described = await self._describer.describe(
                     job.chat_id, [url for _msg_id, url in members]
                 )
-        except LocalModelUnavailableError:
+        except (LocalModelUnavailableError, SpendingRefusedError):
             raise
         except (BusError, PrivacyError) as error:
             raise HandlerRetry(f"the picture model could not be used: {error}") from error

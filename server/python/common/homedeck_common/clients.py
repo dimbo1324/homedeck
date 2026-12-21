@@ -27,6 +27,7 @@ from homedeck_common.api import (
     CleanupRunRequest,
     CleanupTarget,
     DigestFeedback,
+    DigestModeUpdate,
     DigestModeView,
     DigestPublished,
     DigestRendering,
@@ -51,6 +52,7 @@ from homedeck_common.api import (
     ServiceHealth,
     SettingsPatch,
     SettingsView,
+    SpendingReport,
     StatusReport,
     StorageOverview,
     StorageSwitchPlan,
@@ -158,14 +160,6 @@ def _parse_list(model: type[M], data: Any) -> list[M]:
     if not isinstance(data, list):
         raise ApiError(200, "protocol", f"expected a list of {model.__name__}")
     return [_parse(model, item) for item in cast("list[Any]", data)]
-
-
-def _with_confirm(body: BaseModel | None, confirm: bool) -> dict[str, Any]:
-    data: dict[str, Any] = (
-        {} if body is None else body.model_dump(mode="json", by_alias=True, exclude_none=True)
-    )
-    data["confirm"] = confirm
-    return data
 
 
 class ControlApiClient:
@@ -310,7 +304,7 @@ class ControlApiClient:
     async def set_digest_mode(
         self, mode: DigestMode, hours: int, confirm: bool = False
     ) -> DigestModeView:
-        body = {"mode": mode.value, "auto_publish_after_hours": hours, "confirm": confirm}
+        body = DigestModeUpdate(mode=mode, auto_publish_after_hours=hours, confirm=confirm)
         return _parse(DigestModeView, await self._call("PUT", "/v1/digests/mode", body))
 
     # --- jobs, maintenance, insight ---
@@ -374,6 +368,9 @@ class ControlApiClient:
     async def usage(self, period: str) -> UsageReport:
         return _parse(UsageReport, await self._call("GET", "/v1/usage", params={"period": period}))
 
+    async def spending(self) -> SpendingReport:
+        return _parse(SpendingReport, await self._call("GET", "/v1/spending"))
+
     async def interests(self) -> InterestsView:
         return _parse(InterestsView, await self._call("GET", "/v1/interests"))
 
@@ -393,9 +390,8 @@ class ControlApiClient:
     async def settings(self) -> SettingsView:
         return _parse(SettingsView, await self._call("GET", "/v1/settings"))
 
-    async def patch_settings(self, patch: SettingsPatch, confirm: bool = False) -> SettingsView:
-        data = _with_confirm(patch, confirm) if confirm else patch
-        return _parse(SettingsView, await self._call("PATCH", "/v1/settings", data))
+    async def patch_settings(self, patch: SettingsPatch) -> SettingsView:
+        return _parse(SettingsView, await self._call("PATCH", "/v1/settings", patch))
 
     async def audit(self, record: AuditRecord) -> None:
         await self._call("POST", "/v1/audit", record)

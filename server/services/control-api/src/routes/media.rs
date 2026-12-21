@@ -18,6 +18,7 @@ struct CountRow {
     kind: String,
     status: String,
     count: i64,
+    reason: Option<String>,
 }
 
 #[derive(FromRow)]
@@ -43,6 +44,7 @@ fn counts(rows: Vec<CountRow>) -> Vec<MediaStatusCount> {
             kind: row.kind,
             status: row.status,
             count: row.count,
+            reason: row.reason,
         })
         .collect()
 }
@@ -71,12 +73,15 @@ fn job_key(payload: &Option<Value>) -> String {
 
 pub(crate) async fn get_queues(State(state): State<AppState>) -> ApiResult<MediaQueues> {
     let by_status: Vec<CountRow> = sqlx::query_as(
-        "SELECT type AS kind, status, count(*) AS count FROM message_media GROUP BY type, status ORDER BY type, status",
+        "SELECT type AS kind, status, count(*) AS count,
+                CASE WHEN status = 'deferred' THEN coalesce(error, 'night_window') END AS reason
+         FROM message_media GROUP BY 1, 2, 4 ORDER BY 1, 2, 4",
     )
     .fetch_all(&state.pool)
     .await?;
     let links: Vec<CountRow> = sqlx::query_as(
-        "SELECT 'link' AS kind, status, count(*) AS count FROM links GROUP BY status ORDER BY status",
+        "SELECT 'link' AS kind, status, count(*) AS count, NULL::text AS reason
+         FROM links GROUP BY status ORDER BY status",
     )
     .fetch_all(&state.pool)
     .await?;

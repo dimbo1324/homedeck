@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use server_common::api::DigestItemView;
 use server_common::digest_render;
 
-use super::{Header, apply_edit, header_of, mark_removed, render};
+use super::{Header, apply_edit, edited_header, header_of, mark_removed, render, title_of};
 
 fn view(
     no: u32,
@@ -90,6 +90,37 @@ fn a_digest_without_a_readable_header_gets_defaults_with_dates_in_the_owners_zon
     );
     assert_eq!(header.title, "Дайджест");
     assert_eq!(header.period_label, "2026-12-07 – 2026-12-14");
+}
+
+#[test]
+fn an_edit_without_the_heading_or_the_period_keeps_the_stored_ones() {
+    let stored = || Header {
+        title: "Дайджест недели".into(),
+        period_label: "8–14 декабря".into(),
+    };
+    let bare = edited_header("## Главное\n\n**1. Срок**\n\nВырос.\n", stored());
+    assert_eq!(bare.title, "Дайджест недели");
+    assert_eq!(bare.period_label, "8–14 декабря");
+    let renamed = edited_header("# Новое имя\n\n**1. Срок**\n\nВырос.\n", stored());
+    assert_eq!(renamed.title, "Новое имя");
+    assert_eq!(renamed.period_label, "8–14 декабря");
+}
+
+#[test]
+fn a_line_inside_an_item_is_never_the_heading() {
+    let text = "**1. Срок**\n\n# не заголовок\n_не период_\n";
+    assert_eq!(title_of(text), None);
+    let kept = edited_header(
+        text,
+        Header {
+            title: "T".into(),
+            period_label: "P".into(),
+        },
+    );
+    assert_eq!(
+        (kept.title.as_str(), kept.period_label.as_str()),
+        ("T", "P")
+    );
 }
 
 #[test]

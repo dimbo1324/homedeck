@@ -215,4 +215,13 @@ class TestStripFence:
 def test_messages_have_role_helpers() -> None:
     assert ChatMessage.system("a").to_wire() == {"role": "system", "content": "a"}
     assert ChatMessage.user("a").role == "user"
+    assert ChatMessage.user("a", []).to_wire() == {"role": "user", "content": "a"}
+    assert ChatMessage.user("a", ["data:x", "data:y"]).to_wire() == {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "a"},
+            {"type": "image_url", "image_url": {"url": "data:x"}},
+            {"type": "image_url", "image_url": {"url": "data:y"}},
+        ],
+    }
     assert ChatMessage.assistant("a").role == "assistant"

@@ -58,23 +58,53 @@ impl DigestRow {
     }
 }
 
-pub(crate) async fn insert_building(
+/// What a build finds when it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Started {
+    /// The row is this build's to fill: new, or left unfinished by an earlier delivery.
+    Building(i64),
+    /// An earlier delivery wrote the draft; it may have died before announcing it.
+    Drafted(i64),
+    /// The owner has already decided on it.
+    Decided(i64),
+}
+
+/// `job_id` is the event id of the job. The unfinished row of the same job is taken over; one
+/// that has a text is never touched.
+pub(crate) async fn start_build(
     pool: &PgPool,
     job: &DigestBuildJob,
     target: &str,
-) -> Result<i64> {
-    let (id,): (i64,) = sqlx::query_as(
-        "INSERT INTO digests (period_from, period_to, target_chat, status, schedule, requested_by)
-         VALUES ($1, $2, $3, 'building', $4, $5) RETURNING id",
+    job_id: &str,
+) -> Result<Started> {
+    let taken: Option<(i64,)> = sqlx::query_as(
+        "INSERT INTO digests (period_from, period_to, target_chat, status, schedule, requested_by, job_id)
+         VALUES ($1, $2, $3, 'building', $4, $5, $6)
+         ON CONFLICT (job_id) DO UPDATE SET status = 'building', error = NULL
+         WHERE digests.status IN ('building', 'failed')
+         RETURNING id",
     )
     .bind(server_db::to_db(job.period_from))
     .bind(server_db::to_db(job.period_to))
     .bind(target)
     .bind(&job.schedule)
     .bind(&job.requested_by)
-    .fetch_one(pool)
+    .bind(job_id)
+    .fetch_optional(pool)
     .await?;
-    Ok(id)
+    if let Some((id,)) = taken {
+        return Ok(Started::Building(id));
+    }
+    let (id, status): (i64, String) =
+        sqlx::query_as("SELECT id, status FROM digests WHERE job_id = $1")
+            .bind(job_id)
+            .fetch_one(pool)
+            .await?;
+    Ok(if status == "draft" {
+        Started::Drafted(id)
+    } else {
+        Started::Decided(id)
+    })
 }
 
 pub(crate) async fn finish_build(

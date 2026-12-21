@@ -1921,6 +1921,7 @@ dependencies = [
  "anyhow",
  "clap",
  "homedeck-chats",
+ "homedeck-system",
  "jiff 0.2.46",
  "pretty_assertions",
  "reqwest",

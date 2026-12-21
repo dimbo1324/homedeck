@@ -410,7 +410,7 @@ async def refine_labels(
             tags=["service:enricher", "task:topic-label"],
         )
         try:
-            data, _ = await llm.chat_json(alias, request)
+            data, _ = await llm.chat_json_degrading(alias, request, local_model)
         except CommonError as error:
             log.warning("a topic label was not refined", error_type=type(error).__name__)
             continue

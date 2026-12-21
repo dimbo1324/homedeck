@@ -104,6 +104,56 @@ Storage in parts adds these processes: `collector.command` with `command=storage
 `transcriber.part_resume` and `vision.part_resume` (`ready`, `jobs`), `control.storage_switch`
 (`part`; one note per kind), `control.storage_watch` (`went_offline`, `came_back`). A job that
 waits for a part ends `skipped` with `waiting=part_offline` and `part`. None carries a path.
+### The spending guard's processes
+
+Q73 item 9; every line follows the rules above and carries an alias and counts, never a text.
+
+| Process | Where | Says |
+|---|---|---|
+| `llm.chat` | every service that calls a model | also `estimated` (the tokens are an estimate: the reply had no usage block) and `fallbacks` (how many models LiteLLM tried first, from `x-litellm-attempted-fallbacks`) |
+| `control.spending_watch` | control-api, every minute | `raised` alerts this pass; `skipped` when there was nothing to say |
+| `control.alert` | control-api | with `alert=spending_warn`, `spending_limit`, `models_exhausted` or `models_recovered`, like the disk watch's `disk_low` |
+
+A refused paid call is a warning, not a process: `a paid model call was refused` with `alias` and
+`reason` (`limit_reached` or `count_unreadable`), and `a refused paid call stepped down to
+another model` with `from` and `to` (Python: `alias_from`, `alias_to`) when the alias below took over.
+`the day's token count could not be read`, `a reply's tokens could not be counted` and `the model
+chain's state could not be noted` say the ledger (Postgres) failed; the reply itself is never lost
+to it. The area `llm` selects them too.
+
+## What of a line is kept as figures
+
+Q72 item 5, Q73 items 1 and 11. The nightly log archive reads each container's lines of the
+window since its watermark. A `finished` line is, besides going into the archive, added to the
+table `process_figures`; every other line adds nothing. The sums and the watermark move in one
+transaction (`reports::store::commit_window`), so a window read again after a failed run is
+counted once, and a window never counted cannot be skipped.
+
+One row per UTC day of the line (the day Docker stamped it with), service (the container it came
+from, never the line's own `service` field), process, label and outcome (`ok`, `skipped`,
+`retry`, `failed`, `unfinished`). A row holds only numbers:
+
+- `count`, `total_ms`, `max_ms` and `buckets`, the runs per duration bucket (upper bounds 10,
+  25, 50, 100, 250, 500 ms, 1, 2.5, 5, 10, 30, 60 s, 5, 15, 60 min, and one for everything
+  slower). A percentile is read from the buckets, so it is never below the truth and above it by
+  less than one bucket's width; buckets add up across days, which a stored percentile would not;
+- `tokens_in` and `tokens_out` (`prompt_tokens`, `completion_tokens`), `events`, `bytes`,
+  `chars` and `row_count` (`rows`): the counts of the line, zero when it has none.
+
+The only text that reaches a row is the `label`: of a few processes, fields that hold a fixed
+word of the code, each cut to 40 characters and cleaned to letters, digits and `_-.:/{}`:
+`tools.call` (`tool`), `bot.command` (`kind`, `name`, `preset`), `llm.chat` (`alias`, `model`),
+`control.job` (`job`), `control.report` (`kind`), `control.alert` (`alert`), `http.request`
+(`route`). A `failed` or `retry` line also adds `error=<kind>`: the words of the error before its
+first `:` or `(`, at most five, lowercased, digit runs replaced by `#`. Nothing else of a line
+is kept: no message, name, path, query or identifier of a chat.
+
+How long: the figures are kept for ever (no job deletes a row; a day of a system is a few
+hundred rows). The weekly report reads the last 35 days and calls the history "enough" from 10
+distinct days; the morning report reads the last day and today. The reports themselves are kept
+as the newest 60 of each kind in `system_reports`. The sizes and free space the disk watch
+samples (`storage_samples`, one value per subject per UTC day, the last written that day) are
+kept for ever too. The lines themselves are in the log archive and follow `backup.keep_logs`.
 
 ## The trace
 

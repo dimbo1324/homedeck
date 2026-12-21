@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from homedeck_bot import texts
 from homedeck_bot.fmt import esc, fmt_bytes, fmt_dt, fmt_duration
+from homedeck_bot.spending_views import morning_lines, week_lines
 from homedeck_common.api import (
     Finding,
     GrowthLine,
@@ -66,9 +67,7 @@ def morning(report: MorningReport, tz: ZoneInfo) -> str:
         blocks.append(f"{texts.REPORT_HEAD_DISKS}\n{_bullets(volumes)}")
     blocks.append(f"{texts.REPORT_HEAD_BACKUP}\n{_backup_lines(report, tz)}")
     blocks.append(f"{texts.REPORT_HEAD_FAILURES}\n{_failure_lines(report)}")
-    queues = [
-        f"{esc(item.stream)}/{esc(item.consumer)}: {item.pending}" for item in report.queues
-    ]
+    queues = [f"{esc(item.stream)}/{esc(item.consumer)}: {item.pending}" for item in report.queues]
     if queues:
         blocks.append(f"{texts.REPORT_HEAD_QUEUES}\n{_bullets(queues)}")
     blocks.append(
@@ -91,6 +90,9 @@ def morning(report: MorningReport, tz: ZoneInfo) -> str:
         ]
     if models:
         blocks.append(f"{texts.REPORT_HEAD_MODELS}\n{_bullets(models)}")
+    spending = morning_lines(report.spending) if report.spending is not None else []
+    if spending:
+        blocks.append(f"{texts.REPORT_HEAD_SPENDING}\n{_bullets(spending)}")
     jobs = [f"{esc(job.name)} — {fmt_dt(job.at, tz)}" for job in report.next_jobs[:3]]
     if jobs:
         blocks.append(f"{texts.REPORT_HEAD_NEXT}\n{_bullets(jobs)}")
@@ -147,7 +149,9 @@ def _speed(item: ProcessSpeed) -> str:
 def _ranking(title: str, ranking: UsageRanking) -> str | None:
     parts = [f"{esc(item.name)} {item.count}" for item in ranking.most[:MAX_LISTED]]
     if ranking.never:
-        parts.append(texts.REPORT_WEEK_NEVER.format(names=esc(", ".join(ranking.never[:MAX_LISTED]))))
+        parts.append(
+            texts.REPORT_WEEK_NEVER.format(names=esc(", ".join(ranking.never[:MAX_LISTED])))
+        )
     if ranking.idle:
         parts.append(texts.REPORT_WEEK_IDLE.format(names=esc(", ".join(ranking.idle[:MAX_LISTED]))))
     return f"{title}: " + "; ".join(parts) if parts else None
@@ -158,7 +162,9 @@ def _growth(item: GrowthLine) -> str:
     change = "" if item.change_percent is None else f" ({_num(item.change_percent)}%)"
     return texts.REPORT_GROWTH_LINE.format(
         subject=name or esc(item.subject),
-        current=item.current if name is None or item.subject == "messages_per_week" else fmt_bytes(item.current),
+        current=item.current
+        if name is None or item.subject == "messages_per_week"
+        else fmt_bytes(item.current),
         change=change,
     )
 
@@ -198,13 +204,11 @@ def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
         f"{texts.REPORT_WEEK_LOOK}\n{_bullets(look)}" if look else texts.REPORT_WEEK_NOTHING
     )
     if report.slowest:
-        first.append(
-            f"{texts.REPORT_WEEK_SLOWEST}\n{_bullets([_speed(i) for i in report.slowest[:MAX_LISTED]])}"
-        )
+        slowest = _bullets([_speed(item) for item in report.slowest[:MAX_LISTED]])
+        first.append(f"{texts.REPORT_WEEK_SLOWEST}\n{slowest}")
     if report.slower:
-        first.append(
-            f"{texts.REPORT_WEEK_SLOWER}\n{_bullets([_speed(i) for i in report.slower[:MAX_LISTED]])}"
-        )
+        slower = _bullets([_speed(item) for item in report.slower[:MAX_LISTED]])
+        first.append(f"{texts.REPORT_WEEK_SLOWER}\n{slower}")
     stats = [
         (texts.REPORT_WEEK_FAILURES, report.failures),
         (texts.REPORT_WEEK_NEW_FAILURES, report.new_failures),
@@ -243,6 +247,9 @@ def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
     ]
     if models:
         second.append(f"{texts.REPORT_WEEK_MODELS}\n{_bullets(models)}")
+    spent = week_lines(report.spending)
+    if spent:
+        second.append(f"{texts.REPORT_WEEK_SPENDING}\n{_bullets(spent)}")
     rated = _ratings(report.ratings)
     if rated is not None:
         second.append(rated)

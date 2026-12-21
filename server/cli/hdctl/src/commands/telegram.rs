@@ -82,6 +82,15 @@ async fn step(context: &Context, name: &str, body: Value) -> Result<LoginState, 
     decode(value)
 }
 
+/// Why the same input is asked for again.
+fn tell_problem(state: &LoginState) {
+    match (state.problem.as_deref(), state.wait_seconds) {
+        (_, Some(seconds)) => eprintln!("Telegram asks to wait {seconds} s before the next try."),
+        (Some(problem), None) => eprintln!("Not accepted: {problem}."),
+        (None, None) => {}
+    }
+}
+
 /// The interactive sign-in. Neither the phone number, the code nor the password is echoed
 /// back, logged or kept; with `--json` the final state is printed.
 async fn login(context: &Context) -> Result<(), CliError> {
@@ -90,10 +99,12 @@ async fn login(context: &Context) -> Result<(), CliError> {
     for _ in 0..MAX_STEPS {
         match state.step.as_str() {
             "code_sent" => {
+                tell_problem(&state);
                 let code = prompt_hidden("Code from Telegram: ")?;
                 state = step(context, "code", json!({ "code": code })).await?;
             }
             "password_needed" => {
+                tell_problem(&state);
                 let password = prompt_hidden("Two-step verification password: ")?;
                 state = step(context, "password", json!({ "password": password })).await?;
             }

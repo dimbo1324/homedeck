@@ -26,6 +26,7 @@ HELP: Final = (
     "/jobs — расписание и запуск сейчас\n"
     "/media — очереди расшифровки, OCR, ссылок\n"
     "/usage — обращения к LLM за день и неделю\n"
+    "/spending — токены за сегодня против дневных лимитов платных моделей\n"
     "/interests — профиль интересов\n"
     "/login — вход в Telegram (код вводить с пробелами)\n"
     "/logout — выйти из аккаунта сборщика\n"
@@ -162,8 +163,51 @@ TELEGRAPH_LINK: Final = "Полная версия"
 JOBS_EMPTY: Final = "Расписание пусто."
 JOB_STARTED: Final = "Задача «{name}» запущена."
 MEDIA_TITLE: Final = "<b>Медиа и ссылки</b>"
+MEDIA_STATUS_NAMES: Final = {
+    "pending": "в очереди",
+    "deferred": "ждут",
+    "done": "готово",
+    "ok": "готово",
+    "failed": "ошибка",
+    "skipped": "пропущено",
+    "blocked": "закрыто сайтом",
+    "error": "ошибка",
+    "too_large": "слишком большое",
+    "unsupported": "формат не поддерживается",
+}
+MEDIA_WAIT_REASONS: Final = {
+    "night_window": "ночного окна",
+    "part_offline": "отключённый диск",
+}
 USAGE_TITLE: Final = "<b>Обращения к LLM</b>"
 USAGE_EMPTY: Final = "обращений не было"
+
+# --- spending (Q73 item 9) ---
+SPENDING_TITLE: Final = "<b>Токены за сегодня</b> · {day} ({zone})"
+SPENDING_EMPTY: Final = "Сегодня к моделям никто не обращался."
+SPENDING_LINE_LIMIT: Final = "• <b>{alias}</b>: {tokens} из {limit} ({percent}%) — {status}"
+SPENDING_LINE_PLAIN: Final = "• <b>{alias}</b>: {tokens} ток. — {status}"
+SPENDING_STATUS_WORDS: Final = {
+    "free": "бесплатная, без лимита",
+    "unlimited": "платная, лимит не задан",
+    "ok": "в норме",
+    "warning": "⚠️ близко к лимиту",
+    "limit_reached": "🚨 лимит исчерпан",
+}
+SPENDING_CALLS: Final = "   обращений {calls} ({tokens_in}+{tokens_out} ток.), отказов {refused}"
+SPENDING_ESTIMATED: Final = "   без точного счёта (оценка): {calls} отв., {tokens} ток."
+SPENDING_MODEL_LINE: Final = "   · {model}: {calls} обращ., {tokens} ток."
+SPENDING_MODEL_UNNAMED: Final = "модель не названа"
+SPENDING_CHAINS: Final = "<b>Цепочки моделей</b>"
+SPENDING_CHAIN_WORDS: Final = {
+    "ok": "в порядке",
+    "degraded": "ответы идут от слабых запасных моделей",
+    "exhausted": "бесплатные модели исчерпаны",
+}
+SPENDING_CHAIN_LINE: Final = (
+    "• {alias}: {state} (обычных {clean}, слабых {degraded}, без ответа {exhausted})"
+)
+SPENDING_WARN_AT: Final = "Предупреждение — при {percent}% лимита."
 
 # --- interests ---
 INTERESTS_EMPTY: Final = "Профиль интересов пуст."
@@ -195,6 +239,19 @@ LOGIN_PASSWORD_NEEDED: Final = (
     "<code>hdctl telegram login</code>."
 )
 LOGIN_FAILED: Final = "Вход не удался: {problem}"
+LOGIN_CODE_AGAIN: Final = "{problem}. Введите код ещё раз с пробелами или /cancel."
+LOGIN_WAIT: Final = "Telegram просит подождать {wait}"
+LOGIN_PROBLEMS: Final = {
+    "wrong_code": "Код не подошёл",
+    "code_expired": "Код устарел, запросите новый через /login",
+    "wrong_password": "Пароль 2FA не подошёл",
+    "bad_phone": "Telegram не принял этот номер",
+    "no_login": "вход не начат, начните с /login",
+    "peer_flood": "Telegram временно ограничил аккаунт",
+    "session_revoked": "сессия отозвана в Telegram",
+    "network": "нет связи с Telegram",
+    "timeout": "Telegram не ответил вовремя",
+}
 LOGOUT_ASK: Final = "Выйти из Telegram-аккаунта сборщика? Сбор остановится до нового входа."
 LOGOUT_DONE: Final = "Сборщик вышел из аккаунта."
 
@@ -245,6 +302,7 @@ MENU_ITEM_LABELS: Final = {
     "resume": "▶ Продолжить сбор",
     "hot": "🔥 Горячие темы",
     "usage": "💸 Расход LLM",
+    "spending": "🚦 Лимит токенов",
     "report": "📋 Отчёты системы",
     "status": "🩺 Состояние сервера",
     "jobs": "⏱ Расписание задач",
@@ -265,7 +323,7 @@ MENU_GROUP_HINTS: Final = {
     "search_ask": "Найти в архиве или спросить агента.",
     "digest_menu": "Собрать черновик и управлять публикацией.",
     "chats_menu": "Чаты библиотеки и сбор сообщений.",
-    "stats": "Что обсуждают и сколько стоят обращения к моделям.",
+    "stats": "Что обсуждают, сколько стоят обращения к моделям и где дневной лимит.",
     "upkeep": "Состояние, задачи, логи, очереди.",
     "settings_menu": "Настройки, интересы, вход в аккаунт сборщика.",
     "help_menu": "Подсказки и отмена текущего ввода.",
@@ -358,9 +416,7 @@ CLEANUP_CONSEQUENCES: Final = {
     "no_backup_left": "Не останется ни одной резервной копии.",
     "no_way_back": "Не останется копии ничего: вернуть данные будет нельзя.",
     "old_logs_lost": "Сохранённые архивы логов пропадут.",
-    "container_logs_stay": (
-        "Собственные файлы логов Docker останутся: отсюда их удалить нельзя."
-    ),
+    "container_logs_stay": ("Собственные файлы логов Docker останутся: отсюда их удалить нельзя."),
     "exports_lost": "Выгруженные файлы пропадут.",
 }
 BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
@@ -430,6 +486,13 @@ REPORT_REASONS: Final = {
     "model_failures": "Модель {subject} часто отвечает ошибкой: {value}.",
     "collection_stopped": "Сбор сообщений остановлен.",
     "part_offline": "Диск части хранилища {subject} не подключён: его файлы ждут.",
+    "spending_warn": "Расход токенов модели {subject} подходит к дневному лимиту: {value}%.",
+    "spending_limit": (
+        "Дневной лимит токенов модели {subject} исчерпан ({value}%): платные вызовы остановлены."
+    ),
+    "models_exhausted": (
+        "Бесплатные модели {subject} исчерпаны или упёрлись в лимиты: ответы хуже обычного."
+    ),
 }
 REPORT_OBSERVATIONS: Final = {
     "too_little_history": "Данных пока мало для сравнения: нужна хотя бы неделя с половиной.",
@@ -440,13 +503,18 @@ REPORT_OBSERVATIONS: Final = {
     "tool_unused": "Инструмент {subject} не использовался.",
     "preset_unused": "Заготовка {subject} не использовалась.",
     "command_unused": "Команда {subject} не использовалась.",
-    "answers_rated_worse": "Ответы оценивают хуже, чем неделей раньше: доля хороших упала на {value} п.п.",
+    "answers_rated_worse": (
+        "Ответы оценивают хуже, чем неделей раньше: доля хороших упала на {value} п.п."
+    ),
     "fallbacks_high": "Модель {subject} часто заменяют запасной: {value}% ответов.",
     "tokens_up": "Расход токенов у {subject} вырос на {value}%.",
     "disk_full_soon": "Диск {subject} заполнится примерно через {value} дн.",
     "database_growing": "База растёт: {value}% за неделю.",
     "backups_growing": "Резервные копии растут: {value}% за неделю.",
     "messages_dropped": "Сообщений за неделю стало меньше на {value}%.",
+    "limit_hit_often": (
+        "Лимит токенов модели {subject} исчерпан в {value} днях недели: поднимите его или сократите расход."
+    ),
 }
 REPORT_HEAD_SERVICES: Final = "<b>Службы</b>"
 REPORT_HEAD_DISKS: Final = "<b>Диски</b>"
@@ -455,6 +523,10 @@ REPORT_HEAD_FAILURES: Final = "<b>Ошибки за сутки</b>"
 REPORT_HEAD_QUEUES: Final = "<b>Очереди</b>"
 REPORT_HEAD_COLLECTED: Final = "<b>Собрано</b>"
 REPORT_HEAD_MODELS: Final = "<b>Модели за сутки</b>"
+REPORT_HEAD_SPENDING: Final = "<b>Токены за сегодня</b>"
+REPORT_SPENDING_LINE: Final = "{alias}: {tokens} из {limit} ({percent}%) — {status}"
+REPORT_SPENDING_LINE_PLAIN: Final = "{alias}: {tokens} ток. — {status}"
+REPORT_SPENDING_CHAIN: Final = "{alias}: {state}"
 REPORT_HEAD_NEXT: Final = "<b>Дальше по расписанию</b>"
 REPORT_BACKUP_LINE: Final = "Последняя: {when}, {size}, итог: {result}; хранится копий: {kept}."
 REPORT_BACKUP_NONE: Final = "Копий ещё не было."
@@ -481,7 +553,14 @@ REPORT_WEEK_NEVER: Final = "ни разу: {names}"
 REPORT_WEEK_IDLE: Final = "затихли: {names}"
 REPORT_WEEK_MODELS: Final = "<b>Модели за неделю</b>"
 REPORT_WEEK_RATINGS: Final = "<b>Оценки ответов</b>"
-REPORT_RATINGS_LINE: Final = "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+REPORT_WEEK_SPENDING: Final = "<b>Токены за неделю</b>"
+REPORT_WEEK_SPENDING_LINE: Final = (
+    "{alias}: {tokens} ток., у лимита дней {at_limit}, близко дней {warned}, "
+    "отказов {refused}, слабых ответов {degraded}, без ответа {exhausted}"
+)
+REPORT_RATINGS_LINE: Final = (
+    "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+)
 REPORT_RATINGS_GROUP: Final = "{alias}{cache}: 👍 {up} · 👎 {down}"
 REPORT_RATINGS_CACHE: Final = " (из кэша)"
 REPORT_WEEK_GROWTH: Final = "<b>Рост</b>"
@@ -490,8 +569,7 @@ REPORT_SPEED_LINE: Final = "{process}: {runs} запусков, обычно {p5
 REPORT_SPEED_WAS: Final = " (раньше {was})"
 REPORT_FAILURE_LINE: Final = "{process} {error}: {count} из {runs} ({percent}%)"
 REPORT_WEEK_MODEL_LINE: Final = (
-    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, "
-    "токенов {tokens}"
+    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, токенов {tokens}"
 )
 REPORT_GROWTH_LINE: Final = "{subject}: {current}{change}"
 REPORT_GROWTH_NAMES: Final = {

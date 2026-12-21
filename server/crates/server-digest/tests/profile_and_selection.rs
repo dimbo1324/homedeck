@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use server_common::events::DigestRewriteJob;
+use server_common::ids::new_event_id;
 use server_digest::hot_source::Kind;
 use server_digest::profile::{central, centroid, member_ids};
 use server_digest::{build, rewrite};
@@ -188,7 +189,7 @@ async fn a_digest_keeps_to_top_n_and_to_the_quota_per_chat() {
     )
     .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     let items = digest_items(&world.pool, id).await;
     let mut per_chat: BTreeMap<i64, usize> = BTreeMap::new();
@@ -243,7 +244,7 @@ async fn the_embeddings_make_selection_prefer_a_different_topic_over_a_near_copy
     )
     .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     let mut chosen: Vec<String> = digest_items(&world.pool, id)
         .await
@@ -271,7 +272,7 @@ async fn a_draft_is_announced_with_its_digest_and_a_rewrite_announces_it_again()
     )
     .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
     let first = last_envelope(&world, "DIGEST", "digest.draft").await;
     assert_eq!(first["type"], "digest.draft");
     assert_eq!(first["source"], "digest-test");
@@ -325,7 +326,9 @@ async fn a_failed_build_raises_an_alert_with_the_digest_and_no_message_text() {
         .mount(&world.llm)
         .await;
 
-    build(&world.deps, &job()).await.unwrap_err();
+    build(&world.deps, &job(), &new_event_id())
+        .await
+        .unwrap_err();
 
     let alert = last_envelope(&world, "ALERT", "evt.alert.warning").await;
     assert_eq!(alert["payload"]["code"], "digest_failed");

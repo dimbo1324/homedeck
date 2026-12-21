@@ -15,8 +15,9 @@ from homedeck_common.errors import CommonError
 from homedeck_common.llm import LlmClient
 from homedeck_common.logging import get_logger
 from homedeck_common.privacy import PgLocalOnly
-from homedeck_common.settings import ServiceEnv
+from homedeck_common.settings import ServerConfig, ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
+from homedeck_common.spending import PgSpending, Spending
 from homedeck_common.storage import Storage
 from homedeck_vision import __version__, waiting
 from homedeck_vision.config import VisionConfig
@@ -48,7 +49,9 @@ async def run() -> int:
 
     pool = await db.connect_pool(env.postgres(), stop)
     bus = await Bus.connect(env.nats, SERVICE, stop)
-    llm = LlmClient(env.litellm_url, env.litellm_key())
+    server_config = ServerConfig.load(env.paths.server_toml())
+    spending = Spending(server_config.spending, server_config.spending_zone(), PgSpending(pool))
+    llm = LlmClient(env.litellm_url, env.litellm_key(), spending=spending)
 
     def storage() -> Storage:
         return Storage.load(env.paths)

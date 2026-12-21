@@ -36,7 +36,7 @@ AREAS: Final[dict[str, tuple[str, ...]]] = {
     "digest": ("homedeck_bot.digest",),
     "gpu": ("homedeck_common.gpu_lock",),
     "http": ("homedeck_common.clients", "httpx", "httpcore"),
-    "llm": ("homedeck_common.llm",),
+    "llm": ("homedeck_common.llm", "homedeck_common.spending"),
     "privacy": ("homedeck_common.privacy",),
     "search": (),
     "telegram": ("aiogram",),

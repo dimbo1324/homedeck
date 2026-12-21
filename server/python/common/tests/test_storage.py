@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+
 from homedeck_common.settings import DataPaths
 from homedeck_common.storage import (
     PART_OFFLINE_REASON,
@@ -25,8 +26,8 @@ from homedeck_common.storage import (
 )
 
 pytest.importorskip("hypothesis")
-from hypothesis import given  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
+from hypothesis import given
+from hypothesis import strategies as st
 
 CASES = json.loads(
     (Path(__file__).parents[3] / "contracts" / "storage" / "keys.json").read_text("utf-8")
@@ -60,7 +61,10 @@ def test_a_part_key_survives_the_round_trip(part: int, key: str) -> None:
     assert parse_part_key(part_key(part, key)) == (part, key)
 
 
-@given(st.integers(1, 99), st.from_regex(r"[a-z]{1,8}_-?[0-9]{1,12}/media/[a-z0-9_.-]{1,12}", fullmatch=True))
+@given(
+    st.integers(1, 99),
+    st.from_regex(r"[a-z]{1,8}_-?[0-9]{1,12}/media/[a-z0-9_.-]{1,12}", fullmatch=True),
+)
 def test_a_media_path_survives_the_round_trip(part: int, relative: str) -> None:
     assert parse_media_path(media_path(part, relative)) == (part, relative)
 
@@ -115,10 +119,10 @@ def test_a_registry_that_breaks_a_rule_is_refused() -> None:
         SAMPLE.replace("number = 2", "number = 1"),
         SAMPLE.replace("archive = 2", "archive = 7"),
         SAMPLE.replace('"E:/homedeck-part-2"', '""'),
-        SAMPLE.replace("installation = \"01JFX9ABCDEF\"", 'installation = "a b"'),
-        SAMPLE.replace("attached = true\n\n[[part]]\nnumber = 2", "attached = false\n\n[[part]]\nnumber = 2").replace(
-            "archive = 2", "archive = 1"
-        ),
+        SAMPLE.replace('installation = "01JFX9ABCDEF"', 'installation = "a b"'),
+        SAMPLE.replace(
+            "attached = true\n\n[[part]]\nnumber = 2", "attached = false\n\n[[part]]\nnumber = 2"
+        ).replace("archive = 2", "archive = 1"),
         "not = [valid",
     ):
         with pytest.raises(StorageError):
@@ -184,7 +188,9 @@ def test_part_one_is_offline_without_its_archive(tmp_path: Path) -> None:
 
 def test_the_active_part_and_sealing_follow_the_registry(tmp_path: Path) -> None:
     storage = _two_parts(tmp_path)
-    moved = Storage(storage.registry.with_active("archive", 2), storage.part_one, storage.parts_root)
+    moved = Storage(
+        storage.registry.with_active("archive", 2), storage.part_one, storage.parts_root
+    )
     assert moved.active_folder("archive") == tmp_path / "parts" / "2" / "archive"
     assert moved.is_sealed(1, "archive")
     assert not moved.is_sealed(1, "backups")
@@ -212,7 +218,15 @@ def test_hostile_media_paths_are_refused_in_every_part(tmp_path: Path) -> None:
     storage = _two_parts(tmp_path)
     (tmp_path / "secret").write_text("s", encoding="utf-8")
     for prefix in ("", "p2/"):
-        for path in ("../secret", "chat_1/../../secret", "/etc/passwd", "chat_1\\x", "chat_1/./x", "chat_1//x", "nope/x"):
+        for path in (
+            "../secret",
+            "chat_1/../../secret",
+            "/etc/passwd",
+            "chat_1\\x",
+            "chat_1/./x",
+            "chat_1//x",
+            "nope/x",
+        ):
             with pytest.raises(StorageError):
                 storage.resolve_media(prefix + path)
     with pytest.raises(UnsafePathError):

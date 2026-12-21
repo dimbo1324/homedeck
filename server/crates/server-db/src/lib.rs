@@ -18,6 +18,7 @@ pub mod failed_jobs;
 pub mod heartbeat;
 pub mod partitions;
 pub mod settings;
+pub mod spending;
 pub mod vector;
 
 use std::time::Duration;

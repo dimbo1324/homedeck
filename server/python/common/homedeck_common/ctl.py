@@ -143,6 +143,7 @@ class ReplyLogin(Model):
     outcome: Literal["login"] = "login"
     step: str
     problem: str | None = None
+    wait_seconds: NonNegative | None = None
 
 
 class ReplyDialogs(Model):

@@ -3,11 +3,13 @@ import asyncio
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from common_helpers import CLOUD_ONLY
 
 from homedeck_common import subjects
+from homedeck_common.settings import SpendingConfig
 from homedeck_enricher import app
 
 
@@ -60,7 +62,11 @@ class Wiring:
             @staticmethod
             def load(_path: Any) -> Any:
                 order.append("config")
-                return SimpleNamespace(relevance=SimpleNamespace(threshold=0.45))
+                return SimpleNamespace(
+                    relevance=SimpleNamespace(threshold=0.45),
+                    spending=SpendingConfig(),
+                    spending_zone=lambda: ZoneInfo("UTC"),
+                )
 
         monkeypatch.setattr(app, "ServiceEnv", Env)
         monkeypatch.setattr(app, "ServerConfig", Config)

@@ -66,6 +66,15 @@ keep_logs = 0                      # log archives kept; 0 keeps them all, for th
 warn_free_percent = 10.0           # free space of a volume below which the owner is warned
 critical_free_percent = 5.0        # below which the warning is critical (0 < critical < warn <= 50)
 
+[spending]                      # the spending guard: a daily token limit for paid models (Q73 item 9)
+paid_aliases = []                  # cloud aliases that cost money: "smart", "small". Empty: nothing is refused, only counted
+daily_tokens = 0                   # tokens (in + out) a paid alias may use per day; 0 is no limit
+warn_percent = 80                  # the owner is warned at this share of a limit (1 to 99)
+exhausted_after_fallbacks = 2      # a reply after this many fallbacks of LiteLLM's chain counts as a worse answer
+day_zone = "utc"                   # whose midnight starts the day: "utc" (as the reports), "owner" or an IANA name
+# [spending.limits]                # an own limit per paid alias, over daily_tokens (0 again means no limit)
+# Tokens are counted against the alias asked for, whichever model of its chain answered.
+# smart = 400_000
 
 [search]
 rrf_k = 60.0

@@ -21,6 +21,7 @@ from homedeck_common.privacy import (
     ModelAlias,
     Scope,
     check,
+    local_model_available,
 )
 from homedeck_enricher.interests import ProfileManager
 from homedeck_enricher.textrules import clip
@@ -148,7 +149,9 @@ class RelevanceStage:
         try:
             alias = await check(ModelAlias.SMART, Scope.chats([item.chat_id]), self._lookup)
             async with self._slots:
-                data, response = await self._llm.chat_json(alias, request)
+                data, response = await self._llm.chat_json_degrading(
+                    alias, request, local_model_available()
+                )
         except LocalModelUnavailableError:
             note("llm_skipped", "no_local_model")
             return None

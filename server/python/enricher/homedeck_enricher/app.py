@@ -14,6 +14,7 @@ from homedeck_common.machine import current as current_machine
 from homedeck_common.privacy import PgLocalOnly
 from homedeck_common.settings import ServerConfig, ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
+from homedeck_common.spending import PgSpending, Spending
 from homedeck_enricher import __version__
 from homedeck_enricher.cache import EmbeddingCache
 from homedeck_enricher.embedder import MODEL_TAG, Embedder
@@ -54,7 +55,8 @@ async def run() -> int:
         local_model=machine.local_model,
     )
     cache = EmbeddingCache.from_url(env.valkey_url, MODEL_TAG)
-    llm = LlmClient(env.litellm_url, env.litellm_key())
+    spending = Spending(config.spending, config.spending_zone(), PgSpending(pool))
+    llm = LlmClient(env.litellm_url, env.litellm_key(), spending=spending)
     try:
         checks = [
             ReadinessCheck("postgres", lambda: ping(pool)),
