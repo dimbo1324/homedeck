@@ -8,9 +8,12 @@ filled checklist is commit `ce718c8`.)
 **Branch:** `feat/server-foundation` (worked in the worktree branch
 `claude/homedeck-server-patches-4ac589`). Merging into `main` comes later, on the owner's word.
 
+**Since 2026-12-21, about 16:00: code only** (owner instruction: they need the laptop). Nothing is
+built, tested or run; unbuilt work goes to `feat/server-next`, see the handoff.
+
 ## Preparation
 
-- [ ] This checklist committed
+- [+] This checklist committed
 
 ## Backups (Q72 item 1, Q73 item 2)
 
@@ -23,9 +26,9 @@ filled checklist is commit `ce718c8`.)
 
 ## The bot (Q72 item 3, Q73 items 3 and 5)
 
-- [ ] 15 prompt presets as buttons, from a file read at run time
-- [ ] `/menu`: every action as buttons, grouped
-- [ ] The runbook, `server/docs/runbook.md`
+- [+] 15 prompt presets as buttons, from a file read at run time
+- [+] `/menu`: every action as buttons, grouped
+- [+] The runbook, `server/docs/runbook.md`
 
 ## Verification
 

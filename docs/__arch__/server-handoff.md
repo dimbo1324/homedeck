@@ -44,6 +44,21 @@ models), the ops profile.
 9. Near the end of the 5-hour usage limit, bring the work to a logical end, update this file,
    and leave on the owner's desktop only a short Russian pointer to it.
 10. The requirements of Q72 and Q73 bind every task.
+11. **Code only, until the owner says otherwise (2026-12-21).** They need the laptop: no builds,
+    no `cargo check`, clippy or tests, no `uv sync`, pytest or pyright, no containers. Only
+    reading, writing, formatting (`cargo fmt`, `ruff format`) and committing. The owner builds
+    and runs it later, alone or with a session. So:
+    - `feat/server-foundation` holds only what was built and tested, and stays ready for `main`;
+    - unbuilt code goes to **`feat/server-next`**, which starts from it; every commit there says
+      that it is unbuilt;
+    - what to build and check, and where to look first, is listed below under "Unbuilt".
+
+## Unbuilt (branch `feat/server-next`)
+
+Nothing yet besides the backups in progress. When building resumes: `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, the Docker
+tests, the Python checks, then `cargo xtask gate`; fix, and only then merge into
+`feat/server-foundation`.
 
 ## Designing and reviewing against Q72 and Q73
 
