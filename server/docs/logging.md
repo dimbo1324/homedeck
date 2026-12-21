@@ -47,7 +47,7 @@ line when it ends**, however it ends:
 | `failed` | it did not succeed; `error` says why, with identifiers only |
 | `unfinished` | it was dropped half-way: shutdown, a cancelled future, a panic |
 
-Names are `<area>.<verb or noun>`: `indexer.chat_sync`, `transcriber.job`, `llm.chat`,
+Names are `<area>.<verb or noun>`: `indexer.chat_sync`, `transcriber.job`, `llm.chat`, `agent.rate`,
 `http.request`, `bus.handle`, `gpu.wait`. A process inside another is logged with `within`,
 and every line written inside carries the fields of all the processes around it, so a search
 for one `chat_id` finds every line about that chat without joining lines.

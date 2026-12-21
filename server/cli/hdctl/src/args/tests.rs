@@ -2,7 +2,8 @@ use clap::Parser;
 use clap::error::ErrorKind;
 
 use super::{
-    BackupCommand, ChatsCommand, Cli, Command, DigestCommand, JobsCommand, TelegramCommand,
+    BackupCommand, ChatsCommand, Cli, Command, DigestCommand, JobsCommand, RatingChoice,
+    TelegramCommand,
 };
 
 fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
@@ -224,6 +225,28 @@ fn ask_and_hot() {
     }
     assert!(matches!(ok(&["hot"]), Command::Hot { period } if period == "week"));
     assert!(matches!(ok(&["hot", "--period", "day"]), Command::Hot { period } if period == "day"));
+}
+
+#[test]
+fn rate_takes_an_answer_id_and_up_down_or_none() {
+    for (word, expected) in [
+        ("up", RatingChoice::Up),
+        ("down", RatingChoice::Down),
+        ("none", RatingChoice::Withdraw),
+    ] {
+        assert!(matches!(
+            ok(&["rate", "41", word]),
+            Command::Rate { id: 41, rating } if rating == expected
+        ));
+    }
+    assert_eq!(
+        parse(&["rate", "41", "sideways"])
+            .expect_err("an error")
+            .kind(),
+        ErrorKind::InvalidValue
+    );
+    assert!(parse(&["rate", "abc", "up"]).is_err());
+    assert!(parse(&["rate", "41"]).is_err());
 }
 
 #[test]

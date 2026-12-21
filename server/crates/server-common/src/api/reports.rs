@@ -48,6 +48,7 @@ pub mod observation {
     pub const DATABASE_GROWING: &str = "database_growing";
     pub const BACKUPS_GROWING: &str = "backups_growing";
     pub const MESSAGES_DROPPED: &str = "messages_dropped";
+    pub const ANSWERS_RATED_WORSE: &str = "answers_rated_worse";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,6 +200,8 @@ pub struct WeeklyReport {
     pub commands: UsageRanking,
     pub presets: UsageRanking,
     pub models: Vec<ModelWeek>,
+    #[serde(default)]
+    pub ratings: RatingsWeek,
     pub growth: Vec<GrowthLine>,
     pub disk_forecasts: Vec<DiskForecast>,
     pub observations: Vec<Finding>,
@@ -250,6 +253,32 @@ pub struct ModelWeek {
     pub p95_ms: u64,
     /// Tokens (in and out) per week, averaged over the previous four.
     pub previous_tokens: Option<i64>,
+}
+
+/// The owner's thumbs under the agent's answers (Q73 item 10), counted by the week they were
+/// given in, this week against the one before. A share is `up / (up + down)` in percent.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RatingsWeek {
+    pub up: i64,
+    pub down: i64,
+    pub good_percent: Option<f64>,
+    pub previous_up: i64,
+    pub previous_down: i64,
+    pub previous_good_percent: Option<f64>,
+    /// Answers the agent gave this week, rated or not.
+    pub answers: i64,
+    /// This week's ratings by the alias that wrote the answer and whether the cache gave it.
+    pub groups: Vec<RatingGroup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RatingGroup {
+    /// `none` for an answer no model wrote (a cached one, or one that had nothing to read).
+    pub alias: String,
+    pub cached: bool,
+    pub up: i64,
+    pub down: i64,
+    pub good_percent: Option<f64>,
 }
 
 /// `messages_per_week` counts messages dated in the week against the average of the previous

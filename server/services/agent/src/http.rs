@@ -1,4 +1,5 @@
-//! `POST /v1/ask`, `GET /v1/tools`, `POST /v1/tools/{name}` (contracts: `server_common::api`).
+//! `POST /v1/ask`, `POST /v1/answers/{id}/rating`, `GET /v1/tools`, `POST /v1/tools/{name}`
+//! (contracts: `server_common::api`).
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -9,7 +10,8 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use server_common::api::{
-    AskRequest, AskResponse, HEADER_ACTOR, HEADER_CHANNEL, ToolCallRequest, ToolCallResponse,
+    AskRequest, AskResponse, HEADER_ACTOR, HEADER_CHANNEL, RateRequest, RateResponse,
+    ToolCallRequest, ToolCallResponse,
 };
 use server_tools::privacy::Aliases;
 use server_tools::{ToolContext, ToolEnv, ToolRegistry, ToolSpec};
@@ -34,6 +36,7 @@ pub(crate) struct ApiState {
 pub(crate) fn router(state: ApiState, bearer: Bearer) -> Router {
     Router::new()
         .route("/v1/ask", post(ask))
+        .route("/v1/answers/{id}/rating", post(rate))
         .route("/v1/tools", get(list_tools))
         .route("/v1/tools/{name}", post(call_tool))
         .route_layer(tower_http::limit::RequestBodyLimitLayer::new(
@@ -67,6 +70,14 @@ async fn ask(
 ) -> Result<Json<AskResponse>, AgentError> {
     let actor = header_value(&headers, HEADER_ACTOR, "api");
     state.agent.ask(&actor, request).await.map(Json)
+}
+
+async fn rate(
+    State(state): State<ApiState>,
+    Path(id): Path<i64>,
+    Json(request): Json<RateRequest>,
+) -> Result<Json<RateResponse>, AgentError> {
+    state.agent.rate(id, request.rating).await.map(Json)
 }
 
 async fn list_tools(State(state): State<ApiState>) -> Json<Vec<ToolSpec>> {

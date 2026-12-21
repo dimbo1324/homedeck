@@ -131,3 +131,6 @@ pub(crate) fn forecasts(samples: &[SampleRow]) -> Vec<DiskForecast> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

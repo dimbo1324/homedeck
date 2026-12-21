@@ -217,3 +217,6 @@ pub(crate) async fn has_sample(pool: &PgPool, day: &str, subject: &str) -> Resul
     .await?;
     Ok(found)
 }
+
+#[cfg(test)]
+mod tests;

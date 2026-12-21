@@ -1,6 +1,6 @@
 import hashlib
 
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot_helpers import chat_view, digest_view, item, settings_view
 
 from homedeck_bot import keyboards as kb
@@ -15,7 +15,7 @@ from homedeck_bot.keyboards import (
     PageCb,
     SettingsCb,
 )
-from homedeck_common.api import ChatView, JobView
+from homedeck_common.api import ChatView, JobView, Rating
 from homedeck_common.settings import DigestMode
 
 NOW_TEXT = "2026-12-20T15:04:05Z"
@@ -240,3 +240,39 @@ class TestCallbackData:
             for c in (ChatCb, DigestCb, ConfirmCb, PageCb, JobCb, AskCb, SettingsCb, InterestCb)
         ]
         assert len(prefixes) == len(set(prefixes))
+
+
+class TestAnswerKeyboards:
+    def test_every_answer_gets_the_two_thumbs_with_its_id(self) -> None:
+        markup = kb.answer_kb(41)
+        assert [[(b.text, b.callback_data) for b in row] for row in markup.inline_keyboard] == [
+            [("👍", "rt:up:41"), ("👎", "rt:down:41")]
+        ]
+
+    def test_a_cached_answer_also_offers_a_fresh_one(self) -> None:
+        markup = kb.answer_kb(41, "tok")
+        assert markup.inline_keyboard[1][0].callback_data == "aq:tok"
+        assert len(markup.inline_keyboard) == 2
+
+    def test_the_thumbs_fit_the_callback_data_limit_for_any_id(self) -> None:
+        for answer_id in (1, 2**31, 2**63 - 1):
+            for button in kb.rating_row(answer_id):
+                assert button.callback_data is not None
+                assert len(button.callback_data.encode()) <= 64
+
+    def test_the_rated_thumb_is_marked_and_the_other_rows_stay(self) -> None:
+        markup = kb.with_rating(kb.answer_kb(41, "tok"), 41, Rating.DOWN)
+        assert [b.text for b in markup.inline_keyboard[0]] == ["👍", "👎 ✓"]
+        assert markup.inline_keyboard[1][0].callback_data == "aq:tok"
+        cleared = kb.with_rating(markup, 41, None)
+        assert [b.text for b in cleared.inline_keyboard[0]] == ["👍", "👎"]
+        assert len(cleared.inline_keyboard) == 2
+
+    def test_a_message_without_thumbs_gets_them_on_top(self) -> None:
+        plain = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="x", callback_data="x")]]
+        )
+        markup = kb.with_rating(plain, 7, Rating.UP)
+        assert [b.callback_data for b in markup.inline_keyboard[0]] == ["rt:up:7", "rt:down:7"]
+        assert markup.inline_keyboard[1][0].callback_data == "x"
+        assert kb.with_rating(None, 7, None).inline_keyboard[0][0].callback_data == "rt:up:7"

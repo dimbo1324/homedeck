@@ -14,6 +14,8 @@ const FULL_SOON_DAYS: u32 = 30;
 const SIZE_GROWTH_PERCENT: f64 = 25.0;
 const MESSAGES_DROP_PERCENT: f64 = -50.0;
 const MESSAGES_DROP_MIN_PREVIOUS: i64 = 100;
+const RATINGS_MIN_EACH_WEEK: i64 = 5;
+const RATINGS_DROP_POINTS: f64 = 15.0;
 const USER_FACING: [&str; 4] = ["tools.", "http.", "bot.", "agent."];
 
 pub(crate) fn observe(report: &WeeklyReport) -> Vec<Finding> {
@@ -80,6 +82,7 @@ pub(crate) fn observe(report: &WeeklyReport) -> Vec<Finding> {
         }
     }
     models(report, &mut found);
+    ratings(report, &mut found);
     storage(report, &mut found);
     found
 }
@@ -111,6 +114,22 @@ fn models(report: &WeeklyReport, found: &mut Vec<Finding>) {
                 ));
             }
         }
+    }
+}
+
+fn ratings(report: &WeeklyReport, found: &mut Vec<Finding>) {
+    let ratings = &report.ratings;
+    let (Some(now), Some(before)) = (ratings.good_percent, ratings.previous_good_percent) else {
+        return;
+    };
+    let enough = ratings.up + ratings.down >= RATINGS_MIN_EACH_WEEK
+        && ratings.previous_up + ratings.previous_down >= RATINGS_MIN_EACH_WEEK;
+    if enough && before - now >= RATINGS_DROP_POINTS {
+        found.push(Finding::new(
+            code::ANSWERS_RATED_WORSE,
+            None,
+            Some(before - now),
+        ));
     }
 }
 
@@ -152,3 +171,6 @@ fn storage(report: &WeeklyReport, found: &mut Vec<Finding>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

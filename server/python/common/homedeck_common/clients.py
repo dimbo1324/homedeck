@@ -41,6 +41,9 @@ from homedeck_common.api import (
     LogLines,
     MediaQueues,
     MorningReport,
+    RateAction,
+    RateRequest,
+    RateResponse,
     RecheckRequest,
     ReindexRequest,
     RewriteDigest,
@@ -408,6 +411,15 @@ class AgentClient:
     async def ask(self, request: AskRequest) -> AskResponse:
         data = await self._t.call("POST", "/v1/ask", self.actor, request, timeout=ASK_TIMEOUT)
         return _parse(AskResponse, data)
+
+    async def rate_answer(self, answer_id: int, action: RateAction) -> RateResponse:
+        data = await self._t.call(
+            "POST",
+            f"/v1/answers/{segment(answer_id)}/rating",
+            self.actor,
+            RateRequest(rating=action),
+        )
+        return _parse(RateResponse, data)
 
     async def call_tool(self, name: str, args: dict[str, Any]) -> ToolCallResponse:
         body = ToolCallRequest(args=args)

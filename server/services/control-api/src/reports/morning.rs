@@ -316,3 +316,6 @@ fn judge_backups(report: &MorningReport, found: &mut Vec<Finding>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

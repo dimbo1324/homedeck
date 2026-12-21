@@ -45,6 +45,13 @@ pub(crate) enum Command {
     Search(SearchArgs),
     /// Ask a question; the agent answers with citations.
     Ask(AskArgs),
+    /// Rate an answer (the id `ask` prints): `up` or `down`; the same again withdraws it, `none`
+    /// withdraws whatever there is.
+    Rate {
+        id: i64,
+        #[arg(value_enum)]
+        rating: RatingChoice,
+    },
     /// Hot topics.
     Hot {
         /// `day`, `week` or `month`.
@@ -75,6 +82,14 @@ pub(crate) enum Command {
         #[arg(long)]
         fresh: bool,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum RatingChoice {
+    Up,
+    Down,
+    #[value(name = "none")]
+    Withdraw,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]

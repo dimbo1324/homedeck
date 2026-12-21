@@ -22,3 +22,6 @@ pub(crate) fn percent_ru(percent: f64) -> String {
 fn one_decimal(value: f64) -> String {
     format!("{value:.1}").replace('.', ",")
 }
+
+#[cfg(test)]
+mod tests;

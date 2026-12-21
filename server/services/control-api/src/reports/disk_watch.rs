@@ -311,3 +311,6 @@ pub(crate) fn alert_for(
     }
     (alert_level, text)
 }
+
+#[cfg(test)]
+mod tests;
