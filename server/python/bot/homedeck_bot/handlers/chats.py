@@ -67,18 +67,16 @@ async def _resolve(ctx: BotContext, message: Message, user_id: int, query: str) 
     return None
 
 
-@router.message(Command("chats"))
-async def chats_command(message: Message, ctx: BotContext) -> None:
-    chats = await ctx.api(_uid(message)).list_chats()
+async def show_chats(message: Message, ctx: BotContext, user_id: int) -> None:
+    chats = await ctx.api(user_id).list_chats()
     if not chats:
         await reply(message, texts.CHATS_EMPTY)
         return
     await reply(message, views.chats_overview(chats), chats_list_kb(chats, 0))
 
 
-@router.message(Command("add"))
-async def add_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    reference = (command.args or "").strip()
+async def add_chat(message: Message, ctx: BotContext, user_id: int, text: str) -> None:
+    reference = text.strip()
     if not reference:
         await reply(message, texts.ADD_USAGE)
         return
@@ -90,16 +88,25 @@ async def add_command(message: Message, command: CommandObject, ctx: BotContext)
             await message.delete()
         except Exception as error:
             log.warning("could not delete the invitation message", error_type=type(error).__name__)
-    chat = await ctx.api(_uid(message)).add_chat(AddChat(reference=reference))
+    chat = await ctx.api(user_id).add_chat(AddChat(reference=reference))
     await reply(message, f"{texts.ADD_DONE}\n\n{views.chat_card(chat, ctx.tz)}")
 
 
-async def _pause_resume(
-    message: Message, command: CommandObject, ctx: BotContext, pause: bool
+@router.message(Command("chats"))
+async def chats_command(message: Message, ctx: BotContext) -> None:
+    await show_chats(message, ctx, _uid(message))
+
+
+@router.message(Command("add"))
+async def add_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
+    await add_chat(message, ctx, _uid(message), command.args or "")
+
+
+async def pause_resume(
+    message: Message, ctx: BotContext, user_id: int, text: str, pause: bool
 ) -> None:
-    user_id = _uid(message)
     api = ctx.api(user_id)
-    query = (command.args or "").strip()
+    query = text.strip()
     if not query:
         await (api.pause() if pause else api.resume())
         await reply(message, texts.PAUSE_ALL if pause else texts.RESUME_ALL)
@@ -113,22 +120,20 @@ async def _pause_resume(
 
 @router.message(Command("pause"))
 async def pause_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    await _pause_resume(message, command, ctx, pause=True)
+    await pause_resume(message, ctx, _uid(message), command.args or "", pause=True)
 
 
 @router.message(Command("resume"))
 async def resume_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    await _pause_resume(message, command, ctx, pause=False)
+    await pause_resume(message, ctx, _uid(message), command.args or "", pause=False)
 
 
-@router.message(Command("trim"))
-async def trim_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    arguments = (command.args or "").split(maxsplit=1)
+async def ask_trim(message: Message, ctx: BotContext, user_id: int, text: str) -> None:
+    arguments = text.split(maxsplit=1)
     percent = parse_count(arguments[0], 0, 0, 100) if arguments else 0
     if not 1 <= percent <= 99:
         await reply(message, texts.TRIM_USAGE)
         return
-    user_id = _uid(message)
     target: ChatView | None = None
     if len(arguments) > 1:
         target = await _resolve(ctx, message, user_id, arguments[1])
@@ -144,6 +149,11 @@ async def trim_command(message: Message, command: CommandObject, ctx: BotContext
         params,
         texts.TRIM_ASK.format(percent=percent, scope=scope),
     )
+
+
+@router.message(Command("trim"))
+async def trim_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
+    await ask_trim(message, ctx, _uid(message), (command.args or "").strip())
 
 
 @router.callback_query(ChatCb.filter())

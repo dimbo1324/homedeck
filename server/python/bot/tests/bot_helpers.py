@@ -4,6 +4,7 @@ factories for aiogram messages and callbacks. Invented data only."""
 import itertools
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import create_autospec
@@ -23,6 +24,7 @@ from aiogram.methods import (
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
 
 from homedeck_bot.context import BotContext
+from homedeck_bot.presets import PresetStore
 from homedeck_bot.stores import (
     ASK_TTL,
     SEARCH_TTL,
@@ -160,7 +162,12 @@ def make_agent() -> Any:
 
 
 def make_ctx(
-    bot: Bot, redis: Any, control: Any, agent: Any, owners: tuple[int, ...] = (OWNER,)
+    bot: Bot,
+    redis: Any,
+    control: Any,
+    agent: Any,
+    owners: tuple[int, ...] = (OWNER,),
+    presets: PresetStore | None = None,
 ) -> BotContext:
     return BotContext(
         bot=bot,
@@ -175,6 +182,7 @@ def make_ctx(
         questions=TokenStore(redis, "bot:ask", ASK_TTL),
         conversations=ConversationStore(redis),
         alerts=AlertCollapser(redis),
+        presets=presets if presets is not None else PresetStore(Path("no-such-presets.toml")),
     )
 
 

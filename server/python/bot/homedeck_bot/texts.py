@@ -6,11 +6,14 @@ from typing import Final
 START: Final = (
     "<b>HomeDeck Server</b>\n"
     "Я слежу за сбором из Telegram, отвечаю на вопросы по архиву и публикую дайджесты.\n\n"
-    "Просто напишите вопрос, чтобы спросить агента, или откройте /help."
+    "Просто напишите вопрос, чтобы спросить агента. Все действия кнопками — в /menu, "
+    "команды — в /help."
 )
 
 HELP: Final = (
     "<b>Команды</b>\n"
+    "/menu — все действия кнопками, запоминать команды не нужно\n"
+    "/prompts — готовые запросы агенту одной кнопкой\n"
     "/status — сервисы, сборщик, очереди, диск, GPU\n"
     "/chats — чаты и кнопки управления\n"
     "/add &lt;ссылка|@username&gt; — добавить чат\n"
@@ -203,3 +206,95 @@ ALERT_REPEATED: Final = "(повторялось ещё {count} р.)"
 
 # --- strangers ---
 STRANGER_ACTION: Final = "stranger"
+
+# --- menu ---
+MENU_OPEN_BUTTON: Final = "📋 Меню"
+MENU_HOME: Final = "<b>Меню</b>\nВыберите раздел."
+MENU_BACK: Final = "◀ Назад"
+MENU_HOME_BUTTON: Final = "◀ В меню"
+MENU_GROUP_TITLES: Final = {
+    "search_ask": "🔍 Поиск и вопросы",
+    "prompts": "📝 Готовые запросы",
+    "digest_menu": "📰 Дайджесты",
+    "chats_menu": "💬 Чаты и сбор",
+    "stats": "📊 Статистика и расход",
+    "upkeep": "🛠 Обслуживание",
+    "settings_menu": "⚙️ Настройки и вход",
+    "help_menu": "❓ Справка",
+}
+MENU_ITEM_LABELS: Final = {
+    "search": "🔍 Поиск по архиву",
+    "ask": "💭 Вопрос агенту",
+    "digest": "📰 Собрать дайджест",
+    "digests": "📚 Дайджесты и режим",
+    "chats": "💬 Список чатов",
+    "add": "➕ Добавить чат",
+    "pause": "⏸ Пауза сбора",
+    "resume": "▶ Продолжить сбор",
+    "hot": "🔥 Горячие темы",
+    "usage": "💸 Расход LLM",
+    "status": "🩺 Состояние сервера",
+    "jobs": "⏱ Расписание задач",
+    "logs": "📜 Лог сервиса",
+    "media": "🎞 Очереди медиа и ссылок",
+    "trim": "✂️ Урезать архив",
+    "settings": "⚙️ Настройки",
+    "interests": "🎯 Профиль интересов",
+    "login": "🔑 Вход в Telegram",
+    "logout": "🚪 Выйти из аккаунта",
+    "help": "📖 Список команд",
+    "cancel": "✖️ Отменить ввод",
+}
+MENU_GROUP_HINTS: Final = {
+    "search_ask": "Найти в архиве или спросить агента.",
+    "digest_menu": "Собрать черновик и управлять публикацией.",
+    "chats_menu": "Чаты библиотеки и сбор сообщений.",
+    "stats": "Что обсуждают и сколько стоят обращения к моделям.",
+    "upkeep": "Состояние, задачи, логи, очереди.",
+    "settings_menu": "Настройки, интересы, вход в аккаунт сборщика.",
+    "help_menu": "Подсказки и отмена текущего ввода.",
+}
+MENU_GROUP_TEXT: Final = "<b>{title}</b>\n{hint}"
+MENU_UNKNOWN: Final = "Эта кнопка устарела, откройте /menu заново."
+MENU_ASK_SEARCH: Final = (
+    "Что искать? Пришлите запрос, период можно добавить словами: «… | за неделю». /cancel — отмена."
+)
+MENU_ASK_QUESTION: Final = "Пришлите вопрос одним сообщением. /cancel — отмена."
+MENU_ASK_CHAT: Final = "Пришлите ссылку, @username или числовой id чата. /cancel — отмена."
+MENU_PICK_HOT: Final = "За какой период показать горячие темы?"
+MENU_PICK_LOGS: Final = "Лог какого сервиса показать?"
+MENU_PICK_TRIM: Final = (
+    "Сколько процентов архива урезать во всех чатах? Дальше будет подтверждение."
+)
+HOT_PERIOD_LABELS: Final = {"day": "День", "week": "Неделя", "month": "Месяц"}
+TRIM_PERCENT_LABEL: Final = "{value}%"
+
+# --- prompts ---
+PROMPTS_TITLE: Final = "<b>Готовые запросы</b>\nНажмите — агент ответит сразу."
+PROMPTS_EMPTY: Final = (
+    "Готовых запросов нет. Добавьте их в файл presets.toml рядом с server.toml: "
+    "изменения подхватываются без перезапуска."
+)
+PROMPTS_GROUP_LINE: Final = "\n<b>{group}</b>"
+PROMPTS_PROBLEMS_TITLE: Final = (
+    "⚠️ Файл presets.toml не принят, показан последний рабочий список. Что не так:"
+)
+PROMPTS_PROBLEMS_NONE_GOOD: Final = (
+    "⚠️ Файл presets.toml не принят, готовых запросов пока нет. Что не так:"
+)
+PROMPTS_MORE_PROBLEMS: Final = "…и ещё {count}."
+PRESET_PROBLEMS: Final = {
+    "missing": "файл не найден",
+    "unreadable": "файл не читается",
+    "syntax": "ошибка синтаксиса TOML{where}",
+    "not_a_list": "«preset» должен быть списком таблиц [[preset]]",
+    "not_a_table": "запись №{index}: это не таблица [[preset]]",
+    "bad_id": "запись №{index}{shown}: id — от 1 до 24 символов a-z, 0-9 и _",
+    "duplicate_id": "запись №{index}: id «{id}» уже занят",
+    "bad_title": "«{id}»: title обязателен, не длиннее 60 символов",
+    "no_prompt": "«{id}»: prompt обязателен",
+    "long_prompt": "«{id}»: prompt длиннее 4000 символов",
+    "bad_group": "«{id}»: group — непустая строка не длиннее 40 символов",
+}
+PRESET_RUNNING: Final = "Запускаю: «{title}»…"
+PRESET_GONE: Final = "Такого готового запроса больше нет. Откройте /prompts заново."

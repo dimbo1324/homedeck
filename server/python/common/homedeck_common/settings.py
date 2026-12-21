@@ -74,6 +74,9 @@ class DataPaths:
     def interests_toml(self) -> Path:
         return self.config / "interests.toml"
 
+    def presets_toml(self) -> Path:
+        return self.config / "presets.toml"
+
     def chats_toml(self) -> Path:
         return self.config / "chats.toml"
 

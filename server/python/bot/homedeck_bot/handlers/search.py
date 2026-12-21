@@ -27,16 +27,14 @@ def _render(hits: list[SearchHit], page: int, ctx: BotContext) -> tuple[str, int
     return views.search_page(chunk, page * PAGE_SIZE + 1, ctx.tz, len(hits)), pages
 
 
-@router.message(Command("search"))
-async def search_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    if not (command.args or "").strip():
+async def run_search(message: Message, ctx: BotContext, user_id: int, text: str) -> None:
+    if not text.strip():
         await reply(message, texts.SEARCH_USAGE)
         return
-    query, period = split_search(command.args or "")
+    query, period = split_search(text)
     args: dict[str, Any] = {"query": query, "limit": FETCH_LIMIT, "hide_duplicates": True}
     if period:
         args["period"] = period
-    user_id = message.from_user.id if message.from_user else 0
     page: SearchPage = await ctx.agent_for(user_id).search_messages(args)
     note("hits", len(page.hits))
     if not page.hits:
@@ -48,6 +46,12 @@ async def search_command(message: Message, command: CommandObject, ctx: BotConte
     )
     text, pages = _render(page.hits, 0, ctx)
     await reply(message, text, pager_kb(token, 0, pages))
+
+
+@router.message(Command("search"))
+async def search_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
+    user_id = message.from_user.id if message.from_user else 0
+    await run_search(message, ctx, user_id, command.args or "")
 
 
 @router.callback_query(PageCb.filter())

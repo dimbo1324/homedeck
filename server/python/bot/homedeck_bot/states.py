@@ -26,3 +26,9 @@ class InterestFlow(StatesGroup):
 
 class SettingsFlow(StatesGroup):
     target = State()
+
+
+class MenuFlow(StatesGroup):
+    search = State()
+    ask = State()
+    add = State()

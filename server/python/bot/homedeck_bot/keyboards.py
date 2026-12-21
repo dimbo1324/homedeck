@@ -10,6 +10,8 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from homedeck_bot import texts
 from homedeck_bot.fmt import truncate
+from homedeck_bot.menu_tree import CHOICES, GROUP_ITEMS, HOME, HOME_ENTRIES, parent_of
+from homedeck_bot.presets import Preset
 from homedeck_common.api import ChatView, DigestView, JobView, SettingsView
 from homedeck_common.events import DigestStatus
 from homedeck_common.settings import DigestMode
@@ -54,6 +56,18 @@ class SettingsCb(CallbackData, prefix="st"):
 class InterestCb(CallbackData, prefix="in"):
     action: str
     idx: int = 0
+
+
+class MenuCb(CallbackData, prefix="mn"):
+    item: str
+    arg: str = ""
+
+
+class PresetCb(CallbackData, prefix="pr"):
+    action: str
+    id: str = ""
+    page: int = 0
+    menu: bool = False
 
 
 def chat_key(chat: ChatView) -> str:
@@ -230,3 +244,91 @@ def settings_kb(view: SettingsView) -> InlineKeyboardMarkup:
 
 def is_draft(view: DigestView) -> bool:
     return view.status is DigestStatus.DRAFT
+
+
+def open_menu_kb() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=texts.MENU_OPEN_BUTTON, callback_data=MenuCb(item=HOME))
+    return builder.as_markup()
+
+
+def _menu_label(item: str) -> str:
+    return texts.MENU_GROUP_TITLES.get(item) or texts.MENU_ITEM_LABELS.get(item, item)
+
+
+def home_kb() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for entry in HOME_ENTRIES:
+        builder.button(text=_menu_label(entry), callback_data=MenuCb(item=entry))
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def group_kb(group: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for item in GROUP_ITEMS[group]:
+        builder.button(text=_menu_label(item), callback_data=MenuCb(item=item))
+    builder.adjust(1)
+    builder.row(InlineKeyboardButton(text=texts.MENU_BACK, callback_data=MenuCb(item=HOME).pack()))
+    return builder.as_markup()
+
+
+def choice_label(item: str, value: str) -> str:
+    if item == "hot":
+        return texts.HOT_PERIOD_LABELS.get(value, value)
+    if item == "trim":
+        return texts.TRIM_PERCENT_LABEL.format(value=value)
+    return value
+
+
+def choices_kb(item: str) -> InlineKeyboardMarkup:
+    choices = CHOICES[item]
+    builder = InlineKeyboardBuilder()
+    for value in choices.options:
+        builder.button(text=choice_label(item, value), callback_data=MenuCb(item=item, arg=value))
+    builder.adjust(choices.per_row)
+    builder.row(
+        InlineKeyboardButton(
+            text=texts.MENU_BACK, callback_data=MenuCb(item=parent_of(item)).pack()
+        )
+    )
+    return builder.as_markup()
+
+
+def presets_kb(
+    presets: Sequence[Preset], page: int, per_page: int, in_menu: bool
+) -> InlineKeyboardMarkup:
+    pages = max((len(presets) + per_page - 1) // per_page, 1)
+    page = min(max(page, 0), pages - 1)
+    builder = InlineKeyboardBuilder()
+    for preset in presets[page * per_page : (page + 1) * per_page]:
+        builder.button(
+            text=truncate(preset.title, 60),
+            callback_data=PresetCb(action="run", id=preset.id, page=page, menu=in_menu),
+        )
+    builder.adjust(1)
+    if pages > 1:
+        nav: list[InlineKeyboardButton] = []
+        if page > 0:
+            nav.append(
+                InlineKeyboardButton(
+                    text="◀",
+                    callback_data=PresetCb(action="page", page=page - 1, menu=in_menu).pack(),
+                )
+            )
+        nav.append(InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"))
+        if page < pages - 1:
+            nav.append(
+                InlineKeyboardButton(
+                    text="▶",
+                    callback_data=PresetCb(action="page", page=page + 1, menu=in_menu).pack(),
+                )
+            )
+        builder.row(*nav)
+    if in_menu:
+        builder.row(
+            InlineKeyboardButton(
+                text=texts.MENU_HOME_BUTTON, callback_data=MenuCb(item=HOME).pack()
+            )
+        )
+    return builder.as_markup()

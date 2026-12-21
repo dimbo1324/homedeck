@@ -13,11 +13,14 @@ from homedeck_bot.replies import callback_message, reply, toast
 router = Router(name="jobs")
 
 
-@router.message(Command("jobs"))
-async def jobs_command(message: Message, ctx: BotContext) -> None:
-    user_id = message.from_user.id if message.from_user else 0
+async def show_jobs(message: Message, ctx: BotContext, user_id: int) -> None:
     items = await ctx.api(user_id).jobs()
     await reply(message, views.jobs(items, ctx.tz), jobs_kb(items) if items else None)
+
+
+@router.message(Command("jobs"))
+async def jobs_command(message: Message, ctx: BotContext) -> None:
+    await show_jobs(message, ctx, message.from_user.id if message.from_user else 0)
 
 
 @router.callback_query(JobCb.filter())

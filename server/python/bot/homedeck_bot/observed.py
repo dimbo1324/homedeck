@@ -23,8 +23,11 @@ BUTTON_PREFIXES: Final = {
     "aq": "ask_more",
     "st": "settings",
     "in": "interests",
+    "mn": "menu",
+    "pr": "prompts",
 }
-_WITH_ACTION: Final = frozenset({"ch", "dg", "st", "in"})
+_WITH_ACTION: Final = frozenset({"ch", "dg", "st", "in", "mn", "pr"})
+_PRESET_ID: Final = re.compile(r"[a-z0-9_]{1,24}")
 
 
 def command_name(text: str | None) -> str | None:
@@ -39,9 +42,19 @@ def button_name(data: str | None) -> str:
     base = BUTTON_PREFIXES.get(prefix)
     if base is None:
         return "other"
+    if prefix == "pr" and len(parts) > 1 and parts[1] == "run":
+        return "preset"
     if prefix in _WITH_ACTION and len(parts) > 1 and _NAME.fullmatch(parts[1]):
         return f"{base}.{parts[1]}"
     return base
+
+
+def button_fields(data: str | None) -> dict[str, str]:
+    """`pr:run:<id>:…` carries the preset's id, which is the only thing about it the log keeps."""
+    parts = (data or "").split(":")
+    if len(parts) > 2 and parts[0] == "pr" and parts[1] == "run" and _PRESET_ID.fullmatch(parts[2]):
+        return {"preset": parts[2]}
+    return {}
 
 
 def describe(update: Update, raw_state: str | None, commands: frozenset[str]) -> tuple[str, str]:
@@ -74,5 +87,7 @@ class CommandLogMiddleware(BaseMiddleware):
         if not isinstance(event, Update):
             return await handler(event, data)
         kind, name = describe(event, data.get("raw_state"), self._commands)
-        async with process("bot.command", kind=kind, name=name):
+        callback = event.callback_query
+        fields = button_fields(callback.data) if callback is not None else {}
+        async with process("bot.command", kind=kind, name=name, **fields):
             return await handler(event, data)

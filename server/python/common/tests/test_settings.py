@@ -157,6 +157,7 @@ class TestDataPaths:
         paths = DataPaths.from_env({"HOMEDECK_CONFIG_DIR": "/c", "HOMEDECK_EXPORTS_DIR": "/e"})
         assert paths.server_toml() == Path("/c/server.toml")
         assert paths.interests_toml() == Path("/c/interests.toml")
+        assert paths.presets_toml() == Path("/c/presets.toml")
         assert paths.chats_toml() == Path("/c/chats.toml")
         assert paths.telegram_json() == Path("/c/telegram.json")
         assert paths.digests_dir() == Path("/e/digests")
