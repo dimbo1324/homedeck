@@ -9,9 +9,10 @@ mod interests;
 mod jobs;
 mod logs;
 mod media;
+mod reports;
 mod settings;
-mod status;
-mod usage;
+pub(crate) mod status;
+pub(crate) mod usage;
 
 use axum::Router;
 use axum::middleware;
@@ -86,6 +87,8 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/backups", get(jobs::backup_list))
         .route("/v1/media/queues", get(media::get_queues))
         .route("/v1/usage", get(usage::get_usage))
+        .route("/v1/reports/morning", get(reports::morning))
+        .route("/v1/reports/weekly", get(reports::weekly))
         .route("/v1/interests", get(interests::get_interests))
         .route("/v1/interests/examples", post(interests::add_example))
         .route("/v1/logs/{service}", get(logs::get_logs))

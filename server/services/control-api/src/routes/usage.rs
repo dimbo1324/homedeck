@@ -58,6 +58,15 @@ pub(crate) async fn get_usage(
     let from = to
         .checked_sub(SignedDuration::from_hours(hours))
         .map_err(ApiFailure::internal)?;
+    usage_between(&state, from, to).await.map(Json)
+}
+
+/// The spend log from `from` to `to`; the morning report reads it too.
+pub(crate) async fn usage_between(
+    state: &AppState,
+    from: Timestamp,
+    to: Timestamp,
+) -> Result<UsageReport, ApiFailure> {
     let rows: Vec<Row> = sqlx::query_as(USAGE_SQL)
         .bind(to_db(from))
         .bind(to_db(to))
@@ -67,7 +76,7 @@ pub(crate) async fn get_usage(
             tracing::warn!(%error, "the LiteLLM spend log could not be read");
             ApiFailure::upstream("the LiteLLM spend log could not be read")
         })?;
-    Ok(Json(UsageReport {
+    Ok(UsageReport {
         from,
         to,
         rows: rows
@@ -81,7 +90,7 @@ pub(crate) async fn get_usage(
                 failures: row.failures,
             })
             .collect(),
-    }))
+    })
 }
 
 #[cfg(test)]

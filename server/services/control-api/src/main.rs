@@ -16,6 +16,7 @@ mod jobs;
 mod library_sync;
 mod monitor;
 mod queues;
+mod reports;
 mod routes;
 mod scheduler;
 mod schedules;

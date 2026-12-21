@@ -11,18 +11,18 @@ documents. (The previous filled checklist is commit `68cd53c`.)
 
 ## Preparation
 
-- [ ] This checklist committed
+- [+] This checklist committed
 
 ## Cleanup (Q72 item 6)
 
-- [ ] Logic: a plan of what goes and what stays, a one-time confirmation, the removal itself in
+- [+] Logic: a plan of what goes and what stays, a one-time confirmation, the removal itself in
       a safe order, an audit record
-- [ ] Doors: HTTP contract, `hdctl cleanup`, buttons in the bot; never the agent or MCP
-- [ ] Tests written; documents
+- [+] Doors: HTTP contract, `hdctl cleanup`, buttons in the bot; never the agent or MCP
+- [+] Tests written; documents
 
 ## Reports and the disk watch (Q73 items 1 and 11, Q72 items 4 and 5)
 
-- [ ] Logic: the morning report; daily figures of every process gathered from the logs; the
+- [+] Logic: the morning report; daily figures of every process gathered from the logs; the
       weekly report on the project's evolution; a warning below 10 % of free space
 - [ ] Doors: schedules, HTTP contract, `hdctl`, the bot
 - [ ] Tests written; documents

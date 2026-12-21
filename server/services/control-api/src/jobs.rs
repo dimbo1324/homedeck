@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use serde_json::Value;
 use server_common::CommonError;
+use server_common::api::ReportKind;
 use server_common::events::{AlertLevel, DigestBuildJob, Envelope, PeriodJob};
 use server_common::logging::{note, observe, trace_id};
 use server_common::process;
@@ -11,6 +12,7 @@ use server_common::time::days_before;
 
 use crate::backup::{self, BackupError, check};
 use crate::effective;
+use crate::reports::{self, ReportError};
 use crate::schedules::{self, ScheduleRow};
 use crate::state::AppState;
 
@@ -34,6 +36,8 @@ pub(crate) enum JobError {
     Check(String),
     #[error("database: {0}")]
     Db(#[from] server_db::DbError),
+    #[error("report: {0}")]
+    Report(#[from] ReportError),
 }
 
 /// Starts the job in the background and records its outcome in `schedules.last_result`.
@@ -149,6 +153,18 @@ async fn execute(
             } else {
                 Err(JobError::Check(result.failures.join("; ")))
             }
+        }
+        "report" => {
+            let kind = row
+                .payload
+                .get("report")
+                .and_then(Value::as_str)
+                .and_then(ReportKind::parse)
+                .ok_or_else(|| {
+                    JobError::Config(format!("job `{}` names no known report", row.name))
+                })?;
+            note("kind", kind.as_str());
+            Ok(reports::run_scheduled(state, kind).await?)
         }
         "digest" => {
             let job = digest_job(state, &row.payload, requested_by).await?;

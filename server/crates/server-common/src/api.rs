@@ -14,8 +14,10 @@ use crate::config::DigestMode;
 use crate::events::DigestStatus;
 
 mod cleanup;
+mod reports;
 
 pub use cleanup::*;
+pub use reports::*;
 
 pub const HEADER_ACTOR: &str = "x-actor";
 pub const HEADER_CHANNEL: &str = "x-channel";

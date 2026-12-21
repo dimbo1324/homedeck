@@ -90,18 +90,32 @@ pruned now), large objects (not backed up, and not used).
 
 ## Unbuilt: `feat/server-next`
 
-Written on 2026-12-21 without a compiler, by two subagents, each on its own branch until merged:
+Written on 2026-12-21 without a compiler, read by the lead only in part. Never built, never run.
 
-- `feat/next-cleanup` — cleanup of the database, logs, backups, archive and exports
-  (`control-api/src/cleanup/`, `api/cleanup.rs`, a collector command that wipes the archive,
-  `hdctl cleanup`, the bot's `/cleanup` and `/backup`).
-- `feat/next-reports` — daily figures of every process gathered while the logs are archived, the
-  morning and the weekly report, the disk watch (`control-api/src/reports/`, `api/reports.rs`, a
-  migration, `hdctl report`, the bot's `/report`).
+**Cleanup by the owner** (complete, with tests): `control-api/src/cleanup/`, `api/cleanup.rs`, the
+collector's `wipe_archive` command (`services/collector/src/wipe.rs`, `Host::while_stopped`),
+`hdctl cleanup`, the bot's `/cleanup` and `/backup`. A run: a plan and a ten-minute token bound to
+the person and the targets; the phrase «УДАЛИТЬ ВСЁ» when everything goes; then archive, database,
+backups, logs, exports in that order, audited before and after. When the archive goes and the
+database stays, `archive_progress` and `archive_state` are emptied and `messages.archive_part` is
+set to NULL, because the indexer would otherwise take the first new part for a trim and delete the
+old messages from the search. Look first at: `Host::while_stopped` (a command still holding the
+collector makes the wipe answer `busy`); the SQL of `cleanup/database.rs`; `stream.purge()` on
+async-nats 0.53; `CleanupCb`'s packed form in the bot's tests. Missing: a test over the sources
+that neither the agent nor `server-tools` can reach a cleanup.
 
-If either branch still exists it is not merged: read its `git log`, merge it into
-`feat/server-next` (both touch the same lists: `mod` lines, routes, schedules, the bot's
-`menu_tree.py`, `texts.py`, `dispatcher.py`; keep both sides), then delete it.
+**Reports and the disk watch** (the Rust half): migration
+`0005_process_figures_and_reports.sql`; `control-api/src/reports/` (figures gathered while the logs
+are archived, written in one transaction with the log watermark; morning; weekly; disk watch every
+ten minutes with hysteresis); `api/reports.rs`; `GET /v1/reports/morning|weekly?fresh=true`; two
+built-in schedules; `[storage] warn_free_percent` and `critical_free_percent`. Delivery is an
+alert with the code `report_morning` or `report_weekly`: the bot must fetch the report from the API
+and must not collapse such an alert. Look first at: the upsert with `unnest … WITH ORDINALITY` in
+`reports/store.rs`, the weekly SQL casts, `observe()`'s type inference around `ReportError`.
+Missing: `hdctl report`; the Python mirror (`api.py`, `clients.py`); the bot (`/report`, the menu
+item, rendering, the `report_*` codes in `consumers.py`); every test (the `mod tests;` lines are to
+be added with the files; `schedules/tests.rs` must expect two more default jobs);
+`server.toml.example`, `logging.md`, the runbook's disk section, `contracts/http/`.
 
 ## What is left to write
 
