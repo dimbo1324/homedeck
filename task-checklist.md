@@ -1,38 +1,47 @@
 # Task Checklist
 
-**Task:** HomeDeck Server, code only (owner instruction 2026-12-21: write, do not build, test or
-run anything; they will debug it themselves). Next of the owner's requirements: cleanup from the
-bot (Q72 item 6), the system's reports on itself (Q73 items 1 and 11) and the disk watch (the
-first half of Q72 item 4). Order inside each: business logic, then tests, then deployment and
-documents. (The previous filled checklist is commit `68cd53c`.)
+**Task:** HomeDeck Server, code only: write everything that is left (owner instruction
+2026-12-21: "just write the code base, without running it; all of it"). The list is "What is
+left to write" in `docs/__arch__/server-handoff.md`. (The previous filled checklist is commit
+`1862480`.)
 
-**Date:** 2026-12-21, started 15:55 -03:00
-**Branch:** `feat/server-next`, from `main` (`68cd53c`). Everything on it is **unbuilt**.
+**Date:** 2026-12-21, started 16:30 -03:00
+**Branch:** `feat/server-next`; parts are written on branches from it and merged after the
+lead's review. Everything on it is **unbuilt**. `main` is not touched.
 
 ## Preparation
 
 - [+] This checklist committed
 
-## Cleanup (Q72 item 6)
+## Reports and the disk watch: what was left
 
-- [+] Logic: a plan of what goes and what stays, a one-time confirmation, the removal itself in
-      a safe order, an audit record
-- [+] Doors: HTTP contract, `hdctl cleanup`, buttons in the bot; never the agent or MCP
-- [+] Tests written; documents
+- [ ] Tests: figures, hysteresis, percentiles, morning, weekly, rendering, `hdctl`, schedules
+- [ ] A test over the sources: neither the agent nor `server-tools` can reach a cleanup
+- [ ] Documents: `logging.md`, the runbook's disk section, `contracts/http/`
 
-## Reports and the disk watch (Q73 items 1 and 11, Q72 items 4 and 5)
+## New code (Q73, with tests and documents each)
 
-- [+] Logic: the morning report; daily figures of every process gathered from the logs; the
-      weekly report on the project's evolution; a warning below 10 % of free space
-- [+] Doors: schedules, HTTP contract, `hdctl`, the bot
-- [-] Tests written; documents: not for the reports, see the handoff
+- [ ] `hdctl doctor` and the one-command check after an update
+- [ ] Ratings of the agent's answers
+- [ ] The spending guard: daily token limits, a warning when the free chain is exhausted
+- [ ] Container memory limits and the light mode
+- [ ] Retention in one section of the settings
+- [ ] A version and "what's new"; secret reminders; the export to Markdown
+- [ ] The table of what works without what
+
+## Contract gaps
+
+- [ ] `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`,
+      `SearchHit.link_public`, a multimodal `ChatMessage` in Python, `deferred` in `/media`, the
+      digest's heading, a repeated digest build; `CRISPASR_REF` pinned
+
+## Storage in parts (Q72 item 4, second half)
+
+- [ ] The design, with what a container, the archive format and Postgres allow
+- [ ] The code of the chosen design
 
 ## Completion
 
-- [-] Both merged into `feat/server-next`; read by the lead only in part
-- [+] The handoff lists what is unbuilt and where to look first; report to the owner
-
-## Deliberately not in this task
-
-- Storage continued on another disk in parts (the second half of Q72 item 4): the archive's
-  format and what a container can see make it a design of its own.
+- [ ] Every delivery read by the lead; merged into `feat/server-next`; pushed
+- [ ] The handoff lists what is unbuilt and where to look first; the desktop pointer updated
+- [ ] Checklist filled with `+`/`-`; report to the owner (Russian)
