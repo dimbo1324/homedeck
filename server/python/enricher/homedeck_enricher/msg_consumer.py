@@ -62,12 +62,13 @@ class MsgPipeline:
         bus: Bus,
         service: EmbeddingService,
         relevance: RelevanceStage,
+        batch_items: int = BATCH_ITEMS,
     ) -> None:
         self._pool = pool
         self._bus = bus
         self._service = service
         self._relevance = relevance
-        self.batcher: MicroBatcher[MsgItem] = MicroBatcher(self.process, BATCH_ITEMS, BATCH_WAIT)
+        self.batcher: MicroBatcher[MsgItem] = MicroBatcher(self.process, batch_items, BATCH_WAIT)
 
     async def process(self, items: list[MsgItem]) -> list[Exception | None]:
         async with process("enricher.embed", level="debug", items=len(items)):

@@ -2,7 +2,6 @@
 for the stop signal."""
 
 import asyncio
-import os
 from collections.abc import Awaitable, Callable
 
 from homedeck_common import heartbeat, subjects
@@ -11,6 +10,7 @@ from homedeck_common.db import FailedJobs, PgHeartbeat, connect_pool, ping
 from homedeck_common.health import ReadinessCheck, nats_check, serve
 from homedeck_common.llm import LlmClient
 from homedeck_common.logging import get_logger
+from homedeck_common.machine import current as current_machine
 from homedeck_common.privacy import PgLocalOnly
 from homedeck_common.settings import ServerConfig, ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
@@ -20,10 +20,11 @@ from homedeck_enricher.embedder import MODEL_TAG, Embedder
 from homedeck_enricher.enrich_consumer import EnrichHandler
 from homedeck_enricher.interests import ProfileManager
 from homedeck_enricher.jobs import JOBS_ACK_WAIT, JobsHandler
-from homedeck_enricher.msg_consumer import BATCH_ITEMS, MsgHandler, MsgPipeline
+from homedeck_enricher.msg_consumer import MsgHandler, MsgPipeline
 from homedeck_enricher.relevance import RelevanceStage
 from homedeck_enricher.rpc import EmbedResponder
 from homedeck_enricher.service import EmbeddingService
+from homedeck_enricher.sizing import choose
 
 SERVICE = "enricher"
 ENRICH_CONCURRENCY = 4
@@ -39,13 +40,18 @@ async def run() -> int:
 
     pool = await connect_pool(env.postgres(), stop, min_size=2)
     bus = await Bus.connect(env.nats, SERVICE, stop)
-    threads = _threads()
-    embedder = Embedder(threads=threads)
+    machine = current_machine()
+    sizing = choose(machine)
+    embedder = Embedder(threads=sizing.threads)
     log.info(
         "configured",
-        threads=embedder.threads,
-        batch_items=BATCH_ITEMS,
+        threads=sizing.threads,
+        batch_items=sizing.batch_items,
         enrich_concurrency=ENRICH_CONCURRENCY,
+        cpus=machine.cpus,
+        memory_mb=machine.memory_mb,
+        gpu_memory_mb=machine.gpu_memory_mb,
+        local_model=machine.local_model,
     )
     cache = EmbeddingCache.from_url(env.valkey_url, MODEL_TAG)
     llm = LlmClient(env.litellm_url, env.litellm_key())
@@ -61,7 +67,7 @@ async def run() -> int:
             pool, env.paths.interests_toml(), service, float(config.relevance.threshold)
         )
         relevance = RelevanceStage(pool, bus, profile, llm, lookup, MODEL_TAG)
-        pipeline = MsgPipeline(pool, bus, service, relevance)
+        pipeline = MsgPipeline(pool, bus, service, relevance, sizing.batch_items)
         failed = FailedJobs(pool)
 
         async def workers() -> None:
@@ -72,7 +78,7 @@ async def run() -> int:
                 subjects.Consumers.ENRICHER_MSG,
                 subjects.MSG_INGESTED_ALL,
                 subjects.MSG_EDITED_ALL,
-            ).with_concurrency(BATCH_ITEMS)
+            ).with_concurrency(sizing.batch_items)
             enrich_spec = ConsumerSpec.new(
                 subjects.STREAM_ENRICH.name,
                 subjects.Consumers.ENRICHER_ENRICH,
@@ -114,11 +120,6 @@ async def run() -> int:
         await cache.aclose()
         await bus.close()
         await pool.close()
-
-
-def _threads() -> int | None:
-    value = os.environ.get("HOMEDECK_EMBED_THREADS", "").strip()
-    return int(value) if value.isdigit() and int(value) > 0 else None
 
 
 def _model_check(embedder: Embedder) -> Callable[[], Awaitable[str | None]]:
