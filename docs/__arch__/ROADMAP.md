@@ -893,12 +893,14 @@ workspace. Outside S0–S14 and T0–T7 by that instruction. **The order SV0 →
 | SV5 | Efficiency and quality: sketches, semantic cache, reranker, golden set, fitted weights | statistics grow with top-K; cache hit rate ≥ 30 % on repeated questions; golden-set accuracy tracked with an alert |
 | SV6 | Knowledge and clean-up: facts with validity, summary pyramid, value-based clean-up, new sources | — |
 
-**Progress, 2026-12-20 (no status: nothing has been built or run).** The codebase is being
-written ahead of the first build by owner instruction (no compilation, tests after the
-business logic): the workspace, the shared crates (`server-common`, `server-db` with the
-whole schema, `knowledge-core`), `deploy/` (compose profiles, Dockerfiles, NATS users,
-LiteLLM, Postgres init, configuration examples), the contracts and the architecture notes,
-then the services by a lead and Sonnet 5.5 subagents.
+**Progress, 2026-12-21 (no status yet: the system has never been started as a whole).** The
+code of SV1–SV5 is written, builds, and passes its unit tests and its tests against real
+Postgres and NATS containers. Every service, Rust and Python, logs its processes in one
+shape with a trace across services (`server/docs/logging.md`); the workers size themselves
+from the machine, and without a local model `local_only` chats are left out and that is said.
+No dependency has an open advisory. Next: images and the first run of the stack (SV0 on the
+target machine waits for the owner), then the owner's requirements Q72 and Q73. The state
+between sessions is `server-handoff.md`.
 
 ---
 

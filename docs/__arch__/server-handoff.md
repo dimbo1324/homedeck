@@ -5,8 +5,10 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 `ROADMAP.md` §17, the decisions are `open-questions.md`, the current task is
 `task-checklist.md`.
 
-**State as of 2026-12-21T00:40-03:00.** The code base is written, builds and passes its unit
-tests; the whole system has never been started.
+**State as of 2026-12-21T02:10-03:00.** The code base is written, builds, and passes its unit
+tests and its Docker tests (real Postgres and NATS); all logging branches and the dependency
+upgrades are merged, no advisory is open. The whole system has never been started: that is the
+next real step.
 
 ## Where things are
 
@@ -61,14 +63,11 @@ tests; the whole system has never been started.
    in `DigestModeView`/`SettingsPatch`, `SearchHit.link_public`, a multimodal `ChatMessage` in
    Python, the `deferred` status in `/media`, the digest's heading, a repeated digest build
    creating a new row.
-4. A dispatcher-level test that a stranger gets no reply: `build_dispatcher` attaches
-   module-level routers, so a second call in one process fails; make it repeatable first.
-5. Q72: zip backups of at most 4 GB (`control-api/src/backup.rs` writes one `pg_dump -Fc`),
+4. Q72: zip backups of at most 4 GB (`control-api/src/backup.rs` writes one `pg_dump -Fc`),
    prompt presets, disk watch and storage in parts, cleanup buttons; check that video notes are
    really transcribed.
-6. Q73, the cheap ones first: the runbook, `/menu`, the morning report, the restore drill.
-7. `cargo deny` advisories for `server/`, the licence of `rmcp`; dependency updates (rmcp,
-   async-nats, testcontainers, redis, reqwest) as a task of their own.
+5. Q73, the cheap ones first: the runbook, `/menu`, the morning report, the restore drill.
+6. Updates of `redis` and `reqwest`, as a task of their own (no advisory asks for them).
 
 ## Waiting for the owner
 
@@ -87,9 +86,15 @@ tests; the whole system has never been started.
 - Share the build cache: `CARGO_TARGET_DIR` at the main checkout's `server/target`,
   `CARGO_BUILD_JOBS` 8 to 12, one cargo build at a time (16 GB of memory).
 - Python: `uv sync --all-packages --locked` in `server/python` (about 2 minutes, from the cache).
-- Docker tests: `cargo test --workspace --no-fail-fast -- --ignored --test-threads=4`; more
-  threads start too many Postgres containers. They find what unit tests cannot (stack use, stop
-  words, the platform), so run them.
+- Docker tests: `cargo xtask server --docker`, or in `server/`
+  `cargo test --workspace --no-fail-fast -- --ignored --test-threads=4` (more threads start too
+  many Postgres containers); in `server/python` with `HOMEDECK_INTEGRATION=1`. Run them all, the
+  slow ones too: every one that had never been run hid a real defect (stack use, stop words,
+  topics without Russian keywords). `docker desktop start` starts the engine.
+- `server/target` grows by tens of gigabytes when several worktrees and dependency versions build
+  into it (80 GB on 2026-12-21): delete its `debug` folder after a round of work.
+- A deployment reached by another name than `localhost` or `agent` (a Tailscale address) must be
+  listed in `[mcp] allowed_hosts` of `server.toml`, or MCP answers 403.
 - The pre-commit hook is not installed in a worktree: format by hand.
 - A patch for `git apply` written by Python on Windows needs `newline=""`.
 - `AGENTS.md` is within 60 bytes of its budget: a longer rule goes into an extended module.
