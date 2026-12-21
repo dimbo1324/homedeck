@@ -15,8 +15,12 @@ use sqlx::FromRow;
 use crate::cron::{CronError, CronSchedule};
 
 const THREE_DAYS: Duration = Duration::from_secs(3 * 24 * 3600);
+const MORNING_CATCHUP: Duration = Duration::from_secs(12 * 3600);
+const WEEKLY_CATCHUP: Duration = Duration::from_secs(2 * 24 * 3600);
 pub(crate) const BACKUP_JOB: &str = "backup";
 pub(crate) const BACKUP_CHECK_JOB: &str = "backup_check";
+pub(crate) const REPORT_MORNING_JOB: &str = "report_morning";
+pub(crate) const REPORT_WEEKLY_JOB: &str = "report_weekly";
 pub(crate) const DIGEST_PREFIX: &str = "digest.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +128,22 @@ pub(crate) fn build_specs(config: &ServerConfig) -> Result<Vec<ScheduleSpec>, Sc
             misfire: Misfire::RunOnce,
             max_catchup: None,
             payload: json!({ "kind": "backup_check" }),
+        },
+        ScheduleSpec {
+            name: REPORT_MORNING_JOB.to_string(),
+            cron: "0 0 8 * * *".to_string(),
+            enabled: true,
+            misfire: Misfire::RunOnce,
+            max_catchup: Some(MORNING_CATCHUP),
+            payload: json!({ "kind": "report", "report": "morning" }),
+        },
+        ScheduleSpec {
+            name: REPORT_WEEKLY_JOB.to_string(),
+            cron: "0 0 9 * * 1".to_string(),
+            enabled: true,
+            misfire: Misfire::RunOnce,
+            max_catchup: Some(WEEKLY_CATCHUP),
+            payload: json!({ "kind": "report", "report": "weekly" }),
         },
         period_job(
             "golden",

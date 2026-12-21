@@ -29,6 +29,15 @@ pub async fn get<T: DeserializeOwned>(pool: &PgPool, key: &str) -> Result<Option
 }
 
 pub async fn set<T: Serialize>(pool: &PgPool, key: &str, value: &T) -> Result<()> {
+    set_in(pool, key, value).await
+}
+
+/// [`set`] on any executor: a transaction's connection makes the write part of it.
+pub async fn set_in<'e, E, T>(executor: E, key: &str, value: &T) -> Result<()>
+where
+    E: sqlx::PgExecutor<'e>,
+    T: Serialize,
+{
     let value =
         serde_json::to_value(value).map_err(|error| crate::DbError::Invalid(error.to_string()))?;
     sqlx::query(
@@ -37,7 +46,7 @@ pub async fn set<T: Serialize>(pool: &PgPool, key: &str, value: &T) -> Result<()
     )
     .bind(key)
     .bind(value)
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(())
 }

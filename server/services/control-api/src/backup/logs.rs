@@ -1,7 +1,9 @@
 //! The log archive: every container's lines since the last archive, as `<service>/<from>_<to>.jsonl`
 //! files in volumes of the same format as a database backup. The watermark lives in the
 //! database and moves only once the archive is complete, so a failed run is simply run again
-//! over the same window.
+//! over the same window. The `finished` lines of the window are added up into the daily figures
+//! (`reports::figures`) in memory and stored in the same transaction as the watermark, so a
+//! window is counted exactly once.
 
 use std::path::PathBuf;
 
@@ -17,6 +19,8 @@ use super::manifest::{self, FORMAT, Kind, Manifest, Piece, PieceKind};
 use super::pack::{PieceFile, VolumeWriter, piece_cap};
 use super::retention::{self, PARTIAL_SUFFIX, PartialGuard};
 use crate::docker::{self, LOG_SERVICES};
+use crate::reports::figures::FigureBook;
+use crate::reports::store as figures;
 use crate::state::AppState;
 
 mod lines;
@@ -80,6 +84,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
         used_names: std::collections::HashSet::new(),
         files: 0,
         lines: 0,
+        book: FigureBook::default(),
     };
     for service in LOG_SERVICES {
         collector.service(service, since, cut).await?;
@@ -88,6 +93,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
         writer,
         files,
         lines,
+        book,
         ..
     } = collector;
     let volumes = writer.finish().await?;
@@ -95,7 +101,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
 
     if files == 0 {
         drop(guard);
-        move_watermark(state, cut).await?;
+        move_watermark(state, &book, cut).await?;
         skipped();
         return Ok(LogOutcome::Skipped(
             "the containers wrote nothing new".to_string(),
@@ -120,11 +126,12 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
     let folder = root.join(&id);
     tokio::fs::rename(&work, &folder).await?;
     guard.keep();
-    move_watermark(state, cut).await?;
+    move_watermark(state, &book, cut).await?;
     let kept = retention::prune(&root, state.config.backup.keep_logs).await?;
     note("volumes", manifest.volumes.len());
     note("files", files);
     note("lines", lines);
+    note("figures", book.len());
     note("bytes", manifest.bytes());
     Ok(LogOutcome::Archived {
         manifest,
@@ -133,8 +140,12 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
     })
 }
 
-async fn move_watermark(state: &AppState, cut: Timestamp) -> Result<(), BackupError> {
-    settings::set(&state.pool, keys::LOG_ARCHIVE_UNTIL, &cut)
+async fn move_watermark(
+    state: &AppState,
+    book: &FigureBook,
+    cut: Timestamp,
+) -> Result<(), BackupError> {
+    figures::commit_window(&state.pool, book, cut)
         .await
         .map_err(|error| BackupError::Task(error.to_string()))
 }
@@ -148,6 +159,7 @@ struct Collector<'a> {
     used_names: std::collections::HashSet<String>,
     files: usize,
     lines: u64,
+    book: FigureBook,
 }
 
 struct Chunk {
@@ -228,6 +240,7 @@ impl Collector<'_> {
         if since.is_some_and(|since| at < since) || at >= cut {
             return Ok(());
         }
+        self.book.add_line(service, at, text);
         let bytes = record(at, text);
         let size = bytes.len() as u64;
         if chunk

@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CommonError, Result};
 
+mod storage;
+
+pub use storage::StorageConfig;
+
 pub const DEFAULT_TIMEZONE: &str = "America/Montevideo";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -23,6 +27,7 @@ pub struct ServerConfig {
     pub mcp: McpConfig,
     pub schedules: Vec<ScheduleOverride>,
     pub backup: BackupConfig,
+    pub storage: StorageConfig,
     pub logging: crate::logging::LoggingConfig,
 }
 
@@ -75,6 +80,7 @@ impl ServerConfig {
                 "digest.top_n and digest.max_per_chat must be at least 1".to_string(),
             ));
         }
+        self.storage.validate()?;
         self.backup.validate()
     }
 
