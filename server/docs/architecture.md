@@ -112,7 +112,7 @@ Docker Compose with profiles `core`, `ai`, `media`, `ops` (`deploy/compose.yaml`
 overlay (`deploy/compose.gpu.yaml`). Ports are published on the Tailscale address only:
 the control API (8080), the agent and MCP (8090), Uptime Kuma (3001), Dozzle (8888).
 Postgres, NATS and Valkey live in Docker volumes (ext4 inside WSL, physically on `D:`); the
-archive and configuration are bind mounts of `D:\homedeck-data`.
+archive and configuration are bind mounts of `C:\homedeck\data`.
 
 The control API is the only migrator and the only provisioner of streams; the other
 services wait for it to be healthy. Nightly `pg_dump` is run by the control API itself

@@ -118,10 +118,10 @@ services:
       CONTROL_API_URL: http://control-api:8080
     secrets: [pg_password, nats_password, internal_token, litellm_key]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/exports:/data/exports
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/backups:/data/backups
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/exports:/data/exports
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/backups:/data/backups
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/archive:/data/archive:ro
     ports: ["${TAILSCALE_IP:-127.0.0.1}:8080:8080"]
     networks: [core, edge, ops]
     depends_on:
@@ -139,8 +139,8 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password, tg_api_id, tg_api_hash]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/archive:/data/archive
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config
       - tg-session:/data/session
     networks: [core, egress]
     depends_on: *needs-core
@@ -156,8 +156,8 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     networks: [core]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -172,7 +172,7 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password, internal_token, bot_token]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     networks: [core, egress]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -234,7 +234,7 @@ services:
       CONTROL_API_URL: http://control-api:8080
     secrets: [pg_password, nats_password, internal_token, mcp_token, litellm_key]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     ports: ["${TAILSCALE_IP:-127.0.0.1}:8090:8080"]
     networks: [core, edge]
     depends_on:
@@ -254,7 +254,7 @@ services:
       HF_HUB_OFFLINE: "1"
     secrets: [pg_password, nats_password, litellm_key]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
       - hf-models:/models/hf
     networks: [core]
     depends_on: *needs-core
@@ -289,7 +289,7 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     networks: [core]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -307,9 +307,9 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/models:/data/models:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/models:/data/models:ro
     networks: [core]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -324,8 +324,8 @@ services:
       NATS_USER: svc
     secrets: [pg_password, nats_password, litellm_key]
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/archive:/data/archive:ro
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/archive:/data/archive:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     networks: [core]
     depends_on: *needs-core
     healthcheck: *healthcheck
@@ -342,7 +342,7 @@ services:
       - source: nats_linker_password
         target: nats_password
     volumes:
-      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
+      - ${HOMEDECK_DATA:-C:/homedeck/data}/config:/data/config:ro
     networks: [sandbox, egress]
     depends_on:
       nats: { condition: service_healthy }

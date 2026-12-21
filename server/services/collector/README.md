@@ -3,7 +3,7 @@
 `homedeck-telegram` as a daemon (spec §6.1). It archives the chats of `chats.toml` into the
 JSONL archive, answers `ctl.collector.<command>` over core NATS, and publishes
 `evt.collector.status` (on change, and at least every 10 s) and alerts (`flood_wait` over ten
-minutes, `no_access`, `disk_high`, `login`) on `evt.alert.*`.
+minutes, `no_access`, `disk_high`, `disk_freed`, `login`) on `evt.alert.*`.
 
 - **Never writes to Telegram** (invariant I11) and never logs a phone number, a code, a password
   or a message: commands are logged by name and actor only.

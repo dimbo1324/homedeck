@@ -1,4 +1,4 @@
-# D:\homedeck-data\config\interests.toml — the interests profile (spec §6.8).
+# C:\homedeck\data\config\interests.toml — the interests profile (spec §6.8).
 # Relevance of a message = the highest cosine similarity to a topic's positive examples,
 # lowered when it is closer to a negative one. Feedback buttons in the bot add examples.
 

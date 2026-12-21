@@ -87,8 +87,19 @@ fn disk_and_session_notices_map_to_their_codes_and_levels() {
 }
 
 #[test]
+fn history_deleted_for_want_of_space_is_a_warning_that_says_how_much_went() {
+    let told = classify(&notice(None, "disk_freed", "freed 12 GB: deleted 5 parts")).unwrap();
+    assert_eq!((told.code, told.level), ("disk_freed", AlertLevel::Warning));
+    assert!(
+        told.message.ends_with("freed 12 GB: deleted 5 parts"),
+        "{}",
+        told.message
+    );
+}
+
+#[test]
 fn routine_notices_and_logs_do_not_alert() {
-    for title in ["trimmed", "disk_freed", "anything_else"] {
+    for title in ["trimmed", "anything_else"] {
         assert!(classify(&notice(None, title, "x")).is_none(), "{title}");
     }
     let log = ServiceEvent::Log {

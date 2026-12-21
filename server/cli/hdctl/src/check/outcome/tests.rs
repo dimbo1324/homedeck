@@ -101,18 +101,18 @@ fn the_human_report_lists_every_step_and_puts_a_fix_under_its_failure() {
     let lines: Vec<&str> = text.lines().collect();
     assert!(lines[0].starts_with("HomeDeck check, 2026-12-2"), "{text}");
     assert!(
-        lines[2].starts_with("  ok       Reach the system"),
+        lines[2].starts_with("  ok        Reach the system"),
         "{text}"
     );
     assert!(
-        lines[3].starts_with("  failed   Wait for the index"),
+        lines[3].starts_with("  failed    Wait for the index"),
         "{text}"
     );
     assert!(
         lines[4].trim_start().starts_with("-> look at the indexer"),
         "{text}"
     );
-    assert!(lines[5].starts_with("  not run  Clean up"), "{text}");
+    assert!(lines[5].starts_with("  not run   Clean up"), "{text}");
     assert!(text.ends_with("What to do: look at the indexer"), "{text}");
 }
 

@@ -1,5 +1,5 @@
 //! Which collector events reach the owner (spec §6.12): a flood wait longer than ten
-//! minutes, lost access to a chat, a full disk, and anything about signing in. Everything
+//! minutes, lost access to a chat, a full disk, history deleted for want of space, and anything about signing in. Everything
 //! else stays in the log.
 //!
 //! A message here names a chat by its id only, never by title, and never carries text from
@@ -20,6 +20,8 @@ pub(crate) const FLOOD_ALERT_AFTER_SECONDS: u32 = 10 * 60;
 const COOLDOWN_FLOOD: Duration = Duration::from_secs(30 * 60);
 const COOLDOWN_NO_ACCESS: Duration = Duration::from_secs(6 * 3600);
 const COOLDOWN_DISK: Duration = Duration::from_secs(6 * 3600);
+/// Short: every deletion is lost history, and the guard then stays quiet until the disk fills.
+const COOLDOWN_DISK_FREED: Duration = Duration::from_secs(60);
 const COOLDOWN_LOGIN_REQUIRED: Duration = Duration::from_secs(6 * 3600);
 const COOLDOWN_LOGIN_STEP: Duration = Duration::from_secs(60);
 const MAX_REMEMBERED: usize = 1024;
@@ -90,6 +92,15 @@ fn notification(chat_id: Option<i64>, title: &str, message: &str) -> Option<Cand
             chat_id: None,
             message: "The archive disk is full and nothing more may be deleted".to_string(),
             cooldown: COOLDOWN_DISK,
+        }),
+        "disk_freed" => Some(Candidate {
+            level: AlertLevel::Warning,
+            code: "disk_freed",
+            chat_id: None,
+            message: format!(
+                "The archive disk was low, so the oldest collected history was deleted: {message}"
+            ),
+            cooldown: COOLDOWN_DISK_FREED,
         }),
         "session_revoked" => Some(Candidate {
             level: AlertLevel::Critical,

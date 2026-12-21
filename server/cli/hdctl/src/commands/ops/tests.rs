@@ -81,7 +81,7 @@ async fn status_reads_the_status_route() {
         .await;
     let context = context(&server.uri(), &server.uri(), false);
     super::status(&context).await.expect("ok");
-    assert!(output(&context).contains("HomeDeck Server at"));
+    assert!(output(&context).starts_with("HomeDeck Server "));
 }
 
 #[tokio::test]

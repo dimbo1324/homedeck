@@ -233,7 +233,7 @@ Expect many small errors: 68 commits of `server/` were never compiled. In this o
 
 - The keys (they put them into the secrets files themselves): the bot token, `api_id` and
   `api_hash`, one model provider; and the model downloads named above.
-- Where data and secrets live on the target machine; its disk space and WSL.
+- The disk space and WSL of the target machine (data and secrets live under `C:\homedeck`).
 - The archive fields `views`, `forwards`, `reactions`, `urls` (for the hot score) would change
   `homedeck-telegram` and `homedeck-chats`, whose format is promised byte for byte.
 - Signing in to Telegram through the bot: keep it, or off by default.

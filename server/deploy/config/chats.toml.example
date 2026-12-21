@@ -1,4 +1,4 @@
-# D:\homedeck-data\config\chats.toml — the chat library, in homedeck's (ChatImport's)
+# C:\homedeck\data\config\chats.toml — the chat library, in homedeck's (ChatImport's)
 # format. Do not add keys: per-chat server settings (local_only, tags, language) live in
 # Postgres and are changed from the bot or hdctl. The control API edits this file keeping
 # comments; the collector re-reads it on its own.

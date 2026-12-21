@@ -145,7 +145,8 @@ fn several_targets_on_one_volume_make_one_finding_that_names_them() {
         by_title("Volume D:\\").detail,
         "400.0 GiB free of 931.0 GiB (43.0 %); holds archive, backups"
     );
-    assert_eq!(by_title("Volume C:\\").status, Status::Ok);
+    assert_eq!(by_title("Volume D:\\").status, Status::Ok);
+    assert_eq!(by_title("Volume C:\\").status, Status::Problem);
 }
 
 #[test]

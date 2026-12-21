@@ -856,6 +856,12 @@ What exists on that date: a nightly `pg_dump -Fc` into one file, the newest four
 alerts in the collector and the control API's monitor; the process logging of
 `docs/logging.md`. Not built: zip volumes, presets, movable storage with parts, cleanup buttons.
 
+### 2026-12-21 — HomeDeck Server: the data folder
+
+The data folder is `C:\homedeck\data` and the secrets are in `C:\homedeck\secrets`; these are now the
+defaults of `setup.ps1` and `compose.yaml` (told to the console session, about 18:20 -03:00). It
+replaces the specification's `D:\homedeck-data`. A second disk comes in as a storage part (Q72, item 4).
+
 ### 2026-12-20 — HomeDeck Server: run by one person (Q73)
 
 The owner, who builds and runs the system alone, accepted all sixteen of the lead's proposals

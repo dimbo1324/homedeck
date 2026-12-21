@@ -1,4 +1,4 @@
-# D:\homedeck-data\config\server.toml — the owner's settings (spec Appendix B).
+# C:\homedeck\data\config\server.toml — the owner's settings (spec Appendix B).
 # Holds no secret. Every section is optional; the values below are the defaults.
 
 [owner]

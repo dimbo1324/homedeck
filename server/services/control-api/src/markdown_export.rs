@@ -70,7 +70,6 @@ async fn holds(file: &Path, content: &str) -> bool {
 
 async fn write_one(root: &Path, read: &[PathBuf], entry: &Entry) -> std::io::Result<bool> {
     let directory = root.join(entry.folder);
-    tokio::fs::create_dir_all(&directory).await?;
     for other in read.iter().filter(|other| other.as_path() != root) {
         if holds(&other.join(entry.folder).join(&entry.name), &entry.content).await {
             return Ok(false);
@@ -79,6 +78,7 @@ async fn write_one(root: &Path, read: &[PathBuf], entry: &Entry) -> std::io::Res
     if holds(&directory.join(&entry.name), &entry.content).await {
         return Ok(false);
     }
+    tokio::fs::create_dir_all(&directory).await?;
     write_atomic(&directory, &entry.name, &entry.content).await?;
     Ok(true)
 }

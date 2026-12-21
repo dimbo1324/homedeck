@@ -19,7 +19,7 @@ pub mod secret_names {
     pub const BOT_TOKEN: &str = "bot_token";
 }
 
-/// The folders of `D:\homedeck-data` as a container sees them.
+/// The folders of the data folder (`HOMEDECK_DATA`) as a container sees them.
 #[derive(Debug, Clone)]
 pub struct DataPaths {
     /// The JSONL archive, written only by the collector.
