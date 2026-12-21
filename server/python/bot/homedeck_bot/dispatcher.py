@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from homedeck_bot.access import OwnerOnlyMiddleware
 from homedeck_bot.context import BotContext
 from homedeck_bot.errors import on_api_error, on_unexpected_error
+from homedeck_bot.handlers import storage as parts_handlers
 from homedeck_bot.handlers import (
     ask,
     backup,
@@ -56,6 +57,7 @@ COMMANDS = [
     BotCommand(command="logs", description="Лог сервиса"),
     BotCommand(command="report", description="Отчёты системы"),
     BotCommand(command="backup", description="Резервная копия сейчас"),
+    BotCommand(command="storage", description="Диски хранилища"),
     BotCommand(command="cleanup", description="Удалить данные системы"),
     BotCommand(command="settings", description="Настройки"),
     BotCommand(command="help", description="Справка"),
@@ -76,6 +78,7 @@ def build_dispatcher(
         common.router,
         menu.router,
         cleanup.router,
+        parts_handlers.router,
         backup.router,
         reports.router,
         prompts.router,

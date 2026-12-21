@@ -32,6 +32,7 @@ HELP: Final = (
     "/trim &lt;процент&gt; [чат] — урезать архив\n"
     "/report — утренний и недельный отчёты системы\n"
     "/backup — резервная копия базы и архив логов сейчас\n"
+    "/storage — диски хранилища: что где записывается\n"
     "/cleanup — удалить данные системы: выбранное или всё\n"
     "/logs &lt;сервис&gt; [N] — последние строки лога\n"
     "/settings — ключевые настройки\n"
@@ -251,6 +252,7 @@ MENU_ITEM_LABELS: Final = {
     "media": "🎞 Очереди медиа и ссылок",
     "trim": "✂️ Урезать архив",
     "backup": "💾 Резервная копия",
+    "storage": "💽 Диски хранилища",
     "cleanup": "🧹 Очистка данных",
     "settings": "⚙️ Настройки",
     "interests": "🎯 Профиль интересов",
@@ -504,3 +506,57 @@ REPORT_FORECAST_LINE: Final = "{volume}: свободно {free}, убывает
 REPORT_FORECAST_LEFT: Final = "хватит примерно на {days} дн."
 REPORT_FORECAST_STABLE: Final = "не убывает"
 REPORT_HISTORY: Final = "Истории: {days} дн."
+
+
+# --- storage in parts ---
+STORAGE_TITLE: Final = "<b>Диски хранилища</b>"
+STORAGE_ONLINE: Final = "✅ на месте"
+STORAGE_AWAY: Final = "⚠️ не найден"
+STORAGE_DETACHED: Final = "⏏ отключён"
+STORAGE_SEALED: Final = "только чтение"
+STORAGE_WRITES: Final = "пишется: {kinds}"
+STORAGE_PART_HEAD: Final = "<b>Часть {number}</b> {state} · {folder}"
+STORAGE_PART_HELD: Final = "{chats} чатов, {messages} сообщений, {size}"
+STORAGE_AWAY_NOTE: Final = (
+    "⚠️ Диск части {parts} не найден: файлы оттуда (голосовые, картинки, старые копии) "
+    "ждут его возвращения. Поиск и ответы работают."
+)
+STORAGE_BUSY: Final = "⏳ Сейчас идёт переключение, копирование, проверка копии или очистка."
+STORAGE_KIND_NAMES: Final = {
+    "archive": "архив переписок",
+    "backups": "резервные копии",
+    "exports": "экспорты",
+}
+STORAGE_PICK_BUTTON: Final = "Писать в часть {number}"
+STORAGE_CONFIRM_BUTTON: Final = "✅ Да, переключить"
+STORAGE_CANCEL_BUTTON: Final = "Отмена"
+STORAGE_CANCELLED: Final = "Переключение отменено, ничего не изменилось."
+STORAGE_WORKING: Final = "Переключаю… Копирование последних месяцев может занять несколько минут."
+STORAGE_PLAN_TITLE: Final = "<b>Писать в часть {number}:</b> {kinds}"
+STORAGE_CONSEQUENCES: Final = {
+    "collection_pauses_for_a_minute": "Сбор сообщений остановится примерно на минуту.",
+    "recent_months_are_copied": "Последние месяцы каждого чата будут скопированы в новую часть.",
+    "the_old_archive_becomes_read_only": "Старый архив останется как есть и будет только читаться.",
+    "new_backups_go_to_the_new_part": "Новые резервные копии пойдут в новую часть.",
+    "new_exports_go_to_the_new_part": "Новые экспорты пойдут в новую часть.",
+    "nothing_already_written_is_moved": "Уже записанное не переносится и не удаляется.",
+}
+STORAGE_RESULT_TITLES: Final = {
+    "ok": "<b>Теперь пишем в часть {number}</b>",
+    "partial": "<b>Переключение выполнено частично (часть {number})</b>",
+    "failed": "<b>Переключение не удалось (часть {number})</b>",
+}
+STORAGE_STEP_OK: Final = "✅ {name}: {chats} чатов, {files} файлов, {size}"
+STORAGE_STEP_FAILED: Final = "❌ {name}: не удалось ({reason})"
+STORAGE_REASONS: Final = {
+    "part_offline": "диск части не найден",
+    "foreign_part": "диск другой установки",
+    "part_in_use": "в части уже есть свои сообщения",
+    "already_active": "уже пишется туда",
+    "registry_unreadable": "файл реестра не читается",
+    "collector_unavailable": "сборщик не отвечает",
+    "timeout": "не дождались ответа",
+    "state_unreadable": "состояние чата не читается",
+    "archive_busy": "архив занят другим процессом",
+    "switch_failed": "не получилось",
+}

@@ -35,10 +35,10 @@ from homedeck_common.api import (
     HotItem,
     InterestsView,
     JobView,
+    LogLines,
     LoginCode,
     LoginStart,
     LoginState,
-    LogLines,
     MediaQueues,
     MorningReport,
     RateAction,
@@ -52,6 +52,11 @@ from homedeck_common.api import (
     SettingsPatch,
     SettingsView,
     StatusReport,
+    StorageOverview,
+    StorageSwitchPlan,
+    StorageSwitchPrepareRequest,
+    StorageSwitchResult,
+    StorageSwitchRunRequest,
     ToolCallRequest,
     ToolCallResponse,
     TrimRequest,
@@ -333,6 +338,20 @@ class ControlApiClient:
         body = CleanupRunRequest(token=token, phrase=phrase)
         return _parse(
             CleanupResult, await self._call("POST", "/v1/cleanup/run", body, timeout=1200.0)
+        )
+
+    async def storage_overview(self) -> StorageOverview:
+        return _parse(StorageOverview, await self._call("GET", "/v1/storage"))
+
+    async def storage_prepare(self, number: int, only: list[str] | None = None) -> StorageSwitchPlan:
+        body = StorageSwitchPrepareRequest(number=number, only=only or [])
+        return _parse(StorageSwitchPlan, await self._call("POST", "/v1/storage/switch/prepare", body))
+
+    async def storage_run(self, token: str) -> StorageSwitchResult:
+        body = StorageSwitchRunRequest(token=token)
+        return _parse(
+            StorageSwitchResult,
+            await self._call("POST", "/v1/storage/switch/run", body, timeout=1200.0),
         )
 
     async def morning_report(self, fresh: bool = False) -> MorningReport:
