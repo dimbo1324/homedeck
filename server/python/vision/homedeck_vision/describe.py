@@ -4,14 +4,9 @@ for search, through LiteLLM's `local-small` alias.
 `privacy.check` is asked for the alias with the chat in scope: a machine with a local model
 keeps it local; without one the alias becomes its cloud twin `small` for a chat that may go to
 the cloud, and `LocalModelUnavailableError` is raised for a `local_only` chat (the caller says
-so and goes on without a description). The picture goes as a data URL in an OpenAI-style
-multimodal message.
-`ChatMessage.content` of `homedeck_common.llm` is a plain string, so the multimodal message
-is a subclass that serialises its parts; `LlmClient` only calls `to_wire()`.
-"""
+so and goes on without a description). The picture goes as a data URL."""
 
 from dataclasses import dataclass
-from typing import Any
 
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient
 from homedeck_common.privacy import LocalOnlyLookup, ModelAlias, Scope, check
@@ -23,14 +18,6 @@ MAX_TOKENS = 300
 TEMPERATURE = 0.2
 #: The name stored when a description was made by an earlier run and is only reused.
 SHARED_MODEL = "local-small"
-
-
-@dataclass(frozen=True, slots=True)
-class MultimodalMessage(ChatMessage):
-    parts: tuple[dict[str, Any], ...] = ()
-
-    def to_wire(self) -> dict[str, Any]:
-        return {"role": self.role, "content": list(self.parts)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,10 +36,8 @@ class Describer:
         usable. Raises `LlmError` when the gateway fails. The caller holds the GPU lock."""
         alias = await check(ModelAlias.LOCAL_SMALL, Scope.chats([chat_id]), self._lookup)
         prompt = ALBUM_PROMPT if len(images) > 1 else PROMPT
-        parts: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
-        parts.extend({"type": "image_url", "image_url": {"url": url}} for url in images)
         request = ChatRequest(
-            messages=[MultimodalMessage(role="user", parts=tuple(parts))],
+            messages=[ChatMessage.user(prompt, images)],
             temperature=TEMPERATURE,
             max_tokens=MAX_TOKENS,
             tags=["vision"],
