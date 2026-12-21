@@ -21,6 +21,7 @@ from homedeck_bot.handlers import (
     cleanup,
     common,
     digests,
+    export,
     interests,
     jobs,
     login,
@@ -114,6 +115,10 @@ async def _logout(message: Message, ctx: BotContext, user_id: int, state: FSMCon
     await login.begin_logout(message, ctx, user_id)
 
 
+async def _export(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await export.run_export(message, ctx, user_id)
+
+
 async def _backup(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
     await backup.run_backup(message, ctx, user_id)
 
@@ -153,6 +158,7 @@ ACTIONS: Final[dict[str, Action]] = {
     "login": _login,
     "logout": _logout,
     "backup": _backup,
+    "export": _export,
     "cleanup": _cleanup,
     "report": _report,
     "help": _help,

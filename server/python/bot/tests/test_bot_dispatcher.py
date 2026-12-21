@@ -35,6 +35,7 @@ from homedeck_common.api import (
     DigestModeView,
     InterestsView,
     LogLines,
+    MarkdownExportResult,
     MediaQueues,
     MorningReport,
     RateResponse,
@@ -96,6 +97,7 @@ def wire_services(control: Any, agent: Any) -> None:
             "logs": {"outcome": "skipped"},
         }
     )
+    control.export_markdown.return_value = MarkdownExportResult(written=2, unchanged=1, failed=0)
     control.morning_report.return_value = MorningReport(
         at=datetime(2026, 12, 21, 7, 0, tzinfo=UTC), verdict=Verdict.FINE
     )

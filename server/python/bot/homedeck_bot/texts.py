@@ -33,6 +33,7 @@ HELP: Final = (
     "/trim &lt;процент&gt; [чат] — урезать архив\n"
     "/report — утренний и недельный отчёты системы\n"
     "/backup — резервная копия базы и архив логов сейчас\n"
+    "/export — заметки для Obsidian: дайджесты, удачные ответы, отчёты\n"
     "/cleanup — удалить данные системы: выбранное или всё\n"
     "/logs &lt;сервис&gt; [N] — последние строки лога\n"
     "/settings — ключевые настройки\n"
@@ -310,6 +311,7 @@ MENU_ITEM_LABELS: Final = {
     "media": "🎞 Очереди медиа и ссылок",
     "trim": "✂️ Урезать архив",
     "backup": "💾 Резервная копия",
+    "export": "📓 Заметки для Obsidian",
     "cleanup": "🧹 Очистка данных",
     "settings": "⚙️ Настройки",
     "interests": "🎯 Профиль интересов",
@@ -419,6 +421,8 @@ CLEANUP_CONSEQUENCES: Final = {
     "exports_lost": "Выгруженные файлы пропадут.",
 }
 BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
+EXPORT_RUNNING: Final = "Записываю заметки для Obsidian…"
+EXPORT_DONE: Final = "<b>Заметки для Obsidian</b>\nзаписано: {written}, без изменений: {unchanged}, не удалось: {failed}"
 BACKUP_TITLE: Final = "<b>Резервная копия готова</b>"
 BACKUP_LOGS_FAILED: Final = "Архив логов не получился: {reason}"
 HOT_PERIOD_LABELS: Final = {"day": "День", "week": "Неделя", "month": "Месяц"}
