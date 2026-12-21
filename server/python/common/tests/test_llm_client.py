@@ -1,14 +1,24 @@
 import json
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 import respx
 import structlog
-from common_helpers import WITH_LOCAL
+from common_helpers import WITH_LOCAL, MemoryLedger
 
-from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient, LlmError, strip_fence
+from homedeck_common.llm import (
+    ChatMessage,
+    ChatRequest,
+    LlmClient,
+    LlmError,
+    SpendingRefusedError,
+    strip_fence,
+)
 from homedeck_common.privacy import CheckedAlias, ModelAlias
 from homedeck_common.secrets import SecretStr
+from homedeck_common.settings import SpendingConfig
+from homedeck_common.spending import ChainOutcome, Spending
 
 URL = "http://litellm.test/v1/chat/completions"
 SECRET_PROMPT = "ультраличное сообщение номер 12345"
@@ -163,3 +173,137 @@ async def test_tools_are_sent_with_automatic_choice() -> None:
 )
 def test_fences_are_stripped(text: str, expected: str) -> None:
     assert strip_fence(text) == expected
+
+
+def counting(paid: list[str], limit: int) -> tuple[LlmClient, MemoryLedger]:
+    ledger = MemoryLedger()
+    spending = Spending(
+        SpendingConfig(paid_aliases=paid, daily_tokens=limit), ZoneInfo("UTC"), ledger
+    )
+    return LlmClient("http://litellm.test/", SecretStr("k"), timeout=5.0, spending=spending), ledger
+
+
+def request() -> ChatRequest:
+    return ChatRequest(messages=[ChatMessage.user("u")])
+
+
+@respx.mock
+async def test_a_reply_is_counted_per_alias_and_per_the_model_that_answered() -> None:
+    respx.post(URL).mock(return_value=reply("hi", model="gemini-test"))
+    llm, ledger = counting([], 0)
+    await llm.chat(alias(), request())
+    assert len(ledger.usage) == 1
+    record = ledger.usage[0]
+    assert (record.alias, record.model) == ("smart", "gemini-test")
+    assert (record.tokens_in, record.tokens_out, record.estimated) == (7, 3, False)
+
+
+@respx.mock
+async def test_a_reply_without_usage_is_counted_by_an_estimate_and_marked() -> None:
+    wire = {
+        "model": "m",
+        "choices": [
+            {"message": {"role": "assistant", "content": "abcdef"}, "finish_reason": "stop"}
+        ],
+    }
+    respx.post(URL).mock(return_value=httpx.Response(200, json=wire))
+    llm, ledger = counting([], 0)
+    response = await llm.chat(alias(), ChatRequest(messages=[ChatMessage.user("123456789")]))
+    assert response.estimated
+    assert (response.prompt_tokens, response.completion_tokens) == (3, 2)
+    assert ledger.usage[0].estimated
+    assert (ledger.usage[0].tokens_in, ledger.usage[0].tokens_out) == (3, 2)
+
+
+@respx.mock
+async def test_a_paid_alias_at_its_limit_is_refused_before_anything_is_sent() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, ledger = counting(["smart"], 10)
+    await llm.chat(alias(), request())
+    assert route.call_count == 1
+    with pytest.raises(SpendingRefusedError) as refused:
+        await llm.chat(alias(), request())
+    assert refused.value.refusal.reason == "limit_reached"
+    assert isinstance(refused.value, LlmError)
+    assert route.call_count == 1
+    assert ledger.outcomes()[-1] is ChainOutcome.REFUSED
+
+
+@respx.mock
+async def test_a_refused_call_steps_down_to_the_local_twin_where_one_runs() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, _ = counting(["smart"], 10)
+    await llm.chat(alias(), request())
+    response, used = await llm.chat_degrading(alias(), request(), True)
+    assert response.text == "hi"
+    assert used.alias is ModelAlias.SMART_LOCAL
+    assert json.loads(route.calls.last.request.content)["model"] == "smart-local"
+
+
+@respx.mock
+async def test_without_a_local_model_a_refused_smart_call_goes_to_the_small_chain() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, _ = counting(["smart"], 10)
+    await llm.chat(alias(), request())
+    _, used = await llm.chat_degrading(alias(), request(), False)
+    assert used.alias is ModelAlias.SMALL
+    assert json.loads(route.calls.last.request.content)["model"] == "small"
+
+
+@respx.mock
+async def test_with_nothing_below_the_refusal_reaches_the_caller_and_nothing_is_sent() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, _ = counting(["small"], 10)
+    small = alias(ModelAlias.SMALL)
+    await llm.chat(small, request())
+    with pytest.raises(SpendingRefusedError):
+        await llm.chat_degrading(small, request(), False)
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_a_local_alias_is_never_refused_and_a_private_chat_never_leaves_it() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, _ = counting(["smart"], 1)
+    private = alias(ModelAlias.SMART_LOCAL)
+    for _ in range(3):
+        _, used = await llm.chat_degrading(private, request(), True)
+        assert used.alias is ModelAlias.SMART_LOCAL
+    for call in route.calls:
+        assert json.loads(call.request.content)["model"] == "smart-local"
+
+
+@respx.mock
+async def test_the_json_variant_steps_down_the_same_way() -> None:
+    respx.post(URL).mock(return_value=reply('{"a": 1}'))
+    llm, _ = counting(["smart"], 10)
+    await llm.chat(alias(), request())
+    data, response = await llm.chat_json_degrading(alias(), request(), True)
+    assert data == {"a": 1}
+    assert response.text == '{"a": 1}'
+
+
+@respx.mock
+async def test_a_429_from_the_gateway_is_noted_as_the_chain_running_out() -> None:
+    respx.post(URL).mock(return_value=httpx.Response(429))
+    llm, ledger = counting([], 0)
+    with pytest.raises(LlmError):
+        await llm.chat(alias(), request())
+    assert ledger.outcomes() == [ChainOutcome.EXHAUSTED]
+    assert ledger.usage == []
+
+
+@respx.mock
+async def test_the_fallback_header_makes_a_reply_degraded() -> None:
+    wire = {
+        "model": "m",
+        "choices": [{"message": {"role": "assistant", "content": "x"}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+    }
+    respx.post(URL).mock(
+        return_value=httpx.Response(200, json=wire, headers={"x-litellm-attempted-fallbacks": "2"})
+    )
+    llm, ledger = counting([], 0)
+    response = await llm.chat(alias(), request())
+    assert response.fallbacks == 2
+    assert ledger.outcomes() == [ChainOutcome.DEGRADED]

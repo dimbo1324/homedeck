@@ -98,6 +98,23 @@ a `log_outcome` attribute says how it counts (`HandlerRetry` is `retry`). The fi
 reaches a handler as `bot.command`, named by the command or the button's action and never by
 its words.
 
+### The spending guard's processes
+
+Q73 item 9; every line follows the rules above and carries an alias and counts, never a text.
+
+| Process | Where | Says |
+|---|---|---|
+| `llm.chat` | every service that calls a model | also `estimated` (the tokens are an estimate: the reply had no usage block) and `fallbacks` (how many models LiteLLM tried first, from `x-litellm-attempted-fallbacks`) |
+| `control.spending_watch` | control-api, every minute | `raised` alerts this pass; `skipped` when there was nothing to say |
+| `control.alert` | control-api | with `alert=spending_warn`, `spending_limit`, `models_exhausted` or `models_recovered`, like the disk watch's `disk_low` |
+
+A refused paid call is a warning, not a process: `a paid model call was refused` with `alias` and
+`reason` (`limit_reached` or `count_unreadable`), and `a refused paid call stepped down to
+another model` with `from` and `to` (Python: `alias_from`, `alias_to`) when the alias below took over.
+`the day's token count could not be read`, `a reply's tokens could not be counted` and `the model
+chain's state could not be noted` say the ledger (Postgres) failed; the reply itself is never lost
+to it. The area `llm` selects them too.
+
 ## The trace
 
 A trace id is made where work begins — an HTTP request without one, a scheduled job, a pass

@@ -403,7 +403,8 @@ pub struct Alert {
     /// A stable machine code: `wake`, `flood_wait`, `disk_high`, `service_down`,
     /// `service_up`, `job_failed`, `no_access`, `login`, `digest_failed`, `backup_failed`,
     /// `backup_check_ok`, `backup_check_failed`, `quality_drop`, `disk_low`, `report_morning`,
-    /// `report_weekly`.
+    /// `report_weekly`, `spending_warn`, `spending_limit`, `models_exhausted`,
+    /// `models_recovered`.
     pub code: String,
     pub service: String,
     pub message: String,

@@ -46,6 +46,8 @@ pub(crate) const DATA_TABLES: &[&str] = &[
     "agent_conversations",
     "agent_turns",
     "answer_ratings",
+    "model_spending",
+    "model_chain_days",
     "golden_runs",
     "facts",
 ];

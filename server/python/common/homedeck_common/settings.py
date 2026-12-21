@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import Final, Self
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -292,6 +292,68 @@ class AgentConfig(_Section):
     answer_cache_hours: int = 24
 
 
+DAY_ZONE_UTC: Final = "utc"
+DAY_ZONE_OWNER: Final = "owner"
+_CLOUD_ALIASES: Final = frozenset({"smart", "small"})
+_LOCAL_ALIASES: Final = frozenset({"local-small", "smart-local"})
+
+
+class SpendingConfig(_Section):
+    """`[spending]` (`config/spending.rs`): the daily token limit of paid model aliases.
+
+    An alias not in `paid_aliases` is never limited, only counted. A paid alias is limited to
+    `limits[alias]`, or to `daily_tokens` without an entry of its own; a limit of 0 (or none)
+    means no limit: counted, never refused.
+    """
+
+    paid_aliases: list[str] = Field(default_factory=list[str])
+    daily_tokens: int = Field(default=0, ge=0)
+    limits: dict[str, int] = Field(default_factory=dict[str, int])
+    warn_percent: int = 80
+    exhausted_after_fallbacks: int = 2
+    day_zone: str = DAY_ZONE_UTC
+
+    @model_validator(mode="after")
+    def _validate(self) -> Self:
+        for alias in [*self.paid_aliases, *self.limits]:
+            if alias in _LOCAL_ALIASES:
+                raise ValueError(f"spending: `{alias}` is local and is never limited")
+            if alias not in _CLOUD_ALIASES:
+                raise ValueError(f"spending: `{alias}` is not a model alias")
+        for alias, limit in self.limits.items():
+            if alias not in self.paid_aliases:
+                raise ValueError(
+                    f"spending: a limit is set for `{alias}`, which is not in paid_aliases"
+                )
+            if limit < 0:
+                raise ValueError(f"spending: the limit of `{alias}` is negative")
+        if not 1 <= self.warn_percent <= 99:
+            raise ValueError("spending.warn_percent must be between 1 and 99")
+        if self.exhausted_after_fallbacks < 1:
+            raise ValueError("spending.exhausted_after_fallbacks must be at least 1")
+        if self.day_zone not in (DAY_ZONE_UTC, DAY_ZONE_OWNER):
+            try:
+                ZoneInfo(self.day_zone)
+            except (ZoneInfoNotFoundError, ValueError, OSError) as error:
+                raise ValueError(
+                    f"spending.day_zone `{self.day_zone}` is not `utc`, `owner` or an IANA zone"
+                ) from error
+        return self
+
+    def is_paid(self, alias: str) -> bool:
+        return alias in self.paid_aliases
+
+    def limit_for(self, alias: str) -> int | None:
+        """The day's token limit of an alias, or None when it has none."""
+        if not self.is_paid(alias):
+            return None
+        limit = self.limits.get(alias, self.daily_tokens)
+        return limit if limit > 0 else None
+
+    def warn_at(self, limit: int) -> int:
+        return limit * self.warn_percent // 100
+
+
 class ScheduleOverride(_Section):
     name: str
     cron: str | None = None
@@ -307,6 +369,7 @@ class ServerConfig(_Section):
     linker: LinkerConfig = Field(default_factory=LinkerConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
     agent: AgentConfig = Field(default_factory=AgentConfig)
+    spending: SpendingConfig = Field(default_factory=SpendingConfig)
     schedules: list[ScheduleOverride] = Field(default_factory=list[ScheduleOverride])
 
     @model_validator(mode="after")
@@ -341,6 +404,18 @@ class ServerConfig(_Section):
     def timezone(self) -> ZoneInfo:
         try:
             return ZoneInfo(self.owner.timezone)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            return ZoneInfo("UTC")
+
+    def spending_zone(self) -> ZoneInfo:
+        """The zone whose midnight starts the spending guard's day."""
+        name = self.spending.day_zone
+        if name == DAY_ZONE_OWNER:
+            return self.timezone()
+        if name == DAY_ZONE_UTC:
+            return ZoneInfo("UTC")
+        try:
+            return ZoneInfo(name)
         except (ZoneInfoNotFoundError, ValueError, OSError):
             return ZoneInfo("UTC")
 

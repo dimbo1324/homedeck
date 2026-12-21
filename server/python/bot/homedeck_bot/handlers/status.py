@@ -1,4 +1,4 @@
-"""`/status`, `/media`, `/usage`, `/logs`."""
+"""`/status`, `/media`, `/usage`, `/spending`, `/logs`."""
 
 from html import escape
 
@@ -6,7 +6,7 @@ from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import Message
 
-from homedeck_bot import texts, views
+from homedeck_bot import spending_views, texts, views
 from homedeck_bot.context import BotContext
 from homedeck_bot.fmt import truncate
 from homedeck_bot.parsing import normalize_service, parse_count
@@ -39,6 +39,11 @@ async def show_usage(message: Message, ctx: BotContext, user_id: int) -> None:
     await reply(message, views.usage(day, week))
 
 
+async def show_spending(message: Message, ctx: BotContext, user_id: int) -> None:
+    report = await ctx.api(user_id).spending()
+    await reply(message, spending_views.spending(report))
+
+
 async def show_logs(
     message: Message, ctx: BotContext, user_id: int, service: str | None, count: int
 ) -> None:
@@ -68,6 +73,11 @@ async def media(message: Message, ctx: BotContext) -> None:
 @router.message(Command("usage"))
 async def usage(message: Message, ctx: BotContext) -> None:
     await show_usage(message, ctx, _user_id(message))
+
+
+@router.message(Command("spending"))
+async def spending(message: Message, ctx: BotContext) -> None:
+    await show_spending(message, ctx, _user_id(message))
 
 
 @router.message(Command("logs"))

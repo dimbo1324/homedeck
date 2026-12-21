@@ -208,9 +208,17 @@ In this order; one item, one branch or a few commits. Each is specified in
    weekly report's `ratings`). Look first at `ALTER TABLE agent_turns ADD COLUMN id bigserial UNIQUE`,
    the `FOR UPDATE` in `agent/ratings.rs`, and `answer_ratings` being in `DATA_TABLES` of
    `cleanup/database.rs` (added, so the TRUNCATE of `agent_turns` works).
-3. The spending guard (item 9): a daily token limit per provider, counted where
-   `LlmClient` (Rust and Python) sees the reply's usage; at the limit the paid alias is refused and
-   the owner told; a warning when the free chain is exhausted (LiteLLM's fallbacks).
+3. The spending guard (item 9): **written, unbuilt** on `feat/next-answers` (migration 0007,
+   `[spending]` in `server.toml`, `server_common::spending` and `homedeck_common/spending.py`, the
+   ledger `server_db::spending::PgSpending`, `GET /v1/spending`, `hdctl spending`, the bot's
+   `/spending`, the control API's `spending::watch` raising `spending_warn`, `spending_limit`,
+   `models_exhausted`, `models_recovered`). Look first at: `LlmClient::chat_degrading` and its call
+   sites (agent `run.rs`, digest `editorial.rs`, `link_tool.rs`); the `x-litellm-attempted-fallbacks`
+   header (assumed, never seen against a real LiteLLM: if it is absent a fallback is not noticed,
+   only a 429 or a 5xx counts as the chain running out); the `$3::bigint` casts in
+   `server-db/src/spending.rs` and `spending.py`; `model_spending` and `model_chain_days` being in
+   `DATA_TABLES` of `cleanup/database.rs`. The count is read per alias, never per provider; a count
+   that cannot be read refuses a limited call (fail closed).
 4. Memory limits and the light mode (item 8): `mem_limit` in `compose.yaml` from what was measured
    (eight services took 320 MB; the enricher needs about 3 GB for bge-m3), and
    `deploy/machines/light.env` without `media`.

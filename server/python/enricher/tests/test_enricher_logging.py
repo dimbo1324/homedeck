@@ -23,7 +23,7 @@ ALLOWED = {
     "ts", "level", "service", "target", "msg", "trace", "process", "within", "outcome",
     "elapsed_ms", "error", "chat_id", "msg_id", "items", "texts", "computed", "reused",
     "decided_by", "score", "clusters", "labelled", "requested_by", "added", "removed", "alias",
-    "model", "prompt_tokens", "completion_tokens",
+    "model", "prompt_tokens", "completion_tokens", "estimated", "fallbacks",
 }  # fmt: skip
 WORDS = ["Открыли счёт", "нужен паспорт", "Открытие счёта нерезидентом", "банк"]
 

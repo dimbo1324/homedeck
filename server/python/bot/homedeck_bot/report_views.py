@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from homedeck_bot import texts
 from homedeck_bot.fmt import esc, fmt_bytes, fmt_dt, fmt_duration
+from homedeck_bot.spending_views import morning_lines, week_lines
 from homedeck_common.api import (
     Finding,
     GrowthLine,
@@ -89,6 +90,9 @@ def morning(report: MorningReport, tz: ZoneInfo) -> str:
         ]
     if models:
         blocks.append(f"{texts.REPORT_HEAD_MODELS}\n{_bullets(models)}")
+    spending = morning_lines(report.spending) if report.spending is not None else []
+    if spending:
+        blocks.append(f"{texts.REPORT_HEAD_SPENDING}\n{_bullets(spending)}")
     jobs = [f"{esc(job.name)} — {fmt_dt(job.at, tz)}" for job in report.next_jobs[:3]]
     if jobs:
         blocks.append(f"{texts.REPORT_HEAD_NEXT}\n{_bullets(jobs)}")
@@ -243,6 +247,9 @@ def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
     ]
     if models:
         second.append(f"{texts.REPORT_WEEK_MODELS}\n{_bullets(models)}")
+    spent = week_lines(report.spending)
+    if spent:
+        second.append(f"{texts.REPORT_WEEK_SPENDING}\n{_bullets(spent)}")
     rated = _ratings(report.ratings)
     if rated is not None:
         second.append(rated)

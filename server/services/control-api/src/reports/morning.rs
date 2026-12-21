@@ -5,8 +5,9 @@
 use axum::extract::State;
 use jiff::{SignedDuration, Timestamp};
 use server_common::api::{
-    BackupFigure, CollectedFigure, FailureFigure, Finding, MorningReport, NameCount, NextJob,
-    QueueDepth, RestoreFigure, ServiceHealth, StatusReport, UsageRow, Verdict, reason,
+    BackupFigure, ChainState, CollectedFigure, FailureFigure, Finding, MorningReport, NameCount,
+    NextJob, QueueDepth, RestoreFigure, ServiceHealth, SpendingStatus, StatusReport, UsageRow,
+    Verdict, reason,
 };
 use server_common::config::StorageConfig;
 use server_common::logging::note;
@@ -19,6 +20,7 @@ use super::{ReportError, utc_day};
 use crate::backup;
 use crate::routes::{status, usage};
 use crate::schedules::{self, BACKUP_CHECK_JOB, BACKUP_JOB, ScheduleRow};
+use crate::spending;
 use crate::state::AppState;
 
 const BACKUP_OLD_AFTER_H: i64 = 36;
@@ -55,6 +57,13 @@ pub(crate) async fn build(state: &AppState) -> Result<MorningReport, ReportError
         }
     };
     let failures = failures(state, &status, now).await?;
+    let spending = match spending::report(state).await {
+        Ok(report) => Some(report),
+        Err(error) => {
+            tracing::warn!(%error, "the morning report has no spending figures");
+            None
+        }
+    };
     let mut report = MorningReport {
         at: now,
         verdict: Verdict::Fine,
@@ -68,6 +77,7 @@ pub(crate) async fn build(state: &AppState) -> Result<MorningReport, ReportError
         collected: collected?,
         models_known,
         models,
+        spending,
         next_jobs: next_jobs(&schedule_rows),
     };
     let collector_running = status
@@ -268,10 +278,38 @@ pub(crate) fn judge(
             ));
         }
     }
+    judge_spending(report, &mut found);
     if collector_running && report.collected.messages == 0 {
         found.push(Finding::new(reason::COLLECTION_STOPPED, None, None));
     }
     found
+}
+
+fn judge_spending(report: &MorningReport, found: &mut Vec<Finding>) {
+    let Some(spending) = &report.spending else {
+        return;
+    };
+    for alias in &spending.aliases {
+        let code = match alias.status {
+            SpendingStatus::LimitReached => reason::SPENDING_LIMIT,
+            SpendingStatus::Warning => reason::SPENDING_WARN,
+            _ => continue,
+        };
+        found.push(Finding::new(
+            code,
+            Some(alias.alias.as_str()),
+            alias.percent,
+        ));
+    }
+    for chain in &spending.chains {
+        if chain.state != ChainState::Ok {
+            found.push(Finding::new(
+                reason::MODELS_EXHAUSTED,
+                Some(chain.alias.as_str()),
+                None,
+            ));
+        }
+    }
 }
 
 fn failure_percent(row: &UsageRow) -> f64 {

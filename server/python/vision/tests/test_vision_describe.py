@@ -36,6 +36,11 @@ class FakeLlm:
         self.requests: list[tuple[CheckedAlias, Any]] = []
         self.error: Exception | None = None
 
+    async def chat_degrading(
+        self, alias: CheckedAlias, request: Any, local_model: bool
+    ) -> tuple[ChatResponse, CheckedAlias]:
+        return await self.chat(alias, request), alias
+
     async def chat(self, alias: CheckedAlias, request: Any) -> ChatResponse:
         self.requests.append((alias, request))
         if self.error:

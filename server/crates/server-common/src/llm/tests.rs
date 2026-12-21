@@ -245,3 +245,260 @@ fn messages_have_their_roles() {
     let value = serde_json::to_value(ChatMessage::user("u")).unwrap();
     assert!(value.get("tool_calls").is_none());
 }
+
+mod spending {
+    use std::sync::{Arc, Mutex};
+
+    use jiff::tz::TimeZone;
+
+    use super::*;
+    use crate::config::SpendingConfig;
+    use crate::spending::{
+        ChainOutcome, ChainRecord, Refusal, Spending, SpendingLedger, UsageRecord,
+    };
+
+    #[derive(Default)]
+    struct Ledger {
+        usage: Mutex<Vec<UsageRecord>>,
+        chain: Mutex<Vec<ChainRecord>>,
+    }
+
+    #[async_trait]
+    impl SpendingLedger for Ledger {
+        async fn used_tokens(&self, day: &str, alias: &str) -> Result<u64> {
+            Ok(self
+                .usage
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|record| record.day == day && record.alias == alias)
+                .map(|record| record.tokens_in + record.tokens_out)
+                .sum())
+        }
+        async fn add_usage(&self, record: &UsageRecord) -> Result<()> {
+            self.usage.lock().unwrap().push(record.clone());
+            Ok(())
+        }
+        async fn note_chain(&self, record: &ChainRecord) -> Result<()> {
+            self.chain.lock().unwrap().push(record.clone());
+            Ok(())
+        }
+    }
+
+    fn counting(server: &MockServer, paid: &[&str], limit: u64) -> (LlmClient, Arc<Ledger>) {
+        let ledger = Arc::new(Ledger::default());
+        let config = SpendingConfig {
+            paid_aliases: paid.iter().map(|alias| (*alias).to_string()).collect(),
+            daily_tokens: limit,
+            ..SpendingConfig::default()
+        };
+        let spending = Spending::new(config, TimeZone::UTC, ledger.clone());
+        let client = LlmClient::new(
+            &server.uri(),
+            SecretString::new("sk-test"),
+            Duration::from_secs(5),
+        )
+        .unwrap()
+        .with_spending(spending);
+        (client, ledger)
+    }
+
+    async fn local(requested: ModelAlias) -> CheckedAlias {
+        crate::privacy::check_for(true, requested, &Scope::AllChats, &Nobody)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_reply_is_counted_per_alias_and_per_the_model_that_answered() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, ledger) = counting(&server, &[], 0);
+        client
+            .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+            .await
+            .unwrap();
+        let usage = ledger.usage.lock().unwrap();
+        assert_eq!(usage.len(), 1);
+        assert_eq!(usage[0].alias, "smart");
+        assert_eq!(usage[0].model, "gemini-test");
+        assert_eq!((usage[0].tokens_in, usage[0].tokens_out), (11, 3));
+        assert!(!usage[0].estimated);
+    }
+
+    #[tokio::test]
+    async fn a_reply_without_usage_is_counted_by_an_estimate_and_marked() {
+        let server = MockServer::start().await;
+        let wire = json!({
+            "model": "m",
+            "choices": [{ "message": { "role": "assistant", "content": "abcdef" }, "finish_reason": "stop" }]
+        });
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(wire))
+            .mount(&server)
+            .await;
+        let (client, ledger) = counting(&server, &[], 0);
+        let request = ChatRequest {
+            messages: vec![ChatMessage::user("123456789")],
+            ..ChatRequest::default()
+        };
+        let response = client
+            .chat(alias(ModelAlias::Smart).await, request)
+            .await
+            .unwrap();
+        assert!(response.estimated);
+        assert_eq!(response.prompt_tokens, 3);
+        assert_eq!(response.completion_tokens, 2);
+        let usage = ledger.usage.lock().unwrap();
+        assert_eq!((usage[0].tokens_in, usage[0].tokens_out), (3, 2));
+        assert!(usage[0].estimated);
+    }
+
+    #[tokio::test]
+    async fn a_paid_alias_at_its_limit_is_refused_before_anything_is_sent() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, ledger) = counting(&server, &["smart"], 14);
+        let smart = alias(ModelAlias::Smart).await;
+        client.chat(smart, ChatRequest::default()).await.unwrap();
+        let error = client
+            .chat(smart, ChatRequest::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            CommonError::Spending(Refusal::LimitReached {
+                used: 14,
+                limit: 14,
+                ..
+            })
+        ));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        let chain = ledger.chain.lock().unwrap();
+        assert_eq!(chain.last().unwrap().outcome, ChainOutcome::Refused);
+    }
+
+    #[tokio::test]
+    async fn a_refused_call_steps_down_to_the_local_twin_where_one_runs() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, _) = counting(&server, &["smart"], 14);
+        let smart = alias(ModelAlias::Smart).await;
+        client.chat(smart, ChatRequest::default()).await.unwrap();
+        let (_, used) = client
+            .chat_degrading(smart, ChatRequest::default(), true)
+            .await
+            .unwrap();
+        assert_eq!(used.alias(), ModelAlias::SmartLocal);
+        assert_eq!(sent(&server).await["model"], "smart-local");
+    }
+
+    #[tokio::test]
+    async fn without_a_local_model_a_refused_smart_call_goes_to_the_small_chain() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, _) = counting(&server, &["smart"], 14);
+        let smart = alias(ModelAlias::Smart).await;
+        client.chat(smart, ChatRequest::default()).await.unwrap();
+        let (_, used) = client
+            .chat_degrading(smart, ChatRequest::default(), false)
+            .await
+            .unwrap();
+        assert_eq!(used.alias(), ModelAlias::Small);
+        let requests = server.received_requests().await.unwrap();
+        let last: Value = requests[1].body_json().unwrap();
+        assert_eq!(last["model"], "small");
+    }
+
+    #[tokio::test]
+    async fn when_nothing_is_left_below_the_refusal_reaches_the_caller_and_nothing_is_sent() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, _) = counting(&server, &["small"], 14);
+        let small = alias(ModelAlias::Small).await;
+        client.chat(small, ChatRequest::default()).await.unwrap();
+        let error = client
+            .chat_degrading(small, ChatRequest::default(), false)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, CommonError::Spending(_)));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_local_alias_is_never_refused_and_is_the_only_one_a_private_chat_gets() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, _) = counting(&server, &["smart"], 1);
+        let private = local(ModelAlias::SmartLocal).await;
+        for _ in 0..3 {
+            let (_, used) = client
+                .chat_degrading(private, ChatRequest::default(), true)
+                .await
+                .unwrap();
+            assert_eq!(used.alias(), ModelAlias::SmartLocal);
+        }
+        for request in server.received_requests().await.unwrap() {
+            let body: Value = request.body_json().unwrap();
+            assert_eq!(body["model"], "smart-local");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_429_from_the_gateway_is_noted_as_the_chain_running_out() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        let (client, ledger) = counting(&server, &[], 0);
+        client
+            .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+            .await
+            .unwrap_err();
+        let chain = ledger.chain.lock().unwrap();
+        assert_eq!(chain[0].outcome, ChainOutcome::Exhausted);
+        assert!(ledger.usage.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_fallback_header_makes_a_reply_degraded() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("x-litellm-attempted-fallbacks", "2")
+                    .set_body_json(answer("hi")),
+            )
+            .mount(&server)
+            .await;
+        let (client, ledger) = counting(&server, &[], 0);
+        let response = client
+            .chat(alias(ModelAlias::Smart).await, ChatRequest::default())
+            .await
+            .unwrap();
+        assert_eq!(response.fallbacks, 2);
+        assert_eq!(
+            ledger.chain.lock().unwrap()[0].outcome,
+            ChainOutcome::Degraded
+        );
+    }
+}

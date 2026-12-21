@@ -18,14 +18,31 @@ from homedeck_common.errors import CommonError
 from homedeck_common.logging import get_logger
 from homedeck_common.privacy import CheckedAlias
 from homedeck_common.secrets import SecretStr
+from homedeck_common.spending import (
+    RefusalError,
+    ReplyFacts,
+    Spending,
+    estimate_completion_tokens,
+    estimate_prompt_tokens,
+)
 
 log = get_logger(__name__)
 
 CONNECT_TIMEOUT = 10.0
+HEADER_FALLBACKS = "x-litellm-attempted-fallbacks"
 
 
 class LlmError(CommonError):
     """The gateway did not give a usable answer. Carries no prompt and no answer text."""
+
+
+class SpendingRefusedError(LlmError):
+    """The spending guard refused a paid call before anything was sent; `refusal` says why.
+    The caller steps down (`LlmClient.chat_degrading`) or reports the step as skipped."""
+
+    def __init__(self, refusal: RefusalError) -> None:
+        super().__init__(str(refusal))
+        self.refusal = refusal
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +100,10 @@ class ChatResponse:
     prompt_tokens: int
     completion_tokens: int
     elapsed: float
+    #: The tokens are an estimate: the gateway sent no usage block.
+    estimated: bool = False
+    #: How many other models LiteLLM tried before this one answered; 0 when it did not say.
+    fallbacks: int = 0
 
     @property
     def text(self) -> str:
@@ -90,9 +111,16 @@ class ChatResponse:
 
 
 class LlmClient:
-    def __init__(self, base_url: str, key: SecretStr, timeout: float = 120.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        key: SecretStr,
+        timeout: float = 120.0,
+        spending: Spending | None = None,
+    ) -> None:
         self._base_url = base_url.rstrip("/")
         self._key = key
+        self._spending = spending
         self._http = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout, connect=CONNECT_TIMEOUT), follow_redirects=False
         )
@@ -103,6 +131,11 @@ class LlmClient:
     async def chat(self, alias: CheckedAlias, request: ChatRequest) -> ChatResponse:
         if not isinstance(alias, CheckedAlias):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("a model call needs a CheckedAlias from privacy.check()")
+        if self._spending is not None:
+            try:
+                await self._spending.admit(alias.alias)
+            except RefusalError as refusal:
+                raise SpendingRefusedError(refusal) from refusal
         body: dict[str, Any] = {
             "model": alias.value,
             "messages": [message.to_wire() for message in request.messages],
@@ -133,6 +166,8 @@ class LlmClient:
         except httpx.HTTPError as error:
             raise LlmError("transport error talking to LiteLLM") from error
         if not response.is_success:
+            if self._spending is not None:
+                await self._spending.record_failure(alias.alias, response.status_code)
             raise LlmError(f"LiteLLM answered {response.status_code} for alias {alias.value}")
         try:
             wire = _Wire.model_validate_json(response.content)
@@ -142,28 +177,65 @@ class LlmClient:
             raise LlmError("an answer without choices")
         choice = wire.choices[0]
         elapsed = time.monotonic() - started
-        usage = wire.usage or _Usage()
+        message = ChatMessage(
+            role=choice.message.role,
+            content=choice.message.content,
+            tool_calls=choice.message.tool_calls,
+            tool_call_id=None,
+        )
+        estimated = wire.usage is None
+        if wire.usage is None:
+            prompt_tokens = estimate_prompt_tokens(request.messages, request.tools)
+            completion_tokens = estimate_completion_tokens(message)
+        else:
+            prompt_tokens = wire.usage.prompt_tokens
+            completion_tokens = wire.usage.completion_tokens
+        fallbacks = _fallbacks_of(response)
         log.info(
             "model call",
             alias=alias.value,
             model=wire.model,
-            prompt_tokens=usage.prompt_tokens,
-            completion_tokens=usage.completion_tokens,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            estimated=estimated,
+            fallbacks=fallbacks,
             elapsed_ms=int(elapsed * 1000),
         )
+        if self._spending is not None:
+            await self._spending.record_reply(
+                alias.alias,
+                ReplyFacts(wire.model, prompt_tokens, completion_tokens, estimated, fallbacks),
+            )
         return ChatResponse(
-            message=ChatMessage(
-                role=choice.message.role,
-                content=choice.message.content,
-                tool_calls=choice.message.tool_calls,
-                tool_call_id=None,
-            ),
+            message=message,
             model=wire.model,
             finish_reason=choice.finish_reason,
-            prompt_tokens=usage.prompt_tokens,
-            completion_tokens=usage.completion_tokens,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             elapsed=elapsed,
+            estimated=estimated,
+            fallbacks=fallbacks,
         )
+
+    async def chat_degrading(
+        self, alias: CheckedAlias, request: ChatRequest, local_model: bool
+    ) -> tuple[ChatResponse, CheckedAlias]:
+        """`chat()` that, when the guard refuses a paid alias, asks the one below it
+        (`CheckedAlias.degraded_for`). The alias that really answered comes back with the reply.
+        When that one is refused too, or there is none, the refusal is raised, for the caller to
+        report the step as skipped."""
+        try:
+            return await self.chat(alias, request), alias
+        except SpendingRefusedError:
+            twin = alias.degraded_for(local_model)
+            if twin is None:
+                raise
+            log.info(
+                "a refused paid call stepped down to another model",
+                alias_from=alias.value,
+                alias_to=twin.value,
+            )
+            return await self.chat(twin, request), twin
 
     async def chat_json(
         self, alias: CheckedAlias, request: ChatRequest
@@ -172,13 +244,30 @@ class LlmClient:
         object in a Markdown fence is accepted; anything else is an error."""
         request.json_mode = True
         response = await self.chat(alias, request)
-        try:
-            value = json.loads(strip_fence(response.text))
-        except ValueError as error:
-            raise LlmError("the model's JSON did not parse") from error
-        if not isinstance(value, dict):
-            raise LlmError("the model's JSON is not an object")
-        return value, response  # pyright: ignore[reportUnknownVariableType]
+        return _json_object(response), response
+
+    async def chat_json_degrading(
+        self, alias: CheckedAlias, request: ChatRequest, local_model: bool
+    ) -> tuple[dict[str, Any], ChatResponse]:
+        """`chat_json()` with the step down of `chat_degrading()`."""
+        request.json_mode = True
+        response, _ = await self.chat_degrading(alias, request, local_model)
+        return _json_object(response), response
+
+
+def _json_object(response: ChatResponse) -> dict[str, Any]:
+    try:
+        value = json.loads(strip_fence(response.text))
+    except ValueError as error:
+        raise LlmError("the model's JSON did not parse") from error
+    if not isinstance(value, dict):
+        raise LlmError("the model's JSON is not an object")
+    return value  # pyright: ignore[reportUnknownVariableType]
+
+
+def _fallbacks_of(response: httpx.Response) -> int:
+    raw = response.headers.get(HEADER_FALLBACKS, "").strip()
+    return int(raw) if raw.isdigit() else 0
 
 
 def strip_fence(text: str) -> str:

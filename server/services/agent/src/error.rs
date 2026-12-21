@@ -75,9 +75,10 @@ impl From<server_common::CommonError> for AgentError {
     fn from(error: server_common::CommonError) -> Self {
         use server_common::CommonError;
         match error {
-            CommonError::Llm(_) | CommonError::Bus(_) | CommonError::Request { .. } => {
-                Self::Upstream(error.to_string())
-            }
+            CommonError::Llm(_)
+            | CommonError::Spending(_)
+            | CommonError::Bus(_)
+            | CommonError::Request { .. } => Self::Upstream(error.to_string()),
             other => Self::Internal(other.to_string()),
         }
     }

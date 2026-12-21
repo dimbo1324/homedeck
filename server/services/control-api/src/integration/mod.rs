@@ -12,6 +12,7 @@ mod cleanup;
 mod digests;
 mod harness;
 mod ops;
+mod spending;
 mod startup;
 
 #[allow(unused_imports)]

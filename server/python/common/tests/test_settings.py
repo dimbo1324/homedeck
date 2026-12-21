@@ -183,7 +183,7 @@ class TestServerConfigExample:
 
     def test_example_equals_the_defaults_where_it_repeats_them(self) -> None:
         example, default = ServerConfig.load(EXAMPLE_TOML), ServerConfig()
-        for section in ("hot", "relevance", "gpu", "linker", "search", "agent"):
+        for section in ("hot", "relevance", "gpu", "linker", "search", "agent", "spending"):
             assert getattr(example, section) == getattr(default, section), section
 
 
@@ -261,3 +261,64 @@ class TestServerConfig:
     def test_digest_mode_values(self) -> None:
         assert DigestMode("manual") is DigestMode.MANUAL
         assert DigestMode.AUTO.value == "auto"
+
+
+class TestSpendingConfig:
+    def write(self, tmp_path: Path, body: str) -> Path:
+        path = tmp_path / "s.toml"
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    def test_by_default_nothing_is_paid_and_nothing_is_limited(self) -> None:
+        config = ServerConfig().spending
+        assert config.limit_for("smart") is None
+        assert config.limit_for("small") is None
+        assert (config.warn_percent, config.exhausted_after_fallbacks) == (80, 2)
+        assert config.day_zone == "utc"
+
+    def test_an_own_limit_beats_the_daily_figure_and_zero_means_no_limit(
+        self, tmp_path: Path
+    ) -> None:
+        body = (
+            '[spending]\npaid_aliases = ["smart", "small"]\ndaily_tokens = 1000\n'
+            "[spending.limits]\nsmart = 250\nsmall = 0\n"
+        )
+        config = ServerConfig.load(self.write(tmp_path, body)).spending
+        assert config.limit_for("smart") == 250
+        assert config.limit_for("small") is None
+        assert config.warn_at(250) == 200
+
+    def test_a_free_alias_is_never_limited(self, tmp_path: Path) -> None:
+        body = '[spending]\npaid_aliases = ["small"]\ndaily_tokens = 5\n'
+        config = ServerConfig.load(self.write(tmp_path, body)).spending
+        assert config.limit_for("smart") is None
+        assert config.limit_for("small") == 5
+
+    def test_the_day_zone_is_utc_the_owners_or_a_named_one(self, tmp_path: Path) -> None:
+        owner = '[owner]\ntimezone = "America/Montevideo"\n'
+        utc = ServerConfig.load(self.write(tmp_path, owner))
+        assert utc.spending_zone() == ZoneInfo("UTC")
+        own = ServerConfig.load(self.write(tmp_path, owner + '[spending]\nday_zone = "owner"\n'))
+        assert own.spending_zone() == ZoneInfo("America/Montevideo")
+        named = ServerConfig.load(self.write(tmp_path, '[spending]\nday_zone = "Europe/Berlin"\n'))
+        assert named.spending_zone() == ZoneInfo("Europe/Berlin")
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            '[spending]\npaid_aliases = ["gpt"]\n',
+            '[spending]\npaid_aliases = ["local-small"]\n',
+            "[spending]\nwarn_percent = 0\n",
+            "[spending]\nwarn_percent = 100\n",
+            "[spending]\nexhausted_after_fallbacks = 0\n",
+            '[spending]\nday_zone = "Mars/Olympus"\n',
+            "[spending]\ndaily_tokens = -1\n",
+            '[spending]\npaid_aliases = ["smart"]\n[spending.limits]\nsmall = 5\n',
+            '[spending]\npaid_aliases = ["smart"]\n[spending.limits]\nsmart = -5\n',
+        ],
+    )
+    def test_unusable_settings_are_a_config_error_not_a_silent_default(
+        self, tmp_path: Path, body: str
+    ) -> None:
+        with pytest.raises(ConfigError):
+            ServerConfig.load(self.write(tmp_path, body))

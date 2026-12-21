@@ -349,3 +349,8 @@ fn help_and_version_exit_cleanly() {
     );
     assert_eq!(parse(&["--help"]).expect_err("help").exit_code(), 0);
 }
+
+#[test]
+fn spending_has_no_arguments() {
+    assert!(matches!(ok(&["spending"]), Command::Spending));
+}

@@ -100,6 +100,7 @@ fn the_shipped_example_parses_and_says_what_it_documents() {
     assert_eq!(config.search.cache_seconds, 60);
     assert_eq!(config.agent.answer_cache_hours, 24);
     assert_eq!(config.backup, BackupConfig::default());
+    assert_eq!(config.spending, SpendingConfig::default());
 }
 
 #[test]
@@ -180,4 +181,33 @@ fn the_backup_section_is_read_and_its_limits_are_enforced() {
         let path = write(&dir, bad);
         assert!(ServerConfig::load(&path).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn the_spending_section_is_read_with_its_per_alias_limits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(
+        &dir,
+        "[spending]\npaid_aliases = [\"smart\"]\ndaily_tokens = 1000\nwarn_percent = 70\n\
+         day_zone = \"owner\"\n[spending.limits]\nsmart = 250\n",
+    );
+    let config = ServerConfig::load(&path).unwrap();
+    assert_eq!(config.spending.limit_for("smart"), Some(250));
+    assert_eq!(config.spending.warn_percent, 70);
+    assert_eq!(config.spending_zone().iana_name(), Some(DEFAULT_TIMEZONE));
+}
+
+#[test]
+fn a_spending_section_with_an_unknown_alias_is_an_error_not_a_silent_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[spending]\npaid_aliases = [\"gpt\"]\n");
+    let error = ServerConfig::load(&path).unwrap_err().to_string();
+    assert!(error.contains("spending"), "{error}");
+}
+
+#[test]
+fn without_a_spending_section_the_zone_is_utc_and_nothing_is_limited() {
+    let config = ServerConfig::default();
+    assert_eq!(config.spending_zone().iana_name(), Some("UTC"));
+    assert_eq!(config.spending.limit_for("smart"), None);
 }

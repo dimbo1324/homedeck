@@ -44,6 +44,10 @@ pub enum CommonError {
     #[error("model gateway: {0}")]
     Llm(String),
 
+    /// The spending guard refused a paid call; the caller degrades or skips the step.
+    #[error("{0}")]
+    Spending(#[from] crate::spending::Refusal),
+
     #[error("health server: {0}")]
     Health(String),
 }

@@ -65,9 +65,10 @@ impl From<server_common::CommonError> for ToolError {
         use server_common::CommonError;
         match error {
             CommonError::Privacy(reason) => Self::Privacy(reason),
-            CommonError::Llm(_) | CommonError::Bus(_) | CommonError::Request { .. } => {
-                Self::Unavailable(error.to_string())
-            }
+            CommonError::Llm(_)
+            | CommonError::Spending(_)
+            | CommonError::Bus(_)
+            | CommonError::Request { .. } => Self::Unavailable(error.to_string()),
             other => Self::Internal(other.to_string()),
         }
     }

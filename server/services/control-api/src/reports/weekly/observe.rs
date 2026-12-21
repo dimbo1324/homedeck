@@ -16,6 +16,7 @@ const MESSAGES_DROP_PERCENT: f64 = -50.0;
 const MESSAGES_DROP_MIN_PREVIOUS: i64 = 100;
 const RATINGS_MIN_EACH_WEEK: i64 = 5;
 const RATINGS_DROP_POINTS: f64 = 15.0;
+const LIMIT_HIT_DAYS: u32 = 3;
 const USER_FACING: [&str; 4] = ["tools.", "http.", "bot.", "agent."];
 
 pub(crate) fn observe(report: &WeeklyReport) -> Vec<Finding> {
@@ -83,6 +84,7 @@ pub(crate) fn observe(report: &WeeklyReport) -> Vec<Finding> {
     }
     models(report, &mut found);
     ratings(report, &mut found);
+    spending(report, &mut found);
     storage(report, &mut found);
     found
 }
@@ -130,6 +132,18 @@ fn ratings(report: &WeeklyReport, found: &mut Vec<Finding>) {
             None,
             Some(before - now),
         ));
+    }
+}
+
+fn spending(report: &WeeklyReport, found: &mut Vec<Finding>) {
+    for line in &report.spending {
+        if line.days_at_limit >= LIMIT_HIT_DAYS {
+            found.push(Finding::new(
+                code::LIMIT_HIT_OFTEN,
+                Some(line.alias.as_str()),
+                Some(f64::from(line.days_at_limit)),
+            ));
+        }
     }
 }
 

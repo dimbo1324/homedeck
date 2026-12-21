@@ -7,8 +7,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CommonError, Result};
 
+mod spending;
 mod storage;
 
+pub use spending::{
+    DAY_ZONE_OWNER, DAY_ZONE_UTC, DEFAULT_EXHAUSTED_AFTER_FALLBACKS, DEFAULT_WARN_PERCENT,
+    SpendingConfig,
+};
 pub use storage::StorageConfig;
 
 pub const DEFAULT_TIMEZONE: &str = "America/Montevideo";
@@ -28,6 +33,7 @@ pub struct ServerConfig {
     pub schedules: Vec<ScheduleOverride>,
     pub backup: BackupConfig,
     pub storage: StorageConfig,
+    pub spending: SpendingConfig,
     pub logging: crate::logging::LoggingConfig,
 }
 
@@ -81,12 +87,18 @@ impl ServerConfig {
             ));
         }
         self.storage.validate()?;
+        self.spending.validate()?;
         self.backup.validate()
     }
 
     /// The owner's zone, for schedules and for what a person reads. Storage is UTC.
     pub fn timezone(&self) -> jiff::tz::TimeZone {
         jiff::tz::TimeZone::get(&self.owner.timezone).unwrap_or(jiff::tz::TimeZone::UTC)
+    }
+
+    /// The zone whose midnight starts the spending guard's day (`[spending] day_zone`).
+    pub fn spending_zone(&self) -> jiff::tz::TimeZone {
+        self.spending.zone(&self.timezone())
     }
 
     pub fn is_owner(&self, telegram_id: i64) -> bool {

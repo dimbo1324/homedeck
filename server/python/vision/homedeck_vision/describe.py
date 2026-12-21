@@ -9,7 +9,13 @@ so and goes on without a description). The picture goes as a data URL."""
 from dataclasses import dataclass
 
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient
-from homedeck_common.privacy import LocalOnlyLookup, ModelAlias, Scope, check
+from homedeck_common.privacy import (
+    LocalOnlyLookup,
+    ModelAlias,
+    Scope,
+    check,
+    local_model_available,
+)
 
 PROMPT = "Опиши для поиска, по-русски, до 80 слов, перечисли текст и объекты."
 ALBUM_PROMPT = PROMPT + " Это несколько фотографий одного альбома: опиши их вместе."
@@ -42,7 +48,7 @@ class Describer:
             max_tokens=MAX_TOKENS,
             tags=["vision"],
         )
-        response = await self._llm.chat(alias, request)
+        response, _ = await self._llm.chat_degrading(alias, request, local_model_available())
         text = response.text.replace("\x00", "").strip()[:MAX_DESCRIPTION_CHARS]
         if not text:
             return None

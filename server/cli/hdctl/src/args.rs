@@ -74,6 +74,8 @@ pub(crate) enum Command {
     Backup(BackupCommand),
     /// Remove the system's data or chosen parts of it. Irreversible: shows a plan first.
     Cleanup(CleanupArgs),
+    /// Today's model use against the daily token limits, and the state of the free model chain.
+    Spending,
     /// Print the system's morning or weekly report of itself.
     Report {
         #[arg(value_enum)]

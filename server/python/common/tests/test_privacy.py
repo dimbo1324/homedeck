@@ -137,3 +137,26 @@ class TestPgLocalOnly:
     @pytest.mark.parametrize(("value", "expected"), [(True, True), (False, False), (None, False)])
     async def test_anywhere(self, value: Any, expected: bool) -> None:
         assert await PgLocalOnly(FakePool(value=value)).any_local_only_anywhere() is expected  # pyright: ignore[reportArgumentType]
+
+
+class TestDegradedFor:
+    def test_a_cloud_alias_steps_down_to_the_local_twin_of_the_same_size(self) -> None:
+        smart = CheckedAlias.without_chat_data(ModelAlias.SMART, WITH_LOCAL)
+        small = CheckedAlias.without_chat_data(ModelAlias.SMALL, WITH_LOCAL)
+        twin = smart.degraded_for(True)
+        assert twin is not None
+        assert twin.alias is ModelAlias.SMART_LOCAL
+        twin = small.degraded_for(True)
+        assert twin is not None
+        assert twin.alias is ModelAlias.LOCAL_SMALL
+
+    def test_without_a_local_model_smart_steps_down_to_small_and_small_to_nothing(self) -> None:
+        smart = CheckedAlias.without_chat_data(ModelAlias.SMART, WITH_LOCAL)
+        below = smart.degraded_for(False)
+        assert below is not None
+        assert below.alias is ModelAlias.SMALL
+        assert below.degraded_for(False) is None
+
+    def test_a_local_alias_has_nothing_to_step_down_to(self) -> None:
+        local = CheckedAlias.without_chat_data(ModelAlias.SMART_LOCAL, WITH_LOCAL)
+        assert local.degraded_for(True) is None
