@@ -68,4 +68,6 @@ extraPaths = ["common/tests", "bot/tests", "enricher/tests", "vision/tests", "li
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+pythonpath = ["common/tests"]
+addopts = "-p log_fixtures"
 testpaths = ["common/tests", "bot/tests", "enricher/tests", "vision/tests", "linker/tests"]
