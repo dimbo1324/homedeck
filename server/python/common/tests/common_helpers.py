@@ -15,6 +15,7 @@ from structlog.testing import capture_logs
 from structlog.typing import EventDict
 
 from homedeck_common.logging import configure_logging
+from homedeck_common.machine import Gpu, Machine
 
 SHA = "a" * 64
 NOW = datetime(2026, 12, 20, 15, 4, 5, tzinfo=UTC)
@@ -342,3 +343,7 @@ class Logs:
 
     def last(self) -> dict[str, Any]:
         return self.lines()[-1]
+
+
+WITH_LOCAL = Machine(cpus=4, memory_mb=16_000, gpu=Gpu("RTX 3050", 4096), local_model=True)
+CLOUD_ONLY = Machine(cpus=4, memory_mb=8_000, gpu=None, local_model=False)

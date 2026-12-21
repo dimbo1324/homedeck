@@ -15,7 +15,13 @@ from homedeck_common.errors import BusError, CommonError
 from homedeck_common.events import Envelope, RelevanceDone, message_event_id
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient
 from homedeck_common.logging import get_logger, note, process, skipped
-from homedeck_common.privacy import LocalOnlyLookup, ModelAlias, Scope, check
+from homedeck_common.privacy import (
+    LocalModelUnavailableError,
+    LocalOnlyLookup,
+    ModelAlias,
+    Scope,
+    check,
+)
 from homedeck_enricher.interests import ProfileManager
 from homedeck_enricher.textrules import clip
 from homedeck_enricher.vectors import Vector
@@ -143,6 +149,9 @@ class RelevanceStage:
             alias = await check(ModelAlias.SMART, Scope.chats([item.chat_id]), self._lookup)
             async with self._slots:
                 data, response = await self._llm.chat_json(alias, request)
+        except LocalModelUnavailableError:
+            note("llm_skipped", "no_local_model")
+            return None
         except CommonError as error:
             log.warning("the relevance model call failed", error_type=type(error).__name__)
             return None

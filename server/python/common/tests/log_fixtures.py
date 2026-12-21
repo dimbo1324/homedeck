@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 import structlog
-from common_helpers import Logs
+from common_helpers import CLOUD_ONLY, WITH_LOCAL, Logs
 
+from homedeck_common import privacy
 from homedeck_common.logging import processes
 from homedeck_common.logging.runtime import stop_following
 
@@ -37,3 +38,15 @@ def restore_logging() -> Iterator[None]:
 @pytest.fixture
 def logs(restore_logging: None, tmp_path: Path) -> Logs:
     return Logs(tmp_path)
+
+
+@pytest.fixture
+def with_local_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This machine serves a local model (Q71): local aliases stay local."""
+    monkeypatch.setattr(privacy, "current", lambda: WITH_LOCAL)
+
+
+@pytest.fixture
+def without_local_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This machine serves no local model: a `local_only` chat reaches no model at all."""
+    monkeypatch.setattr(privacy, "current", lambda: CLOUD_ONLY)

@@ -1,8 +1,11 @@
 """The picture model (spec F-VI-2, §6.3 level 3): a description of one photo or one album,
 for search, through LiteLLM's `local-small` alias.
 
-The alias is always local: `privacy.check` is asked for it with the chat in scope, and a
-local alias passes. The picture goes as a data URL in an OpenAI-style multimodal message.
+`privacy.check` is asked for the alias with the chat in scope: a machine with a local model
+keeps it local; without one the alias becomes its cloud twin `small` for a chat that may go to
+the cloud, and `LocalModelUnavailableError` is raised for a `local_only` chat (the caller says
+so and goes on without a description). The picture goes as a data URL in an OpenAI-style
+multimodal message.
 `ChatMessage.content` of `homedeck_common.llm` is a plain string, so the multimodal message
 is a subclass that serialises its parts; `LlmClient` only calls `to_wire()`.
 """

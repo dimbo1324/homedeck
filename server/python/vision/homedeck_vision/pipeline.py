@@ -28,7 +28,7 @@ from homedeck_common.events import (
 )
 from homedeck_common.llm import LlmError
 from homedeck_common.logging import get_logger, note, process, skipped
-from homedeck_common.privacy import PrivacyError
+from homedeck_common.privacy import LocalModelUnavailableError, PrivacyError
 from homedeck_common.shutdown import sleep_or_stop
 from homedeck_vision import documents, ocr, store
 from homedeck_vision.config import VisionConfig
@@ -38,6 +38,8 @@ from homedeck_vision.paths import UnsafePathError, resolve_archive_file
 log = get_logger(__name__)
 
 GPU_HOLDER = "vision"
+#: Said in the `error` column of a done row whose picture was not described (Q72 item 2).
+NO_DESCRIPTION = "no description: this machine has no local model for a private chat"
 #: An OCR failure on this delivery or later is final.
 OCR_ATTEMPTS = 3
 
@@ -180,14 +182,20 @@ class Pipeline:
         else:
             text = await self._ocr(job, path, attempt)
         description: Description | None = None
+        missing: str | None = None
         if self._needs_description(text, job.candidate):
-            description = await self._describe(job, path)
+            try:
+                description = await self._describe(job, path)
+            except LocalModelUnavailableError:
+                missing = NO_DESCRIPTION
+                note("llm_skipped", "no_local_model")
         await self._finish_photo(
             job,
             text,
             description.text if description else None,
             description.model if description else f"tesseract:{self._config.ocr_languages}",
             fresh=True,
+            missing=missing,
         )
 
     async def _ocr(self, job: MediaJob, path: Path, attempt: int) -> str:
@@ -228,6 +236,8 @@ class Pipeline:
                 described = await self._describer.describe(
                     job.chat_id, [url for _msg_id, url in members]
                 )
+        except LocalModelUnavailableError:
+            raise
         except (BusError, PrivacyError) as error:
             raise HandlerRetry(f"the picture model could not be used: {error}") from error
         except LlmError as error:
@@ -267,7 +277,14 @@ class Pipeline:
         return images
 
     async def _finish_photo(
-        self, job: MediaJob, text: str, description: str | None, model: str, *, fresh: bool
+        self,
+        job: MediaJob,
+        text: str,
+        description: str | None,
+        model: str,
+        *,
+        fresh: bool,
+        missing: str | None = None,
     ) -> None:
         kind = "vision" if description else "ocr"
         try:
@@ -280,6 +297,7 @@ class Pipeline:
                 pages=None,
                 model=model,
                 save_blob=fresh,
+                note=missing,
             )
         except (asyncpg.PostgresError, OSError) as error:
             raise HandlerRetry(f"database: {type(error).__name__}") from error

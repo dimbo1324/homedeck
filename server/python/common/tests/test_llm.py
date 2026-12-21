@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 import pytest
-from common_helpers import Recorder, captured_logs
+from common_helpers import WITH_LOCAL, Recorder, captured_logs
 
 from homedeck_common import llm as llm_module
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient, LlmError, strip_fence
@@ -11,7 +11,7 @@ from homedeck_common.privacy import CheckedAlias, ModelAlias
 from homedeck_common.secrets import SecretStr
 
 SMART = CheckedAlias.without_chat_data(ModelAlias.SMART)
-LOCAL = CheckedAlias.without_chat_data(ModelAlias.SMART_LOCAL)
+LOCAL = CheckedAlias.without_chat_data(ModelAlias.SMART_LOCAL, WITH_LOCAL)
 URL = "http://litellm:4000"
 
 

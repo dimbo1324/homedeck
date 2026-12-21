@@ -34,6 +34,7 @@ async def no_progress() -> None:
     return None
 
 
+@pytest.mark.usefixtures("with_local_model")
 @respx.mock
 async def test_labels_are_refined_by_the_local_model_and_cut_to_length() -> None:
     long_label = "Очень " * 40
@@ -70,6 +71,7 @@ async def test_keywords_stand_in_when_the_model_fails() -> None:
     assert clusters[1].label == "topic"
 
 
+@pytest.mark.usefixtures("with_local_model")
 @respx.mock
 async def test_only_the_largest_topics_are_sent_to_the_model() -> None:
     route = respx.post(URL).mock(
