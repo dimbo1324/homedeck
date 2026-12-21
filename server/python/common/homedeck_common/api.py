@@ -74,6 +74,7 @@ class WakeSummary(Model):
 
 class StatusReport(Model):
     at: Timestamp
+    version: str = ""
     uptime_s: int
     services: list[ServiceHealth]
     collector: CollectorStatus | None = None

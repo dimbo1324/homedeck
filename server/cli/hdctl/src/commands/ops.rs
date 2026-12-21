@@ -14,8 +14,13 @@ pub(crate) async fn status(context: &Context) -> Result<(), CliError> {
 }
 
 fn render_status(report: StatusReport) -> String {
+    let name = if report.version.is_empty() {
+        "HomeDeck Server".to_string()
+    } else {
+        format!("HomeDeck Server {}", report.version)
+    };
     let mut out = format!(
-        "HomeDeck Server at {}, control API up {}\n",
+        "{name} at {}, control API up {}\n",
         time(report.at),
         duration(report.uptime_s)
     );

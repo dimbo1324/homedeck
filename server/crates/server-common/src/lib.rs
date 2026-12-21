@@ -37,6 +37,7 @@ pub mod storage;
 pub mod subjects;
 pub mod time;
 pub mod tree;
+pub mod version;
 
 pub use error::{CommonError, Result};
 pub use secret::SecretString;

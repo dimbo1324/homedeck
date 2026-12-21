@@ -35,7 +35,7 @@ heading or a period line keeps the stored ones.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/v1/status` | — | `StatusReport` |
+| GET | `/v1/status` | — | `StatusReport` (carries the server `version`) |
 | GET | `/v1/chats` | — | `[ChatView]` |
 | POST | `/v1/chats` | `AddChat` | `ChatView` |
 | PATCH | `/v1/chats/{key}` | `UpdateChat` | `ChatView` |

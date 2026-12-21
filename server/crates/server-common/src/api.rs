@@ -56,6 +56,10 @@ pub struct Accepted {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusReport {
     pub at: Timestamp,
+    /// The server's version (`server_common::version::VERSION`); empty from a server that
+    /// does not say.
+    #[serde(default)]
+    pub version: String,
     pub uptime_s: i64,
     pub services: Vec<ServiceHealth>,
     pub collector: Option<crate::ctl::CollectorStatus>,

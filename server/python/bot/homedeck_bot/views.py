@@ -61,7 +61,10 @@ def _collector_chat(chat: CollectorChat, now: datetime) -> str:
 
 
 def status(report: StatusReport, tz: ZoneInfo) -> str:
-    lines = [texts.STATUS_TITLE, f"Время работы: {fmt_duration(report.uptime_s)}", ""]
+    lines = [texts.STATUS_TITLE]
+    if report.version:
+        lines.append(f"Версия: {esc(report.version)}")
+    lines += [f"Время работы: {fmt_duration(report.uptime_s)}", ""]
     lines.append("<b>Сервисы</b>")
     for service in report.services:
         icon = texts.SERVICE_STATES.get(service.state, "⚪")

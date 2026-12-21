@@ -30,6 +30,7 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> ApiResult<Statu
     let window = state.config.gpu.night_window.clone();
     Ok(Json(StatusReport {
         at: now,
+        version: server_common::version::VERSION.to_string(),
         uptime_s: i64::try_from(state.started.elapsed().as_secs()).unwrap_or(i64::MAX),
         services: services?,
         collector_seen_at: snapshot.as_ref().map(|cached| cached.seen_at),

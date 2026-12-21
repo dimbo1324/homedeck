@@ -27,7 +27,8 @@ fn report() -> serde_json::Value {
         "disk": { "path": "/data/archive", "total_bytes": 1073741824, "free_bytes": 536870912 },
         "gpu": { "holder": "transcriber", "night_window": "01:00-07:00", "in_night_window": false },
         "last_wake": { "at": "2026-12-20T08:00:00Z", "down_since": "2026-12-19T22:00:00Z", "downtime_s": 28800, "chats_catching_up": 3, "missed_jobs": [] },
-        "failed_jobs_24h": 2
+        "failed_jobs_24h": 2,
+        "version": "0.1.0"
     })
 }
 
@@ -35,6 +36,7 @@ fn report() -> serde_json::Value {
 fn the_status_text_covers_every_section() {
     let text = render_status(serde_json::from_value::<StatusReport>(report()).expect("a report"));
     for needle in [
+        "HomeDeck Server 0.1.0 at",
         "control API up 2 h 0 min",
         "collector",
         "unknown",
