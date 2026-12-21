@@ -362,13 +362,13 @@ def test_the_gate_lets_html_and_pdf_through_and_names_the_rest() -> None:
     assert caught.value.transient
 
 
-async def test_logs_carry_the_hash_and_the_domain_and_never_the_url_or_the_page(
+async def test_logs_carry_the_hash_and_never_the_address_or_the_page(
     config: LinkerConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(extract, "extract_html", html_stub(lambda: extracted(SECRET_TEXT * 20)))
     monkeypatch.setattr(extract, "looks_script_rendered", script_stub(lambda: False))
     event = link("https://example.org/private/path?token=SECRETQUERY&x=1")
-    allowed = {"event", "log_level", "url_hash", "domain", "status", "took_ms", "reason"}
+    allowed = {"event", "log_level", "url_hash", "reason"}
     with structlog.testing.capture_logs() as captured:
         ok, _, _ = make(config, reply())
         await ok.process(event, final_attempt=False)
@@ -379,7 +379,7 @@ async def test_logs_carry_the_hash_and_the_domain_and_never_the_url_or_the_page(
         await blocked.process(event, final_attempt=False)
     assert captured, "something was logged"
     rendered = str(captured)
-    for forbidden in ["SECRETQUERY", "/private/path", SECRET_TEXT, "token="]:
+    for forbidden in ["SECRETQUERY", "example.org", "/private/path", SECRET_TEXT, "token="]:
         assert forbidden not in rendered, forbidden
     for entry in captured:
         assert set(entry) <= allowed, set(entry) - allowed

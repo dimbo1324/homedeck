@@ -44,15 +44,16 @@ def button_name(data: str | None) -> str:
     return base
 
 
-def describe(update: Update, raw_state: str | None) -> tuple[str, str]:
-    """`(kind, name)`: `command`, `button`, `reply` (text inside a dialog) or `question`."""
+def describe(update: Update, raw_state: str | None, commands: frozenset[str]) -> tuple[str, str]:
+    """`(kind, name)`: `command`, `button`, `reply` (text inside a dialog) or `question`. A word
+    after a slash that is no command of the bot is the owner's text, so it is not named."""
     callback: CallbackQuery | None = update.callback_query
     if callback is not None:
         return "button", button_name(callback.data)
     message: Message | None = update.message
     command = command_name(message.text if message is not None else None)
     if command is not None:
-        return "command", command
+        return "command", command if command in commands else "unknown"
     if raw_state is not None and _STATE.fullmatch(raw_state):
         return "reply", raw_state
     return ("reply", "dialog") if raw_state is not None else ("question", "")
@@ -60,6 +61,9 @@ def describe(update: Update, raw_state: str | None) -> tuple[str, str]:
 
 class CommandLogMiddleware(BaseMiddleware):
     """Registered after the owner check: strangers never reach it."""
+
+    def __init__(self, commands: frozenset[str]) -> None:
+        self._commands = commands
 
     async def __call__(
         self,
@@ -69,6 +73,6 @@ class CommandLogMiddleware(BaseMiddleware):
     ) -> Any:
         if not isinstance(event, Update):
             return await handler(event, data)
-        kind, name = describe(event, data.get("raw_state"))
+        kind, name = describe(event, data.get("raw_state"), self._commands)
         async with process("bot.command", kind=kind, name=name):
             return await handler(event, data)

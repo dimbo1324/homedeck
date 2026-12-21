@@ -51,13 +51,17 @@ COMMANDS = [
     BotCommand(command="help", description="Справка"),
 ]
 
+# Every command a handler answers; the ones after the menu are not offered in it.
+COMMAND_NAMES = frozenset(item.command for item in COMMANDS) | {"start", "cancel", "logout", "trim"}
+
 
 def build_dispatcher(
     ctx: BotContext, storage: BaseStorage, control: ControlApiClient, redis: Redis
 ) -> Dispatcher:
+    """Once per process: the routers are modules' own, and aiogram attaches a router only once."""
     dispatcher = Dispatcher(storage=storage, ctx=ctx)
     dispatcher.update.outer_middleware(OwnerOnlyMiddleware(frozenset(ctx.owners), control, redis))
-    dispatcher.update.outer_middleware(CommandLogMiddleware())
+    dispatcher.update.outer_middleware(CommandLogMiddleware(COMMAND_NAMES))
     routers: list[Router] = [
         common.router,
         login.router,

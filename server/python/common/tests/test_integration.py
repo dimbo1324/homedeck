@@ -13,7 +13,13 @@ from homedeck_common import db, gpu_lock, subjects
 from homedeck_common.bus import Bus, ConsumerSpec, Delivery, HandlerRetry, run_consumer
 from homedeck_common.errors import GpuBusyError
 from homedeck_common.events import Alert, AlertLevel
-from homedeck_common.privacy import ModelAlias, PgLocalOnly, Scope, check
+from homedeck_common.privacy import (
+    LocalModelUnavailableError,
+    ModelAlias,
+    PgLocalOnly,
+    Scope,
+    check,
+)
 from homedeck_common.secrets import SecretStr
 from homedeck_common.settings import NatsEnv, PostgresEnv
 
@@ -107,6 +113,7 @@ class TestPostgres:
         assert await db.prune(pool) == 1
         assert await db.ping(pool) is None
 
+    @pytest.mark.usefixtures("with_local_model")
     async def test_privacy_lookup_against_the_real_table(self, pool: Any) -> None:
         await pool.execute("INSERT INTO chats VALUES (1, false), (2, true)")
         lookup = PgLocalOnly(pool)
@@ -120,6 +127,15 @@ class TestPostgres:
         assert (
             await check(ModelAlias.SMART, Scope.all_chats(), lookup)
         ).alias is ModelAlias.SMART_LOCAL
+
+    @pytest.mark.usefixtures("without_local_model")
+    async def test_without_a_local_model_a_private_chat_is_refused(self, pool: Any) -> None:
+        await pool.execute("INSERT INTO chats VALUES (1, false), (2, true)")
+        lookup = PgLocalOnly(pool)
+        assert (await check(ModelAlias.SMART, Scope.chats([1]), lookup)).alias is ModelAlias.SMART
+        for scope in [Scope.chats([1, 2]), Scope.chats([1, 99]), Scope.all_chats()]:
+            with pytest.raises(LocalModelUnavailableError):
+                await check(ModelAlias.SMART, scope, lookup)
 
 
 class TestNats:

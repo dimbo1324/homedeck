@@ -59,4 +59,4 @@ class OwnerOnlyMiddleware(BaseMiddleware):
         try:
             await self._control.for_actor(f"tg:{user_id}").audit(record)
         except ApiError as error:
-            log.warning("could not audit a stranger", code=error.code)
+            log.warning("could not audit a stranger", reason=error.code)

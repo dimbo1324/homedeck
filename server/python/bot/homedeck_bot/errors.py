@@ -45,7 +45,7 @@ async def on_api_error(event: ErrorEvent, bot: Bot) -> bool:
     error = event.exception
     if not isinstance(error, ApiError):
         return False
-    log.warning("API call failed", code=error.code, status=error.status)
+    log.warning("API call failed", reason=error.code, status=error.status)
     note("api_error", error.code)
     await _tell(event, bot, api_error_text(error))
     return True

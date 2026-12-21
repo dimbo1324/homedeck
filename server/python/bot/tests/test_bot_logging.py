@@ -18,6 +18,7 @@ from bot_helpers import (
 from common_helpers import Logs, check_line
 
 from homedeck_bot.digest.publisher import DigestPublisher, PublishOutcome
+from homedeck_bot.dispatcher import COMMAND_NAMES
 from homedeck_bot.errors import on_api_error
 from homedeck_bot.observed import (
     CommandLogMiddleware,
@@ -30,7 +31,7 @@ from homedeck_common.errors import ApiError
 ALLOWED = {
     "ts", "level", "service", "target", "msg", "trace", "process", "within", "outcome",
     "elapsed_ms", "error", "kind", "name", "api_error", "error_type", "hits", "digest_id",
-    "result", "parts", "mode", "status", "code",
+    "result", "parts", "mode", "status", "reason",
 }  # fmt: skip
 WORDS = ["пароль от банка", "super secret question", "hunter2", "SECRETKEY"]
 
@@ -87,13 +88,23 @@ def test_the_name_of_a_button_never_holds_its_payload(data: str | None, expected
 
 
 def test_what_kind_of_update_it_is(bot: FakeBot) -> None:
-    assert describe(make_update(message=make_message(bot, "/hot")), None) == ("command", "hot")
-    assert describe(make_update(message=make_message(bot, "why?")), None) == ("question", "")
-    assert describe(make_update(message=make_message(bot, "123456")), "LoginStates:code") == (
+    assert describe(make_update(message=make_message(bot, "/hot")), None, COMMAND_NAMES) == (
+        "command",
+        "hot",
+    )
+    typo = make_update(message=make_message(bot, "/hunter2 my password"))
+    assert describe(typo, None, COMMAND_NAMES) == ("command", "unknown")
+    assert describe(make_update(message=make_message(bot, "why?")), None, COMMAND_NAMES) == (
+        "question",
+        "",
+    )
+    assert describe(
+        make_update(message=make_message(bot, "123456")), "LoginStates:code", COMMAND_NAMES
+    ) == (
         "reply",
         "LoginStates:code",
     )
-    assert describe(make_update(callback=make_callback(bot, "dg:up:1:2")), None) == (
+    assert describe(make_update(callback=make_callback(bot, "dg:up:1:2")), None, COMMAND_NAMES) == (
         "button",
         "digest.up",
     )
@@ -102,7 +113,7 @@ def test_what_kind_of_update_it_is(bot: FakeBot) -> None:
 async def test_a_command_is_one_info_line_without_its_words(bot: FakeBot, logs: Logs) -> None:
     logs.start("bot")
     update = make_update(message=make_message(bot, "/ask super secret question hunter2"))
-    assert await CommandLogMiddleware()(Handler(), update, {}) == "handled"
+    assert await CommandLogMiddleware(COMMAND_NAMES)(Handler(), update, {}) == "handled"
     (line,) = logs.lines()
     assert (line["process"], line["kind"], line["name"], line["outcome"]) == (
         "bot.command",
@@ -117,7 +128,7 @@ async def test_a_plain_text_is_a_question_and_a_button_has_its_action(
     bot: FakeBot, logs: Logs
 ) -> None:
     logs.start("bot")
-    middleware = CommandLogMiddleware()
+    middleware = CommandLogMiddleware(COMMAND_NAMES)
     await middleware(Handler(), make_update(message=make_message(bot, "пароль от банка")), {})
     await middleware(Handler(), make_update(callback=make_callback(bot, "ch:open:SECRETKEY:1")), {})
     first, second = logs.lines()
@@ -130,7 +141,7 @@ async def test_a_failing_handler_is_a_failed_command(bot: FakeBot, logs: Logs) -
     logs.start("bot")
     update = make_update(message=make_message(bot, "/status"))
     with pytest.raises(RuntimeError):
-        await CommandLogMiddleware()(Handler(RuntimeError("boom")), update, {})
+        await CommandLogMiddleware(COMMAND_NAMES)(Handler(RuntimeError("boom")), update, {})
     assert logs.last()["outcome"] == "failed"
 
 
@@ -145,7 +156,7 @@ async def test_an_api_error_the_dispatcher_answers_is_noted_on_the_command(
         async def __call__(self, _event: Any, data: dict[str, Any]) -> bool:
             return await on_api_error(event, bot)
 
-    await CommandLogMiddleware()(Answering(), update, {})
+    await CommandLogMiddleware(COMMAND_NAMES)(Answering(), update, {})
     done = next(line for line in logs.lines() if line["msg"] == "finished")
     assert done["api_error"] == "unavailable"
     check_all(logs)
@@ -153,7 +164,7 @@ async def test_an_api_error_the_dispatcher_answers_is_noted_on_the_command(
 
 async def test_strangers_are_not_logged_by_it(bot: FakeBot, logs: Logs) -> None:
     logs.start("bot")
-    await CommandLogMiddleware()(Handler(), SimpleNamespace(), {})  # pyright: ignore[reportArgumentType]
+    await CommandLogMiddleware(COMMAND_NAMES)(Handler(), SimpleNamespace(), {})  # pyright: ignore[reportArgumentType]
     assert logs.lines() == []
 
 

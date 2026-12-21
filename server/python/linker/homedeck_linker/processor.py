@@ -6,7 +6,6 @@ unless this is the last delivery, when it is recorded as a result instead.
 """
 
 import asyncio
-import time
 from urllib.parse import urlsplit
 
 import httpx
@@ -72,7 +71,6 @@ class Processor:
             return await self._process(link, final_attempt)
 
     async def _process(self, link: LinkFound, final_attempt: bool) -> LinkResult:
-        started = time.monotonic()
         normalized = urls.normalize(link.url)
         host = urls.domain(normalized) if normalized else None
         base = LinkResult(
@@ -90,16 +88,12 @@ class Processor:
                 and self._is_transient(problem)
                 and not final_attempt
             ):
-                log.info(
-                    "will retry", url_hash=link.url_hash, domain=base.domain, reason=problem.status
-                )
+                log.info("will retry", url_hash=link.url_hash, reason=problem.status)
                 raise Transient(problem.reason) from problem
             result = base.model_copy(update={"status": problem.status, "error": problem.reason})
-        note("domain", result.domain)
         note("status", result.status)
         note("chars", len(result.text or ""))
         note("kind", _kind(result))
-        note("took_ms", int((time.monotonic() - started) * 1000))
         if result.status == "skipped":
             skipped()
         return result

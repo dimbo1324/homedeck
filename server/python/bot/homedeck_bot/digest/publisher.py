@@ -180,7 +180,7 @@ class DigestPublisher:
                     rendering.telegraph_title or "Дайджест", rendering.telegraph_nodes
                 )
             except TelegraphError as error:
-                log.warning("Telegraph unavailable; posting the parts instead", code=error.code)
+                log.warning("Telegraph unavailable; posting the parts instead", reason=error.code)
             else:
                 return Progress(mode="telegraph", telegraph_url=url)
         return Progress(mode="parts")
@@ -241,7 +241,7 @@ class DigestPublisher:
                     log.warning(
                         "scheduled publication hit an API error",
                         digest_id=digest_id,
-                        code=error.code,
+                        reason=error.code,
                     )
                     if error.code == "not_found":
                         await self._redis.zrem(SCHEDULE_KEY, raw)

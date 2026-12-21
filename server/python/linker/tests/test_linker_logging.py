@@ -23,8 +23,8 @@ from homedeck_linker.processor import Transient
 
 ALLOWED = {
     "ts", "level", "service", "target", "msg", "trace", "process", "within", "outcome",
-    "elapsed_ms", "error", "url_hash", "final_attempt", "domain", "status", "chars", "kind",
-    "took_ms", "reason",
+    "elapsed_ms", "error", "url_hash", "final_attempt", "status", "chars", "kind",
+    "reason",
 }  # fmt: skip
 FORBIDDEN = ["SECRETQUERY", "/private/path", SECRET_TEXT, "token=", "example.org/private"]
 
@@ -56,7 +56,7 @@ async def test_a_page_is_one_info_line_with_its_hash(logs: Logs, config: LinkerC
         "ok",
         event.url_hash,
     )
-    assert (line["status"], line["kind"], line["domain"]) == ("ok", "page", "example.org")
+    assert (line["status"], line["kind"]) == ("ok", "page")
     assert line["chars"] > 0
     check_all(logs)
 
