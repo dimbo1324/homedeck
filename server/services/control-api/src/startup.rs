@@ -26,7 +26,8 @@ use crate::cleanup::CleanupGate;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
 use crate::storage::StorageGate;
 use crate::{
-    collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, spending, storage,
+    collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, spending,
+    storage,
 };
 
 const DEFAULT_LITELLM_DATABASE: &str = "litellm";

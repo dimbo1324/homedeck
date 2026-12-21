@@ -4,8 +4,8 @@ mod digest;
 mod ops;
 mod query;
 mod report;
-mod storage;
 mod spending;
+mod storage;
 mod telegram;
 
 use std::io::{BufRead, IsTerminal, Write};
