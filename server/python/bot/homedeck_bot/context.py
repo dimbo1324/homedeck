@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from aiogram import Bot
 from redis.asyncio import Redis
 
+from homedeck_bot.presets import PresetStore
 from homedeck_bot.stores import AlertCollapser, ConfirmationStore, ConversationStore, TokenStore
 from homedeck_common.clients import AgentClient, ControlApiClient
 from homedeck_common.settings import ServerConfig
@@ -25,6 +26,7 @@ class BotContext:
     questions: TokenStore
     conversations: ConversationStore
     alerts: AlertCollapser
+    presets: PresetStore
 
     def api(self, user_id: int) -> ControlApiClient:
         return self.control.for_actor(f"tg:{user_id}")

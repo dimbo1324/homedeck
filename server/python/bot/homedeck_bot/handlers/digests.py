@@ -27,21 +27,28 @@ def _uid(message: Message) -> int:
     return message.from_user.id if message.from_user else 0
 
 
-@router.message(Command("digest"))
-async def digest_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    period, target = split_digest_args(command.args or "")
-    body = BuildDigest(period=period, target=target)
-    await ctx.api(_uid(message)).build_digest(body)
+async def build_digest(message: Message, ctx: BotContext, user_id: int, arguments: str) -> None:
+    period, target = split_digest_args(arguments)
+    await ctx.api(user_id).build_digest(BuildDigest(period=period, target=target))
     await reply(message, texts.DIGEST_BUILD_STARTED)
 
 
-@router.message(Command("digests"))
-async def digests_command(message: Message, ctx: BotContext) -> None:
-    api = ctx.api(_uid(message))
+async def show_digests(message: Message, ctx: BotContext, user_id: int) -> None:
+    api = ctx.api(user_id)
     mode = await api.digest_mode()
     digests = (await api.list_digests())[:LIST_LIMIT]
     text = views.digests_list(digests, mode.mode.value, mode.auto_publish_after_hours, ctx.tz)
     await reply(message, text, digests_list_kb(digests, mode.mode))
+
+
+@router.message(Command("digest"))
+async def digest_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
+    await build_digest(message, ctx, _uid(message), command.args or "")
+
+
+@router.message(Command("digests"))
+async def digests_command(message: Message, ctx: BotContext) -> None:
+    await show_digests(message, ctx, _uid(message))
 
 
 async def _finish(query: CallbackQuery, note: str) -> None:

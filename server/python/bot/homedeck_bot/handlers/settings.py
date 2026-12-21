@@ -26,10 +26,14 @@ def _uid(message: Message) -> int:
     return message.from_user.id if message.from_user else 0
 
 
+async def show_settings(message: Message, ctx: BotContext, user_id: int) -> None:
+    view = await ctx.api(user_id).settings()
+    await reply(message, views.settings(view, ctx.tz), settings_kb(view))
+
+
 @router.message(Command("settings"))
 async def settings_command(message: Message, ctx: BotContext) -> None:
-    view = await ctx.api(_uid(message)).settings()
-    await reply(message, views.settings(view, ctx.tz), settings_kb(view))
+    await show_settings(message, ctx, _uid(message))
 
 
 @router.callback_query(SettingsCb.filter())

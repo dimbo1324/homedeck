@@ -19,14 +19,17 @@ router = Router(name="interests")
 MAX_EXAMPLE_CHARS = 1000
 
 
-@router.message(Command("interests"))
-async def interests_command(message: Message, ctx: BotContext) -> None:
-    user_id = message.from_user.id if message.from_user else 0
+async def show_interests(message: Message, ctx: BotContext, user_id: int) -> None:
     view = await ctx.api(user_id).interests()
     builder = InlineKeyboardBuilder()
     if view.topics:
         builder.button(text=texts.INTEREST_ADD, callback_data=InterestCb(action="add"))
     await reply(message, views.interests(view), builder.as_markup() if view.topics else None)
+
+
+@router.message(Command("interests"))
+async def interests_command(message: Message, ctx: BotContext) -> None:
+    await show_interests(message, ctx, message.from_user.id if message.from_user else 0)
 
 
 @router.callback_query(InterestCb.filter())

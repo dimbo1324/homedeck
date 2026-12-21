@@ -20,6 +20,8 @@ from homedeck_bot.handlers import (
     interests,
     jobs,
     login,
+    menu,
+    prompts,
     search,
     settings,
     status,
@@ -31,6 +33,8 @@ from homedeck_common.errors import ApiError
 ALLOWED_UPDATES = ["message", "callback_query"]
 
 COMMANDS = [
+    BotCommand(command="menu", description="Меню: все действия кнопками"),
+    BotCommand(command="prompts", description="Готовые запросы"),
     BotCommand(command="status", description="Состояние сервера"),
     BotCommand(command="chats", description="Чаты и управление"),
     BotCommand(command="add", description="Добавить чат"),
@@ -64,6 +68,8 @@ def build_dispatcher(
     dispatcher.update.outer_middleware(CommandLogMiddleware(COMMAND_NAMES))
     routers: list[Router] = [
         common.router,
+        menu.router,
+        prompts.router,
         login.router,
         chats.router,
         digests.router,

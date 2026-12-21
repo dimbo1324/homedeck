@@ -33,17 +33,23 @@ async def _forget(message: Message) -> None:
         log.warning("could not delete a login message", error_type=type(error).__name__)
 
 
-@router.message(Command("login"))
-async def login_command(message: Message, state: FSMContext) -> None:
+async def begin_login(message: Message, state: FSMContext) -> None:
     await state.set_state(LoginFlow.phone)
     await reply(message, texts.LOGIN_PHONE_PROMPT)
 
 
+async def begin_logout(message: Message, ctx: BotContext, user_id: int) -> None:
+    await confirm.ask_confirmation(ctx, message, user_id, confirm.LOGOUT, {}, texts.LOGOUT_ASK)
+
+
+@router.message(Command("login"))
+async def login_command(message: Message, state: FSMContext) -> None:
+    await begin_login(message, state)
+
+
 @router.message(Command("logout"))
 async def logout_command(message: Message, ctx: BotContext) -> None:
-    await confirm.ask_confirmation(
-        ctx, message, _uid(message), confirm.LOGOUT, {}, texts.LOGOUT_ASK
-    )
+    await begin_logout(message, ctx, _uid(message))
 
 
 async def _report(message: Message, state: FSMContext, result: LoginState) -> None:

@@ -13,6 +13,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.types import MenuButtonCommands
 from redis.asyncio import Redis
 
 from homedeck_bot import __version__
@@ -21,6 +22,7 @@ from homedeck_bot.context import BotContext
 from homedeck_bot.digest.publisher import DigestPublisher
 from homedeck_bot.digest.telegraph import TelegraphClient
 from homedeck_bot.dispatcher import ALLOWED_UPDATES, COMMANDS, build_dispatcher
+from homedeck_bot.presets import PresetStore
 from homedeck_bot.stores import (
     ASK_TTL,
     SEARCH_TTL,
@@ -65,6 +67,7 @@ async def _prepare_bot(bot: Bot) -> None:
     try:
         await bot.delete_webhook(drop_pending_updates=False)
         await bot.set_my_commands(COMMANDS)
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
     except TelegramAPIError as error:
         log.warning("could not prepare the bot", error_type=type(error).__name__)
 
@@ -104,6 +107,7 @@ async def run() -> int:
         questions=TokenStore(redis, "bot:ask", ASK_TTL),
         conversations=ConversationStore(redis),
         alerts=AlertCollapser(redis),
+        presets=PresetStore(env.paths.presets_toml()),
     )
     publisher = DigestPublisher(bot, control, redis, TelegraphClient(redis, http), owners)
     dispatcher = build_dispatcher(ctx, storage, control, redis)

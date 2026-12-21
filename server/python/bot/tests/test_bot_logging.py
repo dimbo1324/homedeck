@@ -22,6 +22,7 @@ from homedeck_bot.dispatcher import COMMAND_NAMES
 from homedeck_bot.errors import on_api_error
 from homedeck_bot.observed import (
     CommandLogMiddleware,
+    button_fields,
     button_name,
     command_name,
     describe,
@@ -31,7 +32,7 @@ from homedeck_common.errors import ApiError
 ALLOWED = {
     "ts", "level", "service", "target", "msg", "trace", "process", "within", "outcome",
     "elapsed_ms", "error", "kind", "name", "api_error", "error_type", "hits", "digest_id",
-    "result", "parts", "mode", "status", "reason",
+    "result", "parts", "mode", "status", "reason", "preset",
 }  # fmt: skip
 WORDS = ["пароль от банка", "super secret question", "hunter2", "SECRETKEY"]
 
@@ -78,6 +79,13 @@ def test_the_name_of_a_command(text: str | None, expected: str | None) -> None:
         ("cf:SECRETKEY:1", "confirm"),
         ("jb:digest_weekly", "job"),
         ("sp:SECRETKEY:3", "page"),
+        ("mn:search:", "menu.search"),
+        ("mn:logs:control-api", "menu.logs"),
+        ("mn:Bad Item!:", "menu"),
+        ("pr:run:week:0:0", "preset"),
+        ("pr:page::1:0", "prompts.page"),
+        ("pr:run", "preset"),
+        ("pr", "prompts"),
         ("noop", "other"),
         ("ch:Bad Action!:x", "chats"),
         (None, "other"),
@@ -182,4 +190,38 @@ async def test_a_digest_that_is_already_published_is_skipped(
         "skipped",
     )
     assert line["result"] == "already_published"
+    check_all(logs)
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ("pr:run:week_report:0:0", {"preset": "week_report"}),
+        ("pr:run:Bad Id:0:0", {}),
+        ("pr:run:" + "x" * 25 + ":0:0", {}),
+        ("pr:page::1:0", {}),
+        ("mn:search:", {}),
+        (None, {}),
+    ],
+)
+def test_only_a_valid_preset_id_becomes_a_field(data: str | None, expected: dict[str, str]) -> None:
+    assert button_fields(data) == expected
+
+
+async def test_a_preset_press_is_logged_by_its_id_and_never_by_its_prompt(
+    bot: FakeBot, logs: Logs
+) -> None:
+    logs.start("bot")
+    middleware = CommandLogMiddleware(COMMAND_NAMES)
+    await middleware(
+        Handler(), make_update(callback=make_callback(bot, "pr:run:week_report:0:1")), {}
+    )
+    await middleware(Handler(), make_update(callback=make_callback(bot, "mn:search:")), {})
+    preset, menu = logs.lines()
+    assert (preset["kind"], preset["name"], preset["preset"]) == (
+        "button",
+        "preset",
+        "week_report",
+    )
+    assert (menu["name"], "preset" in menu) == ("menu.search", False)
     check_all(logs)

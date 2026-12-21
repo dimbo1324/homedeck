@@ -73,16 +73,19 @@ async def ask_again(query: CallbackQuery, callback_data: AskCb, ctx: BotContext)
     )
 
 
-@router.message(Command("hot"))
-async def hot_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
-    word = (command.args or "week").strip().lower() or "week"
-    period = HOT_PERIODS.get(word)
+async def show_hot(message: Message, ctx: BotContext, user_id: int, word: str) -> None:
+    period = HOT_PERIODS.get(word.strip().lower() or "week")
     if period is None:
         await reply(message, texts.HOT_USAGE)
         return
-    user_id = message.from_user.id if message.from_user else 0
     items = await ctx.agent_for(user_id).hot_topics({"period": period, "k": 10})
     await reply(message, views.hot(items))
+
+
+@router.message(Command("hot"))
+async def hot_command(message: Message, command: CommandObject, ctx: BotContext) -> None:
+    user_id = message.from_user.id if message.from_user else 0
+    await show_hot(message, ctx, user_id, command.args or "week")
 
 
 @router.message(StateFilter(None), F.text, ~F.text.startswith("/"))
