@@ -15,8 +15,8 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T16:20-03:00.** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
-work is on `feat/server-next`:
+**State as of 2026-12-21T16:45-03:00.** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
   then ran for the first time on the owner's PC (profile `cpu`): migrations, an invented chat
@@ -32,8 +32,24 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
 ## Where things are
 
-- `main`, nothing else. The code is `server/`: its own Cargo workspace, and a uv workspace in
-  `server/python`. New work takes a branch from `main`, as everywhere in this repository.
+- The code is `server/`: its own Cargo workspace, and a uv workspace in `server/python`.
+- `main`: what the owner merged. `feat/server-next`: the integration branch of the unbuilt work,
+  checked out in `.claude/worktrees/homedeck-server-patches-4ac589`.
+- Part branches from it, one per piece, each in `.claude/worktrees/next-<name>`; local until they
+  are read by the lead and merged into `feat/server-next`, then their worktrees are removed:
+
+  | Branch | What | State |
+  |---|---|---|
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | being written |
+  | `feat/next-doctor` | `hdctl doctor`, the one-command check | being written |
+  | `feat/next-answers` | ratings of answers, then the spending guard | ratings being finished, guard not started |
+  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 being finished |
+  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
+  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | not started |
+
+  `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
+  given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
+  storage. **At most two subagents at once** (owner, 2026-12-21): they share the usage limit.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -152,11 +168,10 @@ In this order; one item, one branch or a few commits. Each is specified in
    can try each key; the control API has no way out), the Markdown export (item 16: digests, saved
    answers and reports into `exports/`, Obsidian front matter).
 7. The table of what works without what (item 12): a document, after the first run with keys.
-8. Storage in parts (Q72 item 4, second half): **a design first, for the owner to read.** A
-   container sees only what is mounted, so a new disk means a script that writes a compose
-   override and recreates containers; the archive is one folder per chat whose `state.json`
-   lists its parts (`homedeck-chats`, byte for byte), so a chat cannot simply continue
-   elsewhere; Postgres in a Docker volume cannot use a tablespace on NTFS.
+8. Storage in parts (Q72 item 4, second half): the design is written, `server/docs/storage-parts.md`,
+   and told to the owner; the code follows it in eight steps (shared module; the collector's
+   switch; the indexer; transcriber and vision; the control API; the doors; `storage.ps1`;
+   documents). The rule that matters most: a part that is not online never causes a deletion.
 9. The contract gaps listed under "Next, in order".
 
 ## Designing and reviewing against Q72 and Q73
