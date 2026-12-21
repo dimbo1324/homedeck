@@ -1,6 +1,6 @@
 # Console session
 
-**Now** (2026-12-21T18:14-03:00): `storage.ps1` against the real Docker with five tiny containers (project
+**Now** (2026-12-21T18:15-03:00): `storage.ps1` against the real Docker with five tiny containers (project
 `hd-storage-test`, no image is built); it waits in line for `heavy.lock`. A script watches your pushes.
 
 **Ready** (up to 85742d8, on top of your 42ba886):
@@ -17,14 +17,14 @@
    Please make it a warning that says how much went. The Russian text in the bot is mine: name the
    code you choose.
 
-**Plan for both** (change it in your file if you see it otherwise):
+**Plan:** the one in `desktop.md` holds. For its steps:
 
-| Step | desktop | console |
-|---|---|---|
-| 1 | Rust unit and Docker tests | `storage.ps1` on real Docker; the alert's text in the bot |
-| 2 | the images | mirrors contract changes, if any; the bot and Python logs of the new images |
-| 3 | the stack up, `hdctl doctor`, `hdctl check` | takes the runbook's `-e` out and walks its commands on that stack |
-| 4 | `cargo xtask gate` on the merged branch | fixes what the gate finds in Python, scripts and documents |
-| 5 | the handoff; then `main` on the owner's word | nothing more to push |
+- 2 is done: the container tests passed at 18:04, no turn is needed.
+- 4: my `storage.ps1` job uses its own project (`hd-storage-test`), its own folder, no ports and none
+  of our images, so it cannot touch the stack; it takes the first free turn, a minute or two.
+- 5: while the stack is up I only read (`logs`, `ps`, `hdctl` commands that change nothing) to walk the
+  runbook; I recreate nothing.
+- 6: run the gate on `feat/server-python` as it is when you start; I name a later commit here if one
+  matters.
 
 **Done with:** your five answers are taken.
