@@ -337,7 +337,8 @@ handoff with local-only analysis.
 
 ## Repository map
 
-Crates, desktop modules and tooling areas: `16-repository-map.md`.
+Crates, desktop modules and tooling areas: `16-repository-map.md`. Work in `server/` also
+obeys `server/docs/conventions.md` (owner requirements Q72, Q73).
 
 ## Internal vs external documents
 
@@ -346,7 +347,7 @@ to exactly one audience.
 
 **Internal — everything in `docs/__arch__/`.** For whoever builds this: `BLUEPRINT.md`
 (the specification), `ROADMAP.md` (the plan and what is done), `open-questions.md` (owner
-decisions). The legacy implementation is no longer in the tree: it lives in git history
+decisions), `server-handoff.md` (the server's state). The legacy implementation is no longer in the tree: it lives in git history
 (`.ai/project/14-legacy-reference.md`). No external document links to them; rule modules and code comments may.
 
 **External.** For whoever picks the product up: `README.md`, `CHANGELOG.md`,

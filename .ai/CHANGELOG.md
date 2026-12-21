@@ -6,6 +6,16 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-21 — the server's own rules are reachable from the shared ones
+
+**Changed.** `project/10-project-map.md` says that work in `server/` also obeys
+`server/docs/conventions.md` and names `docs/__arch__/server-handoff.md` among the internal
+documents; `project/16-repository-map.md` describes `server/` and what to read before working
+there. **Why.** The owner's requirements for the server (Q72, Q73) are rules in
+`server/docs/conventions.md`, and nothing in `.ai/` led an assistant to them; Q73 also moves the
+handoff between sessions from the owner's desktop into the repository. **Decided by** the owner
+(2026-12-20, Q72 and Q73; asked again to make future assistants take them into account).
+
 ## 2026-12-20 — HomeDeck Server in the gate
 
 **Changed.** `project/11-commands.md` names the command `cargo xtask server [--docker]`, and
