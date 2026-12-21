@@ -50,9 +50,17 @@ bytes = "1"
 axum = { version = "0.8", features = ["macros"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["trace", "timeout", "limit"] }
-# The event bus. Default features carry the `ring` crypto provider (no aws-lc, whose
-# OpenSSL-licensed part `deny.toml` does not allow).
-async-nats = "0.53"
+# The event bus. `ring` is the crypto provider (no aws-lc, whose OpenSSL-licensed part
+# `deny.toml` does not allow). Without `nkeys`: the services sign in with a user and a
+# password, and it brings a curve25519-dalek with an open advisory (RUSTSEC-2026-0620).
+async-nats = { version = "0.53", default-features = false, features = [
+  "ring",
+  "jetstream",
+  "kv",
+  "nuid",
+  "server_2_10",
+  "server_2_11",
+] }
 # Postgres without TLS: the database is reached only over the internal Docker network.
 # Runtime queries (`query_as` + `FromRow`), never the `query!` macros, so a build needs no
 # live database and no offline query data.
@@ -79,7 +87,7 @@ reqwest = { version = "0.12", default-features = false, features = [
   "gzip",
 ] }
 ureq = { version = "3", default-features = false, features = ["json"] }
-# MCP over Streamable HTTP (agent). Licence to be confirmed by `cargo deny` before release.
+# MCP over Streamable HTTP (agent). Without its default `chrono`, which is unmaintained.
 rmcp = { version = "3.9", default-features = false, features = [
   "server",
   "macros",
