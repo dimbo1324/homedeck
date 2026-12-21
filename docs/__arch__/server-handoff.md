@@ -111,8 +111,8 @@ database stays, `archive_progress` and `archive_state` are emptied and `messages
 set to NULL, because the indexer would otherwise take the first new part for a trim and delete the
 old messages from the search. Look first at: `Host::while_stopped` (a command still holding the
 collector makes the wipe answer `busy`); the SQL of `cleanup/database.rs`; `stream.purge()` on
-async-nats 0.53; `CleanupCb`'s packed form in the bot's tests. Missing: a test over the sources
-that neither the agent nor `server-tools` can reach a cleanup.
+async-nats 0.53; `CleanupCb`'s packed form in the bot's tests. A test over the sources
+keeps the agent and `server-tools` away from it (`selfcheck/tests.rs`).
 
 **Reports and the disk watch** (the Rust half): migration
 `0005_process_figures_and_reports.sql`; `control-api/src/reports/` (figures gathered while the logs
@@ -129,12 +129,8 @@ The doors: `homedeck_bot/report_views.py`, `/report` and its menu item, the two 
 codes in `consumers.py`, `hdctl report`, the Python mirror; the lead compared every code and growth
 subject of the server with the bot's texts, they match. Also look at: `commands/report.rs`
 (names re-exported from `api.rs` may clash), five lines over 100 columns in `report_views.py`
-(`ruff format` settles them). Missing: **every test of the reports** (figures, hysteresis,
-percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come with the files;
-`schedules/tests.rs` must expect two more default jobs), `logging.md` (what is kept of a line),
-the runbook's disk section, `contracts/http/`.
-
-The control API's unit tests of all this are written and merged; they are complete.
+(`ruff format` settles them). Tests and documents are written: look first at `integration/reports.rs`
+(its disk watch test asserts nothing when more than half of the disk is free).
 
 **Ratings of answers** (complete, with tests): migration `0006_answer_ratings.sql` (an id, the
 alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
@@ -196,7 +192,7 @@ Then the code of Q72 and Q73 is written, and the next step is the owner's word t
 
 ## When building is allowed again
 
-Expect many small errors: about 40 commits were never compiled. In this order:
+Expect many small errors: 68 commits of `server/` were never compiled. In this order:
 
 1. `cargo check --workspace --all-targets` in `server/`, then clippy, then `cargo test --workspace`.
    `Cargo.lock` was edited by hand: let cargo settle it, and look at the difference.
