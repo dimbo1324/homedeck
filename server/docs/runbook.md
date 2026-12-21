@@ -177,6 +177,21 @@ recreate the services that read it (a plain `restart` may keep the old value):
 | `internal_token.txt`, `nats_password.txt`, `pg_password.txt` | every service | `docker compose up -d --force-recreate` (the whole stack); do not change `pg_password.txt` of an existing database without changing it in Postgres too |
 | `mcp_token.txt` | agent | `docker compose up -d --force-recreate agent` |
 
+### A secret stops being valid
+
+The daily `secrets_check` job (07:30) asks each service whether its key is still accepted, and the
+bot checks its own token. When one is refused you get one alert `secret_invalid` naming it (never
+its value); it is not repeated while the secret stays bad. Then:
+
+1. `hdctl doctor` or the bot's secrets view shows which secret and since when (`GET /v1/secrets`).
+2. Issue a new key at the provider (BotFather, the model provider, my.telegram.org), write it to
+   the one file of that secret in `<secrets>`, and recreate the service named in the table above.
+3. The next daily check says `secret_recovered` once; run `hdctl jobs run secrets_check` to not wait.
+
+`secret_expiring` is the reminder for a date you put in `[secrets] expires` of `server.toml`: a
+warning `[secrets] warn_days` ahead (info) and one when the date has passed. It says nothing about
+whether the key still works. A verdict `unknown` (no network, the provider down) raises nothing.
+
 A secret that was shown anywhere (a screenshot, a chat) is compromised: change it, do not just
 delete the message.
 
