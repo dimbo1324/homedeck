@@ -129,6 +129,7 @@ fn weekly_report() -> WeeklyReport {
             p95_ms: 3000,
             previous_tokens: Some(900),
         }],
+        ratings: server_common::api::RatingsWeek::default(),
         growth: vec![GrowthLine {
             subject: "database".into(),
             current: 1000,

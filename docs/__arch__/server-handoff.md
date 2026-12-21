@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T16:45-03:00.** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T16:50-03:00 (paused by the owner; nobody is working).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -40,13 +40,14 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
   | Branch | What | State |
   |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | being written |
-  | `feat/next-doctor` | `hdctl doctor`, the one-command check | being written |
-  | `feat/next-answers` | ratings of answers, then the spending guard | ratings being finished, guard not started |
-  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 being finished |
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the control API's unit tests (about 215) are merged; the rest is listed in "Paused" |
+  | `feat/next-doctor` | `hdctl doctor`, the one-command check | one incomplete commit, pushed, **not merged** |
+  | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard not started |
+  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged |
   | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
   | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | not started |
 
+  All but `feat/next-doctor` stand at the tip of `feat/server-next`.
   `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
   given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
   storage. **At most two subagents at once** (owner, 2026-12-21): they share the usage limit.
@@ -140,8 +141,46 @@ percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come wi
 `schedules/tests.rs` must expect two more default jobs), `logging.md` (what is kept of a line),
 the runbook's disk section, `contracts/http/`.
 
-**First task for the next assistant:** those missing tests and documents, then "What is left to
-write" from item 1.
+The control API's unit tests of all this are written and merged; what is still missing is in
+"Paused" below.
+
+**Ratings of answers** (complete, with tests): migration `0006_answer_ratings.sql` (an id, the
+alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
+/v1/answers/{id}/rating`, `agent/ratings.rs`, the bot's thumbs, `hdctl rate`, the weekly
+report's `ratings`. Look first at `ADD COLUMN id bigserial UNIQUE` with the foreign key on it, and
+clap's `#[value(name = "none")]`.
+
+**Storage in parts, step 1** (`server_common::storage`, `homedeck_common/storage.py`,
+`contracts/storage/keys.json`): the registry, part numbers in keys and media paths, which part is
+online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
+then delete nothing. Look first at the `toml` round trip of `jiff::Timestamp`.
+
+## Paused: where each piece stopped
+
+Take them up in this order, at most two at once; each brief names the branch and the section of
+this file.
+
+1. **`feat/next-report-tests`**, still to write: tests of `hdctl`'s `commands/report.rs`, of the
+   Python side (`report_views.py`, `/report`, the `report_*` codes in `consumers.py`, the two client
+   methods), of `routes/reports.rs`; Docker tests (migration 0005, the upsert with the log watermark
+   run twice, both reports over seeded rows, the routes, one alert and not one every ten minutes);
+   the test over the sources that neither `services/agent` nor `server-tools` can reach a cleanup;
+   `logging.md`, the runbook's disk section, `contracts/http/control-api.md`.
+2. **`feat/next-doctor`** (merge `feat/server-next` into it first). Written in
+   `cli/hdctl/src/`: `layout.rs`, `doctor/{finding,render,stack,docker_api,docker,setup,secrets,
+   models,disk,ports}.rs` with tests; **not wired in**, so never even parsed as part of the crate.
+   Design: each check has an async `gather` that fills a facts enum and a pure `judge(facts) ->
+   Vec<Finding>`; a warning or problem cannot be built without a fix; `Mode` is host or container,
+   and what a mode cannot see is "not checked". To write: `doctor/services.rs` (`/healthz`,
+   `/readyz`, the failing dependency), `doctor/clock.rs`, `doctor/model_calls.rs` (`--models`),
+   `doctor/mod.rs`, the wiring in `main.rs`, `args.rs`, `commands/mod.rs` before the token is
+   resolved, README and runbook. Then the one-command check, not started. The lead's decision for
+   its cleanup: a narrow control API call that purges only the reserved test chat from the index
+   (confirmed and audited like a cleanup), not emptied files that the indexer happens to notice.
+   Unverified: `jiff::fmt::rfc2822::parse`, `TimeZone::iana_name`, the named pipe client.
+3. **`feat/next-answers`**: the spending guard (item 3 below), migration `0007`.
+4. **`feat/next-storage`**: steps 2 to 8 of the design.
+5. **`feat/next-upkeep`** and **`feat/next-contracts`**: items 4 to 7 and 9 below.
 
 ## What is left to write
 
