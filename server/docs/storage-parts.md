@@ -214,3 +214,32 @@ it costs time, not data.
   minute and catches up by itself.
 - The owner plugs in the disk and runs one command on the host; the bot can only say that it is
   time to, and switch to a part that is already attached.
+
+## As built: the control API, the doors, the host script
+
+- **Ownership by part.** `hd_part_number(archive_part)` and `hd_media_part(file_path)`
+  (migration 0009) put a key's part number in one place. An upsert from a lower part never
+  overwrites a row owned by a higher one (messages, saved media), so reading order does not
+  decide who wins. A trim in the active part drops only the rows that part owns and resets the
+  progress of the same chat and months in the other parts, so the messages come back from the
+  older part, at once or when its disk is back.
+- **The switch.** `POST /v1/storage/switch/prepare` and `/run`: only the bot and `hdctl`, a token
+  bound to the actor (the cleanup's `Confirmations`), audited. Backups and exports change only the
+  registry; the archive is the collector's `storage_switch`, which re-reads the registry right
+  before its write and changes only `active.archive`. After a timed-out archive step the other
+  steps are not run and the result says the collector may still finish.
+- **`storage_parts`** is kept by the control API at a switch, once a day (counts) and every five
+  minutes (which parts are online); a part that was online and is not raises the alert
+  `storage_part_offline` and a line in the morning report. Backups and exports are written to the
+  active part and read from every online one; the cleanup covers every online part and names
+  the parts that are not attached (`offline_parts`); the disk watch, the volumes and `/status`
+  look at the active part's disks and every other online part's.
+- **Doors.** `hdctl storage list|switch|join`, the bot's `/storage` (and the menu's button),
+  `GET /v1/storage`. `join` never changes the parts: for every chat, month by month, the records
+  of all parts in part order, the later record of a message winning, media copied, `state.json`
+  rebuilt by `homedeck-chats`.
+- **Host.** `deploy/storage.ps1 add|detach|attach|refresh` writes the registry, the new part's
+  `part.json` (state `empty`) and `compose.storage.yaml` (read-write only for the collector and
+  the control API), and recreates the containers.
+- **Not built.** The Postgres tablespace on a Linux host (`--only database`); a media file of a
+  copied month is not copied (see above).
