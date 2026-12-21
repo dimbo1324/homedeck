@@ -1,0 +1,163 @@
+# Runbook — HomeDeck Server
+
+What to do when something is wrong, in the order to try it. Every command here exists; the
+paths are the defaults of `deploy/setup.ps1` and `deploy/.env.example`.
+
+Conventions used below:
+
+- `compose` means `docker compose` run in `server/deploy` (the folder with `.env`, which
+  holds `COMPOSE_PROFILES`, `HOMEDECK_DATA` and `HOMEDECK_SECRETS`).
+- `hdctl` means `docker compose exec control-api hdctl …`: the command line lives in the
+  control API's image, where the internal token already is.
+- `<data>` is `HOMEDECK_DATA` (default `D:\homedeck-data`), `<secrets>` is `HOMEDECK_SECRETS`
+  (default `C:\homedeck\secrets`).
+- Bot commands (`/status`, `/menu`, …) work only for the owner; `/menu` offers all of them as
+  buttons.
+
+## Start, stop, update, look
+
+```powershell
+cd server\deploy
+docker compose up -d --build        # start (or update after a pull); builds what changed
+docker compose ps                   # what runs, and which container is unhealthy
+docker compose stop                 # stop everything, keep the data
+docker compose up -d <service>      # start or recreate one service
+docker compose logs --tail 100 <service>      # the last lines of one service
+docker compose logs -f --tail 100 <service>  # and follow it
+```
+
+- **Never `docker compose down -v`**: `-v` deletes the volumes (Postgres, the Telegram
+  session, the bus). `docker compose down` without it is safe.
+- **Update**: `git pull`, then `docker compose up -d --build`. Database migrations run when the
+  control API starts. After it, `/status` should show every service `🟢`.
+- **Logs**: in the bot, `/logs <service> [N]` (or `/menu` → Upkeep → Service log); in a
+  browser, Dozzle at `http://<TAILSCALE_IP>:8888` (profile `ops`). The `/status` view is the
+  fastest check of the whole system. How the lines read: `logging.md`.
+- Services whose logs the bot may show: collector, indexer, control-api, agent, analytics,
+  transcriber, enricher, vision, linker, bot, litellm, ollama, nats, valkey, postgres.
+
+## The bot is silent
+
+1. Is it running? `docker compose ps bot`. If not, `docker compose up -d bot`.
+2. `docker compose logs --tail 50 bot`.
+   - `owner.telegram_ids is empty` — set it in `<data>\config\server.toml`, then
+     `docker compose up -d bot`.
+   - Telegram refuses the token — it is wrong or was revoked: see "Change a token or a key".
+   - It restarts in a loop — see "A service keeps restarting".
+3. Does the bot answer to anyone? A stranger gets no reply by design. Check that you write
+   from the account whose id is in `owner.telegram_ids`.
+4. The bot answers but a command fails with "server unavailable": the control API is down.
+   `docker compose ps control-api`, then its logs.
+5. Postgres, NATS or Valkey unhealthy: `docker compose ps`, start with the one that is not
+   `healthy`; the bot and every other service wait for them.
+
+## A disk is full
+
+`/status` shows the free space of the data disk. Free it in this order, the safest first:
+
+1. **Docker's own data** (images, build cache): `docker system df`, then
+   `docker image prune` and `docker builder prune`. Docker Desktop keeps its disk image on the
+   system drive; if that drive is the full one, this is where the space is.
+2. **Old backups** in `<data>\backups\postgres`: delete the oldest by hand. Before deleting
+   anything, read `backups.md`.
+3. **Trim the archive** — irreversible: `/trim <percent> [chat]` (or `/menu` → Upkeep → Trim
+   the archive). It asks for a confirmation and removes the oldest records from the disk.
+4. **Move the data folder** to a bigger disk: stop everything, copy `<data>`, set
+   `HOMEDECK_DATA` in `deploy\.env`, `docker compose up -d`.
+
+Logs rotate by themselves (`json-file`, 20 MB × 5 per container); they do not fill a disk.
+
+## Telegram limits the collection, or signs the session out
+
+- **FloodWait.** Telegram asks the collector to wait. `/status` lists the chats and the
+  seconds. The collector waits that long by itself and goes on; nothing needs restarting, and
+  restarting only costs the wait again. If it happens every day, fewer chats collected at once
+  helps: `/pause <chat>` for the least important.
+- **The session is signed out** (`/status` shows the collector in state `error` or
+  `not_configured`, or every chat shows an error): sign in again, with `/login` in the bot (the phone, then the
+  code **typed with spaces**, `1 2 3 4 5`), or on the server
+  `hdctl telegram login`, which also asks for the 2FA password the bot never asks.
+- **A chat does not collect**: `/chats` marks paused chats `⏸`; `/resume <chat>` continues. A
+  chat the account left or was removed from shows an error in `/status`.
+
+## Change a token or a key
+
+Each secret is one file in `<secrets>`, one line, no trailing spaces. Change the file, then
+recreate the services that read it (a plain `restart` may keep the old value):
+
+| Secret file | Read by | After the change |
+|---|---|---|
+| `bot_token.txt` (from @BotFather) | bot | `docker compose up -d --force-recreate bot` |
+| `tg_api_id.txt`, `tg_api_hash.txt` | collector | `docker compose up -d --force-recreate collector`, then sign in again |
+| `gemini_api_key.txt`, `groq_api_key.txt`, `openrouter_api_key.txt`, `mistral_api_key.txt` | litellm | `docker compose up -d --force-recreate litellm` |
+| `internal_token.txt`, `nats_password.txt`, `pg_password.txt` | every service | `docker compose up -d --force-recreate` (the whole stack); do not change `pg_password.txt` of an existing database without changing it in Postgres too |
+| `mcp_token.txt` | agent | `docker compose up -d --force-recreate agent` |
+
+A secret that was shown anywhere (a screenshot, a chat) is compromised: change it, do not just
+delete the message.
+
+## A service keeps restarting
+
+1. `docker compose ps`: the `Restarting` or `unhealthy` one.
+2. `docker compose logs --tail 100 <service>` (the same text is `/logs <service> 100` in the
+   bot when the control API is up). The last `failed` or `error` line says why; lines carry
+   identifiers, never message text.
+3. Usual causes:
+   - a secret file is empty or missing in `<secrets>` (`bot_token.txt` and `tg_api_*` are filled
+     by hand — `setup.ps1` lists them);
+   - `server.toml` does not parse: the service names the key;
+   - Postgres or NATS is not `healthy` yet: wait, or look at their logs;
+   - out of memory: `docker stats --no-stream`; lower `PG_SHARED_BUFFERS` in `deploy\.env`, or
+     leave the profiles `media` and `local-llm` out of `COMPOSE_PROFILES`.
+4. After the fix: `docker compose up -d <service>`.
+
+## The search finds nothing
+
+1. Does the archive have the messages? `/chats` shows the count of each chat. No messages:
+   see "Messages stop arriving".
+2. Are they indexed? `/status` lists the queues of the indexer and the enricher: a growing
+   `pending` means they are still working, wait; stuck at one number means a service is down
+   (`docker compose ps`).
+3. Is the period the problem? `/search words` without a period; "last week" is read in the
+   timezone of `server.toml`.
+4. Rebuild the index from the archive: `hdctl reindex` (all chats) or
+   `hdctl reindex --chat <reference> --from 2026-12-01`. The archive on disk is the source of
+   truth; the index is derived.
+5. Check the same search from the command line: `hdctl search "words" --period "last week"`.
+
+## Messages stop arriving
+
+1. `/status`: the collector's state and the last contact time of the chats.
+2. `/chats`: a `⏸` chat is paused; the whole collector may be paused too (`/resume` with no
+   argument continues everything).
+3. FloodWait or a signed-out session: see the section above.
+4. The collector is down: `docker compose ps collector`, its logs.
+5. The disk is full: the collector stops writing; free space first.
+6. Messages arrive in the archive but not in the search: see "The search finds nothing".
+
+## Look deeper into one service
+
+How much is logged is `[logging]` in `<data>\config\server.toml`. Services re-read it every
+15 seconds, so there is no restart:
+
+```toml
+[logging]
+level = "info"
+
+[logging.services]
+indexer = "debug"          # one service deeper
+
+[logging.areas]
+llm = "debug"              # one part, in every service
+```
+
+Levels: `off`, `error`, `warn`, `info`, `debug`, `trace`; `starts = true` adds a line when
+each process begins, for something that seems to hang. Watch the result with
+`docker compose logs -f --tail 100 <service>`. Put the setting back when done: `debug` and
+`trace` write much more. Do not set `RUST_LOG` or `LOG_LEVEL` in `deploy\.env` for this: they
+pin every service and ignore the file.
+
+## Backups and restore
+
+How a backup is made, where it goes and how to restore it: [backups.md](backups.md). A backup
+can be started now with `hdctl backup now`.
