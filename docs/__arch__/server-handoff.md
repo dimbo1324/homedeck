@@ -10,10 +10,34 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `task-checklist.md`; then `git log -15 --date=iso-strict --format="%h %cd %s"`. Commit small, never
 > push to `main` without the owner's word, and leave this file true when you stop.
 
-**State as of @@NOW@@.** Everything is in `main`; there is no other branch and one checkout, the
+**State as of 2026-12-21T19:29-03:00.** Everything is in `main`; there is no other branch and one checkout, the
 repository's own folder. Two sessions worked side by side on 2026-12-21; that is over.
 
-@@STATE@@
+## What was done on 2026-12-21
+
+The code of Q72 and Q73 had been written without a compiler (68 commits). It was built, tested, run and
+repaired in one day:
+
+- **Built**: the whole workspace compiles, clippy with warnings denied is clean. The production code
+  compiled at the first try; the errors were in tests.
+- **Tests**: 2,031 Rust tests with the container ones; 2,027 passed in the full run, the other four were
+  repaired and passed on their own. Python 3.12: 3,028 passed, 1 skipped, the container ones included;
+  ruff and pyright clean. The fixes made after those runs were tested in their own crates only.
+- **Images**: all ten build, and each Python program and the speech engine start inside theirs.
+- **The stack ran** on this PC (profile `cpu`, no keys, no models): migrations 0005 to 0010, `hdctl
+  doctor` on the host and in a container, `hdctl check` ("All works", the question to the agent skipped for
+  want of a key), a backup and its restore check, both reports, the Markdown export, `storage join`, a
+  reindex, the daily secret check, a cleanup of the archive and the exports.
+- **Found by running it, and repaired**: LiteLLM needs two to three minutes for its first migrations and
+  was called unhealthy, so the agent was never created; `doctor` in a container measured the
+  container's own disk; an empty provider key raised "no longer accepted"; an empty `tg_api_id` was an
+  error instead of "not configured"; the agent did not mount `server.toml` and so ignored the spending
+  limits; a digest item did not step down at the limit; history deleted by the disk guard raised no alert.
+- **Written**: reports as text in the export, the alert `disk_freed` with its Russian text, tests of the
+  secret check and of the digest's step down.
+
+**Not run: `cargo xtask gate`.** The owner asked for the merge at once (2026-12-21). It last passed at
+`2eb55ef`. The next session starts with it, before any new work.
 
 ## Where things are
 
@@ -52,17 +76,19 @@ repository's own folder. Two sessions worked side by side on 2026-12-21; that is
 11. The secrets folder is the owner's: never read or show a value. No model is downloaded without
     their yes.
 
-## Never tried, because it needs the owner
+## Never tried
 
 - **Collector and bot**: no keys (`tg_api_id`, `tg_api_hash`, `bot_token`), and `owner.telegram_ids` still
   has the example id.
-- **Answers, digests, link summaries**: no model provider's key. The field names of LiteLLM's `GET /health`
-  (`secret_watch/litellm.rs`) and its reply header `x-litellm-attempted-fallbacks`
-  (`llm.rs`) were never seen on a gateway with a key.
+- **Answers, digests, link summaries**: no model provider's key. LiteLLM's reply header
+  `x-litellm-attempted-fallbacks` (`llm.rs`) was never seen; the answer of its `GET /health` was, with
+  empty keys, and is read rightly.
 - **Enricher** (search by meaning, topics): `BAAI/bge-m3`, about 2.3 GB, `docker compose --profile setup run
   --rm models`.
 - **Transcriber**: the three speech files `setup.ps1` names.
-- **A switch of the archive to a second part on a live system**: `storage.ps1` was tried on real Docker
+- **`up` on an empty database with the longer start period of LiteLLM**, and the last rebuilt images: the
+  stack that ran was built before the last fixes (`doctor`, `tg_api_id`, the secret check).
+- **A switch of the archive to a second part on a live system** (the owner skipped it): `storage.ps1` was tried on real Docker
   with stand-in containers, the collector's and the control API's halves by their own tests;
   `refresh` after its last fix only with a stub docker.
 
@@ -77,11 +103,12 @@ repository's own folder. Two sessions worked side by side on 2026-12-21; that is
 
 ## Next, in order
 
-1. With the owner's keys and `telegram_ids`: collector, bot, LiteLLM, agent; then `hdctl doctor --models`
+1. `cargo xtask gate`, and the images again (`docker compose build`).
+2. With the owner's keys and `telegram_ids`: collector, bot, LiteLLM, agent; then `hdctl doctor --models`
    and `hdctl check`, whose question to the agent has been skipped so far.
-2. With their yes to the downloads: enricher and transcriber, then the whole path: a voice message and a
+3. With their yes to the downloads: enricher and transcriber, then the whole path: a voice message and a
    video note transcribed (Q72, item 2), a question answered with citations, a digest.
-3. The likely server: `setup.ps1` there, both watermarks looked at first (35 GB free).
+4. The likely server: `setup.ps1` there, both watermarks looked at first (35 GB free).
 
 ## Designing and reviewing against Q72 and Q73
 
@@ -124,5 +151,7 @@ repository's own folder. Two sessions worked side by side on 2026-12-21; that is
   listed in `[mcp] allowed_hosts` of `server.toml`, or MCP answers 403.
 - An image that builds may still not run: run the program inside the image before calling it done.
   CrispASR is pinned (`CRISPASR_REF`); after raising it, do that again.
+- Without a bot token or the search model the bot and the enricher restart for ever and take a core
+  each: `docker compose stop bot enricher` until they have what they need.
 - The pre-commit hook is not installed in a worktree: format by hand.
 - `AGENTS.md` is within 60 bytes of its budget: a longer rule goes into an extended module.

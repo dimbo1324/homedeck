@@ -898,11 +898,14 @@ SV1–SV5 is written; the full gate, server included, is green, and so are the t
 Postgres and NATS. The stack ran for the first time on the owner's PC without an NVIDIA card:
 an invented chat went from the archive to the search and its link to the linker under one trace,
 in 320 MB of memory. Every service logs its processes in one shape (`server/docs/logging.md`);
-without a local model `local_only` chats are left out and that is said. Since then the bot
-gained `/menu` and prompt presets, and backups in volumes are written but not built. Next: a
-build and the gate, the services that need the owner's keys and the models, the rest of Q72 and
-Q73. The state between
-sessions is `server-handoff.md`.
+without a local model `local_only` chats are left out and that is said.
+
+**Later on 2026-12-21.** The requirements of Q72 and Q73 are written, built and tested: backups in
+volumes with a restore check, cleanup, storage in parts, the disk watch, the morning and weekly
+reports, `hdctl doctor` and `hdctl check`, ratings, the spending guard, retention, secret reminders, the
+Markdown export. The stack ran with them and `hdctl check` said "All works". Open: the full gate on the
+merged state, everything that needs the owner's keys and the models, and a database tablespace on a
+Linux host. The state between sessions is `server-handoff.md`.
 
 ---
 

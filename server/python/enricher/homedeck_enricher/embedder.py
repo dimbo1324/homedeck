@@ -45,7 +45,7 @@ class Embedder:
         try:
             await asyncio.to_thread(self._load_blocking)
         except OSError:
-            log.error(
+            log.warning(
                 "the embedding model is not downloaded or cannot be read",
                 model=MODEL_TAG,
                 fix="docker compose --profile setup run --rm models",
