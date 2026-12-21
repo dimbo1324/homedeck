@@ -62,6 +62,7 @@ pub(crate) const KEPT_TABLES: &[&str] = &[
     "wake_events",
     "audit_log",
     "settings",
+    "storage_parts",
 ];
 
 /// The streams that carry data; the alert and job streams carry the system's own work.

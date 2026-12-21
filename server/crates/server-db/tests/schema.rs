@@ -48,6 +48,7 @@ async fn the_migrations_apply_on_an_empty_database_and_again_without_harm() {
         "failed_jobs",
         "event_dedup",
         "schedules",
+        "storage_parts",
     ] {
         let found = scalar_bool(
             &db.pool,
@@ -201,5 +202,40 @@ async fn a_language_code_picks_its_configuration_and_unknown_ones_the_simple_one
             .await
             .unwrap();
         assert_eq!(config, expected, "{code}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn the_part_of_a_key_is_told_by_one_function_for_each_kind_of_name() {
+    let db = support::start().await;
+    for (key, expected) in [
+        (None, 0),
+        (Some("2026-12_001"), 1),
+        (Some("2026-12_001.jsonl"), 1),
+        (Some("p2:2026-12_001"), 2),
+        (Some("p10:2027-01_012.jsonl"), 10),
+        (Some("p99:x"), 99),
+    ] {
+        let found: i32 = sqlx::query_scalar("SELECT hd_part_number($1)")
+            .bind(key)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        assert_eq!(found, expected, "{key:?}");
+    }
+    for (path, expected) in [
+        (None, 0),
+        (Some("chat_-1001/media/2026-12/5.ogg"), 1),
+        (Some("p2/chat_-1001/media/2026-12/5.ogg"), 2),
+        (Some("p/x.ogg"), 1),
+        (Some("player_5/media/x.ogg"), 1),
+    ] {
+        let found: i32 = sqlx::query_scalar("SELECT hd_media_part($1)")
+            .bind(path)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        assert_eq!(found, expected, "{path:?}");
     }
 }
