@@ -96,6 +96,55 @@ recreate the services that read it (a plain `restart` may keep the old value):
 A secret that was shown anywhere (a screenshot, a chat) is compromised: change it, do not just
 delete the message.
 
+## Answers got worse, or the free models ran out
+
+The bot says "Бесплатные модели … исчерпаны" (alert `models_exhausted`), or answers are thinner
+than usual. Behind each alias LiteLLM tries a list of free models in turn (`router_settings.fallbacks`
+in `deploy/litellm/config.yaml`); when the first ones hit their per-minute or per-day limits, the
+answer comes from a weaker one, or from none.
+
+1. `/spending` (or `hdctl spending`): the *Цепочки моделей* block says `degraded` (answers come from
+   the weaker models) or `exhausted` (no model answered), with today's counts. The bot says it
+   once per day per alias, and says one line when a clean answer follows.
+2. `docker compose logs --tail 100 litellm`: which provider answers 429 (rate limit) and which
+   a key problem (401/403): see "Change a token or a key".
+3. Usually it passes by itself: the free tiers reset every minute or day. Meanwhile ask less, or
+   wait; digests and the link summaries skip their model step and say so in the log.
+4. If it keeps happening, add a provider to the chain in `config.yaml` (`docker compose up -d
+   --force-recreate litellm`) or lower `rpm` of the first model so LiteLLM spreads the load
+   sooner. A paid model at the end of the chain is the owner's choice: list its alias in
+   `[spending] paid_aliases` first, so it has a limit.
+5. When `exhausted_after_fallbacks` (default 2) is too early or too late for the length of your
+   chain, change it in `[spending]`; it only decides when a reply counts as a worse answer.
+
+## The daily token limit is reached
+
+The bot says "Дневной лимит токенов модели … исчерпан" (alert `spending_limit`, preceded by
+`spending_warn` at `warn_percent`). From then until the counting day changes, a call to that paid
+alias is refused:
+
+- on a machine with a local model, the call goes to the local twin (`smart-local`,
+  `local-small`) instead: slower, answers may be thinner;
+- without one, the step is skipped and says why: the agent answers with an error naming the
+  limit, a digest keeps its score order and drops the editorial pass, a link keeps no summary, a
+  picture is stored without a description (status in the `error` column of its media row).
+
+A `local_only` chat is never affected: it only ever reaches the local model.
+
+1. `/spending`: tokens per alias against the limit, the models that answered, how many calls were
+   refused, and how many replies were counted by an estimate (no usage block in the reply).
+2. To go on today: raise the number in `<data>\config\server.toml` (`[spending] daily_tokens` or
+   `[spending.limits]`, `0` means no limit), then recreate what reads it:
+   `docker compose up -d --force-recreate agent control-api enricher vision`. Services read the
+   file at start, so the new limit counts from then on; the tokens already used stay counted.
+3. The day changes at midnight of `[spending] day_zone` (`utc` by default, as the reports; `owner`
+   or an IANA name otherwise).
+4. The count could not be read (Postgres down): a limited call is refused, on purpose, since
+   guessing "fine" is the one mistake that costs money. Fix Postgres first; free aliases and local
+   models carry on.
+5. "Cleanup > database" also empties the counts (`model_spending`), which starts today's tokens
+   from zero: do not use it to get around a limit you meant to keep.
+
 ## A service keeps restarting
 
 1. `docker compose ps`: the `Restarting` or `unhealthy` one.
