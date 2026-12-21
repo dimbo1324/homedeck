@@ -105,7 +105,13 @@ pub(crate) async fn run(
             },
             internal,
         ))
-        .merge(mcp::router(tool_env, registry, aliases, mcp_token));
+        .merge(mcp::router(
+            tool_env,
+            registry,
+            aliases,
+            mcp_token,
+            &config.mcp,
+        ));
 
     let server = tokio::spawn(health::serve(env.http_addr, router, cancel.clone()));
 

@@ -52,7 +52,7 @@ tower = "0.5"
 tower-http = { version = "0.6", features = ["trace", "timeout", "limit"] }
 # The event bus. Default features carry the `ring` crypto provider (no aws-lc, whose
 # OpenSSL-licensed part `deny.toml` does not allow).
-async-nats = "0.42"
+async-nats = "0.53"
 # Postgres without TLS: the database is reached only over the internal Docker network.
 # Runtime queries (`query_as` + `FromRow`), never the `query!` macros, so a build needs no
 # live database and no offline query data.
@@ -80,7 +80,7 @@ reqwest = { version = "0.12", default-features = false, features = [
 ] }
 ureq = { version = "3", default-features = false, features = ["json"] }
 # MCP over Streamable HTTP (agent). Licence to be confirmed by `cargo deny` before release.
-rmcp = { version = "0.8", features = [
+rmcp = { version = "3.9", default-features = false, features = [
   "server",
   "macros",
   "transport-streamable-http-server",
@@ -111,8 +111,8 @@ unicode-normalization = "0.1"
 
 # --- Tests (dev-dependencies only) ---
 # Integration tests against real Postgres (pgvector image) and NATS in containers.
-testcontainers = "0.25"
-testcontainers-modules = { version = "0.13", features = ["postgres", "nats"] }
+testcontainers = "0.29"
+testcontainers-modules = { version = "0.16", features = ["postgres", "nats"] }
 # Property tests for the pure logic: hashes, sketches, cron, URL normalisation.
 proptest = "1"
 # An HTTP server double for LiteLLM, the Docker socket proxy and the control API.

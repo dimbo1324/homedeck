@@ -70,6 +70,12 @@ tool_output_token_budget = 6000
 answer_cache_similarity = 0.92
 answer_cache_hours = 24
 
+# The MCP endpoint refuses a request whose Host is not listed (DNS-rebinding guard); the
+# address you reach it by, for example a Tailscale name, goes here. No port means any port.
+[mcp]
+allowed_hosts = ["localhost", "127.0.0.1", "::1", "agent"]
+# allowed_origins = ["https://app.example.com:443"]     # only for browser clients
+
 # Changes to the built-in jobs (spec §6.14): time or on/off.
 # [[schedules]]
 # name = "golden"
