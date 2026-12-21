@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T16:50-03:00 (paused by the owner; nobody is working).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T16:55-03:00 (work resumed; three subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -40,17 +40,17 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
   | Branch | What | State |
   |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the control API's unit tests (about 215) are merged; the rest is listed in "Paused" |
-  | `feat/next-doctor` | `hdctl doctor`, the one-command check | one incomplete commit, pushed, **not merged** |
-  | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard not started |
-  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged |
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the control API's unit tests (about 215) are merged; the rest is listed in "Where each piece stopped" |
+  | `feat/next-doctor` | `hdctl doctor`, the one-command check | being finished (alpha): doctor, then `hdctl check`; **not merged** |
+  | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard being written (gamma) |
+  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged; steps 2 to 4 being written (beta) |
   | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
-  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | not started |
+  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | being written (the lead) |
 
   All but `feat/next-doctor` stand at the tip of `feat/server-next`.
   `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
   given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
-  storage. **At most two subagents at once** (owner, 2026-12-21): they share the usage limit.
+  storage. **Three subagents at once** (owner, 2026-12-21, evening; it was two before): they share the usage limit.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -65,7 +65,8 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 4. Cloud model APIs are always connected. A `local_only` chat never reaches a cloud model:
    without a local model its steps are skipped and reported as skipped (the lead's reading, the
    owner's to reverse).
-5. Subagents run on Claude Sonnet 5.5 and every delivery is strictly reviewed; work
+5. The lead runs on Claude Opus 5.6 at effort `high`, three subagents on Claude Sonnet 5.6 at effort
+   `medium` (owner, 2026-12-21). Every delivery is strictly reviewed; work
    autonomously.
 6. Touch nothing of Telegram on this machine; stop no process that is not ours.
 7. Reports to the owner are Russian, files are English.
@@ -142,7 +143,7 @@ percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come wi
 the runbook's disk section, `contracts/http/`.
 
 The control API's unit tests of all this are written and merged; what is still missing is in
-"Paused" below.
+"Where each piece stopped" below.
 
 **Ratings of answers** (complete, with tests): migration `0006_answer_ratings.sql` (an id, the
 alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
@@ -155,9 +156,9 @@ clap's `#[value(name = "none")]`.
 online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
 then delete nothing. Look first at the `toml` round trip of `jiff::Timestamp`.
 
-## Paused: where each piece stopped
+## Where each piece stopped
 
-Take them up in this order, at most two at once; each brief names the branch and the section of
+Take them up in this order, at most three at once; each brief names the branch and the section of
 this file.
 
 1. **`feat/next-report-tests`**, still to write: tests of `hdctl`'s `commands/report.rs`, of the
