@@ -5,9 +5,7 @@ use serde_json::json;
 use server_common::config::{DigestSchedule, ScheduleOverride, ServerConfig};
 use server_db::to_db;
 
-use super::{
-    BACKUP_JOB, Misfire, REPORT_MORNING_JOB, REPORT_WEEKLY_JOB, ScheduleRow, build_specs,
-};
+use super::{BACKUP_JOB, Misfire, REPORT_MORNING_JOB, REPORT_WEEKLY_JOB, ScheduleRow, build_specs};
 use crate::cron::CronSchedule;
 
 fn names(config: &ServerConfig) -> Vec<String> {

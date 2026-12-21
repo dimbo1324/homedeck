@@ -349,3 +349,6 @@ pub(crate) fn models(input: &Input<'_>) -> Vec<ModelWeek> {
     });
     weeks
 }
+
+#[cfg(test)]
+mod tests;

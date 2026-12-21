@@ -315,3 +315,6 @@ pub(crate) fn label_value<'a>(label: &'a str, key: &str) -> Option<&'a str> {
         .split(' ')
         .find_map(|part| part.strip_prefix(key)?.strip_prefix('='))
 }
+
+#[cfg(test)]
+mod tests;

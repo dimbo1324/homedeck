@@ -80,3 +80,6 @@ pub(crate) fn decide(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

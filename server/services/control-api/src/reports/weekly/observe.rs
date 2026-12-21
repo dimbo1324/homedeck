@@ -152,3 +152,6 @@ fn storage(report: &WeeklyReport, found: &mut Vec<Finding>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
