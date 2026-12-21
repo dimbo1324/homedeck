@@ -96,6 +96,8 @@ heading or a period line keeps the stored ones.
 | GET | `/v1/media/queues` | — | `MediaQueues` (a `deferred` count carries its `reason`: `night_window`, `part_offline`) |
 | GET | `/v1/usage?period=day\|week` | — | `UsageReport` |
 | GET | `/v1/spending` | — | `SpendingReport` (today's tokens per alias against the limits, and the state of each model chain) |
+| GET | `/v1/reports/morning?fresh=` | — | `MorningReport` (the newest kept report; `fresh=true`, or none ever made, builds and keeps a new one) |
+| GET | `/v1/reports/weekly?fresh=` | — | `WeeklyReport` (the same) |
 | GET | `/v1/interests` | — | `InterestsView` |
 | POST | `/v1/interests/examples` | `AddInterestExample` | `Accepted` |
 | GET | `/v1/logs/{service}?n=` | — | `LogLines` |
@@ -133,3 +135,31 @@ already in Russian, `details.subject` the alias), each at most once per alias pe
 `spending_warn` (warning, at `warn_percent`), `spending_limit` (critical, at the limit),
 `models_exhausted` (warning, the free chain gave no answer or answers came from far down it), and
 `models_recovered` (info, one line when a clean answer follows; it may come a day later).
+
+## Reports (Q72 items 4 and 5, Q73 items 1 and 11)
+
+`GET /v1/reports/morning` answers `MorningReport { at, verdict, reasons, services, volumes,
+backup, restore_check, failures, queues, collected, models_known, models, spending, next_jobs }`
+and `GET /v1/reports/weekly` answers `WeeklyReport { at, week_from, week_to, history_days,
+enough_history, slowest, slower, failures, new_failures, tools, commands, presets, models,
+ratings, spending, growth, disk_forecasts, observations }`. `fresh` is a boolean query
+parameter (default false); building a report reads logs' figures, the database and the
+volumes, so a client allows minutes for a fresh one.
+
+- `verdict` is `fine` exactly when `reasons` is empty, else `look`. A finding is
+  `{ code, subject?, value? }`: a fixed code with the figures that make it concrete; the
+  sentence for it lives in the client, and a code a client does not know is shown as it is.
+  Morning codes: `service_down`, `disk_low`, `disk_critical`, `backup_missing`, `backup_old`,
+  `backup_failed`, `restore_check_failed`, `restore_check_old`, `jobs_failed`,
+  `processes_failing`, `queue_backlog`, `model_failures`, `collection_stopped` and the
+  spending ones. Weekly observations are listed in the bot's texts.
+- Nothing in a report names a chat, a person or a message.
+- The scheduled run keeps the report (the newest 60 of each kind) and raises an alert whose
+  `code` is `report_morning` or `report_weekly` and whose `details.kind` is `morning` or
+  `weekly` (`info` when the verdict is `fine` or the report is a weekly one, `warning` when it
+  says `look`). The alert carries no figures: the bot fetches the report through this route as
+  the actor `system`, and never collapses such an alert with another.
+- The disk watch raises the alert `disk_low` (`warning` or `critical`, text in Russian,
+  `details.subject` and `details.volume` the volume, plus `roles`, `free_percent`,
+  `free_bytes`, `total_bytes` and the `sizes` of the archive, backups and exports) once per
+  fall, not at every pass; the rules are in the runbook, "A disk is full".

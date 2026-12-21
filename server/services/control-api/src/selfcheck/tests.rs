@@ -144,20 +144,93 @@ fn each_table_is_purged_by_one_statement_and_the_chat_row_goes_last() {
     assert!(position("links") < position("message_links"));
 }
 
-#[test]
-fn neither_the_agent_nor_the_tools_can_reach_the_purge() {
+fn agent_and_tool_sources() -> Vec<(PathBuf, String)> {
     let server = server_dir();
     let mut sources = Vec::new();
     rust_sources(&server.join("services/agent/src"), &mut sources);
     rust_sources(&server.join("crates/server-tools/src"), &mut sources);
     assert!(sources.len() > 10, "the walk found {} files", sources.len());
-    for path in sources {
-        let text = std::fs::read_to_string(&path).expect("a source");
+    sources
+        .into_iter()
+        .map(|path| {
+            let text = std::fs::read_to_string(&path).expect("a source");
+            let flat = text
+                .to_ascii_lowercase()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            (path, flat)
+        })
+        .collect()
+}
+
+#[test]
+fn neither_the_agent_nor_the_tools_can_reach_the_purge() {
+    for (path, text) in agent_and_tool_sources() {
         assert!(
-            !text.to_ascii_lowercase().contains("selfcheck"),
+            !text.contains("selfcheck"),
             "{} mentions the self-check purge",
             path.display()
         );
+    }
+}
+
+#[test]
+fn neither_the_agent_nor_the_tools_can_reach_a_cleanup() {
+    let owned_by_the_agent = ["answer_cache", "agent_conversations"];
+    let mut forbidden: Vec<String> = [
+        "/v1/cleanup",
+        "cleanup/prepare",
+        "cleanup/run",
+        "truncate table",
+        "drop table messages",
+    ]
+    .iter()
+    .map(|needle| (*needle).to_string())
+    .collect();
+    for statement in STATEMENTS {
+        if !owned_by_the_agent.contains(&statement.table) {
+            forbidden.push(format!("delete from {}", statement.table));
+        }
+    }
+    for (path, text) in agent_and_tool_sources() {
+        if path.components().any(|part| part.as_os_str() == "tests")
+            || path.to_string_lossy().ends_with("tests.rs")
+        {
+            continue;
+        }
+        assert!(
+            !text.contains("cleanup"),
+            "{} mentions a cleanup",
+            path.display()
+        );
+        for needle in &forbidden {
+            assert!(
+                !text.contains(needle.as_str()),
+                "{} reaches a cleanup through {needle:?}",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_cleanup_routes_are_the_control_apis_alone() {
+    let routes =
+        std::fs::read_to_string(server_dir().join("services/control-api/src/routes/mod.rs"))
+            .expect("the routes");
+    assert!(routes.contains("\"/v1/cleanup/run\""));
+    for service in ["services/agent/src", "crates/server-tools/src"] {
+        let mut sources = Vec::new();
+        rust_sources(&server_dir().join(service), &mut sources);
+        for path in sources {
+            let text = std::fs::read_to_string(&path).expect("a source");
+            assert!(
+                !text.contains("/v1/cleanup") && !text.contains("/v1/selfcheck"),
+                "{} calls a cleanup route",
+                path.display()
+            );
+        }
     }
 }
 
