@@ -49,7 +49,10 @@ fn the_deploy_folder_is_found_from_the_repository_root_and_from_below_it() {
         find_deploy_dir(None, &deploy.join("config")),
         Some(deploy.clone())
     );
-    assert_eq!(find_deploy_dir(Some(&deploy), Path::new("/nowhere")), Some(deploy));
+    assert_eq!(
+        find_deploy_dir(Some(&deploy), Path::new("/nowhere")),
+        Some(deploy)
+    );
     assert_eq!(find_deploy_dir(Some(dir.path()), dir.path()), None);
 }
 
@@ -75,7 +78,10 @@ fn a_host_layout_takes_its_folders_from_the_env_file_and_the_process_overrides_i
         dir.path(),
     );
     assert_eq!(layout.data_dir.as_deref(), Some(Path::new("/from/env")));
-    assert_eq!(layout.secrets_dir.as_deref(), Some(Path::new("/from/process")));
+    assert_eq!(
+        layout.secrets_dir.as_deref(),
+        Some(Path::new("/from/process"))
+    );
     assert_eq!(
         layout.paths.expect("paths").archive,
         Path::new("/from/env").join("archive")
@@ -133,4 +139,26 @@ fn an_empty_value_is_no_value() {
     assert_eq!(layout.value("A"), None);
     assert_eq!(layout.value("B"), Some("x"));
     assert_eq!(layout.value("C"), None);
+}
+
+#[test]
+fn a_secret_is_read_trimmed_without_a_byte_order_mark_and_empty_ones_are_nothing() {
+    let dir = tempfile::tempdir().expect("a directory");
+    std::fs::write(dir.path().join("a.txt"), "\u{feff}  value\r\n").expect("a file");
+    std::fs::write(dir.path().join("b.txt"), " \n").expect("a file");
+    let mut vars = Vars::new();
+    vars.insert(
+        "HOMEDECK_SECRETS".to_string(),
+        dir.path().display().to_string(),
+    );
+    let layout = Layout::resolve(Mode::Host, vars, None, Path::new("."));
+    assert_eq!(layout.read_secret_text("a").as_deref(), Some("value"));
+    assert_eq!(layout.read_secret_text("b"), None);
+    assert_eq!(layout.read_secret_text("missing"), None);
+}
+
+#[test]
+fn a_layout_without_a_secrets_folder_reads_no_secret() {
+    let layout = Layout::resolve(Mode::Host, Vars::new(), None, Path::new("."));
+    assert_eq!(layout.read_secret_text("a"), None);
 }

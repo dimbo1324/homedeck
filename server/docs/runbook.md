@@ -36,6 +36,35 @@ docker compose logs -f --tail 100 <service>  # and follow it
 - Services whose logs the bot may show: collector, indexer, control-api, agent, analytics,
   transcriber, enricher, vision, linker, bot, litellm, ollama, nats, valkey, postgres.
 
+## Check everything: `hdctl doctor`
+
+The first thing to run when something is wrong and the cause is not clear. It looks at Docker,
+the `.env` and compose files, the secret files, the speech model files, free disk space, the
+published ports, the API token, `/healthz` and `/readyz` of every service and the clock, and
+prints what to fix under each problem. It needs no token and no running service.
+
+```powershell
+cd server\deploy
+hdctl doctor                      # on the host: Docker, folders, secrets, ports, clock
+docker compose exec control-api hdctl doctor     # inside: every service's /readyz
+docker compose exec agent hdctl doctor --models  # one tiny call per model alias
+```
+
+(On the host `hdctl` is `cargo run -p hdctl --` from `server\`, or the built binary.) Reading it:
+
+- **`problem`** has a sentence under it saying what to do; do those first, from the top. The
+  command exits with 1 while any problem is left, so it can also gate a script.
+- **`warning`** works but will hurt later (a disk under 10 % free, a secret file ending with a
+  line break, a container still starting).
+- **`not checked`** is a gap, not a pass: the place `hdctl` runs in cannot see it. A container
+  cannot see the host's `.env`, ports or Docker; the host cannot ask services that publish no
+  port. Run it in the other place to fill the gap.
+- A secret is judged by its file only (present, filled, no byte-order mark), never printed; the
+  report carries no key, token or message text. `--models` makes one call of a few tokens per
+  alias and drops what comes back.
+- `Clock skew` over a few seconds means the Docker machine's clock drifted (usual after the laptop
+  slept): `w32tm /resync` as administrator, then restart Docker Desktop.
+
 ## The bot is silent
 
 1. Is it running? `docker compose ps bot`. If not, `docker compose up -d bot`.

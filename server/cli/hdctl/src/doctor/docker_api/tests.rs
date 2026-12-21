@@ -18,7 +18,8 @@ fn vars(pairs: &[(&str, &str)]) -> Vars {
 
 #[test]
 fn a_plain_answer_is_cut_at_its_content_length() {
-    let raw = b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}trailing";
+    let raw =
+        b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}trailing";
     assert_eq!(
         parse_response(raw),
         Ok(RawResponse {
@@ -67,11 +68,17 @@ fn the_endpoint_follows_docker_host_on_the_host_and_the_proxy_in_a_container() {
         Some(Endpoint::Http("http://10.0.0.5:2375".to_string()))
     );
     assert_eq!(
-        Endpoint::resolve(&vars(&[("DOCKER_HOST", "unix:///run/user/1000/docker.sock")]), false),
+        Endpoint::resolve(
+            &vars(&[("DOCKER_HOST", "unix:///run/user/1000/docker.sock")]),
+            false
+        ),
         Some(Endpoint::Unix(PathBuf::from("/run/user/1000/docker.sock")))
     );
     assert_eq!(
-        Endpoint::resolve(&vars(&[("DOCKER_HOST", "npipe:////./pipe/docker_engine")]), false),
+        Endpoint::resolve(
+            &vars(&[("DOCKER_HOST", "npipe:////./pipe/docker_engine")]),
+            false
+        ),
         Some(Endpoint::Pipe(r"\\.\pipe\docker_engine".to_string()))
     );
     assert_eq!(
@@ -114,7 +121,10 @@ async fn a_request_over_a_byte_stream_sends_http_one_zero_and_reads_the_answer()
     assert_eq!(response.status, 200);
     assert_eq!(response.body, b"{\"Version\":\"27.3\"}");
     let request = serving.await.expect("the server task");
-    assert!(request.starts_with("GET /version HTTP/1.0\r\n"), "{request}");
+    assert!(
+        request.starts_with("GET /version HTTP/1.0\r\n"),
+        "{request}"
+    );
     assert!(request.contains("Connection: close"), "{request}");
 }
 
@@ -161,5 +171,8 @@ async fn a_missing_socket_is_an_error() {
         .get_json("/version")
         .await
         .expect_err("missing");
-    assert!(error.starts_with("cannot open /definitely/not/docker.sock"), "{error}");
+    assert!(
+        error.starts_with("cannot open /definitely/not/docker.sock"),
+        "{error}"
+    );
 }

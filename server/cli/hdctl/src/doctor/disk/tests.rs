@@ -24,10 +24,25 @@ fn target(label: &str, path: &str) -> Target {
 
 #[test]
 fn the_longest_mount_point_wins_on_unix_paths() {
-    let volumes = [volume("/", 100, 50), volume("/data", 500, 100), volume("/database", 10, 1)];
-    assert_eq!(volume_of("/data/archive", &volumes).expect("a volume").mount, "/data");
-    assert_eq!(volume_of("/data", &volumes).expect("a volume").mount, "/data");
-    assert_eq!(volume_of("/database/x", &volumes).expect("a volume").mount, "/database");
+    let volumes = [
+        volume("/", 100, 50),
+        volume("/data", 500, 100),
+        volume("/database", 10, 1),
+    ];
+    assert_eq!(
+        volume_of("/data/archive", &volumes)
+            .expect("a volume")
+            .mount,
+        "/data"
+    );
+    assert_eq!(
+        volume_of("/data", &volumes).expect("a volume").mount,
+        "/data"
+    );
+    assert_eq!(
+        volume_of("/database/x", &volumes).expect("a volume").mount,
+        "/database"
+    );
     assert_eq!(volume_of("/etc/x", &volumes).expect("a volume").mount, "/");
     assert!(volume_of("relative", &volumes).is_none());
 }
@@ -35,9 +50,24 @@ fn the_longest_mount_point_wins_on_unix_paths() {
 #[test]
 fn windows_drives_match_whatever_the_slashes_and_the_case() {
     let volumes = [volume("C:\\", 476, 20), volume("D:\\", 931, 400)];
-    assert_eq!(volume_of("D:/homedeck-data/archive", &volumes).expect("a volume").mount, "D:\\");
-    assert_eq!(volume_of("d:\\homedeck-data", &volumes).expect("a volume").mount, "D:\\");
-    assert_eq!(volume_of("\\\\?\\C:\\Users\\x", &volumes).expect("a volume").mount, "C:\\");
+    assert_eq!(
+        volume_of("D:/homedeck-data/archive", &volumes)
+            .expect("a volume")
+            .mount,
+        "D:\\"
+    );
+    assert_eq!(
+        volume_of("d:\\homedeck-data", &volumes)
+            .expect("a volume")
+            .mount,
+        "D:\\"
+    );
+    assert_eq!(
+        volume_of("\\\\?\\C:\\Users\\x", &volumes)
+            .expect("a volume")
+            .mount,
+        "C:\\"
+    );
     assert_eq!(volume_of("C:\\", &volumes).expect("a volume").mount, "C:\\");
     assert!(volume_of("E:/x", &volumes).is_none());
 }
@@ -49,10 +79,20 @@ fn facts(volumes: Vec<Volume>, targets: Vec<Target>) -> DiskFacts {
 #[test]
 fn the_thresholds_of_the_storage_section_decide_the_status() {
     let storage = StorageConfig::default();
-    let cases = [(50, Status::Ok), (10, Status::Ok), (9, Status::Warning), (5, Status::Warning), (4, Status::Problem), (0, Status::Problem)];
+    let cases = [
+        (50, Status::Ok),
+        (10, Status::Ok),
+        (9, Status::Warning),
+        (5, Status::Warning),
+        (4, Status::Problem),
+        (0, Status::Problem),
+    ];
     for (free, expected) in cases {
         let found = judge(
-            &facts(vec![volume("/data", 100, free)], vec![target("archive", "/data/archive")]),
+            &facts(
+                vec![volume("/data", 100, free)],
+                vec![target("archive", "/data/archive")],
+            ),
             &storage,
         );
         assert_eq!(found[0].status, expected, "{free} % free");
@@ -68,7 +108,10 @@ fn custom_thresholds_move_the_boundaries() {
     };
     let at = |free| {
         judge(
-            &facts(vec![volume("/d", 100, free)], vec![target("archive", "/d/a")]),
+            &facts(
+                vec![volume("/d", 100, free)],
+                vec![target("archive", "/d/a")],
+            ),
             &storage,
         )[0]
         .status
@@ -92,7 +135,12 @@ fn several_targets_on_one_volume_make_one_finding_that_names_them() {
         &StorageConfig::default(),
     );
     assert_eq!(found.len(), 2);
-    let by_title = |title: &str| found.iter().find(|finding| finding.title == title).expect("a finding");
+    let by_title = |title: &str| {
+        found
+            .iter()
+            .find(|finding| finding.title == title)
+            .expect("a finding")
+    };
     assert_eq!(
         by_title("Volume D:\\").detail,
         "400.0 GiB free of 931.0 GiB (43.0 %); holds archive, backups"
@@ -103,7 +151,10 @@ fn several_targets_on_one_volume_make_one_finding_that_names_them() {
 #[test]
 fn a_target_on_no_known_volume_is_not_checked_rather_than_ok() {
     let found = judge(
-        &facts(vec![volume("/data", 100, 50)], vec![target("archive", "/elsewhere/archive")]),
+        &facts(
+            vec![volume("/data", 100, 50)],
+            vec![target("archive", "/elsewhere/archive")],
+        ),
         &StorageConfig::default(),
     );
     assert_eq!(found.len(), 1);
@@ -114,7 +165,10 @@ fn a_target_on_no_known_volume_is_not_checked_rather_than_ok() {
 #[test]
 fn a_volume_that_reports_no_size_is_not_judged() {
     let found = judge(
-        &facts(vec![volume("/data", 0, 0)], vec![target("archive", "/data/archive")]),
+        &facts(
+            vec![volume("/data", 0, 0)],
+            vec![target("archive", "/data/archive")],
+        ),
         &StorageConfig::default(),
     );
     assert_eq!(found[0].status, Status::NotChecked);
@@ -122,7 +176,10 @@ fn a_volume_that_reports_no_size_is_not_judged() {
 
 #[test]
 fn nothing_visible_is_not_checked() {
-    let found = judge(&DiskFacts::NotChecked("no folder".to_string()), &StorageConfig::default());
+    let found = judge(
+        &DiskFacts::NotChecked("no folder".to_string()),
+        &StorageConfig::default(),
+    );
     assert_eq!(found[0].status, Status::NotChecked);
     assert_eq!(found[0].detail, "no folder");
 }

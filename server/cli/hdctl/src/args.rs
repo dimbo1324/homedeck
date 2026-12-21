@@ -74,6 +74,9 @@ pub(crate) enum Command {
     Backup(BackupCommand),
     /// Remove the system's data or chosen parts of it. Irreversible: shows a plan first.
     Cleanup(CleanupArgs),
+    /// Check this machine and the stack: Docker, secrets, model files, disk, ports, the services,
+    /// the clock. Says what to fix; exits 1 when something is a problem.
+    Doctor(DoctorArgs),
     /// Print the system's morning or weekly report of itself.
     Report {
         #[arg(value_enum)]
@@ -82,6 +85,16 @@ pub(crate) enum Command {
         #[arg(long)]
         fresh: bool,
     },
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct DoctorArgs {
+    /// The folder with `compose.yaml` and `.env`; found by walking up from here when omitted.
+    #[arg(long)]
+    pub(crate) deploy_dir: Option<PathBuf>,
+    /// Also make one tiny call per model alias through LiteLLM (a few tokens of each provider).
+    #[arg(long)]
+    pub(crate) models: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]

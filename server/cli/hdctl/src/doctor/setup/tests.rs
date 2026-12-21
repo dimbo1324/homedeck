@@ -54,7 +54,10 @@ fn compose_files_follow_the_separator_of_the_env_file() {
         ["compose.yaml", "compose.gpu.yaml"]
     );
     assert_eq!(
-        compose_files(&vars(&[("COMPOSE_PATH_SEPARATOR", "|"), ("COMPOSE_FILE", "a|b|")])),
+        compose_files(&vars(&[
+            ("COMPOSE_PATH_SEPARATOR", "|"),
+            ("COMPOSE_FILE", "a|b|")
+        ])),
         ["a", "b"]
     );
     assert!(compose_files(&vars(&[])).is_empty());
@@ -66,7 +69,10 @@ fn a_good_env_is_one_ok_line() {
     let findings = judge_env(&fact);
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].status, Status::Ok);
-    assert_eq!(findings[0].detail, "profiles core,ai,media,ops, files compose.yaml");
+    assert_eq!(
+        findings[0].detail,
+        "profiles core,ai,media,ops, files compose.yaml"
+    );
 }
 
 #[test]
@@ -158,9 +164,15 @@ fn the_env_is_gathered_from_the_deploy_folder() {
     };
     assert_eq!(
         env.files,
-        [("compose.yaml".to_string(), true), ("compose.gpu.yaml".to_string(), false)]
+        [
+            ("compose.yaml".to_string(), true),
+            ("compose.gpu.yaml".to_string(), false)
+        ]
     );
-    assert_eq!(env.litellm_config, Some(("config.cloud.yaml".to_string(), true)));
+    assert_eq!(
+        env.litellm_config,
+        Some(("config.cloud.yaml".to_string(), true))
+    );
     assert_eq!(env.data_dir_exists, Some(true));
     assert_eq!(env.secrets_dir_exists, Some(false));
 }

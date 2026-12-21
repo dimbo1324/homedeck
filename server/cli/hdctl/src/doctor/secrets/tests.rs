@@ -90,7 +90,10 @@ fn a_clean_set_is_one_ok_line() {
     let findings = judge(&every(CLEAN), Mode::Host, true);
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].status, Status::Ok);
-    assert_eq!(findings[0].detail, "13 present, filled, no line break or mark");
+    assert_eq!(
+        findings[0].detail,
+        "13 present, filled, no line break or mark"
+    );
 }
 
 #[test]
@@ -126,17 +129,31 @@ fn a_missing_empty_marked_or_newline_secret_is_named_with_its_fix() {
     );
     facts = with(facts, "tg_api_id", SecretState::Unreadable);
     let findings = judge(&facts, Mode::Host, true);
-    assert_eq!(find(&findings, "Secret pg_password").status, Status::Problem);
-    assert_eq!(find(&findings, "Secret bot_token").detail, "the file is empty");
-    assert!(find(&findings, "Secret bot_token")
-        .fix
-        .as_deref()
-        .expect("a fix")
-        .contains("paste your value"));
-    assert_eq!(find(&findings, "Secret internal_token").status, Status::Problem);
+    assert_eq!(
+        find(&findings, "Secret pg_password").status,
+        Status::Problem
+    );
+    assert_eq!(
+        find(&findings, "Secret bot_token").detail,
+        "the file is empty"
+    );
+    assert!(
+        find(&findings, "Secret bot_token")
+            .fix
+            .as_deref()
+            .expect("a fix")
+            .contains("paste your value")
+    );
+    assert_eq!(
+        find(&findings, "Secret internal_token").status,
+        Status::Problem
+    );
     assert_eq!(find(&findings, "Secret mcp_token").status, Status::Warning);
     assert_eq!(find(&findings, "Secret tg_api_id").status, Status::Problem);
-    assert_eq!(find(&findings, "Secret files").detail, "8 present, filled, no line break or mark");
+    assert_eq!(
+        find(&findings, "Secret files").detail,
+        "8 present, filled, no line break or mark"
+    );
 }
 
 #[test]
@@ -151,7 +168,10 @@ fn provider_keys_may_be_empty_but_not_all_of_them_when_models_are_on() {
         facts = with(facts, name, empty);
     }
     let one_left = judge(&facts, Mode::Host, true);
-    assert!(one_left.iter().all(|finding| finding.status == Status::Ok), "{one_left:?}");
+    assert!(
+        one_left.iter().all(|finding| finding.status == Status::Ok),
+        "{one_left:?}"
+    );
 
     facts = with(facts, "mistral_api_key", SecretState::Missing);
     let none = judge(&facts, Mode::Host, true);
@@ -166,7 +186,10 @@ fn in_a_container_a_missing_file_is_not_mounted_and_not_a_problem() {
     facts = with(facts, "internal_token", CLEAN);
     let findings = judge(&facts, Mode::Container, true);
     assert_eq!(findings.len(), 2);
-    assert_eq!(findings[0].detail, "1 present, filled, no line break or mark");
+    assert_eq!(
+        findings[0].detail,
+        "1 present, filled, no line break or mark"
+    );
     assert_eq!(findings[1].status, Status::NotChecked);
     assert!(findings[1].detail.starts_with("12 are not mounted"));
 }
@@ -175,7 +198,11 @@ fn in_a_container_a_missing_file_is_not_mounted_and_not_a_problem() {
 fn files_are_read_from_the_secrets_folder_and_their_content_never_reaches_a_finding() {
     let dir = tempfile::tempdir().expect("a directory");
     for (name, _) in SECRETS {
-        std::fs::write(dir.path().join(format!("{name}.txt")), "hunter2-VERY-secret").expect("a file");
+        std::fs::write(
+            dir.path().join(format!("{name}.txt")),
+            "hunter2-VERY-secret",
+        )
+        .expect("a file");
     }
     std::fs::write(dir.path().join("bot_token.txt"), "hunter2-VERY-secret\n").expect("a file");
     std::fs::write(dir.path().join("tg_api_id.txt"), "").expect("a file");
@@ -190,7 +217,13 @@ fn files_are_read_from_the_secrets_folder_and_their_content_never_reaches_a_find
         paths: None,
     };
     let facts = gather(&layout);
-    let state = |name: &str| facts.iter().find(|fact| fact.name == name).expect("a fact").state;
+    let state = |name: &str| {
+        facts
+            .iter()
+            .find(|fact| fact.name == name)
+            .expect("a fact")
+            .state
+    };
     assert_eq!(state("pg_password"), SecretState::Missing);
     assert_eq!(state("litellm_key"), CLEAN);
     assert_eq!(
@@ -205,7 +238,10 @@ fn files_are_read_from_the_secrets_folder_and_their_content_never_reaches_a_find
     let everything = serde_json::to_string(&findings).expect("json");
     assert!(!everything.contains("hunter2"), "{everything}");
     assert!(!everything.contains("VERY"), "{everything}");
-    assert!(!everything.contains("19"), "the length of the content: {everything}");
+    assert!(
+        !everything.contains("19"),
+        "the length of the content: {everything}"
+    );
 }
 
 #[test]
@@ -219,7 +255,11 @@ fn a_layout_without_a_secrets_folder_has_every_file_missing() {
         secrets_dir: None,
         paths: None,
     };
-    assert!(gather(&layout).iter().all(|fact| fact.state == SecretState::Missing));
+    assert!(
+        gather(&layout)
+            .iter()
+            .all(|fact| fact.state == SecretState::Missing)
+    );
 }
 
 #[test]

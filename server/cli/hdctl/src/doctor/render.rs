@@ -18,11 +18,7 @@ struct JsonReport<'a> {
     findings: &'a [Finding],
 }
 
-pub(crate) fn json(
-    at: Timestamp,
-    mode: Mode,
-    findings: &[Finding],
-) -> Result<String, CliError> {
+pub(crate) fn json(at: Timestamp, mode: Mode, findings: &[Finding]) -> Result<String, CliError> {
     let summary = summarize(findings);
     pretty_json(&JsonReport {
         at,
@@ -34,7 +30,11 @@ pub(crate) fn json(
 }
 
 pub(crate) fn human(at: Timestamp, mode: Mode, findings: &[Finding]) -> String {
-    let mut out = format!("HomeDeck doctor, {}, run on the {}", time(at), mode.as_str());
+    let mut out = format!(
+        "HomeDeck doctor, {}, run on the {}",
+        time(at),
+        mode.as_str()
+    );
     let mut current: Option<Group> = None;
     for finding in findings {
         if current != Some(finding.group) {
@@ -89,7 +89,6 @@ fn verdict(summary: Summary) -> String {
     };
     format!("{lead}: {}.", parts.join(", "))
 }
-
 
 #[cfg(test)]
 mod tests;

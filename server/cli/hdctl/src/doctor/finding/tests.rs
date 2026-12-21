@@ -69,9 +69,14 @@ fn a_finding_serialises_with_snake_case_names() {
 
 #[test]
 fn every_status_has_a_distinct_label() {
-    let labels: Vec<&str> = [Status::Ok, Status::Warning, Status::Problem, Status::NotChecked]
-        .iter()
-        .map(|status| status.label())
-        .collect();
+    let labels: Vec<&str> = [
+        Status::Ok,
+        Status::Warning,
+        Status::Problem,
+        Status::NotChecked,
+    ]
+    .iter()
+    .map(|status| status.label())
+    .collect();
     assert_eq!(labels, ["ok", "warning", "problem", "not checked"]);
 }

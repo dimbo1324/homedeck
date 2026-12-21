@@ -28,7 +28,12 @@ fn up(containers: Vec<Container>) -> DockerFacts {
 fn specs(names: &[&str]) -> Vec<&'static ServiceSpec> {
     names
         .iter()
-        .map(|name| SERVICES.iter().find(|spec| spec.name == *name).expect("a service"))
+        .map(|name| {
+            SERVICES
+                .iter()
+                .find(|spec| spec.name == *name)
+                .expect("a service")
+        })
         .collect()
 }
 
@@ -81,7 +86,11 @@ fn health_is_read_from_the_status_text() {
             "Labels": { "com.docker.compose.project": "p", "com.docker.compose.service": "s" },
             "State": "running", "Status": status
         }]);
-        assert_eq!(containers_from_json(&list, "p")[0].health, expected, "{status}");
+        assert_eq!(
+            containers_from_json(&list, "p")[0].health,
+            expected,
+            "{status}"
+        );
     }
 }
 
@@ -121,19 +130,26 @@ fn a_missing_stopped_unhealthy_or_starting_container_is_named_with_a_fix() {
     assert_eq!(by_title("Container nats").detail, "is exited");
     assert_eq!(by_title("Container nats").status, Status::Problem);
     assert_eq!(by_title("Container postgres").detail, "is unhealthy");
-    assert!(by_title("Container postgres")
-        .fix
-        .as_deref()
-        .expect("a fix")
-        .contains("docker compose logs --tail 50 postgres"));
+    assert!(
+        by_title("Container postgres")
+            .fix
+            .as_deref()
+            .expect("a fix")
+            .contains("docker compose logs --tail 50 postgres")
+    );
     assert_eq!(by_title("Container valkey").status, Status::Warning);
     assert_eq!(by_title("Container bot").detail, "does not exist");
-    assert!(by_title("Container bot")
-        .fix
-        .as_deref()
-        .expect("a fix")
-        .contains("docker compose up -d bot"));
-    assert_eq!(by_title("Containers").detail, "1 of 5 running and not unhealthy");
+    assert!(
+        by_title("Container bot")
+            .fix
+            .as_deref()
+            .expect("a fix")
+            .contains("docker compose up -d bot")
+    );
+    assert_eq!(
+        by_title("Containers").detail,
+        "1 of 5 running and not unhealthy"
+    );
 }
 
 #[test]
@@ -151,7 +167,13 @@ fn without_known_profiles_only_the_containers_that_exist_are_judged() {
 fn an_empty_stack_is_a_problem_not_an_ok() {
     let found = judge(&up(Vec::new()), None);
     assert_eq!(found[1].status, Status::Problem);
-    assert!(found[1].fix.as_deref().expect("a fix").contains("docker compose up -d --build"));
+    assert!(
+        found[1]
+            .fix
+            .as_deref()
+            .expect("a fix")
+            .contains("docker compose up -d --build")
+    );
 }
 
 #[test]
@@ -222,4 +244,16 @@ async fn no_endpoint_and_a_dead_endpoint_are_told_apart() {
         gather(Some(&dead), "p", "x").await,
         DockerFacts::Down(_)
     ));
+}
+
+#[test]
+fn a_silent_proxy_seen_from_a_container_is_a_gap_not_a_stopped_docker() {
+    let softened = super::seen_from_container(DockerFacts::Down("no route".to_string()));
+    let DockerFacts::NotChecked(reason) = &softened else {
+        panic!("expected not checked, got {softened:?}");
+    };
+    assert!(reason.contains("ops profile"));
+    assert_eq!(judge(&softened, None)[0].status, Status::NotChecked);
+    let up = DockerFacts::NotChecked("x".to_string());
+    assert_eq!(super::seen_from_container(up.clone()), up);
 }

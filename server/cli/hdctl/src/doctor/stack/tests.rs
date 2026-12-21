@@ -105,7 +105,15 @@ fn the_expected_services_follow_the_profiles() {
         .collect();
     assert_eq!(
         core,
-        ["nats", "postgres", "valkey", "control-api", "collector", "indexer", "bot"]
+        [
+            "nats",
+            "postgres",
+            "valkey",
+            "control-api",
+            "collector",
+            "indexer",
+            "bot"
+        ]
     );
     let ai = expected(&parse_profiles("core,ai"));
     assert!(ai.iter().any(|service| service.name == "litellm"));

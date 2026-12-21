@@ -81,8 +81,7 @@ pub(crate) fn gather(layout: &Layout) -> Vec<SecretFact> {
         .collect()
 }
 
-const REWRITE: &str =
-    "rewrite the file with only the value in it: [IO.File]::WriteAllText(<file>, <value>) in PowerShell";
+const REWRITE: &str = "rewrite the file with only the value in it: [IO.File]::WriteAllText(<file>, <value>) in PowerShell";
 
 pub(crate) fn judge(facts: &[SecretFact], mode: Mode, ai_on: bool) -> Vec<Finding> {
     let group = Group::Secrets;
@@ -194,8 +193,12 @@ pub(crate) fn judge(facts: &[SecretFact], mode: Mode, ai_on: bool) -> Vec<Findin
 
 fn empty_problem(fact: &SecretFact, title: String) -> Finding {
     let fix = match fact.kind {
-        Kind::Owner => "paste your value into the file (the runbook's \"Change a token or a key\" says where it comes from)",
-        _ => "put a value into the file; setup.ps1 writes the internal ones (see the runbook before changing pg_password of an existing database)",
+        Kind::Owner => {
+            "paste your value into the file (the runbook's \"Change a token or a key\" says where it comes from)"
+        }
+        _ => {
+            "put a value into the file; setup.ps1 writes the internal ones (see the runbook before changing pg_password of an existing database)"
+        }
     };
     Finding::problem(
         "secrets.empty",

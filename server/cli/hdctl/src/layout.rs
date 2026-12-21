@@ -46,12 +46,17 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    pub(crate) fn resolve(
-        mode: Mode,
-        vars: Vars,
-        deploy_arg: Option<&Path>,
-        cwd: &Path,
-    ) -> Self {
+    /// The layout of the process `hdctl` runs in: its environment, its place, its folder.
+    pub(crate) fn from_process(deploy_arg: Option<&Path>) -> Self {
+        let vars: Vars = std::env::vars_os()
+            .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+            .collect();
+        let mode = Mode::detect(&vars, Path::new("/.dockerenv").exists());
+        let cwd = std::env::current_dir().unwrap_or_default();
+        Self::resolve(mode, vars, deploy_arg, &cwd)
+    }
+
+    pub(crate) fn resolve(mode: Mode, vars: Vars, deploy_arg: Option<&Path>, cwd: &Path) -> Self {
         let deploy_dir = match mode {
             Mode::Host => find_deploy_dir(deploy_arg, cwd),
             Mode::Container => None,
@@ -96,6 +101,15 @@ impl Layout {
             Mode::Host => dir.join(format!("{name}.txt")),
             Mode::Container => dir.join(name),
         })
+    }
+
+    /// A secret file's text, trimmed; `None` when it is absent, unreadable or empty. Only for
+    /// the caller that sends the value on; it must never reach a finding or a log.
+    pub(crate) fn read_secret_text(&self, name: &str) -> Option<String> {
+        let bytes = std::fs::read(self.secret_file(name)?).ok()?;
+        let text = String::from_utf8(bytes).ok()?;
+        let text = text.trim_start_matches('\u{feff}').trim();
+        (!text.is_empty()).then(|| text.to_string())
     }
 }
 
@@ -151,11 +165,7 @@ pub(crate) fn parse_env_file(text: &str) -> Vars {
             continue;
         };
         let key = key.trim();
-        if key.is_empty()
-            || !key
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-        {
+        if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             continue;
         }
         let value = value.trim();

@@ -194,8 +194,11 @@ fn judge_found(found: &EnvFound) -> Vec<Finding> {
             Some(true) => {}
         }
     }
-    let profiles = value("COMPOSE_PROFILES").map(parse_profiles).unwrap_or_default();
-    let local_on = value("HOMEDECK_LOCAL_MODEL").is_some_and(|mode| mode.eq_ignore_ascii_case("on"));
+    let profiles = value("COMPOSE_PROFILES")
+        .map(parse_profiles)
+        .unwrap_or_default();
+    let local_on =
+        value("HOMEDECK_LOCAL_MODEL").is_some_and(|mode| mode.eq_ignore_ascii_case("on"));
     if local_on != has_profile(&profiles, "local-llm") {
         findings.push(Finding::warning(
             "setup.local_model",

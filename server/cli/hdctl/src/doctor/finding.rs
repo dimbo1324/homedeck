@@ -30,6 +30,7 @@ pub(crate) enum Group {
     Models,
     Disk,
     Ports,
+    Access,
     Services,
     ModelCalls,
     Clock,
@@ -44,6 +45,7 @@ impl Group {
             Self::Models => "Model files",
             Self::Disk => "Disk space",
             Self::Ports => "Ports",
+            Self::Access => "API access",
             Self::Services => "Services",
             Self::ModelCalls => "Model calls",
             Self::Clock => "Clock",
@@ -98,7 +100,14 @@ impl Finding {
         detail: impl Into<String>,
         fix: impl Into<String>,
     ) -> Self {
-        Self::build(check, group, Status::Warning, title, detail, Some(fix.into()))
+        Self::build(
+            check,
+            group,
+            Status::Warning,
+            title,
+            detail,
+            Some(fix.into()),
+        )
     }
 
     pub(crate) fn problem(
@@ -108,7 +117,14 @@ impl Finding {
         detail: impl Into<String>,
         fix: impl Into<String>,
     ) -> Self {
-        Self::build(check, group, Status::Problem, title, detail, Some(fix.into()))
+        Self::build(
+            check,
+            group,
+            Status::Problem,
+            title,
+            detail,
+            Some(fix.into()),
+        )
     }
 
     pub(crate) fn not_checked(

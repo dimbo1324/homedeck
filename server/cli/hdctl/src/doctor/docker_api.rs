@@ -129,9 +129,21 @@ async fn unix_request(_socket: &Path, _path: &str) -> Result<RawResponse, String
 
 #[cfg(windows)]
 async fn pipe_request(name: &str, path: &str) -> Result<RawResponse, String> {
-    let client = tokio::net::windows::named_pipe::ClientOptions::new()
-        .open(name)
-        .map_err(|error| format!("cannot open {name}: {}", error.kind()))?;
+    const ERROR_PIPE_BUSY: i32 = 231;
+    const BUSY_RETRIES: u32 = 20;
+    let mut attempts = 0;
+    let client = loop {
+        match tokio::net::windows::named_pipe::ClientOptions::new().open(name) {
+            Ok(client) => break client,
+            Err(error)
+                if error.raw_os_error() == Some(ERROR_PIPE_BUSY) && attempts < BUSY_RETRIES =>
+            {
+                attempts += 1;
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(error) => return Err(format!("cannot open {name}: {}", error.kind())),
+        }
+    };
     exchange(client, path).await
 }
 

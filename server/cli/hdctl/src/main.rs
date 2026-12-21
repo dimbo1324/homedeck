@@ -3,19 +3,21 @@
 mod args;
 mod client;
 mod commands;
+mod doctor;
 mod error;
+mod layout;
 mod output;
 
 use std::process::ExitCode;
 
 use clap::Parser;
 
-use crate::args::Cli;
+use crate::args::{Cli, Command};
 use crate::client::Client;
 use crate::commands::Context;
 use crate::error::CliError;
 
-fn resolve_token(cli: &Cli) -> Result<String, CliError> {
+pub(crate) fn resolve_token(cli: &Cli) -> Result<String, CliError> {
     if let Some(token) = cli
         .token
         .as_deref()
@@ -44,6 +46,10 @@ fn resolve_token(cli: &Cli) -> Result<String, CliError> {
 }
 
 async fn run(cli: Cli) -> Result<(), CliError> {
+    match &cli.command {
+        Command::Doctor(args) => return doctor::run(&cli, args, resolve_token(&cli)).await,
+        _ => {}
+    }
     let token = resolve_token(&cli)?;
     let client = Client::new(cli.api.clone(), cli.agent.clone(), token)?;
     let context = Context::new(client, cli.json);

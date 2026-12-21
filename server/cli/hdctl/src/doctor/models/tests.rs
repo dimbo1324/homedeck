@@ -32,7 +32,10 @@ fn files_are_present_empty_or_missing() {
     assert_eq!(
         files,
         [
-            ("ggml-large-v3-turbo-q5_0.bin".to_string(), FileState::Present),
+            (
+                "ggml-large-v3-turbo-q5_0.bin".to_string(),
+                FileState::Present
+            ),
             (
                 "gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf".to_string(),
                 FileState::Missing
@@ -62,7 +65,10 @@ fn the_names_follow_the_transcribers_variables() {
 fn everything_present_is_one_ok_line() {
     let fact = ModelsFact::Folder {
         dir: "/m".to_string(),
-        files: vec![("a".to_string(), FileState::Present), ("b".to_string(), FileState::Present)],
+        files: vec![
+            ("a".to_string(), FileState::Present),
+            ("b".to_string(), FileState::Present),
+        ],
     };
     let findings = judge(&fact, false);
     assert_eq!(findings.len(), 1);
@@ -82,14 +88,21 @@ fn a_missing_or_empty_file_is_a_problem_with_a_fix() {
     };
     let findings = judge(&fact, false);
     assert_eq!(findings.len(), 2);
-    assert!(findings.iter().all(|finding| finding.status == Status::Problem && finding.fix.is_some()));
+    assert!(
+        findings
+            .iter()
+            .all(|finding| finding.status == Status::Problem && finding.fix.is_some())
+    );
     assert_eq!(findings[0].detail, "is not in /m");
 }
 
 #[test]
 fn without_the_media_profile_no_file_is_needed_and_without_a_folder_it_is_not_checked() {
     let dir = tempfile::tempdir().expect("a directory");
-    assert_eq!(gather(&layout(dir.path(), &[]), false), ModelsFact::NotNeeded);
+    assert_eq!(
+        gather(&layout(dir.path(), &[]), false),
+        ModelsFact::NotNeeded
+    );
     assert_eq!(judge(&ModelsFact::NotNeeded, false)[0].status, Status::Ok);
     let absent = gather(&layout(dir.path(), &[]), true);
     assert!(matches!(absent, ModelsFact::NotChecked(_)));

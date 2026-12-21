@@ -45,6 +45,17 @@ impl DockerFacts {
     }
 }
 
+/// A container reaches Docker only through the socket proxy of the `ops` profile, which may
+/// simply not run: that is a gap in what can be seen, not a stopped Docker.
+pub(crate) fn seen_from_container(facts: DockerFacts) -> DockerFacts {
+    match facts {
+        DockerFacts::Down(reason) => DockerFacts::NotChecked(format!(
+            "the Docker socket proxy does not answer ({reason}); it runs with the ops profile only; run hdctl doctor on the host to see Docker"
+        )),
+        other => other,
+    }
+}
+
 pub(crate) async fn gather(
     endpoint: Option<&Endpoint>,
     project: &str,
@@ -87,7 +98,10 @@ pub(crate) fn containers_from_json(list: &Value, project: &str) -> Vec<Container
             if labels.get("com.docker.compose.project")?.as_str()? != project {
                 return None;
             }
-            let service = labels.get("com.docker.compose.service")?.as_str()?.to_string();
+            let service = labels
+                .get("com.docker.compose.service")?
+                .as_str()?
+                .to_string();
             let state = item.get("State")?.as_str()?.to_string();
             let status = item.get("Status").and_then(Value::as_str).unwrap_or("");
             let published = item
@@ -166,7 +180,10 @@ fn logs_fix(service: &str) -> String {
 fn judge_containers(list: &[Container], expected: Option<&[&ServiceSpec]>) -> Vec<Finding> {
     let mut names: Vec<&str> = match expected {
         Some(specs) => specs.iter().map(|spec| spec.name).collect(),
-        None => list.iter().map(|container| container.service.as_str()).collect(),
+        None => list
+            .iter()
+            .map(|container| container.service.as_str())
+            .collect(),
     };
     names.sort_unstable();
     names.dedup();
@@ -215,7 +232,10 @@ fn judge_containers(list: &[Container], expected: Option<&[&ServiceSpec]>) -> Ve
                 Group::Docker,
                 format!("Container {name}"),
                 "is still starting",
-                format!("wait a minute and run this again; if it stays so: {}", logs_fix(name)),
+                format!(
+                    "wait a minute and run this again; if it stays so: {}",
+                    logs_fix(name)
+                ),
             )),
             Health::Healthy | Health::NoCheck => healthy += 1,
         }

@@ -25,7 +25,10 @@ fn known(listeners: Vec<Listener>, ours: Option<&[u16]>) -> PortFacts {
 
 #[test]
 fn free_ports_and_ports_held_by_our_containers_are_one_ok_line() {
-    let found = judge(&known(vec![listener(8080, Some("com.docker.backend.exe"))], Some(&[8080])));
+    let found = judge(&known(
+        vec![listener(8080, Some("com.docker.backend.exe"))],
+        Some(&[8080]),
+    ));
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].status, Status::Ok);
     assert_eq!(found[0].detail, "8080, 8090 free or held by this stack");
@@ -34,20 +37,32 @@ fn free_ports_and_ports_held_by_our_containers_are_one_ok_line() {
 #[test]
 fn a_port_held_by_something_else_names_the_program_and_the_fix() {
     let found = judge(&known(
-        vec![listener(8080, Some("node.exe")), listener(8080, Some("node.exe"))],
+        vec![
+            listener(8080, Some("node.exe")),
+            listener(8080, Some("node.exe")),
+        ],
         Some(&[]),
     ));
     assert_eq!(found[0].status, Status::Ok, "8090 is free");
     assert_eq!(found[1].status, Status::Problem);
     assert_eq!(found[1].title, "Port 8080 (control-api)");
     assert_eq!(found[1].detail, "is held by node.exe, not by this stack");
-    assert!(found[1].fix.as_deref().expect("a fix").contains("another port in compose.yaml"));
+    assert!(
+        found[1]
+            .fix
+            .as_deref()
+            .expect("a fix")
+            .contains("another port in compose.yaml")
+    );
 }
 
 #[test]
 fn a_holder_without_a_name_is_another_program() {
     let found = judge(&known(vec![listener(8090, None)], Some(&[])));
-    assert_eq!(found[1].detail, "is held by another program, not by this stack");
+    assert_eq!(
+        found[1].detail,
+        "is held by another program, not by this stack"
+    );
 }
 
 #[test]
@@ -79,7 +94,12 @@ fn container_layout() -> Layout {
 #[tokio::test]
 async fn a_container_does_not_pretend_to_see_the_hosts_sockets() {
     let specs = expected(&["core".to_string()]);
-    let facts = gather(&container_layout(), &specs, &DockerFacts::NotChecked("x".to_string())).await;
+    let facts = gather(
+        &container_layout(),
+        &specs,
+        &DockerFacts::NotChecked("x".to_string()),
+    )
+    .await;
     assert!(matches!(facts, PortFacts::NotChecked(_)));
 }
 
@@ -91,7 +111,15 @@ async fn on_the_host_the_expected_ports_are_those_the_profiles_publish() {
     let facts = gather(&layout, &specs, &DockerFacts::NotChecked("x".to_string())).await;
     match facts {
         PortFacts::Known { expected, ours, .. } => {
-            assert_eq!(expected, [(8080, "control-api"), (8090, "agent"), (3001, "uptime-kuma"), (8888, "dozzle")]);
+            assert_eq!(
+                expected,
+                [
+                    (8080, "control-api"),
+                    (8090, "agent"),
+                    (3001, "uptime-kuma"),
+                    (8888, "dozzle")
+                ]
+            );
             assert_eq!(ours, None);
         }
         PortFacts::NotChecked(reason) => assert!(reason.contains("sockets"), "{reason}"),
