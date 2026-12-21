@@ -174,6 +174,13 @@ def test_a_part_is_online_when_attached_and_its_part_file_is_there(tmp_path: Pat
     assert _two_parts(tmp_path / "b", online=False).online_parts() == [1]
 
 
+def test_part_one_is_offline_without_its_archive(tmp_path: Path) -> None:
+    storage = _two_parts(tmp_path)
+    (tmp_path / "data" / "archive").rmdir()
+    assert (tmp_path / "data" / "config").is_dir()
+    assert not storage.is_online(1)
+
+
 def test_the_active_part_and_sealing_follow_the_registry(tmp_path: Path) -> None:
     storage = _two_parts(tmp_path)
     moved = Storage(storage.registry.with_active("archive", 2), storage.part_one, storage.parts_root)

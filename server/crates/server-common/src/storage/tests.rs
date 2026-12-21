@@ -388,12 +388,12 @@ fn a_part_is_online_when_attached_and_its_part_file_is_there() {
 }
 
 #[test]
-fn a_missing_part_one_folder_is_offline() {
+fn part_one_is_offline_without_its_archive_even_when_the_data_folder_is_there() {
     let disks = Disks::new();
-    let mut storage = disks.storage(Registry::single());
+    let storage = disks.storage(Registry::single());
     assert!(storage.is_online(1));
-    std::fs::remove_dir_all(disks.dir.path().join("data")).unwrap();
-    storage = disks.storage(Registry::single());
+    std::fs::remove_dir_all(disks.dir.path().join("data/archive")).unwrap();
+    assert!(disks.dir.path().join("data/config").is_dir());
     assert!(!storage.is_online(1));
 }
 

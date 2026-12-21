@@ -216,7 +216,7 @@ impl Storage {
         self.active(kind) != number
     }
 
-    /// Marked attached, and its `part.json` (part 1: its folder) is there. Which installation
+    /// Marked attached, and its `part.json` (part 1: its archive folder) is there. Which installation
     /// the disk belongs to is checked by [`Self::verify_part`], not here.
     pub fn is_online(&self, number: u32) -> bool {
         let Some(entry) = self.registry.part(number) else {
@@ -225,11 +225,12 @@ impl Storage {
         if !entry.attached {
             return false;
         }
-        let root = self.root_of(number);
         if number == FIRST_PART {
-            return root.is_dir();
+            // Its parent is `/data`, which every container has: only the archive tells.
+            return self.part_one.archive.is_dir();
         }
-        std::fs::symlink_metadata(root.join(PART_FILE)).is_ok_and(|meta| meta.is_file())
+        std::fs::symlink_metadata(self.root_of(number).join(PART_FILE))
+            .is_ok_and(|meta| meta.is_file())
     }
 
     /// The numbers of the online parts, oldest first.

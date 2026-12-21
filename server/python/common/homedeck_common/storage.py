@@ -273,10 +273,11 @@ class Storage:
         entry = self.registry.part(number)
         if entry is None or not entry.attached:
             return False
-        root = self.root_of(number)
         if number == FIRST_PART:
-            return root.is_dir()
-        marker = root / PART_FILE
+            # Its parent is `/data`, which every container has: only the archive tells.
+            archive = self.folder(FIRST_PART, "archive")
+            return archive is not None and archive.is_dir()
+        marker = self.root_of(number) / PART_FILE
         return marker.is_file() and not marker.is_symlink()
 
     def online_parts(self) -> list[int]:
