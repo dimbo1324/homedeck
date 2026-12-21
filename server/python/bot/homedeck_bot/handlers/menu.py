@@ -30,6 +30,7 @@ from homedeck_bot.handlers import (
     search,
     settings,
     status,
+    storage,
 )
 from homedeck_bot.keyboards import MenuCb, choices_kb, group_kb, home_kb
 from homedeck_bot.menu_tree import CHOICES, GROUP_ITEMS, HOME, PROMPTS
@@ -123,6 +124,10 @@ async def _backup(message: Message, ctx: BotContext, user_id: int, state: FSMCon
     await backup.run_backup(message, ctx, user_id)
 
 
+async def _storage(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await storage.show_storage(message, ctx, user_id)
+
+
 async def _cleanup(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
     await cleanup.show_cleanup(message, ctx, user_id)
 
@@ -159,6 +164,7 @@ ACTIONS: Final[dict[str, Action]] = {
     "logout": _logout,
     "backup": _backup,
     "export": _export,
+    "storage": _storage,
     "cleanup": _cleanup,
     "report": _report,
     "help": _help,

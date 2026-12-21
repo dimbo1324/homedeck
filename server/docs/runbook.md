@@ -275,6 +275,45 @@ never the low one; the limit is per alias, not per provider.
 5. The disk is full: the collector stops writing; free space first.
 6. Messages arrive in the archive but not in the search: see "The search finds nothing".
 
+## Storage in parts: adding a disk, a disk pulled out
+
+Design: `docs/storage-parts.md`. `hdctl storage list` shows the parts and whether each disk is
+there; `/storage` in the bot shows the same.
+
+**The disk is full: add a disk.** Plug it in, then on the host:
+
+1. `powershell -ExecutionPolicy Bypass -File server\deploy\storage.ps1 add -Path E:\homedeck-part-2`.
+   It lists every path it will create and asks; it creates the part's folders and `part.json`,
+   attaches the part (not yet written to), writes `compose.storage.yaml` and recreates the
+   containers (collection pauses for about a minute).
+2. `docker compose exec control-api hdctl storage switch 2` (or the button in `/storage`). It
+   shows a plan and asks. Backups and exports go to the new part from the next write; the archive
+   is copied for the recent months of every chat, and collection goes on there from where it
+   stopped. Nothing already written is moved or deleted.
+3. `hdctl storage list` shows part 2 as the one written to. The old disk is now read only.
+
+If the switch answers `timeout`, the collector may still be copying and writes the registry
+itself when it ends: wait, then look at `hdctl storage list`; do not run it again at once.
+
+**A disk was pulled out (or died).** The containers that mounted it do not start. On the host run
+`storage.ps1 refresh`: it leaves the missing part out of `compose.storage.yaml` and starts
+everything. Search, answers and digests go on, since they live in Postgres. What waits: media
+not yet transcribed or described (rows `deferred`, reason `part_offline`, taken up again by
+themselves when the disk is back), a full reindex, old backups. Nothing is deleted because a
+disk is missing. Plug it back in and run `refresh` again, or `attach -Number 1 -Path F:\...` when
+the drive letter changed. If the part was the one written to, collection stops with the status
+`part_offline` until it is back or until you switch to another part.
+
+**Unplugging on purpose.** `storage.ps1 detach -Number 2` (refused for a part that is written to, and for part 1, whose disk
+also holds the settings).
+
+**One archive out of all the parts.** `hdctl storage join --to <empty folder>` writes an
+ordinary archive that homedeck's desktop opens; the parts are never changed.
+
+The database lives in Docker's disk image and cannot continue on a second Windows disk by
+itself: Docker Desktop, Settings, Resources, Disk image location moves it as a whole (take a
+backup first: `hdctl backup now`).
+
 ## Look deeper into one service
 
 How much is logged is `[logging]` in `<data>\config\server.toml`. Services re-read it every

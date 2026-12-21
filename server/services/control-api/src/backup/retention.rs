@@ -85,6 +85,31 @@ pub(crate) async fn prune(root: &Path, keep: usize) -> Result<usize, BackupError
     Ok(names.len().min(keep))
 }
 
+/// Like [`prune`] over several parts' folders of one kind: the newest `keep` backups of all of
+/// them together stay, whichever part holds them, and the older ones are deleted from the part
+/// that holds them. Returns how many remain.
+pub(crate) async fn prune_across(
+    roots: &[(u32, PathBuf)],
+    keep: usize,
+) -> Result<usize, BackupError> {
+    let mut all: Vec<(String, &Path)> = Vec::new();
+    for (_, root) in roots {
+        for id in finished(root).await? {
+            all.push((id, root.as_path()));
+        }
+    }
+    all.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    if keep == 0 {
+        return Ok(all.len());
+    }
+    for (stale, root) in all.iter().skip(keep) {
+        if let Err(error) = tokio::fs::remove_dir_all(root.join(stale)).await {
+            tracing::warn!(%error, backup = %stale, "could not delete an old backup");
+        }
+    }
+    Ok(all.len().min(keep))
+}
+
 /// Removes the folders and files a crashed backup left behind.
 pub(crate) async fn clear_partial(root: &Path) -> Result<(), BackupError> {
     let mut entries = match tokio::fs::read_dir(root).await {

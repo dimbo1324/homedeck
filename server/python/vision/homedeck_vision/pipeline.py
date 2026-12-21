@@ -4,6 +4,7 @@ acknowledges.
 """
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +31,11 @@ from homedeck_common.llm import LlmError, SpendingRefusedError
 from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_common.privacy import LocalModelUnavailableError, PrivacyError
 from homedeck_common.shutdown import sleep_or_stop
+from homedeck_common.storage import PART_OFFLINE_REASON, Storage, StorageError
 from homedeck_vision import documents, ocr, store
 from homedeck_vision.config import VisionConfig
 from homedeck_vision.describe import SHARED_MODEL, Describer, Description
-from homedeck_vision.paths import UnsafePathError, resolve_archive_file
+from homedeck_vision.paths import PartOfflineError, UnsafePathError, resolve_media_file
 
 log = get_logger(__name__)
 
@@ -61,6 +63,14 @@ def _skip_reason(job: MediaJob) -> str | None:
     return None
 
 
+class PartWaiting(Exception):  # noqa: N818 - not an error: the job waits, and is acknowledged
+    """The file is in a storage part that is not online. The row says so; the job ends here."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__(f"part {number} is not attached")
+        self.number = number
+
+
 class Pipeline:
     def __init__(
         self,
@@ -69,14 +79,14 @@ class Pipeline:
         bus: Bus,
         describer: Describer,
         config: VisionConfig,
-        archive: Path,
+        storage: Callable[[], Storage],
         stop: asyncio.Event,
     ) -> None:
         self._pool = pool
         self._bus = bus
         self._describer = describer
         self._config = config
-        self._archive = archive
+        self._storage = storage
         self._stop = stop
 
     # --- entry ---
@@ -89,7 +99,12 @@ class Pipeline:
             sha256=job.sha256,
             attempt=attempt,
         ):
-            await self._dispatch(job, attempt)
+            try:
+                await self._dispatch(job, attempt)
+            except PartWaiting as waiting:
+                note("waiting", PART_OFFLINE_REASON)
+                note("part", waiting.number)
+                skipped()
 
     async def _dispatch(self, job: MediaJob, attempt: int) -> None:
         reason = None if self._config.enabled else VISION_OFF
@@ -148,10 +163,25 @@ class Pipeline:
         )
         return HandlerFatal(reason)
 
-    async def _file(self, job: MediaJob, limit: int, stage: str) -> Path:
+    async def _registry(self) -> Storage:
+        """The registry as it is now. One that cannot be read is no reason to fail a file:
+        the job is tried again."""
         try:
-            path = await asyncio.to_thread(resolve_archive_file, self._archive, job.file_path)
+            return await asyncio.to_thread(self._storage)
+        except StorageError as error:
+            raise HandlerRetry("the storage registry cannot be read") from error
+
+    async def _file(self, job: MediaJob, limit: int, stage: str) -> Path:
+        storage = await self._registry()
+        try:
+            path = await asyncio.to_thread(resolve_media_file, storage, job.file_path)
             size = (await asyncio.to_thread(path.stat)).st_size
+        except PartOfflineError as error:
+            try:
+                await store.wait_for_part(self._pool, job)
+            except (asyncpg.PostgresError, OSError) as failure:
+                raise HandlerRetry(f"database: {type(failure).__name__}") from failure
+            raise PartWaiting(error.number) from error
         except UnsafePathError as error:
             raise await self._fail(job, stage, f"the file is not usable: {error}") from error
         except OSError as error:
@@ -269,17 +299,16 @@ class Pipeline:
         at most `album_max_images` of them."""
         own = (job.msg_id, await asyncio.to_thread(ocr.data_url, path))
         images = [own]
+        storage = await self._registry()
         for member in album:
             if len(images) >= self._config.album_max_images:
                 break
             if member.msg_id == job.msg_id or member.description is not None:
                 continue
             try:
-                member_path = await asyncio.to_thread(
-                    resolve_archive_file, self._archive, member.file_path
-                )
+                member_path = await asyncio.to_thread(resolve_media_file, storage, member.file_path)
                 images.append((member.msg_id, await asyncio.to_thread(ocr.data_url, member_path)))
-            except (UnsafePathError, ocr.UnreadableImageError, OSError):
+            except (PartOfflineError, UnsafePathError, ocr.UnreadableImageError, OSError):
                 continue
         images.sort(key=lambda image: image[0])
         return images

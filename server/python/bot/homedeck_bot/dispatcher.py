@@ -30,6 +30,7 @@ from homedeck_bot.handlers import (
     settings,
     status,
 )
+from homedeck_bot.handlers import storage as parts_handlers
 from homedeck_bot.observed import CommandLogMiddleware
 from homedeck_common.clients import ControlApiClient
 from homedeck_common.errors import ApiError
@@ -59,6 +60,7 @@ COMMANDS = [
     BotCommand(command="report", description="Отчёты системы"),
     BotCommand(command="backup", description="Резервная копия сейчас"),
     BotCommand(command="export", description="Заметки для Obsidian"),
+    BotCommand(command="storage", description="Диски хранилища"),
     BotCommand(command="cleanup", description="Удалить данные системы"),
     BotCommand(command="settings", description="Настройки"),
     BotCommand(command="help", description="Справка"),
@@ -79,6 +81,7 @@ def build_dispatcher(
         common.router,
         menu.router,
         cleanup.router,
+        parts_handlers.router,
         backup.router,
         export.router,
         reports.router,

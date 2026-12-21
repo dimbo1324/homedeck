@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use server_common::env::DataPaths;
+use server_common::storage::{FIRST_PART, Registry, parts_root_from_env};
 
 pub(crate) type Vars = BTreeMap<String, String>;
 
@@ -110,6 +111,71 @@ impl Layout {
         let text = String::from_utf8(bytes).ok()?;
         let text = text.trim_start_matches('\u{feff}').trim();
         (!text.is_empty()).then(|| text.to_string())
+    }
+}
+
+impl Layout {
+    /// The folders of the attached parts after the first, as this process sees them: the
+    /// registry's `host_path` on the host, `/data/parts/<n>` in a container. Without a registry
+    /// there is no other part. A registry that cannot be read is an error, never "one part".
+    pub(crate) fn other_parts(&self) -> Result<Vec<(u32, PathBuf)>, String> {
+        let Some(paths) = &self.paths else {
+            return Ok(Vec::new());
+        };
+        let Some(registry) = Registry::read(&paths.config.join("storage.toml"))
+            .map_err(|error| format!("the storage registry cannot be read: {error}"))?
+        else {
+            return Ok(Vec::new());
+        };
+        Ok(registry
+            .parts
+            .iter()
+            .filter(|part| part.number != FIRST_PART && part.attached)
+            .map(|part| {
+                let folder = match self.mode {
+                    Mode::Host => PathBuf::from(&part.host_path),
+                    Mode::Container => parts_root_from_env().join(part.number.to_string()),
+                };
+                (part.number, folder)
+            })
+            .collect())
+    }
+
+    /// The archive folder of the part the archive is written to now, seen from here. Part 1 is
+    /// the data folder's own. For another part it is `<host_path>/archive`, which must be
+    /// reachable from this process: if it is not, the answer says what to do.
+    pub(crate) fn active_archive(&self) -> Result<PathBuf, String> {
+        let paths = self.paths.as_ref().ok_or_else(|| {
+            "the data folder is not known: run from the repository or pass --deploy-dir <server/deploy>"
+                .to_string()
+        })?;
+        let registry = Registry::read(&paths.config.join("storage.toml"))
+            .map_err(|error| format!("the storage registry cannot be read: {error}"))?;
+        let Some(registry) = registry else {
+            return Ok(paths.archive.clone());
+        };
+        let number = registry.active.archive;
+        if number == FIRST_PART {
+            return Ok(paths.archive.clone());
+        }
+        let part = registry.part(number).ok_or_else(|| {
+            format!("the archive is written to part {number}, which the registry does not list")
+        })?;
+        let folder = match self.mode {
+            Mode::Host => PathBuf::from(&part.host_path).join("archive"),
+            Mode::Container => parts_root_from_env()
+                .join(number.to_string())
+                .join("archive"),
+        };
+        if folder.is_dir() {
+            Ok(folder)
+        } else {
+            Err(format!(
+                "the archive is written to part {number}, whose folder {} cannot be reached from this machine; \
+                 plug the disk in (then run deploy\\storage.ps1 refresh), or run this where that folder is",
+                folder.display()
+            ))
+        }
     }
 }
 

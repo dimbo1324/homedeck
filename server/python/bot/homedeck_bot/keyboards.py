@@ -81,6 +81,15 @@ class CleanupCb(CallbackData, prefix="cl"):
     token: str = ""
 
 
+class StorageCb(CallbackData, prefix="sg"):
+    """`pick` asks the server for the plan of a switch to part `number`, `ok` runs it, `no`
+    drops it."""
+
+    action: str
+    number: int = 0
+    token: str = ""
+
+
 class PresetCb(CallbackData, prefix="pr"):
     action: str
     id: str = ""
@@ -417,6 +426,27 @@ def cleanup_select_kb(mask: int) -> InlineKeyboardMarkup:
     builder.row(
         InlineKeyboardButton(text=texts.CLEANUP_CANCEL, callback_data=CleanupCb(action="no").pack())
     )
+    return builder.as_markup()
+
+
+def storage_pick_kb(parts: Sequence[int]) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for number in parts:
+        builder.button(
+            text=texts.STORAGE_PICK_BUTTON.format(number=number),
+            callback_data=StorageCb(action="pick", number=number),
+        )
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def storage_plan_kb(token: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=texts.STORAGE_CONFIRM_BUTTON, callback_data=StorageCb(action="ok", token=token)
+    )
+    builder.button(text=texts.STORAGE_CANCEL_BUTTON, callback_data=StorageCb(action="no"))
+    builder.adjust(1)
     return builder.as_markup()
 
 

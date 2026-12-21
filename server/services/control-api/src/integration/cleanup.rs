@@ -17,6 +17,7 @@ fn wiped() -> Script {
                 chats: 2,
                 files: 5,
                 bytes: 4096,
+                offline_parts: Vec::new(),
             }
         } else {
             CollectorReply::Done

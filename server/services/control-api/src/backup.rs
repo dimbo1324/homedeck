@@ -13,6 +13,7 @@ use server_common::process;
 use self::logs::LogOutcome;
 use self::manifest::{Kind, Manifest};
 use crate::state::AppState;
+use crate::storage::roots;
 
 pub(crate) mod check;
 pub(crate) mod database;
@@ -39,8 +40,8 @@ async fn dump(state: &AppState) -> Result<BackupResult, BackupError> {
         .map_err(|_| BackupError::Busy)?;
     let started = Instant::now();
     let finished = database::run(state).await?;
-    let root = state.env.paths.backups.join(Kind::Postgres.directory());
-    let kept = retention::prune(&root, state.config.backups_kept()).await?;
+    let readable = roots::backup_read_roots(state, Kind::Postgres.directory()).await?;
+    let kept = retention::prune_across(&readable, state.config.backups_kept()).await?;
     let logs = match logs::archive(state).await {
         Ok(outcome) => log_result(outcome),
         Err(error) => {
@@ -125,23 +126,25 @@ pub(crate) async fn list(state: &AppState) -> Result<BackupList, BackupError> {
 }
 
 async fn summaries(state: &AppState, kind: Kind) -> Result<Vec<BackupSummary>, BackupError> {
-    let root = state.env.paths.backups.join(kind.directory());
     let mut summaries = Vec::new();
-    for id in retention::finished(&root).await? {
-        match retention::read_manifest(&root, &id).await {
-            Ok(manifest) => summaries.push(BackupSummary {
-                id,
-                started_at: manifest.started_at,
-                finished_at: manifest.finished_at,
-                volumes: manifest.volumes.len(),
-                bytes: manifest.bytes(),
-                server_version: manifest.server_version,
-            }),
-            Err(error) => {
-                tracing::warn!(%error, backup = %id, "a backup folder has no readable manifest")
+    for (_, root) in roots::backup_read_roots(state, kind.directory()).await? {
+        for id in retention::finished(&root).await? {
+            match retention::read_manifest(&root, &id).await {
+                Ok(manifest) => summaries.push(BackupSummary {
+                    id,
+                    started_at: manifest.started_at,
+                    finished_at: manifest.finished_at,
+                    volumes: manifest.volumes.len(),
+                    bytes: manifest.bytes(),
+                    server_version: manifest.server_version,
+                }),
+                Err(error) => {
+                    tracing::warn!(%error, backup = %id, "a backup folder has no readable manifest")
+                }
             }
         }
     }
+    summaries.sort_by(|a, b| b.id.cmp(&a.id));
     Ok(summaries)
 }
 

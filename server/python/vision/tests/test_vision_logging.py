@@ -11,7 +11,15 @@ from typing import Any
 import pytest
 from common_helpers import Logs, check_line
 from PIL import Image
-from vision_support import FakeBus, FakeDescriber, FakeStore, make_config, make_job, write_media
+from vision_support import (
+    FakeBus,
+    FakeDescriber,
+    FakeStore,
+    fixed_storage,
+    make_config,
+    make_job,
+    write_media,
+)
 
 from homedeck_common.events import MediaType
 from homedeck_vision import documents, pipeline
@@ -37,7 +45,7 @@ def make_pipeline(archive: Path, journal: list[str]) -> pipeline.Pipeline:
         bus=FakeBus(),  # pyright: ignore[reportArgumentType]
         describer=FakeDescriber(journal),  # pyright: ignore[reportArgumentType]
         config=make_config(),
-        archive=archive,
+        storage=fixed_storage(archive),
         stop=asyncio.Event(),
     )
 

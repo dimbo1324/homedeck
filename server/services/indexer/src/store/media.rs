@@ -121,6 +121,9 @@ pub(crate) struct SavedUpsert {
     pub(crate) status: &'static str,
 }
 
+/// Records saved files. A file recorded by a newer part is not replaced by an older part's
+/// record (`hd_media_part`, migration 0009); such a row is not returned, so it publishes no job.
+///
 /// Records saved files. A row already `done` for the same content stays done; a changed
 /// file loses the text of the old one and is processed again. Returns each row's status
 /// afterwards, so that only `pending` ones are published: a replay after a crash finds
@@ -164,6 +167,7 @@ pub(crate) async fn upsert_saved(
                 error = CASE WHEN {same_done} THEN message_media.error ELSE NULL END,
                 sha256 = EXCLUDED.sha256,
                 updated_at = now()
+             WHERE hd_media_part(message_media.file_path) <= hd_media_part(EXCLUDED.file_path)
              RETURNING chat_id, msg_id, status"
         ));
         let returned: Vec<(i64, i64, String)> =

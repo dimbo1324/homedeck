@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 use server_common::bus::Bus;
-use server_common::env::{NatsEnv, PostgresEnv};
+use server_common::env::{DataPaths, NatsEnv, PostgresEnv};
 use server_common::secret::SecretString;
+use server_common::storage::{ArchiveState, Kind, PartEntry, PartMeta, Registry};
 use sqlx::PgPool;
 use testcontainers::core::{IntoContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
@@ -15,9 +16,11 @@ use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
 use crate::engine::Engine;
+use crate::parts::Site;
 
 pub(super) const CHAT: i64 = -1001;
 pub(super) const FOLDER: &str = "example_-1001";
+pub(super) const INSTALLATION: &str = "inst-01";
 
 pub(super) struct Env {
     _postgres: ContainerAsync<GenericImage>,
@@ -25,6 +28,8 @@ pub(super) struct Env {
     pub(super) pool: PgPool,
     pub(super) bus: Bus,
     pub(super) archive: tempfile::TempDir,
+    pub(super) config: tempfile::TempDir,
+    pub(super) parts: tempfile::TempDir,
     pub(super) engine: Arc<Engine>,
 }
 
@@ -79,26 +84,80 @@ impl Env {
             bus.ensure_streams().await.unwrap();
         }
         let archive = tempfile::tempdir().unwrap();
+        let config_dir = tempfile::tempdir().unwrap();
+        let parts = tempfile::tempdir().unwrap();
+        let site = Site {
+            paths: DataPaths {
+                archive: archive.path().to_path_buf(),
+                config: config_dir.path().to_path_buf(),
+                exports: config_dir.path().join("exports"),
+                backups: config_dir.path().join("backups"),
+                models: config_dir.path().join("models"),
+                session: config_dir.path().join("session"),
+            },
+            parts_root: parts.path().to_path_buf(),
+        };
         let config = Config {
             poll: Duration::from_secs(1),
             sweep: Duration::from_secs(1),
             batch_records: 10,
             publish_concurrency: 4,
         };
-        let engine = Arc::new(Engine::new(
-            pool.clone(),
-            bus.clone(),
-            config,
-            archive.path().to_path_buf(),
-        ));
+        let engine = Arc::new(Engine::new(pool.clone(), bus.clone(), config, site));
         Self {
             _postgres: postgres,
             _nats: nats,
             pool,
             bus,
             archive,
+            config: config_dir,
+            parts,
             engine,
         }
+    }
+
+    /// The archive folder of a part, as the engine sees it.
+    pub(super) fn archive_of(&self, part: u32) -> PathBuf {
+        if part == 1 {
+            self.archive.path().to_path_buf()
+        } else {
+            self.parts.path().join(part.to_string()).join("archive")
+        }
+    }
+
+    /// Opens part `number` as the host script would: its folders and a `part.json`.
+    pub(super) fn open_part(&self, number: u32, state: ArchiveState) {
+        let root = self.parts.path().join(number.to_string());
+        for kind in Kind::ALL {
+            std::fs::create_dir_all(root.join(kind.as_str())).unwrap();
+        }
+        let mut meta = PartMeta::new(
+            number,
+            INSTALLATION,
+            "2026-12-01T00:00:00Z".parse().unwrap(),
+        );
+        meta.archive = state;
+        meta.write(&root.join("part.json")).unwrap();
+    }
+
+    pub(super) fn write_registry(&self, parts: &[(u32, bool)], active: u32) {
+        let mut registry = Registry::single();
+        registry.installation = INSTALLATION.to_string();
+        for (number, attached) in parts.iter().filter(|(number, _)| *number != 1) {
+            registry = registry
+                .with_part(PartEntry {
+                    number: *number,
+                    host_path: format!("E:/part-{number}"),
+                    opened_at: "2026-12-01T00:00:00Z".parse().unwrap(),
+                    attached: *attached,
+                })
+                .unwrap();
+        }
+        registry
+            .with_active(Kind::Archive, active)
+            .unwrap()
+            .write(&self.config.path().join("storage.toml"))
+            .unwrap();
     }
 
     pub(super) async fn pass(&self) {
@@ -109,13 +168,21 @@ impl Env {
     }
 
     pub(super) fn folder(&self) -> PathBuf {
-        self.archive.path().join(FOLDER)
+        self.folder_in(1)
+    }
+
+    pub(super) fn folder_in(&self, part: u32) -> PathBuf {
+        self.archive_of(part).join(FOLDER)
     }
 
     /// Writes a chat folder: the parts, and a `state.json` whose chunks are computed from
     /// them. Parts not named are removed, as a trim would leave it.
     pub(super) fn write_chat(&self, parts: &[(&str, Vec<String>)]) {
-        let folder = self.folder();
+        self.write_chat_in(1, parts);
+    }
+
+    pub(super) fn write_chat_in(&self, part: u32, parts: &[(&str, Vec<String>)]) {
+        let folder = self.folder_in(part);
         std::fs::create_dir_all(&folder).unwrap();
         for entry in std::fs::read_dir(&folder).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
@@ -160,7 +227,11 @@ impl Env {
     }
 
     pub(super) fn write_file(&self, relative: &str, content: &[u8]) {
-        let path = self.folder().join(relative);
+        self.write_file_in(1, relative, content);
+    }
+
+    pub(super) fn write_file_in(&self, part: u32, relative: &str, content: &[u8]) {
+        let path = self.folder_in(part).join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
     }

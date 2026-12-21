@@ -7,7 +7,7 @@ import pytest
 from common_helpers import NOW_TEXT
 
 from homedeck_common import api
-from homedeck_common.ctl import COLLECTOR_REPLY_ADAPTER, Commands, ReplyWiped
+from homedeck_common.ctl import COLLECTOR_REPLY_ADAPTER, Commands, ReplySwitched, ReplyWiped
 
 RUST_API = Path(__file__).resolve().parents[3] / "crates" / "server-common" / "src" / "api"
 
@@ -89,3 +89,28 @@ def test_the_collector_wipe_command_and_reply_are_mirrored() -> None:
     )
     assert isinstance(reply, ReplyWiped)
     assert (reply.chats, reply.files, reply.bytes) == (2, 5, 99)
+    assert reply.offline_parts == []
+
+
+def test_the_wipe_reply_names_the_parts_left_alone() -> None:
+    reply = COLLECTOR_REPLY_ADAPTER.validate_python(
+        {"outcome": "wiped", "chats": 0, "files": 0, "bytes": 0, "offline_parts": [2, 3]}
+    )
+    assert isinstance(reply, ReplyWiped)
+    assert reply.offline_parts == [2, 3]
+
+
+def test_the_storage_switch_command_and_reply_are_mirrored() -> None:
+    assert Commands.STORAGE_SWITCH == "storage_switch"
+    reply = COLLECTOR_REPLY_ADAPTER.validate_python(
+        {
+            "outcome": "switched",
+            "number": 2,
+            "chats": 4,
+            "files": 9,
+            "bytes": 1024,
+            "skipped_folders": 0,
+        }
+    )
+    assert isinstance(reply, ReplySwitched)
+    assert (reply.number, reply.chats, reply.files) == (2, 4, 9)

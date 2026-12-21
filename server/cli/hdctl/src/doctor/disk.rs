@@ -58,7 +58,7 @@ pub(crate) fn volume_of<'a>(path: &str, volumes: &'a [Volume]) -> Option<&'a Vol
         .max_by_key(|volume| normalize(&volume.mount).len())
 }
 
-fn targets(layout: &Layout) -> Vec<Target> {
+fn targets(layout: &Layout) -> Result<Vec<Target>, String> {
     let mut found = Vec::new();
     if let Some(paths) = &layout.paths {
         for (label, path) in [
@@ -76,6 +76,14 @@ fn targets(layout: &Layout) -> Vec<Target> {
             }
         }
     }
+    for (number, folder) in layout.other_parts()? {
+        if folder.exists() {
+            found.push(Target {
+                label: format!("storage part {number}"),
+                path: folder.display().to_string(),
+            });
+        }
+    }
     if layout.mode == Mode::Host
         && let Some(drive) = layout.vars.get("SystemDrive")
     {
@@ -84,11 +92,14 @@ fn targets(layout: &Layout) -> Vec<Target> {
             path: format!("{}\\", drive.trim_end_matches(['\\', '/'])),
         });
     }
-    found
+    Ok(found)
 }
 
 pub(crate) async fn gather(layout: &Layout) -> DiskFacts {
-    let targets = targets(layout);
+    let targets = match targets(layout) {
+        Ok(targets) => targets,
+        Err(reason) => return DiskFacts::NotChecked(reason),
+    };
     if targets.is_empty() {
         return DiskFacts::NotChecked(
             "no data folder is visible from here; run hdctl doctor on the host".to_string(),

@@ -369,11 +369,13 @@ async fn wiping_the_archive_removes_the_chat_folders_and_keeps_the_root() {
         chats,
         files,
         bytes,
+        offline_parts,
     } = reply
     else {
         panic!("not a wipe: {reply:?}");
     };
     assert_eq!((chats, files, bytes), (1, 1, 2));
+    assert!(offline_parts.is_empty());
     assert!(dir.path().is_dir());
     assert!(!folder.exists());
 }
@@ -389,7 +391,221 @@ async fn wiping_an_archive_that_is_not_there_is_an_empty_wipe() {
         CollectorReply::Wiped {
             chats: 0,
             files: 0,
-            bytes: 0
+            bytes: 0,
+            ..
         }
     ));
+}
+
+struct Parts {
+    dir: tempfile::TempDir,
+}
+
+impl Parts {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        for folder in [
+            "data/archive",
+            "data/config",
+            "parts/2/archive",
+            "parts/3/archive",
+        ] {
+            std::fs::create_dir_all(dir.path().join(folder)).unwrap();
+        }
+        Self { dir }
+    }
+
+    fn registry(&self, parts: &[(u32, bool)], active: u32) {
+        use server_common::storage::{Kind, PartEntry, Registry};
+        let mut registry = Registry::single();
+        registry.installation = "inst-01".to_string();
+        for (number, attached) in parts {
+            registry = registry
+                .with_part(PartEntry {
+                    number: *number,
+                    host_path: format!("E:/part-{number}"),
+                    opened_at: "2026-12-01T00:00:00Z".parse().unwrap(),
+                    attached: *attached,
+                })
+                .unwrap();
+        }
+        registry
+            .with_active(Kind::Archive, active)
+            .unwrap()
+            .write(&self.dir.path().join("data/config/storage.toml"))
+            .unwrap();
+    }
+
+    fn part_file(&self, number: u32) {
+        server_common::storage::PartMeta::new(
+            number,
+            "inst-01",
+            "2026-12-01T00:00:00Z".parse().unwrap(),
+        )
+        .write(&self.dir.path().join(format!("parts/{number}/part.json")))
+        .unwrap();
+    }
+
+    fn chat(&self, archive: &str, name: &str) -> std::path::PathBuf {
+        let folder = self.dir.path().join(archive).join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("state.json"), "{}").unwrap();
+        folder
+    }
+
+    fn dispatcher(&self) -> Dispatcher {
+        let mut env = ServiceEnv::from_env("collector").unwrap();
+        env.paths.archive = self.dir.path().join("data/archive");
+        env.paths.config = self.dir.path().join("data/config");
+        let cache = Arc::new(StatusCache::new());
+        let (events, _receiver) = mpsc::unbounded_channel();
+        let host = Host::new(env, Arc::clone(&cache), events)
+            .with_parts_root(self.dir.path().join("parts"));
+        Dispatcher {
+            host: Arc::new(host),
+            cache,
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_wipe_covers_every_online_part_and_names_the_ones_that_are_not_attached() {
+    let parts = Parts::new();
+    parts.registry(&[(2, true), (3, false)], 2);
+    parts.part_file(2);
+    parts.part_file(3);
+    let first = parts.chat("data/archive", "one_1");
+    let second = parts.chat("parts/2/archive", "two_2");
+    let third = parts.chat("parts/3/archive", "three_3");
+    let reply = parts
+        .dispatcher()
+        .dispatch(commands::WIPE_ARCHIVE, br#"{"actor":"cli"}"#)
+        .await;
+    let CollectorReply::Wiped {
+        chats,
+        offline_parts,
+        ..
+    } = reply
+    else {
+        panic!("not a wipe: {reply:?}");
+    };
+    assert_eq!(chats, 2);
+    assert_eq!(offline_parts, [3]);
+    assert!(!first.exists() && !second.exists());
+    assert!(
+        third.join("state.json").is_file(),
+        "a part that is not attached stays"
+    );
+}
+
+#[tokio::test]
+async fn a_wipe_with_a_registry_it_cannot_read_removes_nothing() {
+    let parts = Parts::new();
+    std::fs::write(
+        parts.dir.path().join("data/config/storage.toml"),
+        "installation = [",
+    )
+    .unwrap();
+    let kept = parts.chat("data/archive", "one_1");
+    let reply = parts
+        .dispatcher()
+        .dispatch(commands::WIPE_ARCHIVE, b"{}")
+        .await;
+    assert_eq!(error_code(&reply), "wipe_failed");
+    assert!(kept.join("state.json").is_file());
+}
+
+#[tokio::test]
+async fn a_wipe_never_empties_a_disk_of_another_installation() {
+    let parts = Parts::new();
+    parts.registry(&[(2, true)], 1);
+    server_common::storage::PartMeta::new(
+        2,
+        "someone-else",
+        "2026-12-01T00:00:00Z".parse().unwrap(),
+    )
+    .write(&parts.dir.path().join("parts/2/part.json"))
+    .unwrap();
+    let stranger = parts.chat("parts/2/archive", "theirs_9");
+    let reply = parts
+        .dispatcher()
+        .dispatch(commands::WIPE_ARCHIVE, b"{}")
+        .await;
+    let CollectorReply::Wiped { offline_parts, .. } = reply else {
+        panic!("not a wipe: {reply:?}");
+    };
+    assert_eq!(offline_parts, [2]);
+    assert!(stranger.join("state.json").is_file());
+}
+
+#[tokio::test]
+async fn a_switch_needs_a_part_number() {
+    let parts = Parts::new();
+    let reply = parts
+        .dispatcher()
+        .dispatch(commands::STORAGE_SWITCH, br#"{"actor":"cli"}"#)
+        .await;
+    assert_eq!(error_code(&reply), "bad_request");
+}
+
+#[tokio::test]
+async fn a_switch_that_is_refused_up_front_never_stops_the_collector() {
+    let parts = Parts::new();
+    parts.registry(&[(2, true)], 1);
+    let dispatcher = parts.dispatcher();
+    for (body, code) in [
+        (r#"{"number":1,"actor":"cli"}"#, "already_active"),
+        (r#"{"number":9,"actor":"cli"}"#, "unknown_part"),
+        (r#"{"number":2,"actor":"cli"}"#, "part_offline"),
+    ] {
+        let reply = dispatcher
+            .dispatch(commands::STORAGE_SWITCH, body.as_bytes())
+            .await;
+        assert_eq!(error_code(&reply), code, "{body}");
+    }
+    let registry =
+        std::fs::read_to_string(parts.dir.path().join("data/config/storage.toml")).unwrap();
+    assert!(registry.contains("archive = 1"));
+}
+
+#[tokio::test]
+async fn a_switch_copies_and_replies_with_what_it_did() {
+    use homedeck_chats::UtcSeconds;
+    use homedeck_chats::state::{ChatState, save_state};
+
+    let parts = Parts::new();
+    parts.registry(&[(2, true)], 1);
+    parts.part_file(2);
+    let folder = parts.dir.path().join("data/archive/one_1");
+    std::fs::create_dir_all(&folder).unwrap();
+    save_state(
+        &folder,
+        &ChatState::new(1, "One", None, UtcSeconds(1_700_000_000)),
+    )
+    .unwrap();
+    let reply = parts
+        .dispatcher()
+        .dispatch(commands::STORAGE_SWITCH, br#"{"number":2,"actor":"cli"}"#)
+        .await;
+    let CollectorReply::Switched {
+        number,
+        chats,
+        files,
+        skipped_folders,
+        ..
+    } = reply
+    else {
+        panic!("not a switch: {reply:?}");
+    };
+    assert_eq!((number, chats, files, skipped_folders), (2, 1, 0, 0));
+    assert!(
+        parts
+            .dir
+            .path()
+            .join("parts/2/archive/one_1/state.json")
+            .is_file()
+    );
+    let registry =
+        std::fs::read_to_string(parts.dir.path().join("data/config/storage.toml")).unwrap();
+    assert!(registry.contains("archive = 2"));
 }

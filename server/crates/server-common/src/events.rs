@@ -193,7 +193,8 @@ pub struct MediaJob {
     pub msg_id: i64,
     pub date: Timestamp,
     pub media_type: MediaType,
-    /// Relative to the archive root, with `/` separators.
+    /// Relative to the archive root, with `/` separators; `p<n>/` in front for a file in storage
+    /// part 2 or later. Resolved only through `server_common::storage::Storage::resolve_media`.
     pub file_path: String,
     pub sha256: String,
     pub mime: Option<String>,

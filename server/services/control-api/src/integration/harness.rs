@@ -30,6 +30,7 @@ use crate::cleanup::CleanupGate;
 use crate::routes;
 use crate::schedules;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
+use crate::storage::StorageGate;
 
 pub(crate) const TOKEN: &str = "integration-test-token";
 
@@ -153,6 +154,7 @@ impl Harness {
             backup_lock: Mutex::new(()),
             check_lock: Mutex::new(()),
             cleanup: CleanupGate::default(),
+            storage: StorageGate::default(),
             pg_tools: tools.unwrap_or_else(|| PgTools::in_container(postgres.id())),
             tasks: TaskTracker::new(),
             cancel: CancellationToken::new(),

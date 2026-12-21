@@ -1,30 +1,25 @@
-"""A path from a bus message is data: it must stay inside the archive and name a plain file."""
+"""A path from a bus message is data: it names a storage part (`p2/...` after the first) and a
+plain file under that part's archive. The rules are the shared ones, `Storage.resolve_media`."""
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+
+from homedeck_common.storage import PartOfflineError, Storage, StorageError
+
+__all__ = ["PartOfflineError", "UnsafePathError", "resolve_media_file"]
 
 
 class UnsafePathError(Exception):
-    """The file is outside the archive, behind a link, missing, or not a plain file."""
+    """The file is outside the archive, behind a link, missing, not a plain file, or in a part
+    the registry does not know."""
 
 
-def resolve_archive_file(root: Path, relative: str) -> Path:
-    """`relative` is a `/`-separated path under the archive root. Absolute paths, `..`, links
-    on the way (invariant I7) and anything that resolves outside the root are refused."""
-    if not relative or "\\" in relative or "\x00" in relative:
-        raise UnsafePathError("not a relative archive path")
-    parts = relative.split("/")
-    if PurePosixPath(relative).is_absolute() or any(part in ("", ".", "..") for part in parts):
-        raise UnsafePathError("not a relative archive path")
-    current = root
-    for part in parts:
-        current = current / part
-        if current.is_symlink():
-            raise UnsafePathError("a link on the path")
+def resolve_media_file(storage: Storage, stored: str) -> Path:
+    """The file a stored path names. A part that is not online raises `PartOfflineError`, which
+    is not the file's fault: the job waits for the part. Anything else wrong with the path is
+    an `UnsafePathError`."""
     try:
-        resolved = current.resolve(strict=True)
-        resolved.relative_to(root.resolve(strict=True))
-    except (OSError, ValueError) as error:
-        raise UnsafePathError("outside the archive or missing") from error
-    if not resolved.is_file():
-        raise UnsafePathError("not a plain file")
-    return resolved
+        return storage.resolve_media(stored)
+    except PartOfflineError:
+        raise
+    except StorageError as error:
+        raise UnsafePathError(str(error)) from error

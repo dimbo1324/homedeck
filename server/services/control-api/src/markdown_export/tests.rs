@@ -127,6 +127,7 @@ async fn a_second_run_changes_nothing_and_a_changed_note_is_rewritten_in_place()
     let root = tempfile::tempdir().expect("a folder");
     let first = write_all(
         root.path(),
+        &[],
         vec![
             entry("2026-12-21_1.md", "one"),
             entry("2026-12-21_2.md", "two"),
@@ -136,6 +137,7 @@ async fn a_second_run_changes_nothing_and_a_changed_note_is_rewritten_in_place()
     assert_eq!((first.written, first.unchanged, first.failed), (2, 0, 0));
     let second = write_all(
         root.path(),
+        &[],
         vec![
             entry("2026-12-21_1.md", "one"),
             entry("2026-12-21_2.md", "two"),
@@ -143,7 +145,12 @@ async fn a_second_run_changes_nothing_and_a_changed_note_is_rewritten_in_place()
     )
     .await;
     assert_eq!((second.written, second.unchanged, second.failed), (0, 2, 0));
-    let third = write_all(root.path(), vec![entry("2026-12-21_1.md", "one, edited")]).await;
+    let third = write_all(
+        root.path(),
+        &[],
+        vec![entry("2026-12-21_1.md", "one, edited")],
+    )
+    .await;
     assert_eq!((third.written, third.unchanged, third.failed), (1, 0, 0));
     let folder = root.path().join("digests");
     let mut names: Vec<String> = std::fs::read_dir(&folder)
@@ -173,6 +180,7 @@ async fn a_note_that_cannot_be_written_is_counted_and_the_others_still_are() {
     .expect("a file");
     let result = write_all(
         root.path(),
+        &[],
         vec![
             entry("a.md", "x"),
             Entry {
@@ -184,4 +192,17 @@ async fn a_note_that_cannot_be_written_is_counted_and_the_others_still_are() {
     )
     .await;
     assert_eq!((result.written, result.unchanged, result.failed), (1, 0, 1));
+}
+
+#[tokio::test]
+async fn a_note_an_older_part_already_holds_is_not_written_again() {
+    let old = tempfile::tempdir().expect("a folder");
+    let active = tempfile::tempdir().expect("a folder");
+    write_all(old.path(), &[], vec![entry("2026-12-21_1.md", "one")]).await;
+    let read = [old.path().to_path_buf(), active.path().to_path_buf()];
+    let same = write_all(active.path(), &read, vec![entry("2026-12-21_1.md", "one")]).await;
+    assert_eq!((same.written, same.unchanged, same.failed), (0, 1, 0));
+    assert!(!active.path().join("digests").exists());
+    let edited = write_all(active.path(), &read, vec![entry("2026-12-21_1.md", "two")]).await;
+    assert_eq!((edited.written, edited.unchanged, edited.failed), (1, 0, 0));
 }

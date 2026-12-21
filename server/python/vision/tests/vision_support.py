@@ -2,12 +2,14 @@
 """Helpers of the vision tests. The module name is unique on purpose: the workspace's test
 folders share one import path, and a generic name would collide."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from homedeck_common.events import MediaJob, MediaType
+from homedeck_common.storage import PartEntry, Registry, Storage
 from homedeck_vision import store
 from homedeck_vision.config import VisionConfig
 from homedeck_vision.describe import Description
@@ -50,6 +52,42 @@ def make_job(msg_id: int = 1, **overrides: Any) -> MediaJob:
     return MediaJob(**values)
 
 
+def fixed_storage(archive: Path) -> Callable[[], Storage]:
+    """One part, whose archive is `archive`: what a system that never switched has."""
+
+    def load() -> Storage:
+        folders = {"archive": archive, "backups": archive, "exports": archive}
+        return Storage(Registry.single(), folders, archive.parent / "parts")
+
+    return load
+
+
+def two_parts(root: Path, *, attached: bool = True, present: bool = True) -> Storage:
+    """Part 1 under `root/data`, part 2 under `root/parts/2`; `present` is whether its disk is
+    there (its `part.json`), `attached` whether the registry says so."""
+    started = datetime(2026, 12, 1, tzinfo=UTC)
+    registry = Registry(
+        installation="inst",
+        active={"archive": 1, "backups": 1, "exports": 1},
+        parts=(
+            PartEntry(1, "", started, True),
+            PartEntry(2, "E:/part-2", started, attached),
+        ),
+    )
+    data = root / "data"
+    (data / "archive" / "chat" / "media").mkdir(parents=True, exist_ok=True)
+    second = root / "parts" / "2"
+    (second / "archive" / "chat" / "media").mkdir(parents=True, exist_ok=True)
+    if present:
+        (second / "part.json").write_text("{}", encoding="utf-8")
+    folders = {
+        "archive": data / "archive",
+        "backups": data / "backups",
+        "exports": data / "exports",
+    }
+    return Storage(registry, folders, root / "parts", data / "config")
+
+
 def write_media(archive: Path, msg_id: int, content: bytes = b"bytes", suffix: str = "jpg") -> str:
     relative = f"chat/media/{msg_id}.{suffix}"
     (archive / relative).write_bytes(content)
@@ -85,6 +123,17 @@ class FakeStore:
     album_members: list[store.AlbumMember] = field(default_factory=list)
     shared: list[tuple[list[int], str, str]] = field(default_factory=list)
     descriptions: dict[int, str] = field(default_factory=dict)
+    waits: list[int] = field(default_factory=list)
+    waiting: list[MediaJob] = field(default_factory=list)
+    asked_offline: list[int] = field(default_factory=list)
+
+    async def wait_for_part(self, _pool: Any, job: MediaJob) -> None:
+        self.waits.append(job.msg_id)
+        self.rows[(job.chat_id, job.msg_id)] = {"status": "deferred", "error": "part_offline"}
+
+    async def waiting_for_part(self, _pool: Any, _limit: int, offline: list[int]) -> list[MediaJob]:
+        self.asked_offline = offline
+        return list(self.waiting)
 
     async def blob(self, _pool: Any, sha256: str) -> store.Blob | None:
         return self.blobs.get(sha256)

@@ -19,6 +19,7 @@ mod ratings;
 mod reports;
 mod selfcheck;
 mod spending;
+mod storage;
 
 pub use cleanup::*;
 pub use export::*;
@@ -26,6 +27,7 @@ pub use ratings::*;
 pub use reports::*;
 pub use selfcheck::*;
 pub use spending::*;
+pub use storage::*;
 
 pub const HEADER_ACTOR: &str = "x-actor";
 pub const HEADER_CHANNEL: &str = "x-channel";

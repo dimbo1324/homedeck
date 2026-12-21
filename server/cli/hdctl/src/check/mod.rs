@@ -115,15 +115,7 @@ pub(crate) async fn run(cli: &Cli, args: &CheckArgs) -> Result<(), CliError> {
             "run hdctl check on the host, from the repository: the archive folder is mounted read-only in this container",
         ));
     }
-    let archive = layout
-        .paths
-        .as_ref()
-        .map(|paths| paths.archive.clone())
-        .ok_or_else(|| {
-            CliError::usage(
-                "the data folder is not known: run from the repository or pass --deploy-dir <server/deploy>",
-            )
-        })?;
+    let archive = layout.active_archive().map_err(CliError::usage)?;
     let token = crate::resolve_token(cli)
         .or_else(|error| layout.read_secret_text("internal_token").ok_or(error))?;
     let client = Client::new(cli.api.clone(), cli.agent.clone(), token)?;

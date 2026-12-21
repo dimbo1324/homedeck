@@ -162,3 +162,97 @@ fn a_layout_without_a_secrets_folder_reads_no_secret() {
     let layout = Layout::resolve(Mode::Host, Vars::new(), None, Path::new("."));
     assert_eq!(layout.read_secret_text("a"), None);
 }
+
+mod parts {
+    use server_common::storage::{Kind, PartEntry, Registry};
+
+    use super::*;
+
+    fn layout_over(data: &Path) -> Layout {
+        Layout {
+            mode: Mode::Host,
+            deploy_dir: None,
+            dotenv: None,
+            vars: Vars::new(),
+            data_dir: Some(data.to_path_buf()),
+            secrets_dir: None,
+            paths: Some(data_paths(data)),
+        }
+    }
+
+    fn registry(data: &Path, second: &Path, active: u32, attached: bool) {
+        std::fs::create_dir_all(data.join("config")).unwrap();
+        let at = "2026-12-01T00:00:00Z".parse().unwrap();
+        let mut registry = Registry::single();
+        registry.installation = "inst".to_string();
+        registry = registry
+            .with_part(PartEntry {
+                number: 2,
+                host_path: second.display().to_string(),
+                opened_at: at,
+                attached,
+            })
+            .unwrap();
+        registry
+            .with_active(Kind::Archive, active)
+            .unwrap()
+            .write(&data.join("config/storage.toml"))
+            .unwrap();
+    }
+
+    #[test]
+    fn without_a_registry_the_archive_is_the_data_folders_and_no_other_part_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        let layout = layout_over(dir.path());
+        assert_eq!(layout.active_archive().unwrap(), dir.path().join("archive"));
+        assert!(layout.other_parts().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_active_part_is_found_through_the_registrys_host_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(second.path().join("archive")).unwrap();
+        registry(dir.path(), second.path(), 2, true);
+        let layout = layout_over(dir.path());
+        assert_eq!(
+            layout.active_archive().unwrap(),
+            second.path().join("archive")
+        );
+        assert_eq!(
+            layout.other_parts().unwrap(),
+            [(2, second.path().to_path_buf())]
+        );
+    }
+
+    #[test]
+    fn part_one_stays_the_data_folder_while_it_is_the_active_one() {
+        let dir = tempfile::tempdir().unwrap();
+        registry(dir.path(), Path::new("E:/not-here"), 1, true);
+        assert_eq!(
+            layout_over(dir.path()).active_archive().unwrap(),
+            dir.path().join("archive")
+        );
+    }
+
+    #[test]
+    fn a_folder_that_is_not_reachable_says_what_to_do_and_writes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let gone = dir.path().join("pulled-out");
+        registry(dir.path(), &gone, 2, true);
+        let message = layout_over(dir.path()).active_archive().unwrap_err();
+        assert!(message.contains("part 2") && message.contains("cannot be reached"));
+        assert!(message.contains("storage.ps1 refresh"));
+        assert!(!gone.exists());
+    }
+
+    #[test]
+    fn a_detached_part_is_not_listed_and_a_broken_registry_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        registry(dir.path(), Path::new("E:/two"), 1, false);
+        assert!(layout_over(dir.path()).other_parts().unwrap().is_empty());
+        std::fs::write(dir.path().join("config/storage.toml"), "installation = [").unwrap();
+        assert!(layout_over(dir.path()).active_archive().is_err());
+        assert!(layout_over(dir.path()).other_parts().is_err());
+    }
+}

@@ -2,11 +2,18 @@
 //! database recorded and holds. A part read to the byte its state describes must agree on
 //! the record count and on the lowest and highest message id; any that does not is reset and
 //! read again. A part that is merely behind is the poller's to catch up and is only counted.
+//!
+//! Only the active part is checked, and only when it is online. A sealed part is left alone:
+//! the months the switch copied overlap it, and the rows of those messages belong to the newer
+//! copy, so a sealed part never agrees with the database about them.
 
 use std::collections::HashMap;
 
+use server_common::storage::part_key;
+
 use crate::engine::Engine;
 use crate::error::Result;
+use crate::parts;
 use crate::scan;
 use crate::store::progress;
 
@@ -22,8 +29,18 @@ type Bounds = (Option<i64>, Option<i64>);
 /// Resets the parts that disagree and forgets those chats' state hashes. The caller holds
 /// the engine's exclusive lock.
 pub(crate) async fn run(engine: &Engine) -> Result<Report> {
-    let root = engine.root.clone();
-    let scanned = tokio::task::spawn_blocking(move || scan::scan(&root)).await??;
+    let site = engine.site.clone();
+    let checked = tokio::task::spawn_blocking(move || {
+        let layout = parts::layout(&site.storage()?);
+        let Some(active) = layout.active else {
+            return Ok::<_, crate::error::IndexError>(None);
+        };
+        scan::scan(&active.root).map(|scanned| Some((active.number, scanned)))
+    })
+    .await??;
+    let Some((number, scanned)) = checked else {
+        return Ok(Report::default());
+    };
 
     let progress_rows: Vec<(i64, String, i64, i64)> = sqlx::query_as(
         "SELECT chat_id, part, bytes_indexed, records_indexed FROM archive_progress",
@@ -54,7 +71,8 @@ pub(crate) async fn run(engine: &Engine) -> Result<Report> {
         let chat_id = snapshot.state.chat_id;
         let mut bad: Vec<String> = Vec::new();
         for (key, chunk) in &snapshot.state.chunks {
-            let name = format!("{key}.jsonl");
+            let name = part_key(number, &format!("{key}.jsonl"));
+            let tagged_key = part_key(number, key);
             let Some((bytes, records)) = recorded.get(&(chat_id, name.clone())).copied() else {
                 report.lagging_parts += 1;
                 continue;
@@ -66,7 +84,7 @@ pub(crate) async fn run(engine: &Engine) -> Result<Report> {
             }
             let records_agree = records == i64::try_from(chunk.records).unwrap_or(i64::MAX);
             let ids_agree = chunk.first_id == 0
-                || bounds.get(&(chat_id, key.clone())).copied()
+                || bounds.get(&(chat_id, tagged_key)).copied()
                     == Some((Some(chunk.first_id), Some(chunk.last_id)));
             if bytes > state_bytes || !records_agree || !ids_agree {
                 bad.push(name);

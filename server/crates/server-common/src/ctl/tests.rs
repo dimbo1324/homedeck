@@ -40,6 +40,14 @@ fn every_reply_round_trips() {
             chats: 1,
             files: 2,
             bytes: 3,
+            offline_parts: vec![2],
+        },
+        CollectorReply::Switched {
+            number: 2,
+            chats: 4,
+            files: 5,
+            bytes: 6,
+            skipped_folders: 1,
         },
         CollectorReply::Error {
             code: "x".into(),
@@ -95,4 +103,22 @@ fn a_status_serialises_without_a_phone_or_a_message() {
     let value: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(value["run_state"], "running");
     assert!(!text.contains("phone"));
+}
+
+#[test]
+fn a_wipe_reply_from_before_parts_still_reads() {
+    let old = json!({ "outcome": "wiped", "chats": 1, "files": 2, "bytes": 3 });
+    let reply: CollectorReply = serde_json::from_value(old).unwrap();
+    assert!(matches!(
+        reply,
+        CollectorReply::Wiped { offline_parts, .. } if offline_parts.is_empty()
+    ));
+}
+
+#[test]
+fn a_switch_request_carries_its_part_number() {
+    let request: CollectorRequest =
+        serde_json::from_value(json!({ "number": 2, "actor": "cli" })).unwrap();
+    assert_eq!(request.number, Some(2));
+    assert_eq!(commands::STORAGE_SWITCH, "storage_switch");
 }

@@ -66,10 +66,6 @@ fn the_data_folders_are_named_under_the_config_directory() {
         std::path::PathBuf::from("/c/telegram.json")
     );
     assert_eq!(paths.digests_dir(), std::path::PathBuf::from("/e/digests"));
-    assert_eq!(
-        paths.obsidian_dir(),
-        std::path::PathBuf::from("/e/obsidian")
-    );
 }
 
 #[test]

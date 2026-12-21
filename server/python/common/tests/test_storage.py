@@ -8,6 +8,7 @@ import pytest
 
 from homedeck_common.settings import DataPaths
 from homedeck_common.storage import (
+    PART_OFFLINE_REASON,
     KeyFormatError,
     PartEntry,
     PartOfflineError,
@@ -230,3 +231,22 @@ def test_hostile_media_paths_are_refused_in_every_part(tmp_path: Path) -> None:
                 storage.resolve_media(prefix + path)
     with pytest.raises(UnsafePathError):
         storage.resolve_media("p2/../secret")
+
+
+def test_part_one_keeps_its_file_beside_the_registry(tmp_path: Path) -> None:
+    storage = Storage(
+        Registry.single(),
+        {
+            "archive": tmp_path / "data" / "archive",
+            "backups": tmp_path / "b",
+            "exports": tmp_path / "e",
+        },
+        tmp_path / "parts",
+        tmp_path / "data" / "config",
+    )
+    assert storage.meta_path(1) == tmp_path / "data" / "config" / "part-1.json"
+    assert storage.meta_path(2) == tmp_path / "parts" / "2" / "part.json"
+
+
+def test_the_waiting_reason_is_the_one_the_rust_services_write() -> None:
+    assert PART_OFFLINE_REASON == "part_offline"

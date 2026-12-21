@@ -26,6 +26,8 @@ pub(crate) enum CleanupError {
     Io(#[from] std::io::Error),
     #[error("a cleanup task failed: {0}")]
     Task(String),
+    #[error("the storage registry cannot be used: {0}")]
+    Registry(#[from] server_common::storage::StorageError),
 }
 
 impl From<tokio::task::JoinError> for CleanupError {
@@ -64,6 +66,7 @@ pub(crate) enum Reason {
     CollectorRefused,
     CollectorBusy,
     Timeout,
+    Registry,
 }
 
 impl Reason {
@@ -76,6 +79,7 @@ impl Reason {
             Self::CollectorRefused => "collector_refused",
             Self::CollectorBusy => "collector_busy",
             Self::Timeout => "timeout",
+            Self::Registry => "registry_unreadable",
         }
     }
 }
@@ -84,6 +88,7 @@ impl From<&CleanupError> for Reason {
     fn from(error: &CleanupError) -> Self {
         match error {
             CleanupError::Db(_) => Self::Database,
+            CleanupError::Registry(_) => Self::Registry,
             _ => Self::Io,
         }
     }
@@ -114,6 +119,12 @@ impl From<sqlx::Error> for StepFailure {
 impl From<std::io::Error> for StepFailure {
     fn from(error: std::io::Error) -> Self {
         Self::new(Reason::Io, error.kind().to_string())
+    }
+}
+
+impl From<CleanupError> for StepFailure {
+    fn from(error: CleanupError) -> Self {
+        Self::new(Reason::from(&error), error)
     }
 }
 

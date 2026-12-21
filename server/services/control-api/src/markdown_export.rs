@@ -9,15 +9,16 @@ mod sources;
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use server_common::api::MarkdownExportResult;
 use server_common::logging::{note, observe};
 use server_common::process;
-use server_db::Result;
+use server_db::{DbError, Result};
 
 use crate::digests::export::write_atomic;
 use crate::state::AppState;
+use crate::storage::roots;
 use entries::Entry;
 
 pub(crate) async fn run(state: &AppState) -> Result<MarkdownExportResult> {
@@ -27,7 +28,10 @@ pub(crate) async fn run(state: &AppState) -> Result<MarkdownExportResult> {
         let mut all = entries::digests(&state.pool, &state.zone, &chats).await?;
         all.extend(entries::answers(&state.pool, &state.zone, &chats).await?);
         all.extend(entries::reports(&state.pool, &state.zone).await?);
-        let result = write_all(&state.env.paths.obsidian_dir(), all).await;
+        let (write, read) = roots::obsidian_dirs(state)
+            .await
+            .map_err(|error| DbError::Invalid(error.to_string()))?;
+        let result = write_all(&write, &read, all).await;
         note("written", result.written);
         note("unchanged", result.unchanged);
         note("failed", result.failed);
@@ -43,10 +47,10 @@ pub(crate) fn summary(result: &MarkdownExportResult) -> String {
     )
 }
 
-async fn write_all(root: &Path, all: Vec<Entry>) -> MarkdownExportResult {
+async fn write_all(root: &Path, read: &[PathBuf], all: Vec<Entry>) -> MarkdownExportResult {
     let mut result = MarkdownExportResult::default();
     for entry in all {
-        match write_one(root, &entry).await {
+        match write_one(root, read, &entry).await {
             Ok(true) => result.written += 1,
             Ok(false) => result.unchanged += 1,
             Err(error) => {
@@ -58,13 +62,21 @@ async fn write_all(root: &Path, all: Vec<Entry>) -> MarkdownExportResult {
     result
 }
 
-async fn write_one(root: &Path, entry: &Entry) -> std::io::Result<bool> {
+async fn holds(file: &Path, content: &str) -> bool {
+    tokio::fs::read(file)
+        .await
+        .is_ok_and(|existing| existing == content.as_bytes())
+}
+
+async fn write_one(root: &Path, read: &[PathBuf], entry: &Entry) -> std::io::Result<bool> {
     let directory = root.join(entry.folder);
     tokio::fs::create_dir_all(&directory).await?;
-    let target = directory.join(&entry.name);
-    if let Ok(existing) = tokio::fs::read(&target).await
-        && existing == entry.content.as_bytes()
-    {
+    for other in read.iter().filter(|other| other.as_path() != root) {
+        if holds(&other.join(entry.folder).join(&entry.name), &entry.content).await {
+            return Ok(false);
+        }
+    }
+    if holds(&directory.join(&entry.name), &entry.content).await {
         return Ok(false);
     }
     write_atomic(&directory, &entry.name, &entry.content).await?;

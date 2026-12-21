@@ -98,6 +98,12 @@ a `log_outcome` attribute says how it counts (`HandlerRetry` is `retry`). The fi
 reaches a handler as `bot.command`, named by the command or the button's action and never by
 its words.
 
+Storage in parts adds these processes: `collector.command` with `command=storage_switch` (fields
+`part`, `chats`, `files`, `bytes`, `skipped_folders`), `indexer.sealed_check` (debug; `part`,
+`pending`), `indexer.part_read` (its `part` is the key with the part's number, `p2:2026-12_001`),
+`transcriber.part_resume` and `vision.part_resume` (`ready`, `jobs`), `control.storage_switch`
+(`part`; one note per kind), `control.storage_watch` (`went_offline`, `came_back`). A job that
+waits for a part ends `skipped` with `waiting=part_offline` and `part`. None carries a path.
 ### The spending guard's processes
 
 Q73 item 9; every line follows the rules above and carries an alias and counts, never a text.

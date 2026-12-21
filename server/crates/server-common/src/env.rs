@@ -64,10 +64,6 @@ impl DataPaths {
     pub fn digests_dir(&self) -> PathBuf {
         self.exports.join("digests")
     }
-
-    pub fn obsidian_dir(&self) -> PathBuf {
-        self.exports.join("obsidian")
-    }
 }
 
 #[derive(Debug, Clone)]

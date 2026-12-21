@@ -1,4 +1,19 @@
+use server_common::storage::{PartDirs, PartEntry, PartMeta, Registry};
+
 use super::*;
+
+fn storage_over(archive: &Path) -> Storage {
+    Storage::new(
+        Registry::single(),
+        PartDirs {
+            archive: archive.to_path_buf(),
+            backups: archive.join("backups-are-elsewhere"),
+            exports: archive.join("exports-are-elsewhere"),
+        },
+        archive.join("parts-are-elsewhere"),
+        archive.join("storage.toml"),
+    )
+}
 
 fn archive_with(relative: &str, content: &[u8]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -11,7 +26,11 @@ fn archive_with(relative: &str, content: &[u8]) -> tempfile::TempDir {
 #[test]
 fn a_plain_relative_path_resolves_under_the_archive() {
     let archive = archive_with("example_-1001/media/2026-12/5.ogg", b"x");
-    let found = resolve(archive.path(), "example_-1001/media/2026-12/5.ogg").unwrap();
+    let found = resolve(
+        &storage_over(archive.path()),
+        "example_-1001/media/2026-12/5.ogg",
+    )
+    .unwrap();
     assert!(found.ends_with("example_-1001/media/2026-12/5.ogg"));
     assert!(found.starts_with(archive.path()));
 }
@@ -33,7 +52,10 @@ fn paths_that_could_leave_the_archive_or_are_not_files_are_refused() {
         "C:/Windows/win.ini",
     ] {
         assert!(
-            matches!(resolve(archive.path(), path), Err(MediaError::Missing)),
+            matches!(
+                resolve(&storage_over(archive.path()), path),
+                Err(MediaError::Missing)
+            ),
             "{path:?}"
         );
     }
@@ -51,9 +73,9 @@ fn a_link_on_the_way_or_as_the_file_is_never_followed() {
         archive.path().join("chat/media/5.ogg"),
     )
     .unwrap();
-    assert!(resolve(archive.path(), "chat/linked/stolen.ogg").is_err());
-    assert!(resolve(archive.path(), "chat/media/5.ogg").is_err());
-    assert!(resolve(archive.path(), "chat/media/real.ogg").is_ok());
+    assert!(resolve(&storage_over(archive.path()), "chat/linked/stolen.ogg").is_err());
+    assert!(resolve(&storage_over(archive.path()), "chat/media/5.ogg").is_err());
+    assert!(resolve(&storage_over(archive.path()), "chat/media/real.ogg").is_ok());
 }
 
 #[tokio::test]
@@ -188,5 +210,111 @@ mod tools {
         )
         .await;
         assert!(matches!(result, Err(MediaError::Cancelled)));
+    }
+}
+
+struct TwoParts {
+    dir: tempfile::TempDir,
+}
+
+impl TwoParts {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("data/archive/chat/media")).unwrap();
+        std::fs::create_dir_all(dir.path().join("parts/2/archive/chat/media")).unwrap();
+        std::fs::write(dir.path().join("data/archive/chat/media/1.ogg"), b"one").unwrap();
+        std::fs::write(dir.path().join("parts/2/archive/chat/media/2.ogg"), b"two").unwrap();
+        let at = "2026-12-01T00:00:00Z".parse().unwrap();
+        PartMeta::new(2, "inst", at)
+            .write(&dir.path().join("parts/2/part.json"))
+            .unwrap();
+        Self { dir }
+    }
+
+    fn storage(&self, attached: bool) -> Storage {
+        let at = "2026-12-01T00:00:00Z".parse().unwrap();
+        let mut registry = Registry::single();
+        registry.installation = "inst".to_string();
+        registry = registry
+            .with_part(PartEntry {
+                number: 2,
+                host_path: "E:/two".to_string(),
+                opened_at: at,
+                attached,
+            })
+            .unwrap();
+        let data = self.dir.path().join("data");
+        Storage::new(
+            registry,
+            PartDirs::under(&data),
+            self.dir.path().join("parts"),
+            data.join("config/storage.toml"),
+        )
+    }
+}
+
+#[test]
+fn a_file_is_found_in_the_part_its_path_names() {
+    let parts = TwoParts::new();
+    let storage = parts.storage(true);
+    let first = resolve(&storage, "chat/media/1.ogg").unwrap();
+    assert!(first.starts_with(parts.dir.path().join("data/archive")));
+    let second = resolve(&storage, "p2/chat/media/2.ogg").unwrap();
+    assert!(second.starts_with(parts.dir.path().join("parts/2/archive")));
+    assert!(
+        matches!(
+            resolve(&storage, "p2/chat/media/1.ogg"),
+            Err(MediaError::Missing)
+        ),
+        "a file of part 1 is not found in part 2"
+    );
+}
+
+#[test]
+fn a_file_of_a_part_that_is_not_online_waits_instead_of_being_missing() {
+    let parts = TwoParts::new();
+    assert!(matches!(
+        resolve(&parts.storage(false), "p2/chat/media/2.ogg"),
+        Err(MediaError::PartOffline(2))
+    ));
+    std::fs::remove_file(parts.dir.path().join("parts/2/part.json")).unwrap();
+    assert!(matches!(
+        resolve(&parts.storage(true), "p2/chat/media/2.ogg"),
+        Err(MediaError::PartOffline(2))
+    ));
+    assert!(resolve(&parts.storage(true), "chat/media/1.ogg").is_ok());
+}
+
+#[test]
+fn a_part_that_does_not_exist_or_a_prefix_that_is_not_one_is_missing_not_waiting() {
+    let parts = TwoParts::new();
+    let storage = parts.storage(true);
+    for path in [
+        "p7/chat/media/2.ogg",
+        "p1/chat/media/1.ogg",
+        "p02/chat/media/2.ogg",
+        "p2",
+        "p2/",
+    ] {
+        assert!(
+            matches!(resolve(&storage, path), Err(MediaError::Missing)),
+            "{path:?}"
+        );
+    }
+}
+
+#[test]
+fn a_path_that_climbs_out_of_a_later_part_is_refused() {
+    let parts = TwoParts::new();
+    let storage = parts.storage(true);
+    for path in [
+        "p2/../archive/chat/media/2.ogg",
+        "p2/chat/../../part.json",
+        "p2/chat/media/./2.ogg",
+    ] {
+        assert!(
+            matches!(resolve(&storage, path), Err(MediaError::Missing)),
+            "{path:?}"
+        );
     }
 }
