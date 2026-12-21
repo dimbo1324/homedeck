@@ -215,7 +215,9 @@ def parse_registry(text: str) -> Registry:
             )
             for raw in data.get("part", [])
         )
-        registry = Registry(str(data["installation"]), active, tuple(sorted(parts, key=lambda p: p.number)))
+        registry = Registry(
+            str(data["installation"]), active, tuple(sorted(parts, key=lambda p: p.number))
+        )
     except (tomllib.TOMLDecodeError, KeyError, TypeError, ValueError) as error:
         raise StorageError(f"the storage registry is not valid: {type(error).__name__}") from error
     registry.validate()
@@ -228,7 +230,9 @@ def read_registry(path: Path) -> Registry | None:
     except FileNotFoundError:
         return None
     except OSError as error:
-        raise StorageError(f"could not read the storage registry: {type(error).__name__}") from error
+        raise StorageError(
+            f"could not read the storage registry: {type(error).__name__}"
+        ) from error
     return parse_registry(text.lstrip("\ufeff"))
 
 

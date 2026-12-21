@@ -161,6 +161,22 @@ TELEGRAPH_LINK: Final = "Полная версия"
 JOBS_EMPTY: Final = "Расписание пусто."
 JOB_STARTED: Final = "Задача «{name}» запущена."
 MEDIA_TITLE: Final = "<b>Медиа и ссылки</b>"
+MEDIA_STATUS_NAMES: Final = {
+    "pending": "в очереди",
+    "deferred": "ждут",
+    "done": "готово",
+    "ok": "готово",
+    "failed": "ошибка",
+    "skipped": "пропущено",
+    "blocked": "закрыто сайтом",
+    "error": "ошибка",
+    "too_large": "слишком большое",
+    "unsupported": "формат не поддерживается",
+}
+MEDIA_WAIT_REASONS: Final = {
+    "night_window": "ночного окна",
+    "part_offline": "отключённый диск",
+}
 USAGE_TITLE: Final = "<b>Обращения к LLM</b>"
 USAGE_EMPTY: Final = "обращений не было"
 
@@ -194,6 +210,19 @@ LOGIN_PASSWORD_NEEDED: Final = (
     "<code>hdctl telegram login</code>."
 )
 LOGIN_FAILED: Final = "Вход не удался: {problem}"
+LOGIN_CODE_AGAIN: Final = "{problem}. Введите код ещё раз с пробелами или /cancel."
+LOGIN_WAIT: Final = "Telegram просит подождать {wait}"
+LOGIN_PROBLEMS: Final = {
+    "wrong_code": "Код не подошёл",
+    "code_expired": "Код устарел, запросите новый через /login",
+    "wrong_password": "Пароль 2FA не подошёл",
+    "bad_phone": "Telegram не принял этот номер",
+    "no_login": "вход не начат, начните с /login",
+    "peer_flood": "Telegram временно ограничил аккаунт",
+    "session_revoked": "сессия отозвана в Telegram",
+    "network": "нет связи с Telegram",
+    "timeout": "Telegram не ответил вовремя",
+}
 LOGOUT_ASK: Final = "Выйти из Telegram-аккаунта сборщика? Сбор остановится до нового входа."
 LOGOUT_DONE: Final = "Сборщик вышел из аккаунта."
 
@@ -356,9 +385,7 @@ CLEANUP_CONSEQUENCES: Final = {
     "no_backup_left": "Не останется ни одной резервной копии.",
     "no_way_back": "Не останется копии ничего: вернуть данные будет нельзя.",
     "old_logs_lost": "Сохранённые архивы логов пропадут.",
-    "container_logs_stay": (
-        "Собственные файлы логов Docker останутся: отсюда их удалить нельзя."
-    ),
+    "container_logs_stay": ("Собственные файлы логов Docker останутся: отсюда их удалить нельзя."),
     "exports_lost": "Выгруженные файлы пропадут.",
 }
 BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
@@ -478,7 +505,9 @@ REPORT_WEEK_NEVER: Final = "ни разу: {names}"
 REPORT_WEEK_IDLE: Final = "затихли: {names}"
 REPORT_WEEK_MODELS: Final = "<b>Модели за неделю</b>"
 REPORT_WEEK_RATINGS: Final = "<b>Оценки ответов</b>"
-REPORT_RATINGS_LINE: Final = "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+REPORT_RATINGS_LINE: Final = (
+    "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+)
 REPORT_RATINGS_GROUP: Final = "{alias}{cache}: 👍 {up} · 👎 {down}"
 REPORT_RATINGS_CACHE: Final = " (из кэша)"
 REPORT_WEEK_GROWTH: Final = "<b>Рост</b>"
@@ -487,8 +516,7 @@ REPORT_SPEED_LINE: Final = "{process}: {runs} запусков, обычно {p5
 REPORT_SPEED_WAS: Final = " (раньше {was})"
 REPORT_FAILURE_LINE: Final = "{process} {error}: {count} из {runs} ({percent}%)"
 REPORT_WEEK_MODEL_LINE: Final = (
-    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, "
-    "токенов {tokens}"
+    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, токенов {tokens}"
 )
 REPORT_GROWTH_LINE: Final = "{subject}: {current}{change}"
 REPORT_GROWTH_NAMES: Final = {

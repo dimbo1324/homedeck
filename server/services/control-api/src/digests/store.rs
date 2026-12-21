@@ -6,6 +6,7 @@ use server_common::events::DigestStatus;
 use server_db::{PgPool, Result, from_db, opt_from_db, to_db};
 use sqlx::FromRow;
 
+use super::markdown::title_of;
 use crate::failure::ApiFailure;
 
 const COLUMNS: &str = "id, period_from, period_to, target_chat, status, content_md, items, model, \
@@ -107,6 +108,7 @@ impl DigestRow {
             publish_at: self.publish_at(),
             published_ids: self.published_ids.clone(),
             telegraph_url: self.telegraph_url.clone(),
+            title: self.content_md.as_deref().and_then(title_of),
         })
     }
 }

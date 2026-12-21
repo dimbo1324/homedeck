@@ -214,9 +214,13 @@ pub struct LoginPassword {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoginState {
-    /// `code_sent`, `password_needed`, `signed_in`, `failed`.
+    /// `code_sent`, `password_needed`, `signed_in`, `failed`. With a `problem` the first two
+    /// mean that the same input is asked for again.
     pub step: String,
+    /// The collector's word for what went wrong: `wrong_code`, `flood_wait`, …
     pub problem: Option<String>,
+    /// With the problem `flood_wait`: how long Telegram asks to wait.
+    pub wait_seconds: Option<u32>,
 }
 
 // ================================================================== control API: digests
@@ -236,6 +240,8 @@ pub struct DigestView {
     pub publish_at: Option<Timestamp>,
     pub published_ids: Vec<i64>,
     pub telegraph_url: Option<String>,
+    /// The heading of `content_md`; absent while the digest is being built.
+    pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -291,6 +297,16 @@ pub struct DigestPublished {
 pub struct DigestModeView {
     pub mode: DigestMode,
     pub auto_publish_after_hours: u32,
+}
+
+/// `PUT /v1/digests/mode`. Without hours the present value stays.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DigestModeUpdate {
+    pub mode: DigestMode,
+    pub auto_publish_after_hours: Option<u32>,
+    /// Needed to switch to automatic publication.
+    #[serde(default)]
+    pub confirm: bool,
 }
 
 /// The digest as Telegram HTML parts, ready for the Bot API (≤ 4096 characters each).
@@ -414,8 +430,11 @@ pub struct MediaQueues {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MediaStatusCount {
     pub kind: String,
+    /// `pending`, `deferred`, `done`, `failed`, `skipped`; a link also has its own.
     pub status: String,
     pub count: i64,
+    /// Why files wait, for `deferred` only: `night_window`, or the reason stored with them.
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -476,13 +495,16 @@ pub struct LogLines {
     pub lines: Vec<String>,
 }
 
-/// `GET /v1/settings` and the body of `PATCH /v1/settings` (only what the bot may change).
+/// The body of `PATCH /v1/settings` (only what the bot may change); an absent field stays.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SettingsPatch {
     pub digest_mode: Option<DigestMode>,
     pub auto_publish_after_hours: Option<u32>,
     pub default_target: Option<String>,
     pub relevance_threshold: Option<f32>,
+    /// Needed to switch to automatic publication.
+    #[serde(default)]
+    pub confirm: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -575,6 +597,9 @@ pub struct SearchHit {
     /// The matching fragment, with matches wrapped in `«…»`.
     pub snippet: String,
     pub link: Option<String>,
+    /// Whether the link opens for anyone; otherwise only for a member of the chat.
+    #[serde(default)]
+    pub link_public: bool,
     /// `text`, `voice`, `photo`, `link`, `document`.
     pub kind: String,
     pub copies: i64,

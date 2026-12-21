@@ -1,7 +1,8 @@
 //! homedeck-telegram's types to the wire types of `server_common::ctl`.
 
 use homedeck_telegram::{
-    CommandReply, DialogInfo, DialogKind, LoginReply, ServiceStatus, TelegramError, TrimSummary,
+    CommandReply, DialogInfo, DialogKind, LoginReply, LoginStep, ServiceStatus, TelegramError,
+    TrimSummary,
 };
 use jiff::Timestamp;
 use server_common::ctl::{
@@ -80,10 +81,22 @@ pub(crate) fn telegram_error(error: &TelegramError) -> CollectorReply {
     error_reply(error.code(), error.to_string())
 }
 
+/// The step in the words of `LoginState`. A sign-in still waiting for a phone number after a
+/// reply is one that failed: the front ends start again with `/login`.
+fn login_step(step: LoginStep) -> &'static str {
+    match step {
+        LoginStep::NeedCode => "code_sent",
+        LoginStep::NeedPassword => "password_needed",
+        LoginStep::Authorized => "signed_in",
+        LoginStep::NeedPhone => "failed",
+    }
+}
+
 fn login_reply(reply: &LoginReply) -> CollectorReply {
     CollectorReply::Login {
-        step: reply.step.as_str().to_string(),
+        step: login_step(reply.step).to_string(),
         problem: reply.problem.map(str::to_string),
+        wait_seconds: reply.wait_seconds,
     }
 }
 
@@ -134,7 +147,7 @@ pub(crate) fn reply_from(reply: &CommandReply) -> CollectorReply {
                     part: None,
                     kind: issue.severity.as_str().to_string(),
                     detail: issue.message.chars().take(MAX_MESSAGE_CHARS).collect(),
-                    repaired: false,
+                    repaired: issue.is_repaired(),
                 })
                 .collect(),
         },

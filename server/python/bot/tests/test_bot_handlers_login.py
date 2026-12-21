@@ -115,6 +115,40 @@ class TestCode:
         assert len(bot.texts[0]) < 300
         assert await state.get_state() is None
 
+    @pytest.mark.parametrize(
+        ("problem", "wait", "expected"),
+        [
+            ("wrong_code", None, "Код не подошёл"),
+            ("flood_wait", 90, "подождать 1 мин"),
+        ],
+    )
+    async def test_a_refused_code_is_asked_for_again(
+        self,
+        bot: FakeBot,
+        ctx: Any,
+        control: Any,
+        state: Any,
+        problem: str,
+        wait: int | None,
+        expected: str,
+    ) -> None:
+        await state.set_state(LoginFlow.code)
+        control.login_code.return_value = LoginState(
+            step="code_sent", problem=problem, wait_seconds=wait
+        )
+        await login.on_code(make_message(bot, CODE), ctx, state)
+        assert expected in bot.texts[0]
+        assert await state.get_state() == LoginFlow.code.state
+
+    async def test_an_expired_code_ends_the_flow(
+        self, bot: FakeBot, ctx: Any, control: Any, state: Any
+    ) -> None:
+        await state.set_state(LoginFlow.code)
+        control.login_code.return_value = LoginState(step="code_sent", problem="code_expired")
+        await login.on_code(make_message(bot, CODE), ctx, state)
+        assert "/login" in bot.texts[0]
+        assert await state.get_state() is None
+
     async def test_a_failure_without_a_reason_still_says_something(
         self, bot: FakeBot, ctx: Any, control: Any, state: Any
     ) -> None:

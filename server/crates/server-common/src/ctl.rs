@@ -64,9 +64,12 @@ pub enum CollectorReply {
     Checked {
         issues: Vec<CheckIssueWire>,
     },
+    /// `step` is one of the words of [`crate::api::LoginState`].
     Login {
         step: String,
         problem: Option<String>,
+        /// With the problem `flood_wait`: how long Telegram asks to wait.
+        wait_seconds: Option<u32>,
     },
     Dialogs {
         dialogs: Vec<DialogWire>,
@@ -86,6 +89,7 @@ pub struct CheckIssueWire {
     pub part: Option<String>,
     pub kind: String,
     pub detail: String,
+    /// The check found this damage and put it right; `detail` says what it was.
     pub repaired: bool,
 }
 

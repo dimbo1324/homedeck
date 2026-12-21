@@ -44,6 +44,15 @@ pub struct CheckIssue {
     pub message: String,
 }
 
+const REPAIRED: &str = "repaired: ";
+
+impl CheckIssue {
+    /// The damage was found and put right; the rest of `message` says what it was.
+    pub fn is_repaired(&self) -> bool {
+        self.severity == Severity::Info && self.message.starts_with(REPAIRED)
+    }
+}
+
 /// Reads only. Safe beside a writer, although a chat being written to may show a difference
 /// that is gone a moment later.
 pub fn check(root: &Path) -> Result<Vec<CheckIssue>> {
@@ -136,7 +145,7 @@ fn check_folder(folder: &Path, repair_at: Option<UtcSeconds>) -> Vec<CheckIssue>
             chat_id: after.chat_id,
             folder: after.folder.clone(),
             severity: Severity::Info,
-            message: format!("repaired: {message}"),
+            message: format!("{REPAIRED}{message}"),
         })
         .collect();
     issues.extend(after.issues.into_iter().map(|(issue, _)| issue));

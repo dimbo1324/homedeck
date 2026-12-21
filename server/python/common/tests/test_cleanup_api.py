@@ -47,9 +47,7 @@ def test_the_phrase_is_accepted_in_any_case_and_spacing(typed: str) -> None:
     assert api.phrase_matches(typed)
 
 
-@pytest.mark.parametrize(
-    "typed", ["", "УДАЛИТЬ", "ВСЁ", "удалить всё!", "yes", "УДАЛИТЬВСЁ", "ДА"]
-)
+@pytest.mark.parametrize("typed", ["", "УДАЛИТЬ", "ВСЁ", "удалить всё!", "yes", "УДАЛИТЬВСЁ", "ДА"])
 def test_a_wrong_phrase_is_refused(typed: str) -> None:
     assert not api.phrase_matches(typed)
 

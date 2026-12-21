@@ -26,6 +26,7 @@ from homedeck_common.api import (
     InterestsView,
     JobView,
     MediaQueues,
+    MediaStatusCount,
     QueueDepth,
     SearchHit,
     SettingsView,
@@ -144,6 +145,8 @@ def search_hit(number: int, hit: SearchHit, tz: ZoneInfo) -> str:
     kind = "" if hit.kind == "text" else f" [{esc(hit.kind)}]"
     copies = f" · копий: {hit.copies} в {hit.copy_chats} чатах" if hit.copies > 1 else ""
     link = f'<a href="{esc_attr(hit.link)}">открыть</a>' if hit.link else "ссылки нет"
+    if hit.link and not hit.link_public:
+        link += " (только участникам чата)"
     return (
         f"<b>{number}. {esc(truncate(hit.chat_title, 40))}</b>{kind} · "
         f"{fmt_dt(hit.date, tz)}{copies}\n"
@@ -210,6 +213,7 @@ def digest_card(view: DigestView, tz: ZoneInfo) -> str:
     visible = [item for item in view.items if not item.removed]
     lines = [
         f"<b>Дайджест №{view.id}</b> — {status_name}",
+        *([f"«{esc(truncate(view.title, 120))}»"] if view.title else []),
         f"Канал: {esc(view.target)}",
         f"Период: {fmt_dt(view.period_from, tz)} — {fmt_dt(view.period_to, tz)}",
         f"Пунктов: {len(visible)}",
@@ -231,6 +235,7 @@ def digests_list(views: Sequence[DigestView], mode: str, hours: int, tz: ZoneInf
         status_name = texts.DIGEST_STATUS_NAMES.get(view.status.value, view.status.value)
         lines.append(
             f"№{view.id} · {status_name} · {esc(view.target)} · {fmt_dt(view.created_at, tz)}"
+            + (f"\n   «{esc(truncate(view.title, 80))}»" if view.title else "")
         )
     return "\n".join(lines)
 
@@ -250,6 +255,12 @@ def jobs(items: Sequence[JobView], tz: ZoneInfo) -> str:
     return "\n".join(blocks)
 
 
+def _media_count(row: MediaStatusCount) -> str:
+    name = texts.MEDIA_STATUS_NAMES.get(row.status, row.status)
+    reason = texts.MEDIA_WAIT_REASONS.get(row.reason, row.reason) if row.reason else ""
+    return f"{esc(name)}{f' {esc(reason)}' if reason else ''}: {row.count}"
+
+
 def media(queues: MediaQueues, tz: ZoneInfo) -> str:
     lines = [texts.MEDIA_TITLE, ""]
     busy = _queues(queues.queues, only_busy=False)
@@ -258,7 +269,7 @@ def media(queues: MediaQueues, tz: ZoneInfo) -> str:
     for title, rows in (("Медиа", queues.by_status), ("Ссылки", queues.links_by_status)):
         grouped: dict[str, list[str]] = defaultdict(list)
         for row in rows:
-            grouped[row.kind].append(f"{esc(row.status)}: {row.count}")
+            grouped[row.kind].append(_media_count(row))
         if grouped:
             lines.append(f"\n<b>{title}</b>")
             lines.extend(f"• {esc(kind)} — {', '.join(items)}" for kind, items in grouped.items())

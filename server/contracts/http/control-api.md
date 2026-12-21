@@ -19,6 +19,9 @@ laptop. Bodies are JSON; their types are in `crates/server-common/src/api.rs` (n
 confirmation button pressed within 60 s: deleting a chat, trimming, logging out, restarting a
 service, switching digests to auto mode.
 
+`DigestView.title` is the heading of the digest's text. An edited text (`PUT …/content`) without a
+heading or a period line keeps the stored ones.
+
 `{key}` of a chat is a chat id, a `chats.toml` reference or a library name.
 
 ## Health
@@ -57,6 +60,10 @@ service, switching digests to auto mode.
 | POST | `/v1/telegram/logout` | `Confirm` | `Accepted` |
 | GET | `/v1/telegram/dialogs` | — | `[DialogWire]` |
 
+`LoginState.step` is `code_sent`, `password_needed`, `signed_in` or `failed`. `code_sent` or
+`password_needed` with a `problem` (`wrong_code`, `flood_wait`, …) asks for the same input again;
+`wait_seconds` comes with `flood_wait`. `failed` means the sign-in starts over.
+
 ## Digests
 
 | Method | Path | Body | Response |
@@ -74,7 +81,7 @@ service, switching digests to auto mode.
 | POST | `/v1/digests/{id}/feedback` | `DigestFeedback` | `Accepted` |
 | POST | `/v1/digests/{id}/published` | `DigestPublished` (from the bot) | `DigestView` |
 | GET | `/v1/digests/mode` | — | `DigestModeView` |
-| PUT | `/v1/digests/mode` | `DigestModeView` + `confirm` for `auto` | `DigestModeView` |
+| PUT | `/v1/digests/mode` | `DigestModeUpdate` (`confirm` to switch to `auto`) | `DigestModeView` |
 
 ## Jobs, maintenance, insight
 
@@ -86,14 +93,14 @@ service, switching digests to auto mode.
 | POST | `/v1/backup` | — | `BackupResult` (the database backup in volumes, then the log archive) |
 | GET | `/v1/backups` | — | `BackupList` |
 | POST | `/v1/backup/check` | `BackupCheckRequest` (`id` optional: the newest) | `BackupCheckResult` |
-| GET | `/v1/media/queues` | — | `MediaQueues` |
+| GET | `/v1/media/queues` | — | `MediaQueues` (a `deferred` count carries its `reason`: `night_window`, `part_offline`) |
 | GET | `/v1/usage?period=day\|week` | — | `UsageReport` |
 | GET | `/v1/interests` | — | `InterestsView` |
 | POST | `/v1/interests/examples` | `AddInterestExample` | `Accepted` |
 | GET | `/v1/logs/{service}?n=` | — | `LogLines` |
 | POST | `/v1/services/{service}/restart` | `Confirm` | `Accepted` |
 | GET | `/v1/settings` | — | `SettingsView` |
-| PATCH | `/v1/settings` | `SettingsPatch` | `SettingsView` |
+| PATCH | `/v1/settings` | `SettingsPatch` (`confirm` to switch digests to `auto`) | `SettingsView` |
 | GET | `/v1/cleanup` | — | `CleanupOverview` (size and items per target) |
 | POST | `/v1/cleanup/prepare` | `CleanupPrepareRequest` | `CleanupPlan` (single-use token, 10 minutes, bound to the actor and the targets) |
 | POST | `/v1/cleanup/run` | `CleanupRunRequest` (`token`, `phrase`) | `CleanupResult`; only the bot and `hdctl` may call prepare and run; the phrase is required when every target is chosen |

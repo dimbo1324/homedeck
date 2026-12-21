@@ -135,6 +135,12 @@ class TestSearch:
         assert '<a href="https://t.me/c/5">открыть</a>' in text
         assert is_balanced(text)
 
+    def test_a_link_only_members_can_open_says_so(self) -> None:
+        private = self.HIT.model_copy(update={"link_public": False})
+        public = self.HIT.model_copy(update={"link_public": True})
+        assert "только участникам чата" in views.search_hit(1, private, TZ)
+        assert "только участникам чата" not in views.search_hit(1, public, TZ)
+
     def test_a_hit_without_a_link_or_copies(self) -> None:
         plain = self.HIT.model_copy(update={"link": None, "copies": 1, "kind": "text"})
         text = views.search_hit(1, plain, TZ)
@@ -376,3 +382,25 @@ class TestMisc:
     def test_alert_levels(self, level: AlertLevel, emoji: str) -> None:
         alert = Alert(level=level, code="c", service="s", message="m")
         assert views.alert(alert, 0).startswith(emoji)
+
+
+def test_waiting_media_say_what_they_wait_for() -> None:
+    queues = MediaQueues.model_validate(
+        {
+            "by_status": [
+                {"kind": "voice", "status": "deferred", "count": 3, "reason": "night_window"},
+                {"kind": "voice", "status": "deferred", "count": 2, "reason": "part_offline"},
+                {"kind": "voice", "status": "brand_new", "count": 1},
+            ]
+        }
+    )
+    text = views.media(queues, TZ)
+    assert "voice — ждут ночного окна: 3, ждут отключённый диск: 2, brand_new: 1" in text
+
+
+def test_a_digest_shows_its_heading_once_it_has_one() -> None:
+    named = digest_view().model_copy(update={"title": "Неделя <о визах>"})
+    assert "«Неделя &lt;о визах&gt;»" in views.digest_card(named, TZ)
+    assert "«Неделя &lt;о визах&gt;»" in views.digests_list([named], "manual", 0, TZ)
+    unnamed = digest_view().model_copy(update={"title": None})
+    assert "«" not in views.digest_card(unnamed, TZ)

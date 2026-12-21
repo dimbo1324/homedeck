@@ -27,25 +27,41 @@ pub(crate) fn header_of(
     zone: &TimeZone,
 ) -> Header {
     let text = content_md.unwrap_or_default();
-    let title = text
-        .lines()
+    Header {
+        title: title_of(text).unwrap_or_else(|| DEFAULT_TITLE.to_string()),
+        period_label: period_of(text).unwrap_or_else(|| {
+            let day = |at: Timestamp| at.to_zoned(zone.clone()).strftime("%Y-%m-%d").to_string();
+            format!("{} – {}", day(from), day(to))
+        }),
+    }
+}
+
+/// The header of an edited text: what the owner deleted from it stays as it was.
+pub(crate) fn edited_header(edited: &str, stored: Header) -> Header {
+    Header {
+        title: title_of(edited).unwrap_or(stored.title),
+        period_label: period_of(edited).unwrap_or(stored.period_label),
+    }
+}
+
+/// The lines before the first rubric or item: a body may hold lines that look like a header.
+fn head(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .take_while(|line| !line.starts_with("## ") && parse_item_header(line).is_none())
+}
+
+pub(crate) fn title_of(text: &str) -> Option<String> {
+    head(text)
         .find_map(|line| line.strip_prefix("# "))
         .map(|title| title.trim().to_string())
         .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| DEFAULT_TITLE.to_string());
-    let period_label = text
-        .lines()
-        .map(str::trim)
+}
+
+fn period_of(text: &str) -> Option<String> {
+    head(text)
         .find(|line| line.len() > 2 && line.starts_with('_') && line.ends_with('_'))
         .map(|line| line[1..line.len() - 1].trim().to_string())
-        .unwrap_or_else(|| {
-            let day = |at: Timestamp| at.to_zoned(zone.clone()).strftime("%Y-%m-%d").to_string();
-            format!("{} – {}", day(from), day(to))
-        });
-    Header {
-        title,
-        period_label,
-    }
 }
 
 pub(crate) fn render(header: &Header, items: &[DigestItemView]) -> String {

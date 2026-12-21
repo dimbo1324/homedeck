@@ -171,7 +171,7 @@ async fn a_reindex_names_its_chat_and_start() {
 #[ignore = "needs Docker"]
 async fn the_media_overview_counts_by_status_and_lists_recent_errors() {
     let harness = Harness::start().await;
-    sqlx::query("INSERT INTO message_media (chat_id, msg_id, date, type, status, error) VALUES (1, 1, now(), 'voice', 'pending', NULL), (1, 2, now(), 'voice', 'failed', 'decoder'), (1, 3, now(), 'photo', 'done', NULL)")
+    sqlx::query("INSERT INTO message_media (chat_id, msg_id, date, type, status, error) VALUES (1, 1, now(), 'voice', 'pending', NULL), (1, 2, now(), 'voice', 'failed', 'decoder'), (1, 3, now(), 'photo', 'done', NULL), (1, 4, now(), 'voice', 'deferred', NULL), (1, 5, now(), 'voice', 'deferred', 'part_offline')")
         .execute(harness.pool())
         .await
         .expect("media");
@@ -196,6 +196,14 @@ async fn the_media_overview_counts_by_status_and_lists_recent_errors() {
     assert_eq!(count("by_status", "voice", "failed"), Some(Some(1)));
     assert_eq!(count("by_status", "photo", "done"), Some(Some(1)));
     assert_eq!(count("links_by_status", "link", "blocked"), Some(Some(1)));
+    let waiting: Vec<&str> = media["by_status"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter(|row| row["status"] == "deferred")
+        .filter_map(|row| row["reason"].as_str())
+        .collect();
+    assert_eq!(waiting, ["night_window", "part_offline"]);
     let errors = media["recent_errors"].as_array().expect("errors");
     assert!(
         errors
