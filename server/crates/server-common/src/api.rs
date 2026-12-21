@@ -16,10 +16,12 @@ use crate::events::DigestStatus;
 mod cleanup;
 mod ratings;
 mod reports;
+mod selfcheck;
 
 pub use cleanup::*;
 pub use ratings::*;
 pub use reports::*;
+pub use selfcheck::*;
 
 pub const HEADER_ACTOR: &str = "x-actor";
 pub const HEADER_CHANNEL: &str = "x-channel";
