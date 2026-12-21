@@ -3,6 +3,7 @@
 mod auth;
 mod backup;
 mod chat_key;
+mod cleanup;
 mod collector;
 mod cron;
 mod digests;

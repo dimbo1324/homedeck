@@ -26,6 +26,7 @@ use tower::ServiceExt;
 use wiremock::MockServer;
 
 use crate::backup::PgTools;
+use crate::cleanup::CleanupGate;
 use crate::routes;
 use crate::schedules;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
@@ -151,6 +152,7 @@ impl Harness {
             quiet_until: AtomicI64::new(0),
             backup_lock: Mutex::new(()),
             check_lock: Mutex::new(()),
+            cleanup: CleanupGate::default(),
             pg_tools: tools.unwrap_or_else(|| PgTools::in_container(postgres.id())),
             tasks: TaskTracker::new(),
             cancel: CancellationToken::new(),

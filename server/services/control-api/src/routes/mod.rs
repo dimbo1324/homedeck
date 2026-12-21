@@ -3,6 +3,7 @@
 
 mod audit;
 mod chats;
+mod cleanup;
 mod collector_cmds;
 mod interests;
 mod jobs;
@@ -96,6 +97,9 @@ pub(crate) fn router(state: AppState) -> Router {
             "/v1/settings",
             get(settings::get_settings).patch(settings::patch_settings),
         )
+        .route("/v1/cleanup", get(cleanup::overview))
+        .route("/v1/cleanup/prepare", post(cleanup::prepare))
+        .route("/v1/cleanup/run", post(cleanup::run))
         .route("/v1/audit", post(audit::record))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

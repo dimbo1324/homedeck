@@ -13,6 +13,10 @@ use serde_json::Value;
 use crate::config::DigestMode;
 use crate::events::DigestStatus;
 
+mod cleanup;
+
+pub use cleanup::*;
+
 pub const HEADER_ACTOR: &str = "x-actor";
 pub const HEADER_CHANNEL: &str = "x-channel";
 

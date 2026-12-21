@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use crate::backup::PgTools;
+use crate::cleanup::CleanupGate;
 
 pub(crate) const SERVICE: &str = "control-api";
 
@@ -58,6 +59,7 @@ pub(crate) struct Inner {
     pub(crate) quiet_until: AtomicI64,
     pub(crate) backup_lock: Mutex<()>,
     pub(crate) check_lock: Mutex<()>,
+    pub(crate) cleanup: CleanupGate,
     pub(crate) pg_tools: PgTools,
     pub(crate) tasks: TaskTracker,
     pub(crate) cancel: CancellationToken,

@@ -22,6 +22,7 @@ use tokio::sync::{Mutex, RwLock};
 use tokio_util::task::TaskTracker;
 
 use crate::backup::PgTools;
+use crate::cleanup::CleanupGate;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
 use crate::{collector, digests, library_sync, monitor, routes, scheduler, schedules};
 
@@ -56,6 +57,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         quiet_until: AtomicI64::new(0),
         backup_lock: Mutex::new(()),
         check_lock: Mutex::new(()),
+        cleanup: CleanupGate::default(),
         pg_tools: PgTools::default(),
         tasks: TaskTracker::new(),
         cancel: cancel.clone(),
