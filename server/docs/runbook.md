@@ -138,7 +138,15 @@ yet) and what can be freed. It speaks once, not at every pass:
   threshold; a critical one that has risen above the critical threshold by 2 points is quietly
   downgraded to a warning;
 - on the archive disk, while the collector's own guard says the disk is below its low
-  watermark, the watch stays silent: the collector already stopped writing and said so.
+  watermark, the watch stays silent: the collector has spoken already.
+
+**Below 15 GB free the collector deletes old archive files by itself.** On the archive's disk, below
+`low_watermark_gb` (15) of `<data>\config\telegram.json`, it stops media and history downloads, then
+deletes the oldest month files of the chats until `high_watermark_gb` (17) are free; the newest
+`protect_recent_days` (30) are never touched. The deleted messages leave the search too. New messages
+go on being collected. On a small disk lower both watermarks (the high one must stay above the low
+one) **before the first start**, or keep the data on a disk with room; then
+`docker compose restart collector`.
 
 The morning report lists a volume below a threshold among its reasons, and the weekly report
 forecasts when each volume would fill at the rate of the last weeks.
@@ -163,8 +171,8 @@ Logs rotate by themselves (`json-file`, 20 MB × 5 per container); they do not f
   seconds. The collector waits that long by itself and goes on; nothing needs restarting, and
   restarting only costs the wait again. If it happens every day, fewer chats collected at once
   helps: `/pause <chat>` for the least important.
-- **The session is signed out** (`/status` shows the collector in state `need_login`): sign in again, with `/login` in the bot (the phone, then the
-  code **typed with spaces**, `1 2 3 4 5`), or on the server
+- **The session is signed out** (`/status` shows the collector in state `need_login`): sign in again, with `/login` in the bot (the phone, then the code
+  **typed with spaces**, `1 2 3 4 5`), or on the server
   `hdctl telegram login`, which also asks for the 2FA password the bot never asks.
 - **A chat does not collect**: `/chats` marks paused chats `⏸`; `/resume <chat>` continues. A
   chat the account left or was removed from shows an error in `/status`.
@@ -300,7 +308,8 @@ never the low one; the limit is per alias, not per provider.
    argument continues everything).
 3. FloodWait or a signed-out session: see the section above.
 4. The collector is down: `docker compose ps collector`, its logs.
-5. The disk is full: the collector stops writing; free space first.
+5. The disk is full: new messages cannot be written; free space first (see "A disk is full"). Media
+   and history downloads stop earlier, below the low watermark.
 6. Messages arrive in the archive but not in the search: see "The search finds nothing".
 
 ## Storage in parts: adding a disk, a disk pulled out
