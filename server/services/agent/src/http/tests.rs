@@ -63,6 +63,7 @@ mod routes {
                 world.env.clone(),
                 world.registry.clone(),
                 CancellationToken::new(),
+                true,
             ),
             env: world.env.clone(),
             registry: world.registry.clone(),

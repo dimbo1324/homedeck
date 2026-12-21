@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
 use server_common::llm::{ChatMessage, ChatRequest, ToolCall};
-use server_common::privacy::{CheckedAlias, ModelAlias, Scope, check};
+use server_common::privacy::{CheckedAlias, ModelAlias, Scope, check_for};
 use server_tools::{SourceInfo, ToolContext, ToolOutcome, ToolRegistry};
 use tokio_util::sync::CancellationToken;
 
@@ -29,6 +29,7 @@ pub(super) struct RunInput<'a> {
     pub question: String,
     pub scope: Scope,
     pub max_rounds: u32,
+    pub local_model: bool,
 }
 
 pub(super) struct RunOutput {
@@ -95,6 +96,7 @@ async fn execute(
 
 async fn recheck(
     ctx: &ToolContext,
+    local_model: bool,
     alias: CheckedAlias,
     chats: &BTreeSet<i64>,
 ) -> Result<CheckedAlias, AgentError> {
@@ -102,9 +104,14 @@ async fn recheck(
         return Ok(alias);
     }
     let scope = Scope::Chats(chats.iter().copied().collect());
-    let rechecked = check(ModelAlias::Smart, &scope, ctx.env.lookup.as_ref())
-        .await
-        .map_err(|error| AgentError::Internal(error.to_string()))?;
+    let rechecked = check_for(
+        local_model,
+        ModelAlias::Smart,
+        &scope,
+        ctx.env.lookup.as_ref(),
+    )
+    .await
+    .map_err(|error| AgentError::Internal(error.to_string()))?;
     if rechecked.alias().is_local() {
         tracing::info!(
             alias = rechecked.as_str(),
@@ -117,9 +124,14 @@ async fn recheck(
 
 pub(super) async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
     let ctx = input.ctx;
-    let mut alias = check(ModelAlias::Smart, &input.scope, ctx.env.lookup.as_ref())
-        .await
-        .map_err(|error| AgentError::Internal(error.to_string()))?;
+    let mut alias = check_for(
+        input.local_model,
+        ModelAlias::Smart,
+        &input.scope,
+        ctx.env.lookup.as_ref(),
+    )
+    .await
+    .map_err(|error| AgentError::Internal(error.to_string()))?;
     let mut seen = Seen {
         returned: HashSet::new(),
         infos: HashMap::new(),
@@ -160,7 +172,7 @@ pub(super) async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
             };
             messages.push(ChatMessage::tool(call.id.clone(), content));
         }
-        alias = recheck(ctx, alias, &seen.chats).await?;
+        alias = recheck(ctx, input.local_model, alias, &seen.chats).await?;
     }
 
     if input.cancel.is_cancelled() {

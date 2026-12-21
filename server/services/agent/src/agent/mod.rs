@@ -4,6 +4,7 @@ mod cache;
 mod citations;
 mod observed;
 mod prompt;
+mod reach;
 mod run;
 mod store;
 
@@ -16,6 +17,7 @@ use knowledge_core::period::{Period, resolve_shorthand};
 use server_common::api::{AskRequest, AskResponse, Citation};
 use server_common::ids::new_event_id;
 use server_common::llm::ChatMessage;
+use server_common::logging::note;
 use server_common::privacy::Scope;
 use server_tools::privacy::{Aliases, clip};
 use server_tools::scope::resolve_chats_and_tags;
@@ -24,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::AgentError;
 use cache::{AnswerCache, CacheScope, CachedAnswer, Watermark};
+use reach::{ONLY_PRIVATE, Reach, touched_private, with_left_out};
 use run::{RunInput, run};
 use store::{ConversationState, ConversationStore, Exchange, StoredConversation};
 
@@ -37,6 +40,7 @@ pub(crate) struct Agent {
     store: ConversationStore,
     cache: AnswerCache,
     cancel: CancellationToken,
+    local_model: bool,
 }
 
 struct Prepared {
@@ -52,6 +56,7 @@ impl Agent {
         env: Arc<ToolEnv>,
         registry: Arc<ToolRegistry>,
         cancel: CancellationToken,
+        local_model: bool,
     ) -> Self {
         Self {
             store: ConversationStore::new(env.pool.clone()),
@@ -59,6 +64,7 @@ impl Agent {
             env,
             registry,
             cancel,
+            local_model,
         }
     }
 
@@ -74,11 +80,23 @@ impl Agent {
         let started = Instant::now();
         let prepared = self.prepare(&request).await?;
         observed::note_conversation(&prepared.conversation_id);
+        let reach = if self.local_model {
+            None
+        } else {
+            let reach = Reach::of(&self.env.pool, prepared.state.chat_ids.as_deref()).await?;
+            note("private_left_out", reach.private_left_out);
+            Some(reach)
+        };
+        if reach.as_ref().is_some_and(Reach::nothing_to_read) {
+            return self.answer_without_model(actor, prepared, started).await;
+        }
+        let left_out = reach.as_ref().map_or(0, |reach| reach.private_left_out);
         let cache_scope = CacheScope::new(
             prepared.state.chat_ids.as_deref(),
             prepared.pinned.as_ref(),
             &self.env.zone,
-        );
+        )
+        .public_only(!self.local_model);
 
         let mut miss: Option<(Vec<f32>, Watermark)> = None;
         if prepared.existing.is_none() {
@@ -88,7 +106,7 @@ impl Agent {
             {
                 Some(Hit::Answer(answer)) => {
                     return self
-                        .answer_from_cache(actor, prepared, *answer, started)
+                        .answer_from_cache(actor, prepared, *answer, left_out, started)
                         .await;
                 }
                 Some(Hit::Miss { vector, watermark }) => miss = Some((vector, watermark)),
@@ -99,7 +117,7 @@ impl Agent {
         let timeout = self.env.config.agent.answer_timeout_s.max(1);
         let outcome = tokio::time::timeout(
             Duration::from_secs(timeout),
-            self.generate(actor, &prepared),
+            self.generate(actor, &prepared, reach.as_ref()),
         )
         .await
         .map_err(|_| AgentError::Timeout(timeout))??;
@@ -158,7 +176,7 @@ impl Agent {
         });
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
-            answer_md: processed_text,
+            answer_md: with_left_out(processed_text, left_out),
             citations,
             unverified_citations: unverified,
             model: output.model,
@@ -265,6 +283,7 @@ impl Agent {
         actor: &str,
         prepared: Prepared,
         answer: CachedAnswer,
+        left_out: usize,
         started: Instant,
     ) -> Result<AskResponse, AgentError> {
         let mut state = prepared.state.clone();
@@ -290,7 +309,7 @@ impl Agent {
         observed::note_cached(answer.citations.len());
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
-            answer_md: answer.answer_md,
+            answer_md: with_left_out(answer.answer_md, left_out),
             citations: answer.citations,
             unverified_citations: answer.unverified,
             model: answer.model,
@@ -300,28 +319,76 @@ impl Agent {
         })
     }
 
-    async fn generate(&self, actor: &str, prepared: &Prepared) -> Result<Generated, AgentError> {
+    async fn answer_without_model(
+        &self,
+        actor: &str,
+        prepared: Prepared,
+        started: Instant,
+    ) -> Result<AskResponse, AgentError> {
+        self.store
+            .save(Exchange {
+                conversation_id: &prepared.conversation_id,
+                actor,
+                is_new: prepared.existing.is_none(),
+                state: &prepared.state,
+                question: &prepared.question,
+                answer_raw: ONLY_PRIVATE,
+                citations: &[],
+                model: "none",
+            })
+            .await?;
+        Ok(AskResponse {
+            conversation_id: prepared.conversation_id,
+            answer_md: ONLY_PRIVATE.to_string(),
+            citations: Vec::new(),
+            unverified_citations: Vec::new(),
+            model: "none".to_string(),
+            cached: false,
+            tool_calls: 0,
+            took_ms: elapsed_ms(started),
+        })
+    }
+
+    async fn generate(
+        &self,
+        actor: &str,
+        prepared: &Prepared,
+        reach: Option<&Reach>,
+    ) -> Result<Generated, AgentError> {
         let state = &prepared.state;
         let aliases = Arc::new(Mutex::new(Aliases::from_pairs(
             state.aliases.iter().copied(),
         )));
-        let ctx = ToolContext::new(self.env.clone(), actor, "agent", aliases)
+        let mut ctx = ToolContext::new(self.env.clone(), actor, "agent", aliases)
             .with_scope(state.chat_ids.clone())
             .with_pinned_period(prepared.pinned.clone());
+        if reach.is_some() {
+            ctx = ctx.excluding_local_only();
+        }
+        let history_is_private = match reach {
+            Some(_) => touched_private(&self.env.pool, &state.returned).await?,
+            None => false,
+        };
+        if history_is_private {
+            note("history_dropped", true);
+        }
 
-        let scope = match &state.chat_ids {
-            Some(ids) => {
+        let scope = match (reach, &state.chat_ids) {
+            (Some(reach), _) if !reach.public.is_empty() => Scope::Chats(reach.public.clone()),
+            (Some(_), _) => Scope::AllChats,
+            (None, Some(ids)) => {
                 let mut chats: Vec<i64> = ids.clone();
                 chats.extend(state.returned.iter().map(|(chat_id, _)| *chat_id));
                 chats.sort_unstable();
                 chats.dedup();
                 Scope::Chats(chats)
             }
-            None => Scope::AllChats,
+            (None, None) => Scope::AllChats,
         };
         let history = prepared
             .existing
             .as_ref()
+            .filter(|_| !history_is_private)
             .map(|found| {
                 found
                     .turns
@@ -347,6 +414,7 @@ impl Agent {
             question: prepared.question.clone(),
             scope,
             max_rounds: self.env.config.agent.max_rounds.max(1),
+            local_model: self.local_model,
         })
         .await?;
 

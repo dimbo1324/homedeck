@@ -9,10 +9,15 @@ use super::*;
 use crate::test_support::{World, start, text_answer, tool_answer};
 
 fn agent(world: &World) -> Agent {
+    agent_on(world, true)
+}
+
+fn agent_on(world: &World, local_model: bool) -> Agent {
     Agent::new(
         world.env.clone(),
         world.registry.clone(),
         CancellationToken::new(),
+        local_model,
     )
 }
 
@@ -249,4 +254,42 @@ async fn fresh_skips_the_cache_and_an_answer_with_an_unverified_marker_is_never_
             .await
             .unwrap();
     assert_eq!(cached, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn without_a_local_model_a_question_about_private_chats_only_is_not_sent_to_any_model() {
+    let world = start().await;
+    let mut request = question("¿Qué dice el chat privado?");
+    request.chats = vec!["3".to_string()];
+    let response = agent_on(&world, false).ask("tg:1", request).await.unwrap();
+    assert_eq!(response.answer_md, reach::ONLY_PRIVATE);
+    assert_eq!(response.tool_calls, 0);
+    assert!(world.models_asked().await.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn without_a_local_model_an_unscoped_question_is_answered_from_the_public_chats_and_says_so()
+{
+    let world = start().await;
+    script(&world, vec![text_answer("La tasa subió.")]).await;
+    let mut request = question("¿Qué pasó con la tasa?");
+    request.chats = vec![];
+    let response = agent_on(&world, false).ask("tg:1", request).await.unwrap();
+    assert!(response.answer_md.starts_with("La tasa subió."));
+    assert!(response.answer_md.contains("оставлено без внимания: 1"));
+    assert_eq!(world.models_asked().await, ["smart"]);
+}
+
+#[test]
+fn an_answer_made_with_the_private_chats_is_not_given_to_a_run_without_them() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let with = CacheScope::new(None, None, &zone);
+    let without = CacheScope::new(None, None, &zone).public_only(true);
+    assert_ne!(with.key(), without.key());
+    assert_eq!(
+        with.key(),
+        CacheScope::new(None, None, &zone).public_only(false).key()
+    );
 }

@@ -123,20 +123,22 @@ pub async fn check(
     scope: &Scope,
     lookup: &dyn LocalOnlyLookup,
 ) -> Result<CheckedAlias> {
-    check_on(
+    check_for(
+        crate::machine::current().local_model,
         requested,
         scope,
         lookup,
-        crate::machine::current().local_model,
     )
     .await
 }
 
-async fn check_on(
+/// [`check`] for a machine that is told whether it serves a local model: what the callers
+/// that hold that fact themselves (so a test can choose the machine) go through.
+pub async fn check_for(
+    local_model: bool,
     requested: ModelAlias,
     scope: &Scope,
     lookup: &dyn LocalOnlyLookup,
-    local_model: bool,
 ) -> Result<CheckedAlias> {
     if requested.is_local() && local_model {
         return Ok(CheckedAlias { alias: requested });
