@@ -50,7 +50,7 @@ from homedeck_common.api import (
 )
 from homedeck_common.errors import ApiError
 from homedeck_common.events import DigestStatus
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, trace_id
 from homedeck_common.secrets import SecretStr
 from homedeck_common.settings import DigestMode
 
@@ -104,7 +104,7 @@ class _Transport:
                 path,
                 json=payload,
                 params=params,
-                headers={"X-Actor": actor},
+                headers={"X-Actor": actor, trace_id.HTTP_HEADER: trace_id.current_or_new()},
                 timeout=timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT,
             )
         except httpx.TimeoutException as error:

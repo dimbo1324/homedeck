@@ -12,8 +12,9 @@ The consumer loop holds the delivery rules in one place:
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, replace
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 import nats
@@ -29,7 +30,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from homedeck_common import subjects
 from homedeck_common.errors import BusError, RequestError
 from homedeck_common.events import Alert, AlertLevel, Envelope, decode_envelope
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, process, trace_id
 from homedeck_common.settings import NatsEnv
 from homedeck_common.shutdown import GRACE, sleep_or_stop
 
@@ -39,6 +40,7 @@ CONNECT_TIMEOUT = 10.0
 PUBLISH_ACK_TIMEOUT = 10.0
 FETCH_TIMEOUT = 2.0
 MAX_CONNECT_DELAY = 15.0
+SUMMARY_EVERY = 60.0
 
 
 class Bus:
@@ -107,18 +109,24 @@ class Bus:
     async def publish(self, subject: str, envelope: Envelope[Any]) -> None:
         """Publishes an envelope to a stream and waits for the server's acknowledgement. The
         envelope's id goes in `Nats-Msg-Id`, so a second publish of the same event inside the
-        duplicate window is dropped by the server."""
-        try:
-            ack = await self._js.publish(
-                subject,
-                envelope.encode(),
-                timeout=PUBLISH_ACK_TIMEOUT,
-                headers={"Nats-Msg-Id": envelope.id},
-            )
-        except (NatsError, TimeoutError) as error:
-            raise BusError(f"publish to {subject} failed: {type(error).__name__}") from error
-        if ack.duplicate:
-            log.debug("duplicate publish dropped by the server", subject=subject, id=envelope.id)
+        duplicate window is dropped by the server; the current trace goes in `Homedeck-Trace`."""
+        async with process("bus.publish", level="debug", subject=subject, event_id=envelope.id):
+            try:
+                ack = await self._js.publish(
+                    subject,
+                    envelope.encode(),
+                    timeout=PUBLISH_ACK_TIMEOUT,
+                    headers={
+                        "Nats-Msg-Id": envelope.id,
+                        trace_id.EVENT_HEADER: trace_id.current_or_new(),
+                    },
+                )
+            except (NatsError, TimeoutError) as error:
+                raise BusError(f"publish to {subject} failed: {type(error).__name__}") from error
+            if ack.duplicate:
+                log.debug(
+                    "duplicate publish dropped by the server", subject=subject, id=envelope.id
+                )
 
     async def emit(self, subject: str, kind: str, payload: BaseModel) -> None:
         await self.publish(subject, Envelope[Any].new(kind, self._source, payload))
@@ -196,9 +204,13 @@ class HandlerError(Exception):
 class HandlerRetry(HandlerError):  # noqa: N818
     """Try again later (a database that is restarting, a model that timed out)."""
 
+    log_outcome = "retry"
+
 
 class HandlerFatal(HandlerError):  # noqa: N818
     """Will never succeed (a payload that does not parse, a file that is gone)."""
+
+    log_outcome = "failed"
 
 
 class Delivery:
@@ -300,6 +312,44 @@ async def _bind(bus: Bus, spec: ConsumerSpec) -> JetStreamContext.PullSubscripti
     return await js.pull_subscribe_bind(spec.durable, spec.stream)
 
 
+@dataclass(slots=True)
+class _Tally:
+    """What a consumer got through since it last said so."""
+
+    ok: int = 0
+    retried: int = 0
+    failed: int = 0
+    busy_s: float = 0.0
+    reported_at: float = field(default_factory=time.monotonic)
+
+    def count(self, outcome: str, final_attempt: bool, started: float) -> None:
+        if outcome == "ok":
+            self.ok += 1
+        elif outcome == "retry" and not final_attempt:
+            self.retried += 1
+        else:
+            self.failed += 1
+        self.busy_s += time.monotonic() - started
+
+    def report(self, consumer: str, *, force: bool = False) -> None:
+        now = time.monotonic()
+        if not force and now - self.reported_at < SUMMARY_EVERY:
+            return
+        handled = self.ok + self.retried + self.failed
+        if handled:
+            log.info(
+                "messages handled",
+                consumer=consumer,
+                ok=self.ok,
+                retried=self.retried,
+                failed=self.failed,
+                avg_ms=int(self.busy_s * 1000 / handled),
+            )
+        self.ok = self.retried = self.failed = 0
+        self.busy_s = 0.0
+        self.reported_at = now
+
+
 async def run_consumer(
     bus: Bus,
     spec: ConsumerSpec,
@@ -312,8 +362,10 @@ async def run_consumer(
     subscription = await _bind(bus, spec)
     log.info("consumer started", stream=spec.stream, consumer=spec.durable)
     inflight: set[asyncio.Task[None]] = set()
+    tally = _Tally()
     try:
         while not stop.is_set():
+            tally.report(spec.durable)
             inflight = {task for task in inflight if not task.done()}
             free = spec.concurrency - len(inflight)
             if free <= 0:
@@ -330,7 +382,9 @@ async def run_consumer(
                 await sleep_or_stop(stop, 2.0)
                 continue
             for msg in batch:
-                task = asyncio.create_task(_process(bus, spec.stream, msg, handler, failed))
+                task = asyncio.create_task(
+                    _process(bus, spec.stream, msg, handler, failed, spec.durable, tally)
+                )
                 inflight.add(task)
     finally:
         if inflight:
@@ -339,6 +393,7 @@ async def run_consumer(
                 task.cancel()
         with contextlib.suppress(NatsError, OSError):
             await subscription.unsubscribe()
+        tally.report(spec.durable, force=True)
         log.info("consumer stopped", consumer=spec.durable)
 
 
@@ -349,24 +404,60 @@ def _attempt(msg: Msg) -> int:
         return 1
 
 
+def _trace_of(msg: Msg) -> str:
+    headers: Mapping[str, str] | None = getattr(msg, "headers", None)
+    return trace_id.accept(None if headers is None else headers.get(trace_id.EVENT_HEADER))
+
+
 async def _process(
-    bus: Bus, stream: str, msg: Msg, handler: Handler, failed: FailedJobSink
+    bus: Bus,
+    stream: str,
+    msg: Msg,
+    handler: Handler,
+    failed: FailedJobSink,
+    consumer: str = "",
+    tally: _Tally | None = None,
+) -> None:
+    """One message, under the trace its sender gave it."""
+    with trace_id.scope(_trace_of(msg)):
+        await _deliver(bus, stream, msg, handler, failed, consumer, tally)
+
+
+async def _deliver(
+    bus: Bus,
+    stream: str,
+    msg: Msg,
+    handler: Handler,
+    failed: FailedJobSink,
+    consumer: str,
+    tally: _Tally | None,
 ) -> None:
     attempt = _attempt(msg)
     delivery = Delivery(msg, attempt)
     retry_reason: str | None = None
     fatal_reason: str | None = None
+    started = time.monotonic()
+    outcome = "ok"
     try:
-        await handler(delivery)
+        async with process(
+            "bus.handle",
+            level="debug",
+            consumer=consumer,
+            subject=delivery.subject,
+            attempt=attempt,
+        ):
+            await handler(delivery)
     except HandlerRetry as error:
-        retry_reason = str(error)
+        retry_reason, outcome = str(error), "retry"
     except HandlerFatal as error:
-        fatal_reason = str(error)
+        fatal_reason, outcome = str(error), "failed"
     except asyncio.CancelledError:
         raise
     except Exception as error:
         log.exception("handler raised unexpectedly", subject=delivery.subject, attempt=attempt)
-        retry_reason = f"unexpected {type(error).__name__}"
+        retry_reason, outcome = f"unexpected {type(error).__name__}", "retry"
+    if tally is not None:
+        tally.count(outcome, attempt >= subjects.MAX_DELIVER, started)
     try:
         if retry_reason is None and fatal_reason is None:
             await delivery.ack()

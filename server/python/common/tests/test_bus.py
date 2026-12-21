@@ -513,7 +513,9 @@ class TestBus:
         await bus.publish("digest.draft", envelope)
         subject, payload, headers = client.js.published[0]
         assert subject == "digest.draft"
-        assert headers == {"Nats-Msg-Id": envelope.id}
+        assert headers is not None
+        assert headers["Nats-Msg-Id"] == envelope.id
+        assert set(headers) == {"Nats-Msg-Id", "Homedeck-Trace"}
         assert json.loads(payload)["id"] == envelope.id
 
     async def test_a_server_side_duplicate_is_not_an_error(self) -> None:
