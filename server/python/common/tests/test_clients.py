@@ -111,6 +111,19 @@ CLEANUP_RESULT = {
     "took_s": 0.5,
 }
 
+MORNING_REPORT = {
+    "at": NOW_TEXT,
+    "verdict": "look",
+    "reasons": [{"code": "disk_low", "value": 7.5}],
+}
+WEEKLY_REPORT = {
+    "at": NOW_TEXT,
+    "week_from": NOW_TEXT,
+    "week_to": NOW_TEXT,
+    "history_days": 12,
+    "enough_history": True,
+}
+
 Call = Callable[[ControlApiClient], Awaitable[Any]]
 CASES: list[tuple[str, Call, str, str, Any, Any, type]] = [
     ("status", lambda c: c.status(), "GET", "/v1/status", None, STATUS_REPORT, api.StatusReport),
@@ -418,6 +431,42 @@ CASES: list[tuple[str, Call, str, str, Any, Any, type]] = [
         api.UsageReport,
     ),
     (
+        "morning_report",
+        lambda c: c.morning_report(),
+        "GET",
+        "/v1/reports/morning",
+        None,
+        MORNING_REPORT,
+        api.MorningReport,
+    ),
+    (
+        "morning_report_fresh",
+        lambda c: c.morning_report(fresh=True),
+        "GET",
+        "/v1/reports/morning?fresh=true",
+        None,
+        MORNING_REPORT,
+        api.MorningReport,
+    ),
+    (
+        "weekly_report",
+        lambda c: c.weekly_report(),
+        "GET",
+        "/v1/reports/weekly",
+        None,
+        WEEKLY_REPORT,
+        api.WeeklyReport,
+    ),
+    (
+        "weekly_report_fresh",
+        lambda c: c.weekly_report(True),
+        "GET",
+        "/v1/reports/weekly?fresh=true",
+        None,
+        WEEKLY_REPORT,
+        api.WeeklyReport,
+    ),
+    (
         "interests",
         lambda c: c.interests(),
         "GET",
@@ -570,6 +619,34 @@ class TestControlApi:
         self, control: ControlApiClient
     ) -> None:
         assert not hasattr(control, "login_password")
+
+
+class TestReports:
+    async def test_the_morning_report_keeps_its_figures(
+        self, control: ControlApiClient, http: Recorder
+    ) -> None:
+        http.add(json=MORNING_REPORT)
+        report = await control.morning_report()
+        assert report.verdict == api.Verdict.LOOK
+        assert report.reasons[0].code == "disk_low"
+        assert report.reasons[0].value == 7.5
+        assert report.reasons[0].subject is None
+        assert report.models_known is True
+        assert report.spending is None
+
+    async def test_a_report_that_is_not_a_report_is_an_api_error(
+        self, control: ControlApiClient, http: Recorder
+    ) -> None:
+        http.add(json={"at": NOW_TEXT})
+        with pytest.raises(ApiError, match="WeeklyReport"):
+            await control.weekly_report()
+
+    async def test_a_report_may_take_minutes_to_build(
+        self, control: ControlApiClient, http: Recorder
+    ) -> None:
+        http.add(json=WEEKLY_REPORT)
+        await control.weekly_report(fresh=True)
+        assert http.last.extensions["timeout"]["read"] == 300.0
 
 
 class TestErrors:
