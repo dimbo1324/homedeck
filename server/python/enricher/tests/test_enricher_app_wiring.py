@@ -40,11 +40,6 @@ class Wiring:
         order = self.order
         outer = self
 
-        def configure_logging(service: str) -> None:
-            order.append(f"logging:{service}")
-
-        monkeypatch.setattr(app, "configure_logging", configure_logging)
-
         class Env:
             @staticmethod
             def from_env(service: str) -> Any:
@@ -183,12 +178,7 @@ async def test_the_service_starts_in_the_documented_order_and_stops_in_reverse()
     finally:
         monkeypatch.undo()
     order = wiring.order
-    assert (
-        order.index("logging:enricher")
-        < order.index("env")
-        < order.index("config")
-        < order.index("signals")
-    )
+    assert order.index("env") < order.index("config") < order.index("signals")
     assert order.index("signals") < order.index("pool") < order.index("bus:enricher")
     assert order.index("bus:enricher") < order.index("model") < order.index("profile")
     consumers = [i for i, entry in enumerate(order) if entry.startswith("consumer:")]

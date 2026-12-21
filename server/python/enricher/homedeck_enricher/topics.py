@@ -14,7 +14,7 @@ import numpy as np
 
 from homedeck_common.errors import CommonError
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note, skipped
 from homedeck_common.privacy import LocalOnlyLookup, ModelAlias, Scope, check
 from homedeck_enricher.vectors import DIM, Vector, from_literal, to_literal
 
@@ -329,15 +329,17 @@ async def refine_labels(
     llm: LlmClient,
     lookup: LocalOnlyLookup,
     progress: Callable[[], Awaitable[None]],
-) -> None:
-    """A short title per topic from the local model; the keywords stand in when it fails."""
+) -> int:
+    """A short title per topic from the local model; the keywords stand in when it fails.
+    Returns how many titles the model gave."""
     for cluster in clusters:
         cluster.label = ", ".join(cluster.keywords[:3]) or "topic"
     try:
         alias = await check(ModelAlias.LOCAL_SMALL, Scope.chats(chat_ids), lookup)
     except CommonError as error:
         log.warning("topic labels keep their keywords", error_type=type(error).__name__)
-        return
+        return 0
+    labelled = 0
     for cluster in clusters[:LABELLED_TOPICS]:
         quoted = "\n".join(f"- {sample}" for sample in cluster.samples)
         request = ChatRequest(
@@ -361,7 +363,9 @@ async def refine_labels(
         label = data.get("label")
         if isinstance(label, str) and label.strip():
             cluster.label = " ".join(label.split())[:LABEL_CHARS]
+            labelled += 1
         await progress()
+    return labelled
 
 
 async def store_clusters(
@@ -420,14 +424,18 @@ async def run_topics(
     """Returns the number of topics written (0 when the period has too few messages)."""
     corpus = await load_corpus(pool, model, start, end)
     if corpus is None:
-        log.info("too few embedded messages for topics")
+        note("texts", 0)
+        skipped()
         return 0
+    note("texts", len(corpus.texts))
     clusters = await _fit_with_keepalive(corpus, progress)
+    note("clusters", len(clusters))
     if not clusters:
+        skipped()
         return 0
-    await refine_labels(clusters, sorted(set(corpus.chat_ids)), llm, lookup, progress)
+    labelled = await refine_labels(clusters, sorted(set(corpus.chat_ids)), llm, lookup, progress)
+    note("labelled", labelled)
     await store_clusters(pool, corpus, clusters, model, start, end)
-    log.info("topics written", topics=len(clusters), documents=len(corpus.texts))
     return len(clusters)
 
 

@@ -30,6 +30,10 @@ class Embedder:
         self.ready = asyncio.Event()
 
     @property
+    def threads(self) -> int:
+        return self._threads
+
+    @property
     def tag(self) -> str:
         return MODEL_TAG
 

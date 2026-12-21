@@ -10,7 +10,7 @@ from homedeck_common.bus import Bus, ConsumerSpec, run_consumer
 from homedeck_common.db import FailedJobs, PgHeartbeat, connect_pool, ping
 from homedeck_common.health import ReadinessCheck, nats_check, serve
 from homedeck_common.llm import LlmClient
-from homedeck_common.logging import configure_logging, get_logger
+from homedeck_common.logging import get_logger
 from homedeck_common.privacy import PgLocalOnly
 from homedeck_common.settings import ServerConfig, ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
@@ -32,7 +32,6 @@ log = get_logger(__name__)
 
 
 async def run() -> int:
-    configure_logging(SERVICE)
     env = ServiceEnv.from_env(SERVICE)
     config = ServerConfig.load(env.paths.server_toml())
     stop = asyncio.Event()
@@ -40,7 +39,14 @@ async def run() -> int:
 
     pool = await connect_pool(env.postgres(), stop, min_size=2)
     bus = await Bus.connect(env.nats, SERVICE, stop)
-    embedder = Embedder(threads=_threads())
+    threads = _threads()
+    embedder = Embedder(threads=threads)
+    log.info(
+        "configured",
+        threads=embedder.threads,
+        batch_items=BATCH_ITEMS,
+        enrich_concurrency=ENRICH_CONCURRENCY,
+    )
     cache = EmbeddingCache.from_url(env.valkey_url, MODEL_TAG)
     llm = LlmClient(env.litellm_url, env.litellm_key())
     try:

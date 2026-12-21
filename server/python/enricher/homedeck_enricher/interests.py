@@ -14,7 +14,7 @@ import asyncpg
 import numpy as np
 from numpy.typing import NDArray
 
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_common.shutdown import sleep_or_stop
 from homedeck_enricher.service import EmbeddingService
 from homedeck_enricher.vectors import DIM, Vector, from_literal, to_literal
@@ -135,7 +135,11 @@ class ProfileManager:
             )
             self._file_digest = digest
             return
-        async with self._pool.acquire() as connection, connection.transaction():
+        async with (
+            process("enricher.interests"),
+            self._pool.acquire() as connection,
+            connection.transaction(),
+        ):
             rows = await connection.fetch(
                 "SELECT id, topic, polarity, text FROM interest_examples WHERE source = 'config'"
             )
@@ -152,8 +156,11 @@ class ProfileManager:
                     "VALUES ($1, $2, $3, 'config') ON CONFLICT (topic, polarity, text) DO NOTHING",
                     fresh,
                 )
+            note("added", len(fresh))
+            note("removed", len(stale))
+            if not fresh and not stale:
+                skipped()
         self._file_digest = digest
-        log.info("interests synchronised", added=len(fresh), removed=len(stale))
 
     async def _fill_vectors(self) -> None:
         while True:
