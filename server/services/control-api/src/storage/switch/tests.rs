@@ -95,3 +95,30 @@ fn every_refusal_has_a_fixed_reason_word() {
     assert_eq!(reason_of(&StorageApiError::InUse(2)), "part_in_use");
     assert_eq!(reason_of(&StorageApiError::Busy), "switch_failed");
 }
+
+fn step(outcome: &str) -> StorageSwitchStep {
+    StorageSwitchStep {
+        kind: "archive".into(),
+        outcome: outcome.into(),
+        reason: None,
+        chats: 0,
+        files: 0,
+        bytes: 0,
+    }
+}
+
+#[test]
+fn the_outcome_counts_only_what_was_done() {
+    assert_eq!(outcome_of(&[step("ok"), step("ok")]), "ok");
+    assert_eq!(outcome_of(&[step("ok"), step("failed")]), "partial");
+    assert_eq!(outcome_of(&[step("failed"), step("not_run")]), "failed");
+    assert_eq!(outcome_of(&[step("failed"), step("failed")]), "failed");
+}
+
+#[test]
+fn a_step_that_was_not_tried_says_why() {
+    let skipped = not_run(Kind::Backups);
+    assert_eq!(skipped.outcome, "not_run");
+    assert_eq!(skipped.reason.as_deref(), Some("archive_may_still_finish"));
+    assert_eq!(skipped.kind, "backups");
+}

@@ -14,7 +14,9 @@ use homedeck_chats::layout::iter_chat_folders;
 use homedeck_chats::lock::ArchiveLock;
 use homedeck_chats::state::scan_chat_folders;
 use jiff::Timestamp;
-use server_common::storage::{ArchiveState, ChatSpan, Kind, PartMeta, Storage, StorageError};
+use server_common::storage::{
+    ArchiveState, ChatSpan, Kind, PartMeta, Registry, Storage, StorageError,
+};
 
 use crate::host::Site;
 use crate::settings;
@@ -46,6 +48,8 @@ pub(crate) enum SwitchError {
     Settings(String),
     #[error("a part file cannot be read or written: {0}")]
     PartFile(StorageError),
+    #[error("the registry changed while the archive was copied; nothing was switched")]
+    RegistryChanged,
     #[error("the copy failed ({0})")]
     Io(String),
 }
@@ -64,6 +68,7 @@ impl SwitchError {
             Self::ArchiveBusy => "archive_busy",
             Self::Settings(_) => "invalid_settings",
             Self::PartFile(_) => "part_file",
+            Self::RegistryChanged => "registry_changed",
             Self::Io(_) => "switch_failed",
         }
     }
@@ -235,11 +240,7 @@ pub(crate) fn run_with(
         .map_err(SwitchError::PartFile)?;
     at(Point::Sealed)?;
 
-    storage
-        .registry()
-        .with_active(Kind::Archive, target)
-        .and_then(|next| next.write(storage.registry_path()))
-        .map_err(SwitchError::Registry)?;
+    write_active(storage, source, target)?;
     at(Point::Registered)?;
 
     target_meta.archive = ArchiveState::Live;
@@ -254,6 +255,25 @@ pub(crate) fn run_with(
         bytes,
         skipped_folders,
     })
+}
+
+/// Writes the new active part of the archive into the registry as it is on disk now, not as it
+/// was when the switch began: the copy takes long, and the control API or `storage.ps1` may
+/// have written the registry meanwhile (backups' and exports' entries, a detached part). Only
+/// `active.archive` changes, and only if the target is still there and attached and the
+/// source is still the active part.
+fn write_active(storage: &Storage, source: u32, target: u32) -> Result<(), SwitchError> {
+    let current = Registry::read(storage.registry_path())
+        .map_err(SwitchError::Registry)?
+        .unwrap_or_else(|| storage.registry().clone());
+    let target_ok = current.part(target).is_some_and(|entry| entry.attached);
+    if !target_ok || current.active.archive != source {
+        return Err(SwitchError::RegistryChanged);
+    }
+    current
+        .with_active(Kind::Archive, target)
+        .and_then(|next| next.write(storage.registry_path()))
+        .map_err(SwitchError::Registry)
 }
 
 /// The part the archive is written to must say so: a switch that stopped after the registry

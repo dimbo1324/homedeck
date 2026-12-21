@@ -70,12 +70,16 @@ pub struct StorageSwitchResult {
     pub number: u32,
     pub steps: Vec<StorageSwitchStep>,
     pub took_s: f64,
+    /// The archive step got no answer in time: the collector may still be copying and will
+    /// write the registry itself when it ends. The steps after it were not run.
+    #[serde(default)]
+    pub collector_may_finish: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StorageSwitchStep {
     pub kind: String,
-    /// `ok` or `failed`; `reason` is a fixed code when it failed.
+    /// `ok`, `failed` or `not_run`; `reason` is a fixed code when it was not ok.
     pub outcome: String,
     pub reason: Option<String>,
     /// The archive step only: chat folders opened in the new part, files and bytes copied.

@@ -639,6 +639,7 @@ class StorageSwitchResult(Model):
     number: int
     steps: list[StorageSwitchStep] = Field(default_factory=list[StorageSwitchStep])
     took_s: float = 0.0
+    collector_may_finish: bool = False
 
 
 # --- reports (Q73 items 1 and 11) ---

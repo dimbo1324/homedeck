@@ -150,6 +150,28 @@ class TestSwitching:
         control.storage_prepare.assert_not_called()
 
 
+class TestTimeout:
+    async def test_a_timed_out_archive_is_said_with_the_steps_not_run(
+        self, bot: FakeBot, ctx: Any, control: Any
+    ) -> None:
+        control.storage_run.return_value = StorageSwitchResult.model_validate(
+            {
+                "outcome": "failed",
+                "number": 2,
+                "took_s": 900.0,
+                "collector_may_finish": True,
+                "steps": [
+                    {"kind": "archive", "outcome": "failed", "reason": "timeout"},
+                    {"kind": "backups", "outcome": "not_run", "reason": "archive_may_still_finish"},
+                ],
+            }
+        )
+        await press(bot, ctx, StorageCb(action="ok", token=TOKEN))
+        text = bot.texts[-1]
+        assert texts.STORAGE_MAY_FINISH in text
+        assert "не выполнялось" in text
+
+
 class TestTexts:
     def test_the_buttons_fit_the_limit_and_are_observed_by_name(self) -> None:
         for data in (

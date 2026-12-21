@@ -737,7 +737,79 @@ fn every_refusal_has_its_own_code() {
         SwitchError::ArchiveBusy.code(),
         SwitchError::Settings(String::new()).code(),
         SwitchError::Io(String::new()).code(),
+        SwitchError::RegistryChanged.code(),
     ];
     let unique: std::collections::BTreeSet<_> = codes.iter().collect();
     assert_eq!(unique.len(), codes.len());
+}
+
+#[test]
+fn a_registry_written_meanwhile_keeps_its_other_entries_and_only_the_archive_changes() {
+    let disks = Disks::new();
+    disks.standard_chats();
+    let storage = disks.storage();
+    let path = disks.paths().config.join("storage.toml");
+    let outcome = run_with(&storage, 2, 7, at(NOW), &mut |reached| {
+        if reached == Point::Sealed {
+            let moved = Registry::read(&path)
+                .unwrap()
+                .unwrap()
+                .with_active(Kind::Backups, 2)
+                .unwrap();
+            moved.write(&path).unwrap();
+        }
+        Ok(())
+    });
+    assert!(outcome.is_ok());
+    let written = Registry::read(&path).unwrap().unwrap();
+    assert_eq!(written.active.archive, 2);
+    assert_eq!(
+        written.active.backups, 2,
+        "the backups' switch is not undone"
+    );
+}
+
+#[test]
+fn a_target_detached_meanwhile_is_not_made_active() {
+    let disks = Disks::new();
+    disks.standard_chats();
+    let storage = disks.storage();
+    let path = disks.paths().config.join("storage.toml");
+    let outcome = run_with(&storage, 2, 7, at(NOW), &mut |reached| {
+        if reached == Point::Sealed {
+            let detached = Registry::read(&path)
+                .unwrap()
+                .unwrap()
+                .with_attached(2, false, None)
+                .unwrap();
+            detached.write(&path).unwrap();
+        }
+        Ok(())
+    });
+    assert!(matches!(outcome, Err(SwitchError::RegistryChanged)));
+    assert_eq!(Registry::read(&path).unwrap().unwrap().active.archive, 1);
+}
+
+#[test]
+fn an_archive_moved_elsewhere_meanwhile_is_not_taken_back() {
+    let disks = Disks::new();
+    disks.standard_chats();
+    disks.open_part(3, INSTALLATION);
+    disks.write_registry(3, 1);
+    let storage = disks.storage();
+    let path = disks.paths().config.join("storage.toml");
+    let outcome = run_with(&storage, 2, 7, at(NOW), &mut |reached| {
+        if reached == Point::Sealed {
+            Registry::read(&path)
+                .unwrap()
+                .unwrap()
+                .with_active(Kind::Archive, 3)
+                .unwrap()
+                .write(&path)
+                .unwrap();
+        }
+        Ok(())
+    });
+    assert!(matches!(outcome, Err(SwitchError::RegistryChanged)));
+    assert_eq!(Registry::read(&path).unwrap().unwrap().active.archive, 3);
 }

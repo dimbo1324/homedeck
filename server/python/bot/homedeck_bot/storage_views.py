@@ -58,7 +58,9 @@ def result(value: StorageSwitchResult) -> str:
     ]
     for step in value.steps:
         name = texts.STORAGE_KIND_NAMES.get(step.kind, step.kind)
-        if step.outcome == "ok":
+        if step.outcome == "not_run":
+            lines.append(texts.STORAGE_STEP_NOT_RUN.format(name=name))
+        elif step.outcome == "ok":
             lines.append(
                 texts.STORAGE_STEP_OK.format(
                     name=name, chats=step.chats, files=step.files, size=fmt_bytes(step.bytes)
@@ -67,4 +69,6 @@ def result(value: StorageSwitchResult) -> str:
         else:
             reason = texts.STORAGE_REASONS.get(step.reason or "", esc(step.reason or "?"))
             lines.append(texts.STORAGE_STEP_FAILED.format(name=name, reason=reason))
+    if value.collector_may_finish:
+        lines.append(texts.STORAGE_MAY_FINISH)
     return "\n".join(lines)

@@ -547,6 +547,11 @@ STORAGE_RESULT_TITLES: Final = {
     "failed": "<b>Переключение не удалось (часть {number})</b>",
 }
 STORAGE_STEP_OK: Final = "✅ {name}: {chats} чатов, {files} файлов, {size}"
+STORAGE_STEP_NOT_RUN: Final = "⏸ {name}: не выполнялось, пока копирование не закончилось"
+STORAGE_MAY_FINISH: Final = (
+    "⏳ Сборщик не ответил вовремя и, возможно, ещё копирует архив. Он сам запишет результат; "
+    "проверьте /storage через несколько минут."
+)
 STORAGE_STEP_FAILED: Final = "❌ {name}: не удалось ({reason})"
 STORAGE_REASONS: Final = {
     "part_offline": "диск части не найден",
@@ -559,4 +564,6 @@ STORAGE_REASONS: Final = {
     "state_unreadable": "состояние чата не читается",
     "archive_busy": "архив занят другим процессом",
     "switch_failed": "не получилось",
+    "archive_may_still_finish": "архив ещё может копироваться",
+    "registry_changed": "реестр изменился во время копирования",
 }

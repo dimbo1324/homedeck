@@ -182,31 +182,57 @@ fn step_json(step: &StorageSwitchStep) -> serde_json::Value {
 async fn execute(state: &AppState, caller: &Caller, plan: &SwitchPlan) -> StorageSwitchResult {
     let started = Instant::now();
     let mut steps = Vec::new();
+    let mut may_finish = false;
     for kind in Kind::ALL
         .into_iter()
         .filter(|kind| plan.kinds.contains(kind))
     {
+        if may_finish {
+            steps.push(not_run(kind));
+            continue;
+        }
         let step = match kind {
             Kind::Archive => archive_step(state, caller, plan.number).await,
             other => registry_step(state, other, plan.number).await,
         };
         note(kind.as_str(), step.outcome.as_str());
+        may_finish = kind == Kind::Archive && step.reason.as_deref() == Some("timeout");
         steps.push(step);
     }
-    let failed = steps.iter().filter(|step| step.outcome == "failed").count();
-    let outcome = if failed == 0 {
-        "ok"
-    } else if failed == steps.len() {
-        "failed"
-    } else {
-        "partial"
-    };
+    let outcome = outcome_of(&steps);
     note("result", outcome);
+    note("collector_may_finish", may_finish);
     StorageSwitchResult {
         outcome: outcome.to_string(),
         number: plan.number,
         steps,
         took_s: started.elapsed().as_secs_f64(),
+        collector_may_finish: may_finish,
+    }
+}
+
+/// `ok` when every step did, `failed` when none did, else `partial`.
+pub(crate) fn outcome_of(steps: &[StorageSwitchStep]) -> &'static str {
+    let done = steps.iter().filter(|step| step.outcome == "ok").count();
+    if done == steps.len() {
+        "ok"
+    } else if done == 0 {
+        "failed"
+    } else {
+        "partial"
+    }
+}
+
+/// A step that was not tried: the archive switch may still be running in the collector, which
+/// writes the registry itself when it ends, so nothing else writes it meanwhile.
+fn not_run(kind: Kind) -> StorageSwitchStep {
+    StorageSwitchStep {
+        kind: kind.as_str().to_string(),
+        outcome: "not_run".to_string(),
+        reason: Some("archive_may_still_finish".to_string()),
+        chats: 0,
+        files: 0,
+        bytes: 0,
     }
 }
 
