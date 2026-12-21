@@ -131,6 +131,12 @@ alias is refused:
 
 A `local_only` chat is never affected: it only ever reaches the local model.
 
+What is counted: the tokens a reply reports (a reply without a usage block is counted by an
+estimate and marked as one), against the alias the caller asked for, even when LiteLLM fell back
+to another model of the chain (that model is named in `/spending`), and also when LiteLLM's own
+cache returned the answer (it repeats the original usage). So the count errs on the high side,
+never the low one; the limit is per alias, not per provider.
+
 1. `/spending`: tokens per alias against the limit, the models that answered, how many calls were
    refused, and how many replies were counted by an estimate (no usage block in the reply).
 2. To go on today: raise the number in `<data>\config\server.toml` (`[spending] daily_tokens` or

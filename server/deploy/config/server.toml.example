@@ -73,6 +73,7 @@ warn_percent = 80                  # the owner is warned at this share of a limi
 exhausted_after_fallbacks = 2      # a reply after this many fallbacks of LiteLLM's chain counts as a worse answer
 day_zone = "utc"                   # whose midnight starts the day: "utc" (as the reports), "owner" or an IANA name
 # [spending.limits]                # an own limit per paid alias, over daily_tokens (0 again means no limit)
+# Tokens are counted against the alias asked for, whichever model of its chain answered.
 # smart = 400_000
 
 [search]
