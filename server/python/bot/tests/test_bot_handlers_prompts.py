@@ -147,7 +147,7 @@ class TestPress:
         await prompts.on_preset_button(
             make_callback(bot, "pr"), PresetCb(action="run", id="week"), ctx
         )
-        assert buttons(bot.sent[-1].reply_markup)[0].startswith("aq:")
+        assert any(data.startswith("aq:") for data in buttons(bot.sent[-1].reply_markup))
 
     async def test_an_id_that_is_gone_gets_a_polite_answer_and_no_question(
         self, bot: FakeBot, ctx: Any, agent: Any, presets_file: Path

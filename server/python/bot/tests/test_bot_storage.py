@@ -104,7 +104,7 @@ class TestScreen:
         control.storage_overview.return_value = overview(part(1), part(2, online=False))
         await storage.show_storage(make_message(bot), ctx, 1)
         assert texts.STORAGE_AWAY in bot.texts[0]
-        assert "2" in bot.texts[0].split("не найден")[-1]
+        assert texts.STORAGE_AWAY_NOTE.format(parts="2") in bot.texts[0]
 
     async def test_a_running_job_is_said(self, bot: FakeBot, ctx: Any, control: Any) -> None:
         control.storage_overview.return_value = overview(part(1), busy=True)

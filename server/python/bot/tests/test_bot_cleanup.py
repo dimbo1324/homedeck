@@ -148,7 +148,7 @@ class TestConfirming:
         control.cleanup_run.return_value = result((CleanupTarget.LOGS, "ok", None))
         await press(bot, ctx, state, CleanupCb(action="ok", token="TOKEN"))
         control.cleanup_run.assert_awaited_once_with("TOKEN", None)
-        assert bot.texts[0] == texts.CLEANUP_WORKING
+        assert bot.edits[-1].text == f"<i>{texts.CLEANUP_WORKING}</i>"
         assert texts.CLEANUP_RESULT_TITLES["ok"] in bot.texts[-1]
 
     async def test_a_button_without_a_token_runs_nothing(
