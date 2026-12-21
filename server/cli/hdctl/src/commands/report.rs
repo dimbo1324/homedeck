@@ -171,6 +171,13 @@ pub(crate) fn render_morning(report: &MorningReport) -> String {
         vec!["the spend log could not be read".to_string()]
     };
     section(&mut out, "Models, 24 h", &models);
+    if let Some(spending) = &report.spending {
+        section(
+            &mut out,
+            "Spending today",
+            &super::spending::summary_lines(spending),
+        );
+    }
     let jobs: Vec<String> = report
         .next_jobs
         .iter()
@@ -261,6 +268,11 @@ pub(crate) fn render_weekly(report: &WeeklyReport) -> String {
         })
         .collect();
     section(&mut out, "Models", &models);
+    section(
+        &mut out,
+        "Spending",
+        &super::spending::week_lines(&report.spending),
+    );
     let growth: Vec<String> = report
         .growth
         .iter()
