@@ -118,6 +118,21 @@ A crash before the last write leaves the old part active: running the switch aga
 new folder, which it may do only while the new archive holds nothing but what a switch copied
 (`part.json` says so). A crash after it is a finished switch.
 
+As built (`services/collector/src/switch.rs`): the new part's `part.json` goes `empty` (the host
+script made it) → `copying` → `copied` → [registry written] → `live`. Only the first three may be
+rewritten; `live` never. The old part's `part.json` gets its `sealed_at` and its chat spans before
+the registry is written. At every start the collector puts the active part right
+(`ensure_active_meta`): a `copied` part that the registry already names becomes `live`, and a
+`sealed_at` left by a switch that never finished is withdrawn. A request that can be refused
+without stopping anything (unknown or detached part, a part of another installation, a part that
+holds messages of its own, the active part itself) is refused before the facade is stopped.
+Only the month files of the window are copied; the media of those months stay in the old part and
+the rows that point at them keep the old part's form (`chat_-100…/media/…`).
+
+`part.json` of part 1 cannot sit in the part's own folder: only `/data/archive`, `/data/config` and
+the other sub-folders are mounted into the containers, never `/data`. It is `part-1.json` beside
+`storage.toml` (`Storage::meta_path`); without the file part 1 is `live`.
+
 Copied months exist in both parts. That is the overlap by design: the message id says they are
 the same, and the newer part is the one that is right.
 
@@ -134,6 +149,24 @@ the same, and the newer part is the one that is right.
   parts.
 - **Cleanup** of the archive, the backups or the exports covers every online part, names in its
   plan the parts that are not attached, and says that these stay.
+
+As built (`services/indexer/src/parts.rs`, `engine.rs`, `engine/sync.rs`): every pass reads the
+registry first — one that cannot be read ends the pass with an error, and nothing is read or
+dropped. The readable parts are the online ones whose `part.json` says `live` and whose disk is
+this installation's; the active part is read last. A sealed part's chats are read only while a
+progress row is missing or differs from the size `state.json` lists, and once a whole sealed part
+is complete it is not looked at again until a sweep (every `INDEXER_SWEEP_SECONDS`) or a reindex
+forgets that. Progress rows, `messages.archive_part` and media paths carry the part's number; the
+rows of one part are never taken for another's (a file missing from part 2 says nothing about
+part 1). The state hash of a chat in part 2 or later starts with `p<n>:`, so a switch makes every
+chat be looked at once. A sealed part never renames a chat. Reconcile checks the active part
+only. `hdctl reindex --from` ignores the `p<n>:` in front of a part when it compares months.
+
+For media (`transcriber`, `vision`): a job whose file is in a part that is not online is saved as
+`deferred` with `error = 'part_offline'` and acknowledged; nothing is failed and nothing leaves
+the queue. Each service takes its own waiting rows up again every minute, as soon as the part is
+online (the transcriber the voice, video-note and audio rows, vision the pictures and documents);
+the night queue never picks them. A registry that cannot be read is a retry, not a failure.
 
 The table `storage_parts` (written by the control API at the switch and once a day) mirrors the
 registry with what each part holds: chats, messages, bytes, the first and last date, when it was
