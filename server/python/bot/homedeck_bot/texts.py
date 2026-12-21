@@ -67,6 +67,7 @@ API_ERRORS: Final = {
 
 # --- status ---
 STATUS_TITLE: Final = "<b>Состояние сервера</b>"
+WHATS_NEW_TITLE: Final = "<b>Сервер обновлён до версии {version}</b>"
 STATUS_NO_COLLECTOR: Final = "Сборщик: нет данных"
 SERVICE_STATES: Final = {"up": "🟢", "late": "🟡", "down": "🔴", "unknown": "⚪"}
 

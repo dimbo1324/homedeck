@@ -10,6 +10,7 @@ mod jobs;
 mod logs;
 mod media;
 mod reports;
+mod secrets;
 mod selfcheck;
 mod settings;
 mod spending;
@@ -90,6 +91,8 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/media/queues", get(media::get_queues))
         .route("/v1/usage", get(usage::get_usage))
         .route("/v1/spending", get(spending::get_spending))
+        .route("/v1/secrets", get(secrets::get_secrets))
+        .route("/v1/secrets/bot-token", post(secrets::post_bot_token))
         .route("/v1/reports/morning", get(reports::morning))
         .route("/v1/reports/weekly", get(reports::weekly))
         .route("/v1/interests", get(interests::get_interests))

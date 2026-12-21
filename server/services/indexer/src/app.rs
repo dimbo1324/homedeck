@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use server_common::bus::Bus;
 use server_common::bus::{ConsumerSpec, run_consumer};
+use server_common::config::ServerConfig;
 use server_common::env::ServiceEnv;
 use server_common::health::{self, NatsReady};
 use server_common::shutdown::{self, join_within_grace};
@@ -27,6 +28,10 @@ const JOBS_ACK_WAIT: Duration = Duration::from_secs(30 * 60);
 pub(crate) async fn run() -> anyhow::Result<()> {
     let env = ServiceEnv::from_env(SERVICE).context("environment")?;
     let config = Config::from_env().context("indexer configuration")?;
+    let link_ttl_days = ServerConfig::load(&env.paths.server_toml())
+        .context("server.toml")?
+        .retention
+        .link_pages_days;
     let cancel = shutdown::signal_token();
 
     let pool = server_db::connect(&env.postgres().context("postgres settings")?, SERVICE)
@@ -60,7 +65,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     let failed = Arc::new(PgFailedJobs(pool.clone()));
     let enrich_task = tokio::spawn({
         let (bus, failed, cancel) = (bus.clone(), failed.clone(), cancel.clone());
-        let handler = Arc::new(EnrichHandler::new(pool.clone()));
+        let handler = Arc::new(EnrichHandler::new(pool.clone()).with_link_ttl_days(link_ttl_days));
         async move {
             let spec = ConsumerSpec::new(
                 subjects::STREAM_ENRICH.name,

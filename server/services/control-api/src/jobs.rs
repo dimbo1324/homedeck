@@ -12,8 +12,10 @@ use server_common::time::days_before;
 
 use crate::backup::{self, BackupError, check};
 use crate::effective;
+use crate::pruning;
 use crate::reports::{self, ReportError};
 use crate::schedules::{self, ScheduleRow};
+use crate::secret_watch;
 use crate::state::AppState;
 
 const PERIOD_SUBJECTS: [&str; 5] = [
@@ -141,6 +143,14 @@ async fn execute(
                 result.bytes,
                 result.logs.outcome
             ))
+        }
+        "secrets_check" => {
+            note("kind", "secrets_check");
+            Ok(secret_watch::run(state).await?)
+        }
+        "retention" => {
+            note("kind", "retention");
+            Ok(pruning::run(state).await?)
         }
         "backup_check" => {
             note("kind", "backup_check");

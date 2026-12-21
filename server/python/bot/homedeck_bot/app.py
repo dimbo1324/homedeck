@@ -16,7 +16,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.types import MenuButtonCommands
 from redis.asyncio import Redis
 
-from homedeck_bot import __version__
+from homedeck_bot import __version__, token_check
 from homedeck_bot.consumers import ALERT_SPEC, DIGEST_SPEC, AlertHandler, DigestHandler
 from homedeck_bot.context import BotContext
 from homedeck_bot.digest.publisher import DigestPublisher
@@ -31,8 +31,9 @@ from homedeck_bot.stores import (
     ConversationStore,
     TokenStore,
 )
+from homedeck_bot.whats_new import announce
 from homedeck_common import db, health, heartbeat
-from homedeck_common.bus import Bus, run_consumer
+from homedeck_common.bus import Bus, HandlerRetry, run_consumer
 from homedeck_common.clients import AgentClient, ControlApiClient
 from homedeck_common.errors import CommonError
 from homedeck_common.logging import get_logger
@@ -70,6 +71,13 @@ async def _prepare_bot(bot: Bot) -> None:
         await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
     except TelegramAPIError as error:
         log.warning("could not prepare the bot", error_type=type(error).__name__)
+
+
+async def _announce_update(pool: "asyncpg.Pool[Any]", bot: Bot, owners: tuple[int, ...]) -> None:
+    try:
+        await announce(pool, bot, owners)
+    except (asyncpg.PostgresError, OSError, HandlerRetry) as error:
+        log.warning("could not announce the update", error_type=type(error).__name__)
 
 
 async def run() -> int:
@@ -119,6 +127,7 @@ async def run() -> int:
     ]
     try:
         await _prepare_bot(bot)
+        await _announce_update(pool, bot, owners)
         log.info("configured", owners=len(owners))
         return await run_until_stopped(
             stop,
@@ -132,6 +141,7 @@ async def run() -> int:
                     bus, ALERT_SPEC, AlertHandler(ctx, pool), sink, stop
                 ),
                 "scheduled-publisher": publisher.run_scheduler(stop),
+                "token-check": token_check.run(bot, control, stop),
                 "polling": _poll(dispatcher, bot, stop),
             },
         )

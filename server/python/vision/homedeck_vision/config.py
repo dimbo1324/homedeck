@@ -38,6 +38,8 @@ class VisionConfig:
     max_text_chars: int
     max_image_bytes: int
     max_document_bytes: int
+    #: `HOMEDECK_VISION=off` (the light machine profile): every job ends `skipped` with a reason.
+    enabled: bool = True
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Self:
@@ -56,4 +58,5 @@ class VisionConfig:
             max_document_bytes=int(_number(env, "VISION_MAX_DOCUMENT_MB", 60, 1, 500))
             * 1024
             * 1024,
+            enabled=env.get("HOMEDECK_VISION", "").strip().lower() != "off",
         )

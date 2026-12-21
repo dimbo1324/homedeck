@@ -144,3 +144,14 @@ async def test_a_failed_job_says_failed_without_the_words(
     line = next(item for item in logs.lines() if item["msg"] == "finished")
     assert line["outcome"] == "failed"
     assert line["error"].startswith("HandlerFatal")
+
+
+async def test_a_job_on_a_machine_without_vision_is_skipped_with_its_reason(
+    archive: Path, fake_store: FakeStore, journal: list[str]
+) -> None:
+    instance = make_pipeline(archive, journal)
+    instance._config = make_config(enabled=False)  # pyright: ignore[reportAttributeAccessIssue]
+    job = make_job(31, file_path=write_media(archive, 31, png(), "png"))
+    await instance.run(job, 1)
+    assert fake_store.marks == [(31, "skipped", pipeline.VISION_OFF)]
+    assert fake_store.finishes == []

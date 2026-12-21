@@ -208,7 +208,7 @@ async fn raise(state: &AppState, volume: &Volume, level: Level, sizes: &Sizes) -
         volume,
         level,
         sizes,
-        state.config.backup.keep,
+        state.config.backups_kept(),
     );
     let details = json!({
         "subject": volume.key,
@@ -295,7 +295,7 @@ pub(crate) fn alert_for(
     let mut freeable: Vec<String> = Vec::new();
     if volume.holds("backups") {
         freeable.push(format!(
-            "старые резервные копии (хранится {backups_kept}, число задаёт backup.keep)"
+            "старые резервные копии (хранится {backups_kept}, число задаёт retention.backups)"
         ));
     }
     if volume.holds("exports") {

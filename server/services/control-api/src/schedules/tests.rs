@@ -29,6 +29,8 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
             "topics",
             "backup",
             "backup_check",
+            "retention",
+            "secrets_check",
             "report_morning",
             "report_weekly",
             "golden",
@@ -42,6 +44,8 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
     assert_eq!(by_name("topics").misfire, Misfire::RunOnce);
     assert_eq!(by_name(BACKUP_JOB).cron, "0 0 3 * * *");
     assert_eq!(by_name(BACKUP_JOB).payload, json!({ "kind": "backup" }));
+    assert_eq!(by_name("retention").cron, "0 40 3 * * *");
+    assert_eq!(by_name("retention").payload, json!({ "kind": "retention" }));
     assert_eq!(by_name("backup_check").cron, "0 0 4 1 * *");
     assert_eq!(
         by_name("backup_check").payload,

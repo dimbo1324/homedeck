@@ -40,7 +40,7 @@ async fn dump(state: &AppState) -> Result<BackupResult, BackupError> {
     let started = Instant::now();
     let finished = database::run(state).await?;
     let root = state.env.paths.backups.join(Kind::Postgres.directory());
-    let kept = retention::prune(&root, state.config.backup.keep).await?;
+    let kept = retention::prune(&root, state.config.backups_kept()).await?;
     let logs = match logs::archive(state).await {
         Ok(outcome) => log_result(outcome),
         Err(error) => {

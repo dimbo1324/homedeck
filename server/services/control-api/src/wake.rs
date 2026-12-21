@@ -273,6 +273,8 @@ pub(crate) fn job_title(name: &str) -> String {
         "topics" => "кластеры тем".to_string(),
         "backup" => "бэкап Postgres".to_string(),
         "backup_check" => "проверка восстановления бэкапа".to_string(),
+        "secrets_check" => "проверка секретов".to_string(),
+        "retention" => "очистка по срокам хранения".to_string(),
         "golden" => "золотой набор вопросов".to_string(),
         other => match other.strip_prefix(schedules::DIGEST_PREFIX) {
             Some(digest) => format!("дайджест «{digest}»"),

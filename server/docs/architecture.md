@@ -117,6 +117,20 @@ The same images and the same code run on two kinds of machine (Q71), chosen by a
 | Local model | Ollama (profile `local-llm`), `config.yaml` | none, `config.cloud.yaml` |
 | `local_only` chats | summarised and classified locally | collected, indexed, searched; left out of answers and digests, which say so |
 
+A third profile, `light.env`, is for a machine short of memory (8 GB or less, no card):
+`setup.ps1 -Machine light`, or offered when `auto` finds under 12 GB and no card. It is the cpu
+profile with `HOMEDECK_VISION=off` and lower limits. The vision service still runs, so nothing
+is a silent gap: every picture and document job ends `skipped` in `message_media` with the
+reason `vision is switched off on this machine (light mode)` (the media tool tells the agent
+"this kind of attachment is not processed"). A skipped row is not retried when vision is turned
+on again later; reset those rows to `pending` and replay the media events to catch up.
+
+Every container has `mem_limit: ${MEM_<SERVICE>:-<default>}` in `compose.yaml`; a profile
+overrides the ones that differ. Measured: the eight small services took 320 MB in all, the
+enricher needs about 3 GB for bge-m3; the limits are ceilings (nats 256m, postgres 2g, the
+Rust services 512m, the bot 384m, litellm 1536m, enricher 4g, transcriber 3g, vision 1g,
+ollama 6g), sized for a 16 GB machine. `test_deploy_memory.py` checks that none is missing.
+
 `server_common::machine` (and `homedeck_common.machine` for the Python services) tells a worker
 what it has (threads, memory, the card, whether a local model runs); every value can be
 overridden by an environment variable. `homedeck_common.privacy` carries the same decision
@@ -132,6 +146,24 @@ model runs, unless a `local_only` chat is involved.
 The transcriber runs the engine with the threads it is given less two for the other services
 (`TRANSCRIBER_THREADS` overrides) and `ggml-large-v3-turbo-q5_0.bin` as its general model, the
 one both profiles name; it logs what it chose at start (`engine configured`).
+
+## Retention
+
+`[retention]` in `server.toml` is the one place that says how long data is kept (Q73 item 13).
+Nothing irreversible happens on a default: the defaults are what was kept before, and a kind
+that was never pruned is pruned only by a number the owner wrote (0 means for ever).
+
+| Key | Default | Who acts on it |
+|---|---|---|
+| `backups`, `log_archives` | absent: `[backup] keep` (14), `keep_logs` (0 = all) | the backup job, as before; the new key wins |
+| `link_pages_days` | 30 | the indexer sets `links.expires_at` this far ahead; the page is fetched again after it, never deleted |
+| `transcripts_days` | 0 | the `retention` job clears `message_media.text` (and the search text derived from it) of voice, video notes and audio older than this and sets `error` to say why; the recording stays |
+| `figures_days`, `reports_days`, `spending_days` | 0 | the `retention` job drops old `process_figures` and `storage_samples`, `system_reports`, `model_spending` and `model_chain_days` rows |
+
+The `retention` job runs daily at 03:40 in the control API's scheduler (`server_db::retention`,
+`control-api/src/pruning.rs`), logs one `control.job` line with the counts removed, and
+touches neither the collected archive nor the messages. Raw container logs are rotated by
+Docker (`compose.yaml`) and archived nightly; the archives are the log retention. A removed transcript also leaves `messages.aux_text`, `tsv` and the message's media embeddings in the same transaction (`hd_rebuild_aux`, migration 0008, shared with the indexer); a reindex of the same file keeps the row `done` with its reason, so it is not transcribed again.
 
 ## Decisions taken while writing the code
 

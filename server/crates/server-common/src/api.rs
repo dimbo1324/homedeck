@@ -58,6 +58,10 @@ pub struct Accepted {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusReport {
     pub at: Timestamp,
+    /// The server's version (`server_common::version::VERSION`); empty from a server that
+    /// does not say.
+    #[serde(default)]
+    pub version: String,
     pub uptime_s: i64,
     pub services: Vec<ServiceHealth>,
     pub collector: Option<crate::ctl::CollectorStatus>,
@@ -69,6 +73,32 @@ pub struct StatusReport {
     /// The last wake-up, if the machine was down since the control API last ran.
     pub last_wake: Option<WakeSummary>,
     pub failed_jobs_24h: i64,
+}
+
+/// One secret's state from the daily check (`GET /v1/secrets`). Only the name and a verdict:
+/// `valid`, `rejected`, `not_set` or `unknown`; never the secret itself.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SecretView {
+    pub name: String,
+    pub verdict: String,
+    /// When the verdict last changed.
+    pub since: Option<String>,
+    /// The expiry date the owner wrote in `[secrets.expires]`.
+    pub expires_on: Option<String>,
+    pub days_left: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SecretsReport {
+    pub checked_at: Option<Timestamp>,
+    pub secrets: Vec<SecretView>,
+}
+
+/// The bot's own check of its token (`POST /v1/secrets/bot-token`): `valid`, `rejected` or
+/// `unknown`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BotTokenReport {
+    pub verdict: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

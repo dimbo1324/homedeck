@@ -39,7 +39,7 @@ at the snapshot, the schema version, the server version and the start and end ti
 - Logs: for every compose container, the lines since the watermark
   (`settings` key `backup.log_archive_until`, moved only after the archive is written). A line that is
   a JSON object is kept as is; any other line becomes `{"ts":…,"raw":…}`. `DOCKER_PROXY_URL` set to
-  nothing: skipped. Kept for ever unless `keep_logs` > 0. Database backups: `keep` (14).
+  nothing: skipped. Kept for ever unless `[retention] log_archives` (else `[backup] keep_logs`) is above 0. Database backups: `[retention] backups` (else `[backup] keep`, 14).
   Backups of the earlier `.dump` format are not touched.
 
 ## Checking

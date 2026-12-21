@@ -39,6 +39,7 @@ log = get_logger(__name__)
 
 GPU_HOLDER = "vision"
 #: Said in the `error` column of a done row whose picture was not described (Q72 item 2).
+VISION_OFF = "vision is switched off on this machine (light mode)"
 NO_DESCRIPTION = "no description: this machine has no local model for a private chat"
 #: The same, when the day's token limit of the paid picture model is reached and nothing local
 #: can stand in (Q73 item 9); the picture is not retried.
@@ -91,7 +92,8 @@ class Pipeline:
             await self._dispatch(job, attempt)
 
     async def _dispatch(self, job: MediaJob, attempt: int) -> None:
-        reason = _skip_reason(job)
+        reason = None if self._config.enabled else VISION_OFF
+        reason = reason or _skip_reason(job)
         if reason is not None:
             await store.mark(self._pool, job, "skipped", reason)
             note("reason", reason)

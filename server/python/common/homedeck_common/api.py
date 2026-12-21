@@ -74,6 +74,7 @@ class WakeSummary(Model):
 
 class StatusReport(Model):
     at: Timestamp
+    version: str = ""
     uptime_s: int
     services: list[ServiceHealth]
     collector: CollectorStatus | None = None
@@ -698,6 +699,23 @@ class ChainFigure(Model):
     clean: int = 0
     degraded: int = 0
     exhausted: int = 0
+
+
+class SecretView(Model):
+    name: str
+    verdict: str
+    since: str | None = None
+    expires_on: str | None = None
+    days_left: int | None = None
+
+
+class SecretsReport(Model):
+    checked_at: Timestamp | None = None
+    secrets: list[SecretView] = Field(default_factory=list[SecretView])
+
+
+class BotTokenReport(Model):
+    verdict: str
 
 
 class SpendingReport(Model):
