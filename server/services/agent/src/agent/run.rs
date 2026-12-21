@@ -10,9 +10,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
 use server_common::llm::{ChatMessage, ChatRequest, ToolCall};
-use server_common::logging::{note, observe};
 use server_common::privacy::{CheckedAlias, ModelAlias, Scope, check};
-use server_common::process;
 use server_tools::{SourceInfo, ToolContext, ToolOutcome, ToolRegistry};
 use tokio_util::sync::CancellationToken;
 
@@ -63,64 +61,35 @@ fn error_content(code: &str, message: &str) -> String {
     json!({ "error": code, "message": message }).to_string()
 }
 
-struct ToolFailure {
-    code: &'static str,
-    message: String,
-}
-
-impl std::fmt::Display for ToolFailure {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(self.code)
-    }
-}
-
-async fn call_tool(
-    ctx: &ToolContext,
-    registry: &ToolRegistry,
-    call: &ToolCall,
-) -> Result<ToolOutcome, ToolFailure> {
-    let arguments = call.function.arguments.trim();
-    let args: Value = if arguments.is_empty() {
-        json!({})
-    } else {
-        serde_json::from_str(arguments).map_err(|_| ToolFailure {
-            code: "bad_request",
-            message: "the arguments are not valid JSON".to_string(),
-        })?
-    };
-    let outcome = registry
-        .call(ctx, &call.function.name, args)
-        .await
-        .map_err(|error| ToolFailure {
-            code: error.code(),
-            message: error.to_string(),
-        })?;
-    note("sources", outcome.sources.len());
-    note("chats", outcome.chats.len());
-    Ok(outcome)
-}
-
 async fn execute(
     ctx: &ToolContext,
     registry: &ToolRegistry,
     call: &ToolCall,
     seen: &mut Seen,
 ) -> String {
-    let name = if registry.contains(&call.function.name) {
-        call.function.name.as_str()
+    let arguments = call.function.arguments.trim();
+    let args: Value = if arguments.is_empty() {
+        json!({})
     } else {
-        "unknown"
+        match serde_json::from_str(arguments) {
+            Ok(args) => args,
+            Err(_) => {
+                let tool = if registry.contains(&call.function.name) {
+                    call.function.name.as_str()
+                } else {
+                    "unknown"
+                };
+                tracing::info!(tool, "a tool call had unreadable arguments");
+                return error_content("bad_request", "the arguments are not valid JSON");
+            }
+        }
     };
-    let span = process!(debug, "agent.tool", tool = name);
-    match observe(span, call_tool(ctx, registry, call)).await {
+    match registry.call(ctx, &call.function.name, args).await {
         Ok(outcome) => {
             seen.absorb(&outcome);
             outcome.value.to_string()
         }
-        Err(failure) => {
-            tracing::info!(tool = name, reason = failure.code, "a tool call failed");
-            error_content(failure.code, &failure.message)
-        }
+        Err(error) => error_content(error.code(), &error.to_string()),
     }
 }
 
