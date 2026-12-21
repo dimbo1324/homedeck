@@ -180,6 +180,13 @@ impl Harness {
         }
     }
 
+    /// How many schedules the configuration makes.
+    pub(crate) fn jobs(&self) -> usize {
+        schedules::build_specs(&self.state.config)
+            .expect("specs")
+            .len()
+    }
+
     pub(crate) fn pool(&self) -> &PgPool {
         &self.state.pool
     }

@@ -17,7 +17,10 @@ async fn startup_provisions_every_stream_the_locks_bucket_and_the_schedules() {
     }
     assert!(js.get_key_value(subjects::LOCKS_BUCKET).await.is_ok());
     let rows = schedules::all(harness.pool()).await.expect("rows");
-    assert_eq!(rows.len(), 7);
+    assert_eq!(rows.len(), harness.jobs());
+    for name in ["backup", "backup_check", "secrets_check", "retention"] {
+        assert!(rows.iter().any(|row| row.name == name), "{name}");
+    }
     let enabled_without_next = rows
         .iter()
         .filter(|row| row.enabled && row.next().is_none())

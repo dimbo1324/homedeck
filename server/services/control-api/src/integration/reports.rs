@@ -362,6 +362,11 @@ async fn the_disk_watch_raises_one_alert_and_not_one_at_every_pass() {
             .fetch_one(harness.pool())
             .await
             .expect("samples");
+    if !cfg!(unix) {
+        eprintln!("volumes are told apart on Unix only, where the service runs");
+        assert_eq!((samples, first), (0, 0));
+        return;
+    }
     assert!(
         samples >= 1,
         "a pass samples the free space of every volume"

@@ -110,7 +110,7 @@ async fn the_status_report_includes_consumers_that_exist() {
 async fn jobs_are_listed_and_a_manual_run_publishes_its_event() {
     let harness = Harness::start().await;
     let (_, jobs) = harness.get("/v1/jobs").await;
-    assert_eq!(jobs.as_array().expect("an array").len(), 7);
+    assert_eq!(jobs.as_array().expect("an array").len(), harness.jobs());
     assert_eq!(
         harness.post("/v1/jobs/nope/run", None).await.0,
         StatusCode::NOT_FOUND
@@ -351,7 +351,10 @@ async fn settings_are_layered_validated_and_confirmed() {
         (view["timezone"].as_str(), view["digest_mode"].as_str()),
         (Some("America/Montevideo"), Some("manual"))
     );
-    assert_eq!(view["schedules"].as_array().expect("jobs").len(), 7);
+    assert_eq!(
+        view["schedules"].as_array().expect("jobs").len(),
+        harness.jobs()
+    );
     let patch = |body| {
         harness.call(
             Method::PATCH,
