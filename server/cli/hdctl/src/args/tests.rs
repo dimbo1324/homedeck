@@ -354,3 +354,25 @@ fn help_and_version_exit_cleanly() {
 fn spending_has_no_arguments() {
     assert!(matches!(ok(&["spending"]), Command::Spending));
 }
+
+#[test]
+fn doctor_takes_a_deploy_folder_and_the_models_flag() {
+    let Command::Doctor(plain) = ok(&["doctor"]) else {
+        panic!("expected doctor");
+    };
+    assert!(plain.deploy_dir.is_none());
+    assert!(!plain.models);
+    let Command::Doctor(full) = ok(&["doctor", "--models", "--deploy-dir", "server/deploy"]) else {
+        panic!("expected doctor");
+    };
+    assert!(full.models);
+    assert_eq!(
+        full.deploy_dir.as_deref(),
+        Some(std::path::Path::new("server/deploy"))
+    );
+}
+
+#[test]
+fn doctor_takes_the_global_json_flag() {
+    assert!(parse(&["doctor", "--json"]).expect("parses").json);
+}

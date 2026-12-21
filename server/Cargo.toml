@@ -30,6 +30,7 @@ homedeck-transcribe = { path = "../crates/homedeck-transcribe" }
 homedeck-ai = { path = "../crates/homedeck-ai" }
 homedeck-assistant = { path = "../crates/homedeck-assistant" }
 homedeck-security = { path = "../crates/homedeck-security" }
+homedeck-system = { path = "../crates/homedeck-system" }
 
 # --- Runtime and services ---
 tokio = { version = "1", features = [

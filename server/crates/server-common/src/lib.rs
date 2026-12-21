@@ -31,6 +31,7 @@ pub mod logging;
 pub mod machine;
 pub mod privacy;
 pub mod secret;
+pub mod selfcheck;
 pub mod shutdown;
 pub mod spending;
 pub mod storage;

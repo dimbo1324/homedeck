@@ -124,6 +124,9 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Cleanup(args) => cleanup::run(context, args).await,
         Command::Report { kind, fresh } => report::run(context, kind, fresh).await,
         Command::Spending => spending::run(context).await,
+        Command::Doctor(_) | Command::Check(_) => Err(CliError::other(
+            "doctor and check run before a token exists and are not dispatched here",
+        )),
     }
 }
 

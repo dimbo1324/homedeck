@@ -36,6 +36,68 @@ docker compose logs -f --tail 100 <service>  # and follow it
 - Services whose logs the bot may show: collector, indexer, control-api, agent, analytics,
   transcriber, enricher, vision, linker, bot, litellm, ollama, nats, valkey, postgres.
 
+## Check everything: `hdctl doctor`
+
+The first thing to run when something is wrong and the cause is not clear. It looks at Docker,
+the `.env` and compose files, the secret files, the speech model files, free disk space, the
+published ports, the API token, `/healthz` and `/readyz` of every service and the clock, and
+prints what to fix under each problem. It needs no token and no running service.
+
+```powershell
+cd server\deploy
+hdctl doctor                      # on the host: Docker, folders, secrets, ports, clock
+docker compose exec control-api hdctl doctor     # inside: every service's /readyz
+docker compose exec agent hdctl doctor --models  # one tiny call per model alias
+```
+
+(On the host `hdctl` is `cargo run -p hdctl --` from `server\`, or the built binary.) Reading it:
+
+- **`problem`** has a sentence under it saying what to do; do those first, from the top. The
+  command exits with 1 while any problem is left, so it can also gate a script.
+- **`warning`** works but will hurt later (a disk under 10 % free, a secret file ending with a
+  line break, a container still starting).
+- **`not checked`** is a gap, not a pass: the place `hdctl` runs in cannot see it. A container
+  cannot see the host's `.env`, ports or Docker; the host cannot ask services that publish no
+  port. Run it in the other place to fill the gap.
+- A secret is judged by its file only (present, filled, no byte-order mark), never printed; the
+  report carries no key, token or message text. `--models` makes one call of a few tokens per
+  alias and drops what comes back.
+- `Clock skew` over a few seconds means the Docker machine's clock drifted (usual after the laptop
+  slept): `w32tm /resync` as administrator, then restart Docker Desktop.
+
+## Prove it works after an update: `hdctl check`
+
+After `git pull` and `docker compose up -d --build`, run this on the host, from the repository
+(it writes into the archive folder, which a container mounts read-only):
+
+```powershell
+hdctl check                 # from server\deploy or anywhere below the repository
+hdctl check --wait 300      # a slow machine: wait longer for the index
+```
+
+It writes an invented chat, waits until the indexer has read it, searches it in Russian, Spanish and
+English, asks the agent one question, checks that the answer cites the invented chat, and removes the
+chat again. The last line is either `All works.` or `It broke at "<step>"` with what to do. Reading it:
+
+- **A step after the break shows `not run`**; fix the first break and run it again. The cleanup runs
+  after a break too, so the archive and the index are left as they were.
+- **`skipped` is not a failure.** The question to the agent is skipped, with the reason, when no
+  provider key file in the secrets folder is filled or the model gateway refuses (a refused key, a
+  spent quota). `hdctl doctor --models` says which.
+- **`Wait for the index` breaks**: the message names the indexer's state. `docker compose ps indexer`,
+  then its log. A slow machine needs `--wait 300`.
+- **A search breaks while the index is fine**: the text index is behind, `hdctl reindex
+  --chat=-9000000000000001` rebuilds the chat's part of it.
+- **`Clean up` breaks**: run `hdctl check` again; it begins by clearing what is left. By hand: delete the
+  folder `homedeck_selfcheck_-9000000000000001` from `<data>\archive` (nothing else), then `hdctl check`
+  purges the index.
+- The invented chat is dated 2001 so that no report, digest or hot-topic window counts it while it
+  exists; the empty month tables of 2001 stay in the database. Its link to `example.org` may be
+  fetched once by the linker. Everything it adds is removed by `POST /v1/selfcheck/purge`, which
+  only the owner's doors (the bot and `hdctl`) may call and which is audited.
+- The agent's question is limited to that chat and skips the answer cache, so a real model answers; it
+  costs a few thousand tokens of one provider each time.
+
 ## The bot is silent
 
 1. Is it running? `docker compose ps bot`. If not, `docker compose up -d bot`.

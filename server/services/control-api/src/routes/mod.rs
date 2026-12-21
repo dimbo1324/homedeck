@@ -10,6 +10,7 @@ mod jobs;
 mod logs;
 mod media;
 mod reports;
+mod selfcheck;
 mod settings;
 mod spending;
 pub(crate) mod status;
@@ -105,6 +106,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/cleanup", get(cleanup::overview))
         .route("/v1/cleanup/prepare", post(cleanup::prepare))
         .route("/v1/cleanup/run", post(cleanup::run))
+        .route("/v1/selfcheck/purge", post(selfcheck::purge))
         .route("/v1/audit", post(audit::record))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

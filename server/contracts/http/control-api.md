@@ -105,6 +105,7 @@ heading or a period line keeps the stored ones.
 | GET | `/v1/cleanup` | — | `CleanupOverview` (size and items per target) |
 | POST | `/v1/cleanup/prepare` | `CleanupPrepareRequest` | `CleanupPlan` (single-use token, 10 minutes, bound to the actor and the targets) |
 | POST | `/v1/cleanup/run` | `CleanupRunRequest` (`token`, `phrase`) | `CleanupResult`; only the bot and `hdctl` may call prepare and run; the phrase is required when every target is chosen |
+| POST | `/v1/selfcheck/purge` | `Confirm` | `SelfcheckPurge` (the rows removed per table); removes the invented chat of `hdctl check` from the index, and only that one: its id is a constant of the server (`server_common::selfcheck::CHAT_ID`), never a parameter; the owner's doors only (the bot and `hdctl`), audited before and after, never reachable by the agent or MCP |
 | POST | `/v1/audit` | `AuditRecord` | `Accepted` |
 
 ## Spending (Q73 item 9)

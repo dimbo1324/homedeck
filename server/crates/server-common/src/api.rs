@@ -16,11 +16,13 @@ use crate::events::DigestStatus;
 mod cleanup;
 mod ratings;
 mod reports;
+mod selfcheck;
 mod spending;
 
 pub use cleanup::*;
 pub use ratings::*;
 pub use reports::*;
+pub use selfcheck::*;
 pub use spending::*;
 
 pub const HEADER_ACTOR: &str = "x-actor";
