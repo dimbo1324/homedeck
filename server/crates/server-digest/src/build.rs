@@ -5,6 +5,8 @@ use knowledge_core::hot::{self as formula, MmrCandidate};
 use server_common::api::DigestItemView;
 use server_common::digest_render;
 use server_common::events::{AlertLevel, DigestBuildJob, DigestEvent, DigestStatus};
+use server_common::logging::note;
+use server_common::process;
 use server_common::subjects;
 use server_common::time::display;
 
@@ -14,6 +16,7 @@ use crate::context;
 use crate::editorial;
 use crate::error::{DigestError, Result};
 use crate::hot_source::{self, Candidate};
+use crate::observed::observed;
 use crate::profile::{self, MemberId};
 use crate::scope;
 use crate::store::{self, StoredItem, StoredMember};
@@ -30,15 +33,23 @@ pub async fn build(deps: &DigestDeps, job: &DigestBuildJob) -> Result<i64, Diges
     } else {
         job.target.clone()
     };
+    observed(process!("digest.build"), build_draft(deps, job, target)).await
+}
+
+async fn build_draft(deps: &DigestDeps, job: &DigestBuildJob, target: String) -> Result<i64> {
     let id = store::insert_building(&deps.pool, job, &target).await?;
+    note("digest_id", id);
     match assemble(deps, job, id).await {
         Ok(()) => {
             emit_draft(deps, id, &target, job.period_from, job.period_to).await?;
-            tracing::info!(digest_id = id, "digest draft built");
             Ok(id)
         }
         Err(error) => {
-            tracing::error!(digest_id = id, %error, "building a digest failed");
+            tracing::error!(
+                digest_id = id,
+                reason = error.reason(),
+                "building a digest failed"
+            );
             if let Err(write_error) = store::fail(&deps.pool, id, &error.to_string()).await {
                 tracing::error!(digest_id = id, %write_error, "could not mark the digest failed");
             }
@@ -95,6 +106,23 @@ pub(crate) async fn emit_draft(
     ))
 }
 
+async fn announce_left_out(deps: &DigestDeps, id: i64, count: usize) {
+    let raised = deps
+        .bus
+        .alert(
+            AlertLevel::Info,
+            "digest_private_left_out",
+            format!(
+                "{count} private chats were left out of digest {id}: this machine has no local model"
+            ),
+            serde_json::json!({ "digest_id": id, "private_left_out": count }),
+        )
+        .await;
+    if let Err(error) = raised {
+        tracing::warn!(%error, "could not raise the digest_private_left_out alert");
+    }
+}
+
 struct Profiled {
     candidate: Candidate,
     ids: Vec<MemberId>,
@@ -102,7 +130,15 @@ struct Profiled {
 }
 
 async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()> {
-    let scope = scope::resolve(&deps.pool, job).await?;
+    let resolved = scope::resolve_for(&deps.pool, job, !deps.local_model).await?;
+    if resolved.private_left_out > 0 {
+        note("private_left_out", resolved.private_left_out);
+        announce_left_out(deps, id, resolved.private_left_out).await;
+    }
+    let scope = resolved.chat_ids;
+    if scope.is_empty() {
+        return Err(DigestError::NothingToReport);
+    }
     let mut candidates = hot_source::load(
         &deps.pool,
         &deps.config,
@@ -159,6 +195,7 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
 
     let mut items: Vec<StoredItem> = Vec::with_capacity(picked.len());
     let mut unavailable = 0usize;
+    let mut extractive = 0usize;
     let mut model: Option<String> = None;
     for index in picked {
         let entry = &profiled[index];
@@ -189,7 +226,10 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
         .await?
         {
             Composition::Written(composed) => composed,
-            Composition::Extractive(composed) => composed,
+            Composition::Extractive(composed) => {
+                extractive += 1;
+                composed
+            }
             Composition::Unavailable => {
                 unavailable += 1;
                 compose::extractive(&context, &hints)
@@ -231,6 +271,9 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
         ));
     }
 
+    note("items", items.len());
+    note("extractive", extractive);
+    note("unavailable", unavailable);
     let fallback_title = editorial::default_title(job.period_from, job.period_to, &deps.zone);
     let edited =
         editorial::edit(deps, &mut items, fallback_title, true, job.style.as_deref()).await?;
@@ -238,6 +281,7 @@ async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()
         .model
         .or(model)
         .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+    note("model", model.as_str());
 
     let views: Vec<DigestItemView> = items.iter().map(|item| item.view.clone()).collect();
     let label = format!(

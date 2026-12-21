@@ -8,6 +8,7 @@ mod editorial;
 mod error;
 mod guard;
 pub mod hot_source;
+mod observed;
 pub mod profile;
 mod rewrite;
 pub mod scope;
@@ -32,4 +33,6 @@ pub struct DigestDeps {
     pub lookup: Arc<dyn LocalOnlyLookup>,
     pub config: ServerConfig,
     pub zone: jiff::tz::TimeZone,
+    /// A local model is served. Without one, a `local_only` chat is left out of every digest.
+    pub local_model: bool,
 }

@@ -8,11 +8,14 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 use server_common::digest_render::RUBRICS;
 use server_common::llm::{ChatMessage, ChatRequest};
+use server_common::logging::note;
 use server_common::privacy::{self, ModelAlias, Scope};
+use server_common::process;
 
 use crate::DigestDeps;
 use crate::error::Result;
 use crate::guard;
+use crate::observed::observed;
 use crate::store::StoredItem;
 
 const TITLE_CHARS: usize = 120;
@@ -50,9 +53,34 @@ pub(crate) async fn edit(
     renumber: bool,
     instructions: Option<&str>,
 ) -> Result<Edited> {
-    let live: Vec<usize> = (0..items.len())
+    let span = process!(debug, "digest.editorial", renumber);
+    observed(span, async {
+        let edited = arrange(deps, items, fallback_title, renumber, instructions).await?;
+        note("model", edited.model.as_deref().unwrap_or("none"));
+        Ok(edited)
+    })
+    .await
+}
+
+async fn arrange(
+    deps: &DigestDeps,
+    items: &mut [StoredItem],
+    fallback_title: String,
+    renumber: bool,
+    instructions: Option<&str>,
+) -> Result<Edited> {
+    let mut live: Vec<usize> = (0..items.len())
         .filter(|index| !items[*index].view.removed)
         .collect();
+    if !deps.local_model {
+        let mut public = Vec::with_capacity(live.len());
+        for index in live {
+            if !deps.lookup.any_local_only(&items[index].chat_ids).await? {
+                public.push(index);
+            }
+        }
+        live = public;
+    }
     if live.is_empty() {
         return Ok(Edited {
             title: fallback_title,
@@ -65,7 +93,8 @@ pub(crate) async fn edit(
         .collect();
     chat_ids.sort_unstable();
     chat_ids.dedup();
-    let alias = privacy::check(
+    let alias = privacy::check_for(
+        deps.local_model,
         ModelAlias::Smart,
         &Scope::Chats(chat_ids),
         deps.lookup.as_ref(),

@@ -75,3 +75,80 @@ fn a_message_without_text_uses_its_attachment_text_and_no_needles_use_the_text()
     );
     assert_eq!(pick_body(&row(Some("text"), Some("aux")), &[]), "text");
 }
+
+mod logging {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::Value;
+    use server_common::logging::{JsonLayer, Sink, note};
+    use server_common::process;
+    use tracing_subscriber::EnvFilter;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use crate::error::{Result, ToolError};
+    use crate::observed::observed;
+
+    #[derive(Default)]
+    struct Buffer(Mutex<Vec<u8>>);
+
+    impl Sink for Buffer {
+        fn line(&self, line: &[u8]) {
+            self.0.lock().unwrap().extend_from_slice(line);
+        }
+    }
+
+    const QUERY: &str = "ипотека Марии Гонзалес";
+
+    fn capture(filter: &str, result: Result<()>) -> (Vec<Value>, String) {
+        let buffer = Arc::new(Buffer::default());
+        let layer = JsonLayer::new("agent", buffer.clone(), Arc::new(AtomicBool::new(false)));
+        let subscriber = tracing_subscriber::registry()
+            .with(EnvFilter::new(filter))
+            .with(layer);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        tracing::subscriber::with_default(subscriber, || {
+            let _ = runtime.block_on(observed(process!(debug, "search.hybrid"), async {
+                let _query = QUERY;
+                note("cached", false);
+                note("keyword", 40);
+                note("trigram", 12);
+                note("vector", 0);
+                note("degraded", true);
+                note("hits", 8);
+                result
+            }));
+        });
+        let raw = String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap();
+        let lines = raw
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        (lines, raw)
+    }
+
+    #[test]
+    fn a_search_is_a_debug_line_with_row_counts_and_never_the_query() {
+        let (lines, raw) = capture("debug", Ok(()));
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["process"], "search.hybrid");
+        assert_eq!(lines[0]["level"], "debug");
+        assert_eq!(lines[0]["keyword"], 40);
+        assert_eq!(lines[0]["trigram"], 12);
+        assert_eq!(lines[0]["degraded"], true);
+        assert_eq!(lines[0]["hits"], 8);
+        assert!(!raw.contains("ипотека"));
+        let (quiet, _) = capture("info", Ok(()));
+        assert!(quiet.is_empty());
+    }
+
+    #[test]
+    fn a_failed_search_says_its_code_and_not_the_query() {
+        let (lines, raw) = capture("debug", Err(ToolError::invalid(QUERY)));
+        assert_eq!(lines[0]["outcome"], "failed");
+        assert_eq!(lines[0]["error"], "bad_request");
+        assert!(!raw.contains("ипотека"));
+    }
+}

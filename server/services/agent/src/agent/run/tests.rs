@@ -27,6 +27,16 @@ async fn run_loop(
     alias_scope: Scope,
     max_rounds: u32,
 ) -> Result<RunOutput, AgentError> {
+    run_loop_on(world, true, tool_scope, alias_scope, max_rounds).await
+}
+
+async fn run_loop_on(
+    world: &World,
+    local_model: bool,
+    tool_scope: Option<Vec<i64>>,
+    alias_scope: Scope,
+    max_rounds: u32,
+) -> Result<RunOutput, AgentError> {
     let ctx = world.ctx().with_scope(tool_scope);
     let cancel = CancellationToken::new();
     run(RunInput {
@@ -38,6 +48,7 @@ async fn run_loop(
         question: "question".to_string(),
         scope: alias_scope,
         max_rounds,
+        local_model,
     })
     .await
 }
@@ -107,6 +118,28 @@ async fn a_private_chat_in_the_scope_runs_locally_from_the_start() {
         .unwrap();
     assert_eq!(output.alias, ModelAlias::SmartLocal);
     assert_eq!(world.models_asked().await, ["smart-local"]);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn without_a_local_model_a_private_chat_in_the_scope_reaches_no_model() {
+    let world = start().await;
+    script(&world.llm, vec![text_answer("done")]).await;
+    let result = run_loop_on(&world, false, Some(vec![3]), Scope::Chats(vec![3]), 5).await;
+    assert!(matches!(result, Err(AgentError::Internal(_))));
+    assert!(world.models_asked().await.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn without_a_local_model_the_public_chats_alone_run_on_the_cloud_alias() {
+    let world = start().await;
+    script(&world.llm, vec![text_answer("done")]).await;
+    let output = run_loop_on(&world, false, Some(vec![1]), Scope::Chats(vec![1]), 5)
+        .await
+        .unwrap();
+    assert_eq!(output.alias, ModelAlias::Smart);
+    assert_eq!(world.models_asked().await, ["smart"]);
 }
 
 #[tokio::test]
@@ -248,6 +281,7 @@ async fn a_cancelled_run_stops_before_calling_the_model() {
         question: "q".to_string(),
         scope: Scope::Chats(vec![1]),
         max_rounds: 3,
+        local_model: true,
     })
     .await
     .map(|_| ())

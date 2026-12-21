@@ -36,6 +36,22 @@ impl DigestError {
     }
 }
 
+impl DigestError {
+    /// A fixed word per kind: what a log line says instead of the error's text.
+    pub fn reason(&self) -> &'static str {
+        match self {
+            Self::Database(_) | Self::Repository(_) => "database",
+            Self::Llm(_) => "model_gateway",
+            Self::Bus(_) => "bus",
+            Self::Privacy(_) => "privacy_check",
+            Self::NotFound(_) => "not_found",
+            Self::Invalid(_) => "invalid_request",
+            Self::NothingToReport => "nothing_to_report",
+            Self::Corrupt(_) => "corrupt",
+        }
+    }
+}
+
 impl From<CommonError> for DigestError {
     fn from(error: CommonError) -> Self {
         match error {

@@ -26,6 +26,10 @@ pub(super) struct CacheScope {
     pub chats: Option<Vec<i64>>,
     pub from: Option<i64>,
     pub to: Option<i64>,
+    /// An answer made without the `local_only` chats is not the answer to give where they
+    /// were read, and the other way round.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub public_only: bool,
 }
 
 impl CacheScope {
@@ -39,7 +43,13 @@ impl CacheScope {
             chats,
             from: period.map(|p| local_day_start(p.from, zone).as_second()),
             to: period.map(|p| local_day_start(p.to, zone).as_second()),
+            public_only: false,
         }
+    }
+
+    pub(super) fn public_only(mut self, public_only: bool) -> Self {
+        self.public_only = public_only;
+        self
     }
 
     pub(super) fn key(&self) -> String {

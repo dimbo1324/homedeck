@@ -35,6 +35,10 @@ pub(crate) fn at(text: &str) -> Timestamp {
 }
 
 pub(crate) async fn world() -> World {
+    world_on(true).await
+}
+
+pub(crate) async fn world_on(local_model: bool) -> World {
     let postgres = GenericImage::new("pgvector/pgvector", "pg17")
         .with_exposed_port(5432.tcp())
         .with_wait_for(WaitFor::message_on_stderr(
@@ -87,6 +91,7 @@ pub(crate) async fn world() -> World {
         lookup: Arc::new(PgLocalOnly(pool.clone())),
         config: ServerConfig::default(),
         zone: TimeZone::UTC,
+        local_model,
     };
     World {
         pool,

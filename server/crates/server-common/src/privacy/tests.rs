@@ -56,7 +56,7 @@ async fn alias(
     lookup: &Fake,
     local_model: bool,
 ) -> Result<ModelAlias> {
-    check_on(requested, scope, lookup, local_model)
+    check_for(local_model, requested, scope, lookup)
         .await
         .map(CheckedAlias::alias)
 }

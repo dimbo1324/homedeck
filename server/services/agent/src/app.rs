@@ -81,7 +81,12 @@ pub(crate) async fn run(
     });
     let registry = Arc::new(default_registry());
     let aliases = Arc::new(Mutex::new(Aliases::default()));
-    let agent = Agent::new(tool_env.clone(), registry.clone(), cancel.clone());
+    let agent = Agent::new(
+        tool_env.clone(),
+        registry.clone(),
+        cancel.clone(),
+        server_common::machine::current().local_model,
+    );
 
     let mut checks: Vec<Box<dyn ReadinessCheck>> = vec![
         Box::new(NatsReady(bus.client().clone())),
@@ -120,6 +125,7 @@ pub(crate) async fn run(
         lookup,
         config,
         zone,
+        local_model: server_common::machine::current().local_model,
     });
     let consumer = {
         let cancel = cancel.clone();

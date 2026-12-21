@@ -99,6 +99,58 @@ async fn a_local_only_chat_is_summarised_by_the_local_alias_only() {
 
 #[tokio::test]
 #[ignore = "needs Docker"]
+async fn without_a_local_model_a_private_chat_alone_reaches_no_model() {
+    let world = world_on(false).await;
+    add_chat(&world.pool, 2, None, true).await;
+    add_thread(
+        &world.pool,
+        2,
+        201,
+        &["закрытое обсуждение документов", "ещё одно сообщение"],
+    )
+    .await;
+
+    let error = build(&world.deps, &job()).await.unwrap_err();
+
+    assert!(matches!(error, DigestError::NothingToReport));
+    assert!(world.llm.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn without_a_local_model_a_private_chat_is_left_out_and_the_public_one_is_built() {
+    let world = world_on(false).await;
+    seed_public(&world).await;
+    add_chat(&world.pool, 2, None, true).await;
+    add_thread(
+        &world.pool,
+        2,
+        201,
+        &["закрытое обсуждение документов", "ещё одно сообщение"],
+    )
+    .await;
+    mock_item(
+        &world.llm,
+        json!({"title": "Счета", "body": "Обсуждали счета.", "links": [], "rubric": "Банки и деньги"}),
+    )
+    .await;
+    mock_editorial(
+        &world.llm,
+        json!({"title": "Дайджест", "order": [1], "rubrics": {}}),
+    )
+    .await;
+
+    build(&world.deps, &job()).await.unwrap();
+
+    for request in world.llm.received_requests().await.unwrap() {
+        let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+        assert_eq!(body["model"], "smart");
+        assert!(!body.to_string().contains("закрытое обсуждение"));
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
 async fn a_public_chat_uses_the_smart_alias() {
     let world = world().await;
     seed_public(&world).await;

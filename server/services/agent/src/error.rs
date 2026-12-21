@@ -39,9 +39,7 @@ impl AgentError {
             Self::Internal(_) => "internal",
         }
     }
-}
 
-impl AgentError {
     pub(crate) fn reason(&self) -> &'static str {
         match self {
             Self::Timeout(_) => "timeout",

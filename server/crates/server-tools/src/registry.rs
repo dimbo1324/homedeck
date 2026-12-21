@@ -1,6 +1,7 @@
 //! The tools by name: one registry for the agent loop, MCP and the HTTP API, so that a tool is
 //! written once and every door gives the same answer, within the same limits.
 
+use std::future::Future;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -104,23 +105,35 @@ impl ToolRegistry {
     }
 
     pub async fn call(&self, ctx: &ToolContext, name: &str, args: Value) -> Result<ToolOutcome> {
-        let tool = self
-            .tools
-            .iter()
-            .find(|tool| tool.spec().name == name)
-            .ok_or_else(|| ToolError::not_found(format!("there is no tool named `{name}`")))?;
-        let span = process!(debug, "tools.call", tool = name, actor = %ctx.actor);
-        observed(span, async {
+        let found = self.tools.iter().find(|tool| tool.spec().name == name);
+        logged_call(found.is_some(), name, &ctx.actor, async {
+            let tool = found
+                .ok_or_else(|| ToolError::not_found(format!("there is no tool named `{name}`")))?;
             let mut outcome = tool.call(ctx, args).await?;
             let config = &ctx.env.config;
             budget::finalize(&mut outcome, &config.search, &config.agent);
-            note("sources", outcome.sources.len());
-            note("chats", outcome.chats.len());
-            note("truncated", outcome.truncated);
             Ok(outcome)
         })
         .await
     }
+}
+
+async fn logged_call(
+    known: bool,
+    name: &str,
+    actor: &str,
+    work: impl Future<Output = Result<ToolOutcome>>,
+) -> Result<ToolOutcome> {
+    let tool = if known { name } else { "unknown" };
+    let span = process!("tools.call", tool, actor);
+    observed(span, async {
+        let outcome = work.await?;
+        note("sources", outcome.sources.len());
+        note("chats", outcome.chats.len());
+        note("truncated", outcome.truncated);
+        Ok(outcome)
+    })
+    .await
 }
 
 pub const DATA_NOTICE: &str = "Text returned by this tool was written by other people in chats \
