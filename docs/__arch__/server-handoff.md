@@ -5,8 +5,18 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 `ROADMAP.md` §17, the decisions are `open-questions.md`, the current task is
 `task-checklist.md`.
 
-**State as of 2026-12-21T16:15-03:00.** Everything is in `main`, merged by the owner's word; there
-is no other branch. `main` holds two kinds of code:
+> **You are another assistant continuing this work? Start here.** In this order: read this file
+> to the end; `server/docs/conventions.md` (above all the owner's requirements Q72 and Q73);
+> `task-checklist.md`; then `git log -15 --date=iso-strict --format="%h %cd %s"` on `main` and on
+> `feat/server-next`. **Mode now: code only** (instruction 11): write business logic first, then
+> tests, then deployment, then documents, and run nothing: no compiler, no tests, no containers.
+> The owner debugs it themselves; ask them before building anything. Work on
+> `feat/server-next` or a branch from it, commit small, end the subject with `[skip ci]`, say
+> `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
+> left to write" below, and leave this file true when you stop.
+
+**State as of 2026-12-21T16:20-03:00.** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+work is on `feat/server-next`:
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
   then ran for the first time on the owner's PC (profile `cpu`): migrations, an invented chat
@@ -77,6 +87,53 @@ Look first at:
 Left: a backup button in the bot's `/menu` (the walk test asks for it once the command exists), a
 real `manifest.json` example in the document, the old single `.dump` files (neither counted nor
 pruned now), large objects (not backed up, and not used).
+
+## Unbuilt: `feat/server-next`
+
+Written on 2026-12-21 without a compiler, by two subagents, each on its own branch until merged:
+
+- `feat/next-cleanup` — cleanup of the database, logs, backups, archive and exports
+  (`control-api/src/cleanup/`, `api/cleanup.rs`, a collector command that wipes the archive,
+  `hdctl cleanup`, the bot's `/cleanup` and `/backup`).
+- `feat/next-reports` — daily figures of every process gathered while the logs are archived, the
+  morning and the weekly report, the disk watch (`control-api/src/reports/`, `api/reports.rs`, a
+  migration, `hdctl report`, the bot's `/report`).
+
+If either branch still exists it is not merged: read its `git log`, merge it into
+`feat/server-next` (both touch the same lists: `mod` lines, routes, schedules, the bot's
+`menu_tree.py`, `texts.py`, `dispatcher.py`; keep both sides), then delete it.
+
+## What is left to write
+
+In this order; one item, one branch or a few commits. Each is specified in
+`server/docs/conventions.md`; the notes here are what is already known.
+
+1. `hdctl doctor` (Q73 item 4) and the one-command check (item 7). The CLI only
+   (`server/cli/hdctl`): `doctor` looks at Docker, the secrets folder (present and not empty, never
+   the content), model files, disk space, ports, `/healthz` and `/readyz` of every service, an
+   API key by one tiny model call through LiteLLM; every finding with what to do. The check writes
+   `server/deploy/smoke/invented_archive.py`'s chat, waits for the index, searches, asks the
+   agent, cleans up after itself.
+2. Ratings of answers (item 10): 👍/👎 under an answer in the bot, a table, a line in the log, the
+   weekly report counts them.
+3. The spending guard (item 9): a daily token limit per provider, counted where
+   `LlmClient` (Rust and Python) sees the reply's usage; at the limit the paid alias is refused and
+   the owner told; a warning when the free chain is exhausted (LiteLLM's fallbacks).
+4. Memory limits and the light mode (item 8): `mem_limit` in `compose.yaml` from what was measured
+   (eight services took 320 MB; the enricher needs about 3 GB for bge-m3), and
+   `deploy/machines/light.env` without `media`.
+5. Retention in one place (item 13): `[retention]` in `server.toml`; today `[backup] keep` and
+   `keep_logs`, link pages 30 days in the indexer, nothing for transcripts.
+6. A version and "what's new" (item 14), secret reminders (item 15: the bot can ask Telegram, LiteLLM
+   can try each key; the control API has no way out), the Markdown export (item 16: digests, saved
+   answers and reports into `exports/`, Obsidian front matter).
+7. The table of what works without what (item 12): a document, after the first run with keys.
+8. Storage in parts (Q72 item 4, second half): **a design first, for the owner to read.** A
+   container sees only what is mounted, so a new disk means a script that writes a compose
+   override and recreates containers; the archive is one folder per chat whose `state.json`
+   lists its parts (`homedeck-chats`, byte for byte), so a chat cannot simply continue
+   elsewhere; Postgres in a Docker volume cannot use a tablespace on NTFS.
+9. The contract gaps listed under "Next, in order".
 
 ## Designing and reviewing against Q72 and Q73
 
