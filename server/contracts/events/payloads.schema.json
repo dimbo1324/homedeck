@@ -5,7 +5,9 @@
   "description": "The payload of each subject. Timestamps are UTC RFC 3339 strings; ids are 64-bit integers.",
   "$defs": {
     "ts": { "type": "string", "format": "date-time" },
-    "mediaType": { "enum": ["voice", "video_note", "audio", "photo", "document", "video", "sticker", "other"] },
+    "mediaType": {
+      "enum": ["voice", "video_note", "audio", "photo", "document", "video", "sticker", "other"]
+    },
     "mediaRef": {
       "type": "object",
       "required": ["chat_id", "msg_id", "date", "sha256", "media_type"],
@@ -25,7 +27,10 @@
         "url": { "type": "string" },
         "final_url": { "type": ["string", "null"] },
         "domain": { "type": "string" },
-        "status": { "type": "string", "description": "ok | skipped | blocked | too_large | unsupported | http_<code> | error" },
+        "status": {
+          "type": "string",
+          "description": "ok | skipped | blocked | too_large | unsupported | http_<code> | error"
+        },
         "content_type": { "type": ["string", "null"] },
         "title": { "type": ["string", "null"] },
         "text": { "type": ["string", "null"], "maxLength": 20000 },
@@ -92,7 +97,10 @@
         "msg_id": { "type": "integer" },
         "date": { "$ref": "#/$defs/ts" },
         "media_type": { "$ref": "#/$defs/mediaType" },
-        "file_path": { "type": "string", "description": "Relative to the archive root, '/' separated." },
+        "file_path": {
+          "type": "string",
+          "description": "Relative to the archive root, '/' separated."
+        },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "mime": { "type": ["string", "null"] },
         "size": { "type": ["integer", "null"] },
@@ -118,14 +126,87 @@
       "type": "object",
       "required": ["kind"],
       "oneOf": [
-        { "properties": { "kind": { "const": "transcript" }, "media": { "$ref": "#/$defs/mediaRef" }, "model": { "type": "string" }, "lang": { "type": ["string", "null"] }, "chars": { "type": "integer" } }, "required": ["media", "model", "chars"] },
-        { "properties": { "kind": { "const": "ocr" }, "media": { "$ref": "#/$defs/mediaRef" }, "model": { "type": "string" }, "chars": { "type": "integer" } }, "required": ["media", "model", "chars"] },
-        { "properties": { "kind": { "const": "vision" }, "media": { "$ref": "#/$defs/mediaRef" }, "model": { "type": "string" }, "chars": { "type": "integer" } }, "required": ["media", "model", "chars"] },
-        { "properties": { "kind": { "const": "document" }, "media": { "$ref": "#/$defs/mediaRef" }, "model": { "type": "string" }, "pages": { "type": "integer" }, "chars": { "type": "integer" } }, "required": ["media", "model", "pages", "chars"] },
-        { "properties": { "kind": { "const": "link" }, "link": { "$ref": "#/$defs/linkResult" }, "internal": { "type": ["object", "null"], "properties": { "chat_id": { "type": "integer" }, "msg_id": { "type": "integer" } } } }, "required": ["link"] },
-        { "properties": { "kind": { "const": "embedding" }, "chat_id": { "type": "integer" }, "msg_id": { "type": "integer" }, "target": { "enum": ["text", "media", "link"] }, "model": { "type": "string" } }, "required": ["chat_id", "msg_id", "target", "model"] },
-        { "properties": { "kind": { "const": "relevance" }, "chat_id": { "type": "integer" }, "msg_id": { "type": "integer" }, "date": { "$ref": "#/$defs/ts" }, "topic": { "type": "string" }, "score": { "type": "number" }, "decided_by": { "enum": ["embed", "llm", "feedback"] } }, "required": ["chat_id", "msg_id", "date", "topic", "score", "decided_by"] },
-        { "properties": { "kind": { "const": "failed" }, "stage": { "type": "string" }, "media": { "oneOf": [{ "$ref": "#/$defs/mediaRef" }, { "type": "null" }] }, "url_hash": { "type": ["string", "null"] }, "error": { "type": "string" } }, "required": ["stage", "error"] }
+        {
+          "properties": {
+            "kind": { "const": "transcript" },
+            "media": { "$ref": "#/$defs/mediaRef" },
+            "model": { "type": "string" },
+            "lang": { "type": ["string", "null"] },
+            "chars": { "type": "integer" }
+          },
+          "required": ["media", "model", "chars"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "ocr" },
+            "media": { "$ref": "#/$defs/mediaRef" },
+            "model": { "type": "string" },
+            "chars": { "type": "integer" }
+          },
+          "required": ["media", "model", "chars"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "vision" },
+            "media": { "$ref": "#/$defs/mediaRef" },
+            "model": { "type": "string" },
+            "chars": { "type": "integer" }
+          },
+          "required": ["media", "model", "chars"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "document" },
+            "media": { "$ref": "#/$defs/mediaRef" },
+            "model": { "type": "string" },
+            "pages": { "type": "integer" },
+            "chars": { "type": "integer" }
+          },
+          "required": ["media", "model", "pages", "chars"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "link" },
+            "link": { "$ref": "#/$defs/linkResult" },
+            "internal": {
+              "type": ["object", "null"],
+              "properties": { "chat_id": { "type": "integer" }, "msg_id": { "type": "integer" } }
+            }
+          },
+          "required": ["link"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "embedding" },
+            "chat_id": { "type": "integer" },
+            "msg_id": { "type": "integer" },
+            "target": { "enum": ["text", "media", "link"] },
+            "model": { "type": "string" }
+          },
+          "required": ["chat_id", "msg_id", "target", "model"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "relevance" },
+            "chat_id": { "type": "integer" },
+            "msg_id": { "type": "integer" },
+            "date": { "$ref": "#/$defs/ts" },
+            "topic": { "type": "string" },
+            "score": { "type": "number" },
+            "decided_by": { "enum": ["embed", "llm", "feedback"] }
+          },
+          "required": ["chat_id", "msg_id", "date", "topic", "score", "decided_by"]
+        },
+        {
+          "properties": {
+            "kind": { "const": "failed" },
+            "stage": { "type": "string" },
+            "media": { "oneOf": [{ "$ref": "#/$defs/mediaRef" }, { "type": "null" }] },
+            "url_hash": { "type": ["string", "null"] },
+            "error": { "type": "string" }
+          },
+          "required": ["stage", "error"]
+        }
       ]
     },
     "digest.event": {
@@ -147,7 +228,10 @@
       "required": ["level", "code", "service", "message"],
       "properties": {
         "level": { "enum": ["info", "warning", "critical"] },
-        "code": { "type": "string", "description": "wake | flood_wait | disk_high | service_down | service_up | job_failed | no_access | login | digest_failed | backup_failed | quality_drop" },
+        "code": {
+          "type": "string",
+          "description": "wake | flood_wait | disk_high | service_down | service_up | job_failed | no_access | login | digest_failed | backup_failed | quality_drop"
+        },
         "service": { "type": "string" },
         "message": { "type": "string" },
         "details": {}
@@ -200,7 +284,11 @@
       "description": "Core subject evt.heartbeat.<service>.",
       "type": "object",
       "required": ["service", "at", "version"],
-      "properties": { "service": { "type": "string" }, "at": { "$ref": "#/$defs/ts" }, "version": { "type": "string" } }
+      "properties": {
+        "service": { "type": "string" },
+        "at": { "$ref": "#/$defs/ts" },
+        "version": { "type": "string" }
+      }
     },
     "rpc.embed.request": {
       "type": "object",

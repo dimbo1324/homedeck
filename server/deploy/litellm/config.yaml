@@ -85,7 +85,7 @@ litellm_settings:
     type: redis
     host: valkey
     port: 6379
-    ttl: 2592000          # 30 days (spec §5.5)
+    ttl: 2592000 # 30 days (spec §5.5)
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

@@ -66,7 +66,8 @@ services:
       POSTGRES_USER: homedeck
       POSTGRES_DB: homedeck
       POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
-    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-512MB}", "-c", "max_connections=120"]
+    command:
+      ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-512MB}", "-c", "max_connections=120"]
     secrets: [pg_password]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -82,7 +83,17 @@ services:
   valkey:
     <<: *service
     image: valkey/valkey:8-alpine
-    command: ["valkey-server", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-lru", "--save", "300", "10"]
+    command:
+      [
+        "valkey-server",
+        "--maxmemory",
+        "512mb",
+        "--maxmemory-policy",
+        "volatile-lru",
+        "--save",
+        "300",
+        "10",
+      ]
     volumes: [valkey-data:/data]
     networks: [core]
     healthcheck:
@@ -182,13 +193,20 @@ services:
       # config.yaml with a local model, config.cloud.yaml without (deploy/machines/*.env).
       - ./litellm/${LITELLM_CONFIG:-config.cloud.yaml}:/app/config.yaml:ro
       - ./litellm/entrypoint.sh:/app/entrypoint.sh:ro
-    secrets: [pg_password, litellm_key, gemini_api_key, groq_api_key, openrouter_api_key, mistral_api_key]
+    secrets:
+      [pg_password, litellm_key, gemini_api_key, groq_api_key, openrouter_api_key, mistral_api_key]
     networks: [core, egress]
     depends_on:
       postgres: { condition: service_healthy }
       valkey: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -337,16 +355,17 @@ networks:
   edge: {}
 
 secrets:
-  pg_password:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/pg_password.txt" }
-  nats_password:        { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_password.txt" }
-  nats_linker_password: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_linker_password.txt" }
-  internal_token:       { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/internal_token.txt" }
-  mcp_token:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mcp_token.txt" }
-  litellm_key:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/litellm_key.txt" }
-  tg_api_id:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_id.txt" }
-  tg_api_hash:          { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_hash.txt" }
-  bot_token:            { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/bot_token.txt" }
-  gemini_api_key:       { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/gemini_api_key.txt" }
-  groq_api_key:         { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/groq_api_key.txt" }
-  openrouter_api_key:   { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/openrouter_api_key.txt" }
-  mistral_api_key:      { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mistral_api_key.txt" }
+  pg_password: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/pg_password.txt" }
+  nats_password: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_password.txt" }
+  nats_linker_password:
+    { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/nats_linker_password.txt" }
+  internal_token: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/internal_token.txt" }
+  mcp_token: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mcp_token.txt" }
+  litellm_key: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/litellm_key.txt" }
+  tg_api_id: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_id.txt" }
+  tg_api_hash: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/tg_api_hash.txt" }
+  bot_token: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/bot_token.txt" }
+  gemini_api_key: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/gemini_api_key.txt" }
+  groq_api_key: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/groq_api_key.txt" }
+  openrouter_api_key: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/openrouter_api_key.txt" }
+  mistral_api_key: { file: "${HOMEDECK_SECRETS:-C:/homedeck/secrets}/mistral_api_key.txt" }
