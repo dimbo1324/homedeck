@@ -424,7 +424,10 @@ CLEANUP_CONSEQUENCES: Final = {
 }
 BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
 EXPORT_RUNNING: Final = "Записываю заметки для Obsidian…"
-EXPORT_DONE: Final = "<b>Заметки для Obsidian</b>\nзаписано: {written}, без изменений: {unchanged}, не удалось: {failed}"
+EXPORT_DONE: Final = (
+    "<b>Заметки для Obsidian</b>\n"
+    "записано: {written}, без изменений: {unchanged}, не удалось: {failed}"
+)
 BACKUP_TITLE: Final = "<b>Резервная копия готова</b>"
 BACKUP_LOGS_FAILED: Final = "Архив логов не получился: {reason}"
 HOT_PERIOD_LABELS: Final = {"day": "День", "week": "Неделя", "month": "Месяц"}
