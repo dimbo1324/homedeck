@@ -51,6 +51,7 @@ from homedeck_common.api import (
     ServiceHealth,
     SettingsPatch,
     SettingsView,
+    SpendingReport,
     StatusReport,
     ToolCallRequest,
     ToolCallResponse,
@@ -354,6 +355,9 @@ class ControlApiClient:
 
     async def usage(self, period: str) -> UsageReport:
         return _parse(UsageReport, await self._call("GET", "/v1/usage", params={"period": period}))
+
+    async def spending(self) -> SpendingReport:
+        return _parse(SpendingReport, await self._call("GET", "/v1/spending"))
 
     async def interests(self) -> InterestsView:
         return _parse(InterestsView, await self._call("GET", "/v1/interests"))

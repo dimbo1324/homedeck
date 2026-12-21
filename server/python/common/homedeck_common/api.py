@@ -583,6 +583,10 @@ class CleanupResult(Model):
 
 ALERT_CODE_REPORT_MORNING: Final = "report_morning"
 ALERT_CODE_REPORT_WEEKLY: Final = "report_weekly"
+ALERT_CODE_SPENDING_WARN: Final = "spending_warn"
+ALERT_CODE_SPENDING_LIMIT: Final = "spending_limit"
+ALERT_CODE_MODELS_EXHAUSTED: Final = "models_exhausted"
+ALERT_CODE_MODELS_RECOVERED: Final = "models_recovered"
 
 
 class ReportKind(StrEnum):
@@ -642,6 +646,68 @@ class NextJob(Model):
     at: Timestamp
 
 
+class SpendingStatus(StrEnum):
+    FREE = "free"
+    UNLIMITED = "unlimited"
+    OK = "ok"
+    WARNING = "warning"
+    LIMIT_REACHED = "limit_reached"
+
+
+class ChainState(StrEnum):
+    OK = "ok"
+    DEGRADED = "degraded"
+    EXHAUSTED = "exhausted"
+
+
+class ModelUse(Model):
+    model: str = ""
+    calls: int
+    tokens: int
+
+
+class AliasSpending(Model):
+    alias: str
+    paid: bool
+    limit: NonNegative | None = None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    calls: int = 0
+    estimated_calls: int = 0
+    estimated_tokens: int = 0
+    percent: float | None = None
+    status: SpendingStatus
+    refused: int = 0
+    models: list[ModelUse] = Field(default_factory=list[ModelUse])
+
+
+class ChainFigure(Model):
+    alias: str
+    state: ChainState
+    clean: int = 0
+    degraded: int = 0
+    exhausted: int = 0
+
+
+class SpendingReport(Model):
+    at: Timestamp
+    day: str
+    zone: str
+    warn_percent: int
+    aliases: list[AliasSpending] = Field(default_factory=list[AliasSpending])
+    chains: list[ChainFigure] = Field(default_factory=list[ChainFigure])
+
+
+class SpendingWeek(Model):
+    alias: str
+    tokens: int
+    days_warned: NonNegative = 0
+    days_at_limit: NonNegative = 0
+    refused: int = 0
+    degraded: int = 0
+    exhausted: int = 0
+
+
 class MorningReport(Model):
     at: Timestamp
     verdict: Verdict
@@ -655,6 +721,7 @@ class MorningReport(Model):
     collected: CollectedFigure = Field(default_factory=CollectedFigure)
     models_known: bool = True
     models: list[UsageRow] = Field(default_factory=list[UsageRow])
+    spending: SpendingReport | None = None
     next_jobs: list[NextJob] = Field(default_factory=list[NextJob])
 
 
@@ -742,6 +809,7 @@ class WeeklyReport(Model):
     presets: UsageRanking = Field(default_factory=UsageRanking)
     models: list[ModelWeek] = Field(default_factory=list[ModelWeek])
     ratings: RatingsWeek = Field(default_factory=RatingsWeek)
+    spending: list[SpendingWeek] = Field(default_factory=list[SpendingWeek])
     growth: list[GrowthLine] = Field(default_factory=list[GrowthLine])
     disk_forecasts: list[DiskForecast] = Field(default_factory=list[DiskForecast])
     observations: list[Finding] = Field(default_factory=list[Finding])
