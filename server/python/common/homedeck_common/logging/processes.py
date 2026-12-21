@@ -114,7 +114,7 @@ class process:  # noqa: N801
 
     __slots__ = ("_enabled", "_frame", "_level", "_notes", "_stack", "_started")
 
-    def __init__(self, name: str, *, level: str = "info", **fields: Any) -> None:
+    def __init__(self, name: str, /, *, level: str = "info", **fields: Any) -> None:
         if level not in FILE_LEVELS or level == "off":
             raise ValueError(f"unknown process level: {level}")
         self._level = FILE_LEVELS[level]

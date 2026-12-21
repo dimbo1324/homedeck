@@ -24,6 +24,7 @@ from homedeck_bot.handlers import (
     settings,
     status,
 )
+from homedeck_bot.observed import CommandLogMiddleware
 from homedeck_common.clients import ControlApiClient
 from homedeck_common.errors import ApiError
 
@@ -56,6 +57,7 @@ def build_dispatcher(
 ) -> Dispatcher:
     dispatcher = Dispatcher(storage=storage, ctx=ctx)
     dispatcher.update.outer_middleware(OwnerOnlyMiddleware(frozenset(ctx.owners), control, redis))
+    dispatcher.update.outer_middleware(CommandLogMiddleware())
     routers: list[Router] = [
         common.router,
         login.router,

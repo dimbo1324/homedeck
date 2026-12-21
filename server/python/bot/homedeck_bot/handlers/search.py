@@ -13,6 +13,7 @@ from homedeck_bot.keyboards import PageCb, pager_kb
 from homedeck_bot.parsing import split_search
 from homedeck_bot.replies import callback_message, edit_html, reply, toast
 from homedeck_common.api import SearchHit, SearchPage
+from homedeck_common.logging import note, skipped
 
 router = Router(name="search")
 PAGE_SIZE: Final = 10
@@ -37,7 +38,9 @@ async def search_command(message: Message, command: CommandObject, ctx: BotConte
         args["period"] = period
     user_id = message.from_user.id if message.from_user else 0
     page: SearchPage = await ctx.agent_for(user_id).search_messages(args)
+    note("hits", len(page.hits))
     if not page.hits:
+        skipped()
         await reply(message, texts.SEARCH_EMPTY)
         return
     token = await ctx.search_pages.put(
