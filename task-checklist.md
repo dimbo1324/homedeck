@@ -15,9 +15,9 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 
 ## Reports and the disk watch: what was left
 
-- [ ] (the control API's unit tests are merged; `hdctl`, Python and Docker tests left) Tests: figures, hysteresis, percentiles, morning, weekly, rendering, `hdctl`, schedules
-- [ ] A test over the sources: neither the agent nor `server-tools` can reach a cleanup
-- [ ] Documents: `logging.md`, the runbook's disk section, `contracts/http/`
+- [+] Tests: figures, hysteresis, percentiles, morning, weekly, rendering, `hdctl`, schedules
+- [+] A test over the sources: neither the agent nor `server-tools` can reach a cleanup
+- [+] Documents: `logging.md`, the runbook's disk section, `contracts/http/`
 
 ## New code (Q73, with tests and documents each)
 

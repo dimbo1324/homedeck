@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T17:25-03:00 (three subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T17:25-03:00 (two subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -40,7 +40,7 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
   | Branch | What | State |
   |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the rest being written (epsilon) |
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | done, merged; its worktree is removed |
   | `feat/next-doctor` | `hdctl doctor`, the one-command check | done, merged; its worktree is removed |
   | `feat/next-answers` | ratings of answers, the spending guard | done, merged; its worktree is removed |
   | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | steps 1 to 4 written (step 1 merged); fixes and steps 5 to 8 being written (beta) |
@@ -184,12 +184,8 @@ UPDATE … WHERE` in `server-digest/src/store.rs` and the `GROUP BY 1, 2, 4` in 
 Take them up in this order, at most three at once; each brief names the branch and the section of
 this file.
 
-1. **`feat/next-report-tests`**, still to write: tests of `hdctl`'s `commands/report.rs`, of the
-   Python side (`report_views.py`, `/report`, the `report_*` codes in `consumers.py`, the two client
-   methods), of `routes/reports.rs`; Docker tests (migration 0005, the upsert with the log watermark
-   run twice, both reports over seeded rows, the routes, one alert and not one every ten minutes);
-   the test over the sources that neither `services/agent` nor `server-tools` can reach a cleanup;
-   `logging.md`, the runbook's disk section, `contracts/http/control-api.md`.
+1. Tests and documents of the reports: written and merged. Look first at `control-api/src/integration/reports.rs`
+   (the disk watch test asserts nothing on a machine with more than half of the disk free).
 2. `hdctl doctor`, `hdctl check` and the spending guard: written and merged, see "Unbuilt".
 3. (done)
 4. **`feat/next-storage`**: steps 2 to 8 of the design.
