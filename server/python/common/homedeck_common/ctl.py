@@ -24,6 +24,7 @@ class Commands:
     LOGIN_PASSWORD: Final = "login_password"  # noqa: S105
     LOGOUT: Final = "logout"
     LIST_DIALOGS: Final = "list_dialogs"
+    WIPE_ARCHIVE: Final = "wipe_archive"
 
 
 class CollectorRequest(Model):
@@ -114,6 +115,13 @@ class ReplyTrimmed(Model):
     freed_bytes: NonNegative
 
 
+class ReplyWiped(Model):
+    outcome: Literal["wiped"] = "wiped"
+    chats: NonNegative
+    files: NonNegative
+    bytes: NonNegative
+
+
 class ReplyChecked(Model):
     outcome: Literal["checked"] = "checked"
     issues: list[CheckIssueWire]
@@ -145,6 +153,7 @@ CollectorReply = Annotated[
     ReplyDone
     | ReplyChats
     | ReplyTrimmed
+    | ReplyWiped
     | ReplyChecked
     | ReplyLogin
     | ReplyDialogs

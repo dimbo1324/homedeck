@@ -20,6 +20,12 @@ from homedeck_common.api import (
     BuildDigest,
     ChatView,
     CheckRequest,
+    CleanupOverview,
+    CleanupPlan,
+    CleanupPrepareRequest,
+    CleanupResult,
+    CleanupRunRequest,
+    CleanupTarget,
     DigestFeedback,
     DigestModeView,
     DigestPublished,
@@ -310,6 +316,19 @@ class ControlApiClient:
 
     async def backup_now(self) -> BackupResult:
         return _parse(BackupResult, await self._call("POST", "/v1/backup", timeout=600.0))
+
+    async def cleanup_overview(self) -> CleanupOverview:
+        return _parse(CleanupOverview, await self._call("GET", "/v1/cleanup"))
+
+    async def cleanup_prepare(self, targets: list[CleanupTarget]) -> CleanupPlan:
+        body = CleanupPrepareRequest(targets=targets)
+        return _parse(CleanupPlan, await self._call("POST", "/v1/cleanup/prepare", body))
+
+    async def cleanup_run(self, token: str, phrase: str | None = None) -> CleanupResult:
+        body = CleanupRunRequest(token=token, phrase=phrase)
+        return _parse(
+            CleanupResult, await self._call("POST", "/v1/cleanup/run", body, timeout=1200.0)
+        )
 
     async def media_queues(self) -> MediaQueues:
         return _parse(MediaQueues, await self._call("GET", "/v1/media/queues"))

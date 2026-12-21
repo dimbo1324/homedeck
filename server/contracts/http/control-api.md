@@ -94,4 +94,7 @@ service, switching digests to auto mode.
 | POST | `/v1/services/{service}/restart` | `Confirm` | `Accepted` |
 | GET | `/v1/settings` | — | `SettingsView` |
 | PATCH | `/v1/settings` | `SettingsPatch` | `SettingsView` |
+| GET | `/v1/cleanup` | — | `CleanupOverview` (size and items per target) |
+| POST | `/v1/cleanup/prepare` | `CleanupPrepareRequest` | `CleanupPlan` (single-use token, 10 minutes, bound to the actor and the targets) |
+| POST | `/v1/cleanup/run` | `CleanupRunRequest` (`token`, `phrase`) | `CleanupResult`; only the bot and `hdctl` may call prepare and run; the phrase is required when every target is chosen |
 | POST | `/v1/audit` | `AuditRecord` | `Accepted` |

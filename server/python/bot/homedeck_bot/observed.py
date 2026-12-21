@@ -25,8 +25,9 @@ BUTTON_PREFIXES: Final = {
     "in": "interests",
     "mn": "menu",
     "pr": "prompts",
+    "cl": "cleanup",
 }
-_WITH_ACTION: Final = frozenset({"ch", "dg", "st", "in", "mn", "pr"})
+_WITH_ACTION: Final = frozenset({"ch", "dg", "st", "in", "mn", "pr", "cl"})
 _PRESET_ID: Final = re.compile(r"[a-z0-9_]{1,24}")
 
 

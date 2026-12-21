@@ -35,6 +35,11 @@ fn every_reply_round_trips() {
             problem: None,
         },
         CollectorReply::Dialogs { dialogs: vec![] },
+        CollectorReply::Wiped {
+            chats: 1,
+            files: 2,
+            bytes: 3,
+        },
         CollectorReply::Error {
             code: "x".into(),
             message: "y".into(),
@@ -66,6 +71,10 @@ fn the_command_names_are_the_subject_suffixes() {
     assert_eq!(
         crate::subjects::ctl_collector(commands::BACKFILL_DEEPER),
         "ctl.collector.backfill_deeper"
+    );
+    assert_eq!(
+        crate::subjects::ctl_collector(commands::WIPE_ARCHIVE),
+        "ctl.collector.wipe_archive"
     );
 }
 

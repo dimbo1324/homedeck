@@ -12,13 +12,14 @@ use serde_json::Value;
 use server_common::bus::Bus;
 use server_common::ctl::{CollectorReply, CollectorRequest, commands};
 use server_common::error::CommonError;
-use server_common::logging::{observe, trace_id};
+use server_common::logging::{note, observe, trace_id};
 use server_common::{process, subjects};
 use tokio_util::sync::CancellationToken;
 
 use crate::convert::{error_reply, reply_from, telegram_error};
-use crate::host::Host;
+use crate::host::{Host, StopRefused};
 use crate::status::StatusCache;
+use crate::wipe::{self, WipeError, Wiped};
 
 const MAX_ACTOR_CHARS: usize = 64;
 const MAX_PHONE_CHARS: usize = 32;
@@ -218,8 +219,53 @@ impl Dispatcher {
             };
         }
         let span = process!("collector.command", command, actor = %actor_of(&request));
+        if command == commands::WIPE_ARCHIVE {
+            return match observe(span, self.wipe()).await {
+                Ok(reply) | Err(Refused(reply)) => reply,
+            };
+        }
         match observe(span, self.execute(command, request)).await {
             Ok(reply) | Err(Refused(reply)) => reply,
+        }
+    }
+
+    /// Stops the facade, removes the chat folders, starts it again. The control API mounts the
+    /// archive read-only on purpose, so this is the only place a cleanup can delete it.
+    async fn wipe(&self) -> Result<CollectorReply, Refused> {
+        let root = self.host.archive_root();
+        let outcome = self
+            .host
+            .while_stopped(move || wipe::wipe_archive(&root))
+            .await;
+        match outcome {
+            Ok(Ok(Wiped {
+                chats,
+                files,
+                bytes,
+            })) => {
+                note("chats", chats);
+                note("files", files);
+                note("bytes", bytes);
+                Ok(CollectorReply::Wiped {
+                    chats,
+                    files,
+                    bytes,
+                })
+            }
+            Ok(Err(error @ WipeError::Listing)) => {
+                Err(Refused(error_reply("wipe_failed", error.to_string())))
+            }
+            Ok(Err(error @ WipeError::Removing { .. })) => {
+                Err(Refused(error_reply("wipe_incomplete", error.to_string())))
+            }
+            Err(StopRefused::Busy) => Err(Refused(error_reply(
+                "busy",
+                "a command still runs; the collector was not stopped",
+            ))),
+            Err(StopRefused::Task) => Err(Refused(error_reply(
+                "internal",
+                "the wipe could not be run",
+            ))),
         }
     }
 

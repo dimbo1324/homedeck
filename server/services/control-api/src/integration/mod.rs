@@ -8,6 +8,7 @@ mod api_security;
 mod background;
 mod backup;
 mod chats;
+mod cleanup;
 mod digests;
 mod harness;
 mod ops;

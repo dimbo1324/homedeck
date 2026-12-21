@@ -30,6 +30,8 @@ HELP: Final = (
     "/login — вход в Telegram (код вводить с пробелами)\n"
     "/logout — выйти из аккаунта сборщика\n"
     "/trim &lt;процент&gt; [чат] — урезать архив\n"
+    "/backup — резервная копия базы и архив логов сейчас\n"
+    "/cleanup — удалить данные системы: выбранное или всё\n"
     "/logs &lt;сервис&gt; [N] — последние строки лога\n"
     "/settings — ключевые настройки\n"
     "/cancel — отменить текущий ввод"
@@ -238,6 +240,8 @@ MENU_ITEM_LABELS: Final = {
     "logs": "📜 Лог сервиса",
     "media": "🎞 Очереди медиа и ссылок",
     "trim": "✂️ Урезать архив",
+    "backup": "💾 Резервная копия",
+    "cleanup": "🧹 Очистка данных",
     "settings": "⚙️ Настройки",
     "interests": "🎯 Профиль интересов",
     "login": "🔑 Вход в Telegram",
@@ -266,6 +270,90 @@ MENU_PICK_LOGS: Final = "Лог какого сервиса показать?"
 MENU_PICK_TRIM: Final = (
     "Сколько процентов архива урезать во всех чатах? Дальше будет подтверждение."
 )
+CLEANUP_TARGET_NAMES: Final = {
+    "database": "База данных",
+    "logs": "Логи (архивы)",
+    "backups": "Резервные копии",
+    "archive": "Архив переписок",
+    "exports": "Экспорты",
+}
+CLEANUP_TARGET_UNITS: Final = {
+    "database": "сообщений",
+    "logs": "архивов",
+    "backups": "копий",
+    "archive": "чатов",
+    "exports": "файлов",
+}
+CLEANUP_TITLE: Final = (
+    "<b>Очистка данных</b>\n"
+    "Отметьте, что удалить. Это необратимо, дальше будет план и подтверждение."
+)
+CLEANUP_BUSY: Final = "⏳ Сейчас идёт копирование, проверка копии или другая очистка."
+CLEANUP_NEXT: Final = "Далее ▶"
+CLEANUP_SELECT_ALL: Final = "Выбрать всё"
+CLEANUP_CANCEL: Final = "Отмена"
+CLEANUP_GO_ONE: Final = "Отметьте хотя бы один пункт."
+CLEANUP_PLAN_REMOVE: Final = "<b>Будет удалено</b>"
+CLEANUP_PLAN_KEEP: Final = "<b>Останется</b>"
+CLEANUP_PLAN_MEANS: Final = "<b>Что это значит</b>"
+CLEANUP_PLAN_EXPIRES: Final = "Подтверждение действует 10 минут."
+CLEANUP_CONFIRM_BUTTON: Final = "❗ Да, удалить"
+CLEANUP_PHRASE_ASK: Final = (
+    "Вы удаляете всё. Чтобы подтвердить, пришлите фразу «{phrase}» одним сообщением. "
+    "/cancel — отмена."
+)
+CLEANUP_PHRASE_WRONG: Final = "Фраза не совпала. Пришлите «{phrase}» ещё раз или /cancel."
+CLEANUP_PHRASE_LOST: Final = "Подтверждение потеряно, начните заново: /cleanup."
+CLEANUP_WORKING: Final = "Удаляю… Это может занять несколько минут."
+CLEANUP_CANCELLED: Final = "Очистка отменена, ничего не удалено."
+CLEANUP_STEP_OK: Final = "✅ {name}: удалено {size}, {items} {unit}"
+CLEANUP_STEP_FAILED: Final = "❌ {name}: не удалось ({reason})"
+CLEANUP_RESULT_TITLES: Final = {
+    "ok": "<b>Очистка выполнена</b>",
+    "partial": "<b>Очистка выполнена частично</b>",
+    "failed": "<b>Очистка не удалась</b>",
+}
+CLEANUP_REASONS: Final = {
+    "io_error": "ошибка при работе с файлами",
+    "database_error": "ошибка базы данных",
+    "bus_error": "ошибка шины сообщений",
+    "collector_unavailable": "сборщик не отвечает",
+    "collector_refused": "сборщик отказался",
+    "collector_busy": "сборщик занят командой",
+    "timeout": "не дождались ответа",
+}
+CLEANUP_CONSEQUENCES: Final = {
+    "database_is_rebuilt_from_archive": (
+        "База будет заново собрана из архива переписок, это займёт время."
+    ),
+    "search_empty_until_reindexed": "Поиск ничего не найдёт, пока архив не проиндексирован снова.",
+    "enrichment_is_redone": (
+        "Расшифровки, описания картинок и тексты страниц по ссылкам будут сделаны заново."
+    ),
+    "digests_and_conversations_lost": (
+        "Дайджесты, разговоры с агентом и его кэш ответов пропадут."
+    ),
+    "search_loses_old_messages": (
+        "Старые сообщения пропадут из поиска насовсем: восстановить их будет не из чего."
+    ),
+    "old_messages_only_in_database": (
+        "Старые сообщения останутся только в базе: переиндексация их не вернёт."
+    ),
+    "collection_restarts_from_telegram": (
+        "Сбор начнётся заново с Telegram, настолько глубоко, насколько он позволит."
+    ),
+    "collector_restarts": "Сборщик ненадолго остановится и запустится снова.",
+    "no_backup_left": "Не останется ни одной резервной копии.",
+    "no_way_back": "Не останется копии ничего: вернуть данные будет нельзя.",
+    "old_logs_lost": "Сохранённые архивы логов пропадут.",
+    "container_logs_stay": (
+        "Собственные файлы логов Docker останутся: отсюда их удалить нельзя."
+    ),
+    "exports_lost": "Выгруженные файлы пропадут.",
+}
+BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
+BACKUP_TITLE: Final = "<b>Резервная копия готова</b>"
+BACKUP_LOGS_FAILED: Final = "Архив логов не получился: {reason}"
 HOT_PERIOD_LABELS: Final = {"day": "День", "week": "Неделя", "month": "Месяц"}
 TRIM_PERCENT_LABEL: Final = "{value}%"
 

@@ -1,5 +1,6 @@
 """The HTTP contracts of the control API and the agent (`api.rs`), field for field."""
 
+from enum import StrEnum
 from typing import Final
 
 from pydantic import Field, JsonValue
@@ -470,3 +471,86 @@ class HotItem(Model):
     chats: list[str] = Field(default_factory=list[str])
     z_trend: float | None = None
     sample_links: list[str] = Field(default_factory=list[str])
+
+
+# --- cleanup (Q72 item 6) ---
+
+CLEANUP_PHRASE: Final = "УДАЛИТЬ ВСЁ"
+
+
+class CleanupTarget(StrEnum):
+    DATABASE = "database"
+    LOGS = "logs"
+    BACKUPS = "backups"
+    ARCHIVE = "archive"
+    EXPORTS = "exports"
+
+
+class Consequence:
+    DATABASE_IS_REBUILT_FROM_ARCHIVE: Final = "database_is_rebuilt_from_archive"
+    SEARCH_EMPTY_UNTIL_REINDEXED: Final = "search_empty_until_reindexed"
+    ENRICHMENT_IS_REDONE: Final = "enrichment_is_redone"
+    DIGESTS_AND_CONVERSATIONS_LOST: Final = "digests_and_conversations_lost"
+    SEARCH_LOSES_OLD_MESSAGES: Final = "search_loses_old_messages"
+    OLD_MESSAGES_ONLY_IN_DATABASE: Final = "old_messages_only_in_database"
+    COLLECTION_RESTARTS_FROM_TELEGRAM: Final = "collection_restarts_from_telegram"
+    COLLECTOR_RESTARTS: Final = "collector_restarts"
+    NO_BACKUP_LEFT: Final = "no_backup_left"
+    NO_WAY_BACK: Final = "no_way_back"
+    OLD_LOGS_LOST: Final = "old_logs_lost"
+    CONTAINER_LOGS_STAY: Final = "container_logs_stay"
+    EXPORTS_LOST: Final = "exports_lost"
+
+
+def normalise_phrase(text: str) -> str:
+    return " ".join(text.split()).upper().replace("Ё", "Е")
+
+
+def phrase_matches(typed: str) -> bool:
+    return normalise_phrase(typed) == normalise_phrase(CLEANUP_PHRASE)
+
+
+class CleanupTargetView(Model):
+    target: CleanupTarget
+    bytes: NonNegative
+    items: NonNegative
+    effect: str
+    error: str | None = None
+
+
+class CleanupOverview(Model):
+    targets: list[CleanupTargetView] = Field(default_factory=list[CleanupTargetView])
+    busy: bool = False
+
+
+class CleanupPrepareRequest(Model):
+    targets: list[CleanupTarget]
+
+
+class CleanupPlan(Model):
+    token: str
+    expires_at: Timestamp
+    remove: list[CleanupTargetView] = Field(default_factory=list[CleanupTargetView])
+    keep: list[CleanupTargetView] = Field(default_factory=list[CleanupTargetView])
+    consequences: list[str] = Field(default_factory=list[str])
+    needs_phrase: bool = False
+    phrase: str | None = None
+
+
+class CleanupRunRequest(Model):
+    token: str
+    phrase: str | None = None
+
+
+class CleanupStepResult(Model):
+    target: CleanupTarget
+    outcome: str
+    items: NonNegative = 0
+    bytes: NonNegative = 0
+    reason: str | None = None
+
+
+class CleanupResult(Model):
+    outcome: str
+    steps: list[CleanupStepResult] = Field(default_factory=list[CleanupStepResult])
+    took_s: float = 0.0

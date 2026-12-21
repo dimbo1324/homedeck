@@ -85,6 +85,31 @@ BACKUP = {
     "logs": {"outcome": "skipped", "reason": "no Docker proxy is configured"},
 }
 LOGS = {"service": "bot", "lines": ["a", "b"]}
+CLEANUP_VIEW = {"target": "logs", "bytes": 10, "items": 2, "effect": "log_archives_removed"}
+CLEANUP_OVERVIEW = {"targets": [CLEANUP_VIEW], "busy": False}
+CLEANUP_PLAN = {
+    "token": "tok",
+    "expires_at": NOW_TEXT,
+    "remove": [CLEANUP_VIEW],
+    "keep": [],
+    "consequences": ["old_logs_lost"],
+    "needs_phrase": False,
+    "phrase": None,
+}
+CLEANUP_RESULT = {
+    "outcome": "partial",
+    "steps": [
+        {"target": "logs", "outcome": "ok", "items": 2, "bytes": 10, "reason": None},
+        {
+            "target": "archive",
+            "outcome": "failed",
+            "items": 0,
+            "bytes": 0,
+            "reason": "collector_unavailable",
+        },
+    ],
+    "took_s": 0.5,
+}
 
 Call = Callable[[ControlApiClient], Awaitable[Any]]
 CASES: list[tuple[str, Call, str, str, Any, Any, type]] = [
@@ -347,6 +372,33 @@ CASES: list[tuple[str, Call, str, str, Any, Any, type]] = [
         api.Accepted,
     ),
     ("backup", lambda c: c.backup_now(), "POST", "/v1/backup", None, BACKUP, api.BackupResult),
+    (
+        "cleanup_overview",
+        lambda c: c.cleanup_overview(),
+        "GET",
+        "/v1/cleanup",
+        None,
+        CLEANUP_OVERVIEW,
+        api.CleanupOverview,
+    ),
+    (
+        "cleanup_prepare",
+        lambda c: c.cleanup_prepare([api.CleanupTarget.DATABASE, api.CleanupTarget.LOGS]),
+        "POST",
+        "/v1/cleanup/prepare",
+        {"targets": ["database", "logs"]},
+        CLEANUP_PLAN,
+        api.CleanupPlan,
+    ),
+    (
+        "cleanup_run",
+        lambda c: c.cleanup_run("tok", "УДАЛИТЬ ВСЁ"),
+        "POST",
+        "/v1/cleanup/run",
+        {"token": "tok", "phrase": "УДАЛИТЬ ВСЁ"},
+        CLEANUP_RESULT,
+        api.CleanupResult,
+    ),
     (
         "media_queues",
         lambda c: c.media_queues(),

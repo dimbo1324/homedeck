@@ -17,6 +17,7 @@ from homedeck_common.events import DigestStatus
 from homedeck_common.settings import DigestMode
 
 CHATS_PER_PAGE = 8
+CLEANUP_ORDER = ("database", "logs", "backups", "archive", "exports")
 
 
 class ChatCb(CallbackData, prefix="ch"):
@@ -61,6 +62,16 @@ class InterestCb(CallbackData, prefix="in"):
 class MenuCb(CallbackData, prefix="mn"):
     item: str
     arg: str = ""
+
+
+class CleanupCb(CallbackData, prefix="cl"):
+    """`tg` flips one target of the chosen set, `set` replaces the set, `go` asks the server for
+    the plan, `ok` runs it, `no` drops it. The set is a bit mask of `CLEANUP_ORDER`."""
+
+    action: str
+    mask: int = 0
+    idx: int = 0
+    token: str = ""
 
 
 class PresetCb(CallbackData, prefix="pr"):
@@ -331,4 +342,39 @@ def presets_kb(
                 text=texts.MENU_HOME_BUTTON, callback_data=MenuCb(item=HOME).pack()
             )
         )
+    return builder.as_markup()
+
+
+def cleanup_select_kb(mask: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for index, target in enumerate(CLEANUP_ORDER):
+        mark = "☑" if mask & (1 << index) else "☐"
+        builder.button(
+            text=f"{mark} {texts.CLEANUP_TARGET_NAMES[target]}",
+            callback_data=CleanupCb(action="tg", mask=mask, idx=index),
+        )
+    builder.adjust(1)
+    everything = (1 << len(CLEANUP_ORDER)) - 1
+    builder.row(
+        InlineKeyboardButton(
+            text=texts.CLEANUP_SELECT_ALL,
+            callback_data=CleanupCb(action="set", mask=everything).pack(),
+        ),
+        InlineKeyboardButton(
+            text=texts.CLEANUP_NEXT, callback_data=CleanupCb(action="go", mask=mask).pack()
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(text=texts.CLEANUP_CANCEL, callback_data=CleanupCb(action="no").pack())
+    )
+    return builder.as_markup()
+
+
+def cleanup_plan_kb(token: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=texts.CLEANUP_CONFIRM_BUTTON, callback_data=CleanupCb(action="ok", token=token)
+    )
+    builder.button(text=texts.CLEANUP_CANCEL, callback_data=CleanupCb(action="no"))
+    builder.adjust(1)
     return builder.as_markup()

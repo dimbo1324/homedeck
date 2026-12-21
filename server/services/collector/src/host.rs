@@ -4,6 +4,7 @@
 //! commands with it, and tries again every [`RETRY`].
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ use server_common::env::{ServiceEnv, secret_names};
 use server_common::secret::read_optional_secret;
 use server_common::shutdown::GRACE;
 use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -78,6 +80,18 @@ pub(crate) struct Host {
     events: UnboundedSender<ServiceEvent>,
     service: RwLock<Option<Arc<TelegramService>>>,
     failure: RwLock<Option<Failure>>,
+    lifecycle: Mutex<()>,
+    maintenance: AtomicBool,
+    restart: Notify,
+}
+
+/// Why [`Host::while_stopped`] did not run its work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StopRefused {
+    /// A command still held the facade after the grace for commands, so it was not stopped.
+    Busy,
+    /// The blocking task running the work did not finish.
+    Task,
 }
 
 impl Host {
@@ -92,7 +106,14 @@ impl Host {
             events,
             service: RwLock::new(None),
             failure: RwLock::new(None),
+            lifecycle: Mutex::new(()),
+            maintenance: AtomicBool::new(false),
+            restart: Notify::new(),
         }
+    }
+
+    pub(crate) fn archive_root(&self) -> std::path::PathBuf {
+        self.env.paths.archive.clone()
     }
 
     pub(crate) fn current(&self) -> Option<Arc<TelegramService>> {
@@ -156,6 +177,7 @@ impl Host {
     }
 
     async fn start_once(&self, cancel: &CancellationToken) -> Result<JoinHandle<()>, Failure> {
+        let _lifecycle = self.lifecycle.lock().await;
         let config = self.build_config()?;
         let (sender, receiver) = crossbeam_channel::unbounded();
         let service = tokio::task::spawn_blocking(move || TelegramService::start(config, sender))
@@ -179,9 +201,9 @@ impl Host {
     /// Stops the facade within [`GRACE`]: the live buffers are flushed and the archive lock
     /// released. Commands still running get a few seconds to finish first, because `stop`
     /// needs the only reference.
-    async fn stop(&self) {
+    async fn stop(&self) -> bool {
         let Some(service) = self.take_service() else {
-            return;
+            return true;
         };
         let stopped = tokio::task::spawn_blocking(move || {
             let limit = Instant::now() + DRAIN_COMMANDS;
@@ -189,14 +211,46 @@ impl Host {
                 std::thread::sleep(Duration::from_millis(100));
             }
             match Arc::try_unwrap(service) {
-                Ok(service) => service.stop(GRACE),
-                Err(shared) => drop(shared),
+                Ok(service) => {
+                    service.stop(GRACE);
+                    true
+                }
+                Err(shared) => {
+                    drop(shared);
+                    false
+                }
             }
         })
         .await;
-        if stopped.is_err() {
-            tracing::error!("the collector's stop task failed");
+        match stopped {
+            Ok(clean) => clean,
+            Err(_) => {
+                tracing::error!("the collector's stop task failed");
+                false
+            }
         }
+    }
+
+    /// Runs `work` while the facade is stopped and the archive lock released, then lets the
+    /// run loop start it again at once. A start that was under way finishes first; none
+    /// begins while `work` runs.
+    pub(crate) async fn while_stopped<T, F>(&self, work: F) -> Result<T, StopRefused>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> T + Send + 'static,
+    {
+        let _lifecycle = self.lifecycle.lock().await;
+        self.maintenance.store(true, Ordering::SeqCst);
+        let outcome = if self.stop().await {
+            tokio::task::spawn_blocking(work)
+                .await
+                .map_err(|_| StopRefused::Task)
+        } else {
+            Err(StopRefused::Busy)
+        };
+        self.maintenance.store(false, Ordering::SeqCst);
+        self.restart.notify_one();
+        outcome
     }
 
     async fn discard(&self) {
@@ -218,9 +272,14 @@ impl Host {
                             return;
                         }
                         _ = &mut pump => {
-                            tracing::error!("the collector's event channel closed; restarting it");
                             self.discard().await;
-                            self.record(Failure::error("service_ended", "the collector ended unexpectedly"));
+                            if self.maintenance.load(Ordering::SeqCst) {
+                                tracing::info!("the collector was stopped for maintenance");
+                                self.record(Failure::error("maintenance", "the collector is stopped for a moment"));
+                            } else {
+                                tracing::error!("the collector's event channel closed; restarting it");
+                                self.record(Failure::error("service_ended", "the collector ended unexpectedly"));
+                            }
                         }
                     }
                 }
@@ -229,6 +288,7 @@ impl Host {
             tokio::select! {
                 () = cancel.cancelled() => break,
                 () = tokio::time::sleep(RETRY) => {}
+                () = self.restart.notified() => {}
             }
         }
     }

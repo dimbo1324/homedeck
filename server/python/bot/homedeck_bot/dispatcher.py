@@ -13,7 +13,9 @@ from homedeck_bot.context import BotContext
 from homedeck_bot.errors import on_api_error, on_unexpected_error
 from homedeck_bot.handlers import (
     ask,
+    backup,
     chats,
+    cleanup,
     common,
     confirm,
     digests,
@@ -51,6 +53,8 @@ COMMANDS = [
     BotCommand(command="interests", description="Профиль интересов"),
     BotCommand(command="login", description="Вход в Telegram"),
     BotCommand(command="logs", description="Лог сервиса"),
+    BotCommand(command="backup", description="Резервная копия сейчас"),
+    BotCommand(command="cleanup", description="Удалить данные системы"),
     BotCommand(command="settings", description="Настройки"),
     BotCommand(command="help", description="Справка"),
 ]
@@ -69,6 +73,8 @@ def build_dispatcher(
     routers: list[Router] = [
         common.router,
         menu.router,
+        cleanup.router,
+        backup.router,
         prompts.router,
         login.router,
         chats.router,

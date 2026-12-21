@@ -10,6 +10,7 @@ mod host;
 mod pump;
 mod settings;
 mod status;
+mod wipe;
 
 pub(crate) const SERVICE: &str = "collector";
 

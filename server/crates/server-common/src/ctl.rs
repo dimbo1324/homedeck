@@ -22,6 +22,7 @@ pub mod commands {
     pub const LOGIN_PASSWORD: &str = "login_password";
     pub const LOGOUT: &str = "logout";
     pub const LIST_DIALOGS: &str = "list_dialogs";
+    pub const WIPE_ARCHIVE: &str = "wipe_archive";
 }
 
 /// The body of a request; the subject names the command, the body carries its arguments.
@@ -53,6 +54,12 @@ pub enum CollectorReply {
         parts_deleted: usize,
         records_trimmed: u64,
         freed_bytes: u64,
+    },
+    /// `wipe_archive`: the chat folders removed, with the files and bytes they held.
+    Wiped {
+        chats: usize,
+        files: u64,
+        bytes: u64,
     },
     Checked {
         issues: Vec<CheckIssueWire>,

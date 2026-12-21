@@ -161,3 +161,19 @@ pin every service and ignore the file.
 
 How a backup is made, where it goes and how to restore it: [backups.md](backups.md). A backup
 can be started now with `hdctl backup now`.
+
+## Cleanup (remove data)
+
+Owner's button only: `/cleanup` in the bot (or `/menu` > upkeep) or `hdctl cleanup --logs --backups
+...`. Targets: `database`, `logs`, `backups`, `archive`, `exports`, in any combination. First a plan
+(what goes, what stays, what it means) and a token valid ten minutes; then the confirmation. Removing
+all five also needs the typed phrase `УДАЛИТЬ ВСЁ`. Refused while a backup or a restore check runs.
+
+- `database` empties every data table (the chat library, settings, schedules, migrations and the audit
+  log stay) and purges the data streams; alone, it is rebuilt from the archive by the indexer.
+- `archive` is deleted by the collector (the control API mounts it read-only): it stops, removes the
+  chat folders, starts again, and collection begins anew. When the database stays, its link to the
+  archive is cut first (`archive_progress`, `archive_state`, `messages.archive_part`).
+- `logs` removes the log archives and moves the archive watermark to now. Docker's own rotated log
+  files cannot be removed from here.
+- A step that fails does not stop the others; the alert and the result name which failed and why.

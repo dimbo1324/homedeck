@@ -34,6 +34,7 @@ pub mod secret;
 pub mod shutdown;
 pub mod subjects;
 pub mod time;
+pub mod tree;
 
 pub use error::{CommonError, Result};
 pub use secret::SecretString;
