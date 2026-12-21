@@ -115,6 +115,28 @@ chat again. The last line is either `All works.` or `It broke at "<step>"` with 
 
 ## A disk is full
 
+The disk watch looks at every volume behind the data folders every ten minutes and the bot
+tells you before it comes to this. There are two thresholds in `[storage]` of `server.toml`,
+in percent of the volume's size: `warn_free_percent` (default 10) and `critical_free_percent`
+(default 5); `0 < critical < warn <= 50`.
+
+What the bot says, in Russian: **"Мало места на диске"** (a warning) below the first threshold,
+**"Почти нет места на диске"** (critical) below the second. The message names the volume's free
+space and the threshold, what is kept on it (archive, backups, exports...), how much each of
+those folders takes (measured once a day, so a fresh install says that the sizes are not measured
+yet) and what can be freed. It speaks once, not at every pass:
+
+- a warning that turns critical is said again at once;
+- the same level is repeated after 24 hours if it still holds;
+- it stops, and speaks again only on a new fall, once the volume is 2 points above the warning
+  threshold; a critical one that has risen above the critical threshold by 2 points is quietly
+  downgraded to a warning;
+- on the archive disk, while the collector's own guard says the disk is below its low
+  watermark, the watch stays silent: the collector already stopped writing and said so.
+
+The morning report lists a volume below a threshold among its reasons, and the weekly report
+forecasts when each volume would fill at the rate of the last weeks.
+
 `/status` shows the free space of the data disk. Free it in this order, the safest first:
 
 1. **Docker's own data** (images, build cache): `docker system df`, then
