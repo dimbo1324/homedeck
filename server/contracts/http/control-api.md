@@ -36,6 +36,8 @@ heading or a period line keeps the stored ones.
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/v1/status` | — | `StatusReport` (carries the server `version`) |
+| GET | `/v1/secrets` | — | `SecretsReport` (names, verdicts, expiry dates; never a value) |
+| POST | `/v1/secrets/bot-token` | `BotTokenReport` | `Accepted` (the bot's own check of its token) |
 | GET | `/v1/chats` | — | `[ChatView]` |
 | POST | `/v1/chats` | `AddChat` | `ChatView` |
 | PATCH | `/v1/chats/{key}` | `UpdateChat` | `ChatView` |

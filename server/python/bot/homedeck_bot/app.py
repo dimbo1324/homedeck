@@ -16,7 +16,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.types import MenuButtonCommands
 from redis.asyncio import Redis
 
-from homedeck_bot import __version__
+from homedeck_bot import __version__, token_check
 from homedeck_bot.consumers import ALERT_SPEC, DIGEST_SPEC, AlertHandler, DigestHandler
 from homedeck_bot.context import BotContext
 from homedeck_bot.digest.publisher import DigestPublisher
@@ -141,6 +141,7 @@ async def run() -> int:
                     bus, ALERT_SPEC, AlertHandler(ctx, pool), sink, stop
                 ),
                 "scheduled-publisher": publisher.run_scheduler(stop),
+                "token-check": token_check.run(bot, control, stop),
                 "polling": _poll(dispatcher, bot, stop),
             },
         )

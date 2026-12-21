@@ -114,7 +114,7 @@ services:
     environment:
       HOMEDECK_SERVICE: control-api
       NATS_USER: svc
-    secrets: [pg_password, nats_password, internal_token]
+    secrets: [pg_password, nats_password, internal_token, litellm_key]
     volumes:
       - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
       - ${HOMEDECK_DATA:-D:/homedeck-data}/exports:/data/exports

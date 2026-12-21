@@ -701,6 +701,23 @@ class ChainFigure(Model):
     exhausted: int = 0
 
 
+class SecretView(Model):
+    name: str
+    verdict: str
+    since: str | None = None
+    expires_on: str | None = None
+    days_left: int | None = None
+
+
+class SecretsReport(Model):
+    checked_at: Timestamp | None = None
+    secrets: list[SecretView] = Field(default_factory=list[SecretView])
+
+
+class BotTokenReport(Model):
+    verdict: str
+
+
 class SpendingReport(Model):
     at: Timestamp
     day: str

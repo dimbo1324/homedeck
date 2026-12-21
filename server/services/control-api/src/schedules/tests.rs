@@ -30,6 +30,7 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
             "backup",
             "backup_check",
             "retention",
+            "secrets_check",
             "report_morning",
             "report_weekly",
             "golden",

@@ -21,6 +21,7 @@ mod reports;
 mod routes;
 mod scheduler;
 mod schedules;
+mod secret_watch;
 mod spending;
 mod startup;
 mod state;

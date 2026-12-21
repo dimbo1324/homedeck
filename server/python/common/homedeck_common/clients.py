@@ -17,6 +17,7 @@ from homedeck_common.api import (
     AskResponse,
     AuditRecord,
     BackupResult,
+    BotTokenReport,
     BuildDigest,
     ChatView,
     CheckRequest,
@@ -49,6 +50,7 @@ from homedeck_common.api import (
     ReindexRequest,
     RewriteDigest,
     SearchPage,
+    SecretsReport,
     ServiceHealth,
     SettingsPatch,
     SettingsView,
@@ -348,6 +350,13 @@ class ControlApiClient:
 
     async def usage(self, period: str) -> UsageReport:
         return _parse(UsageReport, await self._call("GET", "/v1/usage", params={"period": period}))
+
+    async def secrets(self) -> SecretsReport:
+        return _parse(SecretsReport, await self._call("GET", "/v1/secrets"))
+
+    async def report_bot_token(self, verdict: str) -> Accepted:
+        body = BotTokenReport(verdict=verdict)
+        return _parse(Accepted, await self._call("POST", "/v1/secrets/bot-token", body))
 
     async def spending(self) -> SpendingReport:
         return _parse(SpendingReport, await self._call("GET", "/v1/spending"))
