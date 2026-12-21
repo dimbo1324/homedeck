@@ -112,8 +112,9 @@ built-in schedules; `[storage] warn_free_percent` and `critical_free_percent`. D
 alert with the code `report_morning` or `report_weekly`: the bot must fetch the report from the API
 and must not collapse such an alert. Look first at: the upsert with `unnest … WITH ORDINALITY` in
 `reports/store.rs`, the weekly SQL casts, `observe()`'s type inference around `ReportError`.
-Missing: `hdctl report`; the Python mirror (`api.py`, `clients.py`); the bot (`/report`, the menu
-item, rendering, the `report_*` codes in `consumers.py`); every test (the `mod tests;` lines are to
+Built, unrun: the Python mirror (`api.py`, `clients.py`); the bot (`/report`, the menu item,
+`report_views.py`, the `report_*` codes in `consumers.py`, the fakes in `test_bot_dispatcher.py`).
+Missing: `hdctl report`; every test (the `mod tests;` lines are to
 be added with the files; `schedules/tests.rs` must expect two more default jobs);
 `server.toml.example`, `logging.md`, the runbook's disk section, `contracts/http/`.
 

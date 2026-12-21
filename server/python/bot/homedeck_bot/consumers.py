@@ -16,7 +16,7 @@ from aiogram.exceptions import (
     TelegramServerError,
 )
 
-from homedeck_bot import texts, views
+from homedeck_bot import report_views, texts, views
 from homedeck_bot.context import BotContext
 from homedeck_bot.digest.preview import send_preview
 from homedeck_bot.digest.publisher import DigestPublisher, PublishFatal, PublishRetry
@@ -24,6 +24,7 @@ from homedeck_bot.fmt import esc, fmt_dt
 from homedeck_bot.replies import send_html
 from homedeck_common import db, subjects
 from homedeck_common.bus import ConsumerSpec, Delivery, HandlerFatal, HandlerRetry
+from homedeck_common.api import ALERT_CODE_REPORT_MORNING, ALERT_CODE_REPORT_WEEKLY
 from homedeck_common.errors import ApiError
 from homedeck_common.events import Alert, DigestEvent
 from homedeck_common.logging import get_logger, process
@@ -150,6 +151,9 @@ class DigestHandler:
             raise HandlerFatal(str(error)) from error
 
 
+REPORT_CODES: Final = frozenset({ALERT_CODE_REPORT_MORNING, ALERT_CODE_REPORT_WEEKLY})
+
+
 class AlertHandler:
     def __init__(self, ctx: BotContext, pool: "asyncpg.Pool[Any]") -> None:
         self._ctx = ctx
@@ -170,6 +174,13 @@ class AlertHandler:
         except (asyncpg.PostgresError, OSError) as error:
             raise HandlerRetry(f"database: {type(error).__name__}") from error
         ctx = self._ctx
+        if envelope.payload.code in REPORT_CODES:
+            await self._deliver_report(envelope.payload)
+            try:
+                await db.first_time(self._pool, consumer, envelope.id)
+            except (asyncpg.PostgresError, OSError) as error:
+                log.warning("could not mark an alert handled", error_type=type(error).__name__)
+            return
         key = self.collapse_key(envelope.payload)
         send, repeats = await ctx.alerts.admit(key)
         if send:
@@ -186,3 +197,23 @@ class AlertHandler:
             await db.first_time(self._pool, consumer, envelope.id)
         except (asyncpg.PostgresError, OSError) as error:
             log.warning("could not mark an alert handled", error_type=type(error).__name__)
+
+    async def _deliver_report(self, alert: Alert) -> None:
+        """A scheduled report: the alert only names it, the report is fetched from the API and
+        sent whole. Never collapsed: each one is its own day's."""
+        ctx = self._ctx
+        details = alert.details if isinstance(alert.details, dict) else {}
+        weekly = alert.code == ALERT_CODE_REPORT_WEEKLY or details.get("kind") == "weekly"
+        control = ctx.control.for_actor("system")
+        try:
+            if weekly:
+                parts = report_views.weekly(await control.weekly_report(), ctx.tz)
+            else:
+                parts = [report_views.morning(await control.morning_report(), ctx.tz)]
+        except ApiError as error:
+            raise api_failure(error) from error
+        async with process("bot.event", level="debug", report="weekly" if weekly else "morning"):
+            for part in parts:
+                await to_owners(
+                    ctx.bot, ctx.owners, lambda owner, text=part: send_html(ctx.bot, owner, text)
+                )

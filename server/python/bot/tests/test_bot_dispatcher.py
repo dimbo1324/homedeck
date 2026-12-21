@@ -1,6 +1,7 @@
 """The whole dispatcher, as the running bot has it. aiogram attaches a router to one
 dispatcher only, so it is built once, by the one test that feeds it updates."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -35,8 +36,11 @@ from homedeck_common.api import (
     InterestsView,
     LogLines,
     MediaQueues,
+    MorningReport,
     SearchPage,
     UsageReport,
+    Verdict,
+    WeeklyReport,
 )
 from homedeck_common.settings import DigestMode
 
@@ -82,6 +86,16 @@ def wire_services(control: Any, agent: Any) -> None:
             "kept": 1,
             "logs": {"outcome": "skipped"},
         }
+    )
+    control.morning_report.return_value = MorningReport(
+        at=datetime(2026, 12, 21, 7, 0, tzinfo=UTC), verdict=Verdict.FINE
+    )
+    control.weekly_report.return_value = WeeklyReport(
+        at=datetime(2026, 12, 21, 7, 0, tzinfo=UTC),
+        week_from=datetime(2026, 12, 14, 7, 0, tzinfo=UTC),
+        week_to=datetime(2026, 12, 21, 7, 0, tzinfo=UTC),
+        history_days=3,
+        enough_history=False,
     )
     agent.hot_topics.return_value = []
     agent.search_messages.return_value = SearchPage(hits=[])

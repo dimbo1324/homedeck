@@ -23,7 +23,7 @@ GROUP_ITEMS: Final[dict[str, tuple[str, ...]]] = {
     "search_ask": ("search", "ask"),
     "digest_menu": ("digest", "digests"),
     "chats_menu": ("chats", "add", "pause", "resume"),
-    "stats": ("hot", "usage"),
+    "stats": ("hot", "usage", "report"),
     "upkeep": ("status", "jobs", "logs", "media", "trim", "backup", "cleanup"),
     "settings_menu": ("settings", "interests", "login", "logout"),
     "help_menu": ("help", "cancel"),

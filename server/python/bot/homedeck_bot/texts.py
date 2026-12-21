@@ -30,6 +30,7 @@ HELP: Final = (
     "/login — вход в Telegram (код вводить с пробелами)\n"
     "/logout — выйти из аккаунта сборщика\n"
     "/trim &lt;процент&gt; [чат] — урезать архив\n"
+    "/report — утренний и недельный отчёты системы\n"
     "/backup — резервная копия базы и архив логов сейчас\n"
     "/cleanup — удалить данные системы: выбранное или всё\n"
     "/logs &lt;сервис&gt; [N] — последние строки лога\n"
@@ -235,6 +236,7 @@ MENU_ITEM_LABELS: Final = {
     "resume": "▶ Продолжить сбор",
     "hot": "🔥 Горячие темы",
     "usage": "💸 Расход LLM",
+    "report": "📋 Отчёты системы",
     "status": "🩺 Состояние сервера",
     "jobs": "⏱ Расписание задач",
     "logs": "📜 Лог сервиса",
@@ -386,3 +388,103 @@ PRESET_PROBLEMS: Final = {
 }
 PRESET_RUNNING: Final = "Запускаю: «{title}»…"
 PRESET_GONE: Final = "Такого готового запроса больше нет. Откройте /prompts заново."
+
+
+# --- reports ---
+
+REPORT_PICK: Final = "<b>Отчёты системы</b>\nКакой показать?"
+REPORT_MORNING_BUTTON: Final = "☀️ Утренний"
+REPORT_WEEKLY_BUTTON: Final = "📈 Недельный"
+REPORT_MORNING_NOW_BUTTON: Final = "🔄 Собрать утренний сейчас"
+REPORT_WEEKLY_NOW_BUTTON: Final = "🔄 Собрать недельный сейчас"
+REPORT_BUILDING: Final = "Собираю отчёт, это может занять минуту…"
+REPORT_UNAVAILABLE: Final = "Отчёт не получилось получить, попробуйте позже."
+REPORT_MORNING_TITLE: Final = "<b>Утренний отчёт</b> · {when}"
+REPORT_WEEKLY_TITLE: Final = "<b>Недельный отчёт</b> · {from_} — {to}"
+REPORT_VERDICT_FINE: Final = "✅ <b>Всё в порядке.</b>"
+REPORT_VERDICT_LOOK: Final = "👀 <b>Стоит заглянуть:</b>"
+REPORT_UNKNOWN_FINDING: Final = "❔ {code}{details}"
+
+REPORT_REASONS: Final = {
+    "service_down": "Служба {subject} не отвечает.",
+    "disk_low": "На диске {subject} осталось мало места: {value}% свободно.",
+    "disk_critical": "Диск {subject} почти полон: {value}% свободно.",
+    "backup_missing": "Резервной копии ещё нет.",
+    "backup_old": "Последней резервной копии уже {value} ч.",
+    "backup_failed": "Последняя резервная копия не получилась.",
+    "restore_check_failed": "Учебное восстановление из копии не удалось.",
+    "restore_check_old": "Учебное восстановление давно не проверяли: {value} дн.",
+    "jobs_failed": "Задач с ошибкой за сутки: {value}.",
+    "processes_failing": "Процессов с ошибками за сутки: {value}.",
+    "queue_backlog": "Очередь {subject} копится: {value} в ожидании.",
+    "model_failures": "Модель {subject} часто отвечает ошибкой: {value}.",
+    "collection_stopped": "Сбор сообщений остановлен.",
+}
+REPORT_OBSERVATIONS: Final = {
+    "too_little_history": "Данных пока мало для сравнения: нужна хотя бы неделя с половиной.",
+    "process_failing": "Процесс {subject} падает: {value}% запусков.",
+    "process_slower": "Процесс {subject} стал медленнее в {value} раза.",
+    "process_slow": "Процесс {subject} самый медленный: {value} с на запуск.",
+    "failure_new": "Новая ошибка в процессе {subject}: {value} раз.",
+    "tool_unused": "Инструмент {subject} не использовался.",
+    "preset_unused": "Заготовка {subject} не использовалась.",
+    "command_unused": "Команда {subject} не использовалась.",
+    "fallbacks_high": "Модель {subject} часто заменяют запасной: {value}% ответов.",
+    "tokens_up": "Расход токенов у {subject} вырос на {value}%.",
+    "disk_full_soon": "Диск {subject} заполнится примерно через {value} дн.",
+    "database_growing": "База растёт: {value}% за неделю.",
+    "backups_growing": "Резервные копии растут: {value}% за неделю.",
+    "messages_dropped": "Сообщений за неделю стало меньше на {value}%.",
+}
+REPORT_HEAD_SERVICES: Final = "<b>Службы</b>"
+REPORT_HEAD_DISKS: Final = "<b>Диски</b>"
+REPORT_HEAD_BACKUP: Final = "<b>Копии</b>"
+REPORT_HEAD_FAILURES: Final = "<b>Ошибки за сутки</b>"
+REPORT_HEAD_QUEUES: Final = "<b>Очереди</b>"
+REPORT_HEAD_COLLECTED: Final = "<b>Собрано</b>"
+REPORT_HEAD_MODELS: Final = "<b>Модели за сутки</b>"
+REPORT_HEAD_NEXT: Final = "<b>Дальше по расписанию</b>"
+REPORT_BACKUP_LINE: Final = "Последняя: {when}, {size}, итог: {result}; хранится копий: {kept}."
+REPORT_BACKUP_NONE: Final = "Копий ещё не было."
+REPORT_RESTORE_OK: Final = "Учебное восстановление: удалось ({when})."
+REPORT_RESTORE_FAILED: Final = "Учебное восстановление: не удалось ({when})."
+REPORT_RESTORE_NONE: Final = "Учебное восстановление ещё не проводилось."
+REPORT_FAILURES_NONE: Final = "Ошибок не было."
+REPORT_FAILED_JOBS: Final = "Задач с ошибкой: {count}"
+REPORT_COLLECTED: Final = "Сообщений: {messages}, чатов: {chats}."
+REPORT_MODELS_UNKNOWN: Final = "Расход моделей прочитать не удалось."
+REPORT_MODEL_LINE: Final = "{model}: {requests} обращ., {tokens} ток., ошибок {failures}"
+REPORT_RESULT_WORDS: Final = {"ok": "успешно", "failed": "с ошибкой"}
+REPORT_WEEK_LOOK: Final = "<b>На что посмотреть</b>"
+REPORT_WEEK_NOTHING: Final = "Ничего примечательного."
+REPORT_WEEK_SLOWEST: Final = "<b>Самые медленные процессы</b>"
+REPORT_WEEK_SLOWER: Final = "<b>Стали медленнее</b>"
+REPORT_WEEK_FAILURES: Final = "<b>Частые ошибки</b>"
+REPORT_WEEK_NEW_FAILURES: Final = "<b>Новые ошибки</b>"
+REPORT_WEEK_USED: Final = "<b>Что используется</b>"
+REPORT_WEEK_TOOLS: Final = "Инструменты"
+REPORT_WEEK_COMMANDS: Final = "Команды"
+REPORT_WEEK_PRESETS: Final = "Заготовки"
+REPORT_WEEK_NEVER: Final = "ни разу: {names}"
+REPORT_WEEK_IDLE: Final = "затихли: {names}"
+REPORT_WEEK_MODELS: Final = "<b>Модели за неделю</b>"
+REPORT_WEEK_GROWTH: Final = "<b>Рост</b>"
+REPORT_WEEK_FORECAST: Final = "<b>Прогноз по дискам</b>"
+REPORT_SPEED_LINE: Final = "{process}: {runs} запусков, обычно {p50}, медленные {p95}"
+REPORT_SPEED_WAS: Final = " (раньше {was})"
+REPORT_FAILURE_LINE: Final = "{process} {error}: {count} из {runs} ({percent}%)"
+REPORT_WEEK_MODEL_LINE: Final = (
+    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, "
+    "токенов {tokens}"
+)
+REPORT_GROWTH_LINE: Final = "{subject}: {current}{change}"
+REPORT_GROWTH_NAMES: Final = {
+    "messages_per_week": "Сообщений за неделю",
+    "database": "База",
+    "backups": "Копии",
+    "logs": "Логи",
+}
+REPORT_FORECAST_LINE: Final = "{volume}: свободно {free}, убывает {lost} в день, {left}"
+REPORT_FORECAST_LEFT: Final = "хватит примерно на {days} дн."
+REPORT_FORECAST_STABLE: Final = "не убывает"
+REPORT_HISTORY: Final = "Истории: {days} дн."
