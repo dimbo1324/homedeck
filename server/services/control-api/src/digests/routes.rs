@@ -5,8 +5,8 @@ use knowledge_core::period::resolve_shorthand;
 use serde::Deserialize;
 use serde_json::Value;
 use server_common::api::{
-    Accepted, BuildDigest, DigestFeedback, DigestModeView, DigestPublished, DigestRendering,
-    DigestView, EditDigest, RewriteDigest,
+    Accepted, BuildDigest, DigestFeedback, DigestModeUpdate, DigestModeView, DigestPublished,
+    DigestRendering, DigestView, EditDigest, RewriteDigest,
 };
 use server_common::config::DigestMode;
 use server_common::digest_render;
@@ -17,7 +17,7 @@ use server_common::subjects;
 use server_db::settings::{self, keys};
 
 use super::export::write_copy_logged;
-use super::markdown::{self, apply_edit, header_of, mark_removed};
+use super::markdown::{self, apply_edit, edited_header, header_of, mark_removed};
 use super::store::{self, DigestRow};
 use crate::auth::Caller;
 use crate::chat_key;
@@ -294,7 +294,8 @@ pub(crate) async fn edit_content(
     }
     let items = apply_edit(&row.items, &body.content_md).map_err(ApiFailure::bad_request)?;
     let (from, to) = row.period();
-    let header = header_of(Some(&body.content_md), from, to, &state.zone);
+    let stored = header_of(row.content_md.as_deref(), from, to, &state.zone);
+    let header = edited_header(&body.content_md, stored);
     let mut edited = row.clone();
     edited.items = items.clone();
     let content = markdown::render(&header, &edited.items());
@@ -390,18 +391,10 @@ pub(crate) async fn get_mode(State(state): State<AppState>) -> ApiResult<DigestM
     }))
 }
 
-#[derive(Debug, Deserialize)]
-pub(crate) struct ModeUpdate {
-    mode: DigestMode,
-    auto_publish_after_hours: Option<u32>,
-    #[serde(default)]
-    confirm: bool,
-}
-
 pub(crate) async fn put_mode(
     State(state): State<AppState>,
     ApiQuery(query): ApiQuery<ConfirmQuery>,
-    ApiJson(body): ApiJson<ModeUpdate>,
+    ApiJson(body): ApiJson<DigestModeUpdate>,
 ) -> ApiResult<DigestModeView> {
     let current = effective::load(&state).await?;
     if body.mode == DigestMode::Auto && current.digest_mode != DigestMode::Auto {

@@ -170,17 +170,54 @@ fn a_login_reply_carries_the_step_and_the_problem_word_only() {
         problem: Some("wrong_code"),
         wait_seconds: Some(30),
     }));
-    let CollectorReply::Login { step, problem } = reply else {
+    let CollectorReply::Login {
+        step,
+        problem,
+        wait_seconds,
+    } = reply
+    else {
         panic!("not a login reply");
     };
-    assert_eq!(step, "need_password");
+    assert_eq!(step, "password_needed");
     assert_eq!(problem.as_deref(), Some("wrong_code"));
+    assert_eq!(wait_seconds, Some(30));
     let ok = reply_from(&CommandReply::Login(LoginReply {
         step: LoginStep::Authorized,
         problem: None,
         wait_seconds: None,
     }));
     assert!(matches!(ok, CollectorReply::Login { problem: None, .. }));
+}
+
+#[test]
+fn every_login_step_is_a_word_the_front_ends_know() {
+    let word = |step| match reply_from(&CommandReply::Login(LoginReply {
+        step,
+        problem: None,
+        wait_seconds: None,
+    })) {
+        CollectorReply::Login { step, .. } => step,
+        _ => panic!("not a login reply"),
+    };
+    assert_eq!(word(LoginStep::NeedPhone), "failed");
+    assert_eq!(word(LoginStep::NeedCode), "code_sent");
+    assert_eq!(word(LoginStep::NeedPassword), "password_needed");
+    assert_eq!(word(LoginStep::Authorized), "signed_in");
+}
+
+#[test]
+fn a_repaired_issue_says_so() {
+    let issue = CheckIssue {
+        chat_id: Some(-100),
+        folder: "x_-100".to_string(),
+        severity: Severity::Info,
+        message: "repaired: a torn last line".to_string(),
+    };
+    let CollectorReply::Checked { issues } = reply_from(&CommandReply::Checked(vec![issue])) else {
+        panic!("not a check reply");
+    };
+    assert!(issues[0].repaired);
+    assert_eq!(issues[0].detail, "repaired: a torn last line");
 }
 
 #[test]

@@ -109,6 +109,7 @@ async fn the_second_password_is_accepted_only_from_the_cli() {
         Box::new(|_, _| server_common::ctl::CollectorReply::Login {
             step: "signed_in".into(),
             problem: None,
+            wait_seconds: None,
         }),
     )
     .await;
@@ -163,6 +164,7 @@ async fn the_login_code_loses_its_separators_and_must_be_four_to_eight_digits() 
         Box::new(|_, _| server_common::ctl::CollectorReply::Login {
             step: "password_needed".into(),
             problem: None,
+            wait_seconds: None,
         }),
     )
     .await;
@@ -198,6 +200,7 @@ async fn the_phone_number_is_checked_and_normalised() {
         Box::new(|_, _| server_common::ctl::CollectorReply::Login {
             step: "code_sent".into(),
             problem: None,
+            wait_seconds: None,
         }),
     )
     .await;

@@ -161,6 +161,7 @@ class LoginPassword(Model):
 class LoginState(Model):
     step: str
     problem: str | None = None
+    wait_seconds: NonNegative | None = None
 
 
 # --- digests ---
@@ -190,6 +191,7 @@ class DigestView(Model):
     publish_at: Timestamp | None = None
     published_ids: list[int] = Field(default_factory=list[int])
     telegraph_url: str | None = None
+    title: str | None = None
 
 
 class BuildDigest(Model):
@@ -222,6 +224,12 @@ class DigestPublished(Model):
 class DigestModeView(Model):
     mode: DigestMode
     auto_publish_after_hours: NonNegative
+
+
+class DigestModeUpdate(Model):
+    mode: DigestMode
+    auto_publish_after_hours: NonNegative | None = None
+    confirm: bool = False
 
 
 class DigestRendering(Model):
@@ -313,6 +321,7 @@ class MediaStatusCount(Model):
     kind: str
     status: str
     count: int
+    reason: str | None = None
 
 
 class RecentError(Model):
@@ -374,6 +383,7 @@ class SettingsPatch(Model):
     auto_publish_after_hours: NonNegative | None = None
     default_target: str | None = None
     relevance_threshold: float | None = None
+    confirm: bool = False
 
 
 class SettingsView(Model):
@@ -465,6 +475,7 @@ class SearchHit(Model):
     date: Timestamp
     snippet: str
     link: str | None = None
+    link_public: bool = False
     kind: str = "text"
     copies: int = 1
     copy_chats: int = 1

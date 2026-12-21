@@ -23,8 +23,8 @@ from homedeck_bot.digest.publisher import DigestPublisher, PublishFatal, Publish
 from homedeck_bot.fmt import esc, fmt_dt
 from homedeck_bot.replies import send_html
 from homedeck_common import db, subjects
-from homedeck_common.bus import ConsumerSpec, Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.api import ALERT_CODE_REPORT_MORNING, ALERT_CODE_REPORT_WEEKLY
+from homedeck_common.bus import ConsumerSpec, Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.errors import ApiError
 from homedeck_common.events import Alert, DigestEvent
 from homedeck_common.logging import get_logger, process

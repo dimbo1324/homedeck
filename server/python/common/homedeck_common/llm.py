@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,18 +30,21 @@ class LlmError(CommonError):
 
 @dataclass(frozen=True, slots=True)
 class ChatMessage:
+    """`images` (data URLs) go after the text, in the OpenAI form of a multimodal message."""
+
     role: str
     content: str | None = None
     tool_calls: list[dict[str, Any]] | None = None
     tool_call_id: str | None = None
+    images: tuple[str, ...] = ()
 
     @classmethod
     def system(cls, text: str) -> ChatMessage:
         return cls("system", text)
 
     @classmethod
-    def user(cls, text: str) -> ChatMessage:
-        return cls("user", text)
+    def user(cls, text: str, images: Sequence[str] = ()) -> ChatMessage:
+        return cls("user", text, images=tuple(images))
 
     @classmethod
     def assistant(cls, text: str) -> ChatMessage:
@@ -48,7 +52,11 @@ class ChatMessage:
 
     def to_wire(self) -> dict[str, Any]:
         wire: dict[str, Any] = {"role": self.role}
-        if self.content is not None:
+        if self.images:
+            text = [] if self.content is None else [{"type": "text", "text": self.content}]
+            pictures = [{"type": "image_url", "image_url": {"url": url}} for url in self.images]
+            wire["content"] = [*text, *pictures]
+        elif self.content is not None:
             wire["content"] = self.content
         if self.tool_calls is not None:
             wire["tool_calls"] = self.tool_calls

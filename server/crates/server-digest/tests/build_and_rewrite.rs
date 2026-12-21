@@ -4,6 +4,7 @@ use pretty_assertions::assert_eq;
 use serde_json::json;
 use server_common::api::DigestItemView;
 use server_common::events::DigestRewriteJob;
+use server_common::ids::new_event_id;
 use server_digest::{DigestError, build, rewrite};
 use support::*;
 
@@ -46,7 +47,7 @@ async fn a_draft_is_built_with_public_links_only_and_no_mentions_or_numbers() {
     )
     .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     assert_eq!(status_of(&world.pool, id).await, "draft");
     let items = digest_items(&world.pool, id).await;
@@ -87,7 +88,7 @@ async fn a_local_only_chat_is_summarised_by_the_local_alias_only() {
     )
     .await;
 
-    build(&world.deps, &job()).await.unwrap();
+    build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     let all = world.llm.received_requests().await.unwrap();
     assert!(all.len() >= 2);
@@ -110,7 +111,9 @@ async fn without_a_local_model_a_private_chat_alone_reaches_no_model() {
     )
     .await;
 
-    let error = build(&world.deps, &job()).await.unwrap_err();
+    let error = build(&world.deps, &job(), &new_event_id())
+        .await
+        .unwrap_err();
 
     assert!(matches!(error, DigestError::NothingToReport));
     assert!(world.llm.received_requests().await.unwrap().is_empty());
@@ -140,7 +143,7 @@ async fn without_a_local_model_a_private_chat_is_left_out_and_the_public_one_is_
     )
     .await;
 
-    build(&world.deps, &job()).await.unwrap();
+    build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     for request in world.llm.received_requests().await.unwrap() {
         let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
@@ -164,7 +167,7 @@ async fn a_public_chat_uses_the_smart_alias() {
         json!({"title": "Д", "order": [1], "rubrics": {}}),
     )
     .await;
-    build(&world.deps, &job()).await.unwrap();
+    build(&world.deps, &job(), &new_event_id()).await.unwrap();
     for request in world.llm.received_requests().await.unwrap() {
         let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
         assert_eq!(body["model"], "smart");
@@ -195,7 +198,7 @@ async fn copying_a_private_chat_is_retried_stricter_then_replaced_by_an_extracti
     )
     .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     let item_requests = requests_with(&world.llm, ITEM_MARK).await;
     assert_eq!(item_requests.len(), 2);
@@ -231,7 +234,7 @@ async fn a_failing_editorial_pass_falls_back_to_the_period_title_and_item_rubric
         .mount(&world.llm)
         .await;
 
-    let id = build(&world.deps, &job()).await.unwrap();
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
 
     let content: String = sqlx::query_scalar("SELECT content_md FROM digests WHERE id = $1")
         .bind(id)
@@ -255,7 +258,9 @@ async fn an_unreachable_model_fails_the_digest_and_raises_the_alert() {
         .mount(&world.llm)
         .await;
 
-    let error = build(&world.deps, &job()).await.unwrap_err();
+    let error = build(&world.deps, &job(), &new_event_id())
+        .await
+        .unwrap_err();
 
     assert!(matches!(error, DigestError::Llm(_)) && error.is_transient());
     let (status, message): (String, Option<String>) =
@@ -280,7 +285,9 @@ async fn an_unreachable_model_fails_the_digest_and_raises_the_alert() {
 async fn nothing_to_report_fails_without_a_retry() {
     let world = world().await;
     add_chat(&world.pool, 1, Some("pubchat"), false).await;
-    let error = build(&world.deps, &job()).await.unwrap_err();
+    let error = build(&world.deps, &job(), &new_event_id())
+        .await
+        .unwrap_err();
     assert!(matches!(error, DigestError::NothingToReport) && !error.is_transient());
     assert_eq!(status_of(&world.pool, 1).await, "failed");
 }
@@ -315,7 +322,69 @@ async fn two_item_digest(world: &World) -> i64 {
         json!({"title": "Дайджест", "order": [1, 2], "rubrics": {}}),
     )
     .await;
-    build(&world.deps, &job()).await.unwrap()
+    build(&world.deps, &job(), &new_event_id()).await.unwrap()
+}
+
+async fn digests(world: &World) -> Vec<(i64, String)> {
+    sqlx::query_as("SELECT id, status FROM digests ORDER BY id")
+        .fetch_all(&world.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn the_same_job_delivered_again_keeps_the_draft_and_its_text() {
+    let world = world().await;
+    seed_public(&world).await;
+    mock_item(
+        &world.llm,
+        json!({"title": "Счета", "body": "Обсуждали счета.", "links": [], "rubric": "Главное"}),
+    )
+    .await;
+    mock_editorial(
+        &world.llm,
+        json!({"title": "Дайджест", "order": [1], "rubrics": {}}),
+    )
+    .await;
+    let first = build(&world.deps, &job(), "job-1").await.unwrap();
+    let calls = world.llm.received_requests().await.unwrap().len();
+
+    let second = build(&world.deps, &job(), "job-1").await.unwrap();
+
+    assert_eq!(second, first);
+    assert_eq!(digests(&world).await, vec![(first, "draft".to_string())]);
+    assert_eq!(world.llm.received_requests().await.unwrap().len(), calls);
+
+    sqlx::query("UPDATE digests SET status = 'rejected' WHERE id = $1")
+        .bind(first)
+        .execute(&world.pool)
+        .await
+        .unwrap();
+    assert_eq!(build(&world.deps, &job(), "job-1").await.unwrap(), first);
+    assert_eq!(digests(&world).await, vec![(first, "rejected".to_string())]);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_job_that_failed_is_retried_on_its_own_row() {
+    let world = world().await;
+    build(&world.deps, &job(), "job-1").await.unwrap_err();
+    seed_public(&world).await;
+    mock_item(
+        &world.llm,
+        json!({"title": "Счета", "body": "Обсуждали счета.", "links": [], "rubric": "Главное"}),
+    )
+    .await;
+    mock_editorial(
+        &world.llm,
+        json!({"title": "Дайджест", "order": [1], "rubrics": {}}),
+    )
+    .await;
+
+    let id = build(&world.deps, &job(), "job-1").await.unwrap();
+
+    assert_eq!(digests(&world).await, vec![(id, "draft".to_string())]);
 }
 
 #[tokio::test]
