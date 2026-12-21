@@ -8,7 +8,11 @@ Conventions used below:
 - `compose` means `docker compose` run in `server/deploy` (the folder with `.env`, which
   holds `COMPOSE_PROFILES`, `HOMEDECK_DATA` and `HOMEDECK_SECRETS`).
 - `hdctl` means `docker compose exec control-api hdctl …`: the command line lives in the
-  control API's image, where the internal token already is.
+  control API's image, where the internal token already is. `search`, `ask`, `rate` and `hot` call the
+  agent, so for them write `docker compose exec -e AGENT_URL=http://agent:8080 control-api hdctl …`.
+- On the host (`doctor`, `check`) `hdctl` is `cargo run -p hdctl --`, run anywhere below
+  `server\`, or the built binary. If `TAILSCALE_IP` in `.env` is not `127.0.0.1`, add
+  `--api http://<TAILSCALE_IP>:8080 --agent http://<TAILSCALE_IP>:8090`.
 - `<data>` is `HOMEDECK_DATA` (default `D:\homedeck-data`), `<secrets>` is `HOMEDECK_SECRETS`
   (default `C:\homedeck\secrets`).
 - Bot commands (`/status`, `/menu`, …) work only for the owner; `/menu` offers all of them as
@@ -30,8 +34,8 @@ docker compose logs -f --tail 100 <service>  # and follow it
   session, the bus). `docker compose down` without it is safe.
 - **Update**: `git pull`, then `docker compose up -d --build`. Database migrations run when the
   control API starts. After it, `/status` should show every service `🟢`.
-- **Logs**: in the bot, `/logs <service> [N]` (or `/menu` → Upkeep → Service log); in a
-  browser, Dozzle at `http://<TAILSCALE_IP>:8888` (profile `ops`). The `/status` view is the
+- **Logs**: in the bot, `/logs <service> [N]` (or `/menu` → «🛠 Обслуживание» → «📜 Лог сервиса»); in a
+  browser, Dozzle at `http://<TAILSCALE_IP>:8888`. Both need the profile `ops`. The `/status` view is the
   fastest check of the whole system. How the lines read: `logging.md`.
 - Services whose logs the bot may show: collector, indexer, control-api, agent, analytics,
   transcriber, enricher, vision, linker, bot, litellm, ollama, nats, valkey, postgres.
@@ -45,12 +49,12 @@ prints what to fix under each problem. It needs no token and no running service.
 
 ```powershell
 cd server\deploy
-hdctl doctor                      # on the host: Docker, folders, secrets, ports, clock
-docker compose exec control-api hdctl doctor     # inside: every service's /readyz
-docker compose exec agent hdctl doctor --models  # one tiny call per model alias
+cargo run -p hdctl -- doctor      # on the host: Docker, folders, secrets, ports, clock
+docker compose exec control-api hdctl doctor     # inside: /readyz of every service but the linker
+docker compose exec -e CONTROL_API_URL=http://control-api:8080 agent hdctl doctor --models  # one tiny call per model alias
 ```
 
-(On the host `hdctl` is `cargo run -p hdctl --` from `server\`, or the built binary.) Reading it:
+Reading it:
 
 - **`problem`** has a sentence under it saying what to do; do those first, from the top. The
   command exits with 1 while any problem is left, so it can also gate a script.
@@ -71,8 +75,8 @@ After `git pull` and `docker compose up -d --build`, run this on the host, from 
 (it writes into the archive folder, which a container mounts read-only):
 
 ```powershell
-hdctl check                 # from server\deploy or anywhere below the repository
-hdctl check --wait 300      # a slow machine: wait longer for the index
+cargo run -p hdctl -- check                 # from server\deploy
+cargo run -p hdctl -- check --wait 300      # a slow machine: wait longer for the index
 ```
 
 It writes an invented chat, waits until the indexer has read it, searches it in Russian, Spanish and
@@ -83,14 +87,15 @@ chat again. The last line is either `All works.` or `It broke at "<step>"` with 
   after a break too, so the archive and the index are left as they were.
 - **`skipped` is not a failure.** The question to the agent is skipped, with the reason, when no
   provider key file in the secrets folder is filled or the model gateway refuses (a refused key, a
-  spent quota). `hdctl doctor --models` says which.
+  spent quota). `doctor --models` (above) says which. Without the profile `ai` the searches are
+  skipped too.
 - **`Wait for the index` breaks**: the message names the indexer's state. `docker compose ps indexer`,
   then its log. A slow machine needs `--wait 300`.
-- **A search breaks while the index is fine**: the text index is behind, `hdctl reindex
-  --chat=-9000000000000001` rebuilds the chat's part of it.
+- **A search breaks while the index is fine**: read `docker compose logs --tail 50 indexer agent`,
+  then run the check again. (A reindex of the invented chat does nothing: it is already removed.)
 - **`Clean up` breaks**: run `hdctl check` again; it begins by clearing what is left. By hand: delete the
-  folder `homedeck_selfcheck_-9000000000000001` from `<data>\archive` (nothing else), then `hdctl check`
-  purges the index.
+  folder `homedeck_selfcheck_-9000000000000001` from `<data>\archive` (with storage parts: from the
+  `archive` folder of the part written to), nothing else, then the next `check` purges the index.
 - The invented chat is dated 2001 so that no report, digest or hot-topic window counts it while it
   exists; the empty month tables of 2001 stay in the database. Its link to `example.org` may be
   fetched once by the linker. Everything it adds is removed by `POST /v1/selfcheck/purge`, which
@@ -103,12 +108,13 @@ chat again. The last line is either `All works.` or `It broke at "<step>"` with 
 1. Is it running? `docker compose ps bot`. If not, `docker compose up -d bot`.
 2. `docker compose logs --tail 50 bot`.
    - `owner.telegram_ids is empty` — set it in `<data>\config\server.toml`, then
-     `docker compose up -d bot`.
+     `docker compose restart bot`.
    - Telegram refuses the token — it is wrong or was revoked: see "Change a token or a key".
    - It restarts in a loop — see "A service keeps restarting".
 3. Does the bot answer to anyone? A stranger gets no reply by design. Check that you write
-   from the account whose id is in `owner.telegram_ids`.
-4. The bot answers but a command fails with "server unavailable": the control API is down.
+   from the account whose id is in `owner.telegram_ids` (a new install has the example
+   `123456789` there). After changing it: `docker compose restart bot`.
+4. The bot answers but a command fails with «Сервер недоступен.»: the control API is down.
    `docker compose ps control-api`, then its logs.
 5. Postgres, NATS or Valkey unhealthy: `docker compose ps`, start with the one that is not
    `healthy`; the bot and every other service wait for them.
@@ -144,8 +150,8 @@ forecasts when each volume would fill at the rate of the last weeks.
    system drive; if that drive is the full one, this is where the space is.
 2. **Old backups** in `<data>\backups\postgres`: delete the oldest by hand. Before deleting
    anything, read `backups.md`.
-3. **Trim the archive** — irreversible: `/trim <percent> [chat]` (or `/menu` → Upkeep → Trim
-   the archive). It asks for a confirmation and removes the oldest records from the disk.
+3. **Trim the archive** — irreversible: `/trim <percent> [chat]` (or `/menu` → «🛠 Обслуживание»
+   → «✂️ Урезать архив», all chats). It asks for a confirmation and removes the oldest records from the disk.
 4. **Move the data folder** to a bigger disk: stop everything, copy `<data>`, set
    `HOMEDECK_DATA` in `deploy\.env`, `docker compose up -d`.
 
@@ -157,8 +163,7 @@ Logs rotate by themselves (`json-file`, 20 MB × 5 per container); they do not f
   seconds. The collector waits that long by itself and goes on; nothing needs restarting, and
   restarting only costs the wait again. If it happens every day, fewer chats collected at once
   helps: `/pause <chat>` for the least important.
-- **The session is signed out** (`/status` shows the collector in state `error` or
-  `not_configured`, or every chat shows an error): sign in again, with `/login` in the bot (the phone, then the
+- **The session is signed out** (`/status` shows the collector in state `need_login`): sign in again, with `/login` in the bot (the phone, then the
   code **typed with spaces**, `1 2 3 4 5`), or on the server
   `hdctl telegram login`, which also asks for the 2FA password the bot never asks.
 - **A chat does not collect**: `/chats` marks paused chats `⏸`; `/resume <chat>` continues. A
@@ -174,16 +179,19 @@ recreate the services that read it (a plain `restart` may keep the old value):
 | `bot_token.txt` (from @BotFather) | bot | `docker compose up -d --force-recreate bot` |
 | `tg_api_id.txt`, `tg_api_hash.txt` | collector | `docker compose up -d --force-recreate collector`, then sign in again |
 | `gemini_api_key.txt`, `groq_api_key.txt`, `openrouter_api_key.txt`, `mistral_api_key.txt` | litellm | `docker compose up -d --force-recreate litellm` |
-| `internal_token.txt`, `nats_password.txt`, `pg_password.txt` | every service | `docker compose up -d --force-recreate` (the whole stack); do not change `pg_password.txt` of an existing database without changing it in Postgres too |
+| `internal_token.txt`, `nats_password.txt`, `nats_linker_password.txt`, `litellm_key.txt`, `pg_password.txt` | several services | `docker compose up -d --force-recreate` (the whole stack); do not change `pg_password.txt` of an existing database without changing it in Postgres too |
 | `mcp_token.txt` | agent | `docker compose up -d --force-recreate agent` |
 
 ### A secret stops being valid
 
 The daily `secrets_check` job (07:30) asks each service whether its key is still accepted, and the
 bot checks its own token. When one is refused you get one alert `secret_invalid` naming it (never
-its value); it is not repeated while the secret stays bad. Then:
+its value); it is not repeated while the secret stays bad. A refused bot token cannot be announced
+in Telegram, the bot being the messenger: its log shows it. Then:
 
-1. `GET /v1/secrets` lists every secret with its verdict and since when (names only, never a value).
+1. `GET /v1/secrets` lists the secrets that can be checked (bot token, Telegram session, the four
+   provider keys) with verdict and since when, never a value:
+   `docker compose exec control-api sh -c 'curl -sS -H Authorization:\ Bearer\ $(cat /run/secrets/internal_token) -H X-Actor:cli http://localhost:8080/v1/secrets'`
 2. Issue a new key at the provider (BotFather, the model provider, my.telegram.org), write it to
    the one file of that secret in `<secrets>`, and recreate the service named in the table above.
 3. The next daily check says `secret_recovered` once; run `hdctl jobs run secrets_check` to not wait.
@@ -199,7 +207,8 @@ delete the message.
 
 The bot says "Бесплатные модели … исчерпаны" (alert `models_exhausted`), or answers are thinner
 than usual. Behind each alias LiteLLM tries a list of free models in turn (`router_settings.fallbacks`
-in `deploy/litellm/config.yaml`); when the first ones hit their per-minute or per-day limits, the
+in the file of `deploy/litellm` that `LITELLM_CONFIG` in `.env` names: `config.cloud.yaml`, or
+`config.yaml` with a local model); when the first ones hit their per-minute or per-day limits, the
 answer comes from a weaker one, or from none.
 
 1. `/spending` (or `hdctl spending`): the *Цепочки моделей* block says `degraded` (answers come from
@@ -208,11 +217,13 @@ answer comes from a weaker one, or from none.
 2. `docker compose logs --tail 100 litellm`: which provider answers 429 (rate limit) and which
    a key problem (401/403): see "Change a token or a key".
 3. Usually it passes by itself: the free tiers reset every minute or day. Meanwhile ask less, or
-   wait; digests and the link summaries skip their model step and say so in the log.
-4. If it keeps happening, add a provider to the chain in `config.yaml` (`docker compose up -d
+   wait. A digest for which no model wrote any item fails, a link summary is skipped; the log
+   says so.
+4. If it keeps happening, add a provider to the chain in that file (`docker compose up -d
    --force-recreate litellm`) or lower `rpm` of the first model so LiteLLM spreads the load
-   sooner. A paid model at the end of the chain is the owner's choice: list its alias in
-   `[spending] paid_aliases` first, so it has a limit.
+   sooner. A paid model at the end of the chain is the owner's choice: first list the chain's
+   alias (`smart` or `small`, no other cloud name is accepted) in `[spending] paid_aliases` and give
+   it a limit (`daily_tokens`). The limit counts the whole chain, free models included.
 5. When `exhausted_after_fallbacks` (default 2) is too early or too late for the length of your
    chain, change it in `[spending]`; it only decides when a reply counts as a worse answer.
 
@@ -263,15 +274,17 @@ never the low one; the limit is per alias, not per provider.
    - `server.toml` does not parse: the service names the key;
    - Postgres or NATS is not `healthy` yet: wait, or look at their logs;
    - out of memory: `docker stats --no-stream`; lower `PG_SHARED_BUFFERS` in `deploy\.env`, or
-     leave the profiles `media` and `local-llm` out of `COMPOSE_PROFILES`.
+     leave the profiles `media` and `local-llm` out of `COMPOSE_PROFILES`. Stop those services
+     first (`docker compose stop transcriber vision linker ollama`); without `local-llm` also set
+     `HOMEDECK_LOCAL_MODEL=off` and `LITELLM_CONFIG=config.cloud.yaml`.
 4. After the fix: `docker compose up -d <service>`.
 
 ## The search finds nothing
 
-1. Does the archive have the messages? `/chats` shows the count of each chat. No messages:
+1. Does the archive have the messages? `/chats`, then the chat's button, shows its count. No messages:
    see "Messages stop arriving".
 2. Are they indexed? `/status` lists the queues of the indexer and the enricher: a growing
-   `pending` means they are still working, wait; stuck at one number means a service is down
+   «ждут N» means they are still working, wait; stuck at one number means a service is down
    (`docker compose ps`).
 3. Is the period the problem? `/search words` without a period; "last week" is read in the
    timezone of `server.toml`.
@@ -295,13 +308,13 @@ never the low one; the limit is per alias, not per provider.
 Design: `docs/storage-parts.md`. `hdctl storage list` shows the parts and whether each disk is
 there; `/storage` in the bot shows the same.
 
-**The disk is full: add a disk.** Plug it in, then on the host:
+**The disk is full: add a disk.** Plug it in, then on the host, from the repository root:
 
 1. `powershell -ExecutionPolicy Bypass -File server\deploy\storage.ps1 add -Path E:\homedeck-part-2`.
    It lists every path it will create and asks; it creates the part's folders and `part.json`,
    attaches the part (not yet written to), writes `compose.storage.yaml` and recreates the
    containers (collection pauses for about a minute).
-2. `docker compose exec control-api hdctl storage switch 2` (or the button in `/storage`). It
+2. `docker compose exec control-api hdctl storage switch 2` (or «Писать в часть 2» in `/storage`). It
    shows a plan and asks. Backups and exports go to the new part from the next write; the archive
    is copied for the recent months of every chat, and collection goes on there from where it
    stopped. Nothing already written is moved or deleted.
@@ -315,15 +328,16 @@ itself when it ends: wait, then look at `hdctl storage list`; do not run it agai
 everything. Search, answers and digests go on, since they live in Postgres. What waits: media
 not yet transcribed or described (rows `deferred`, reason `part_offline`, taken up again by
 themselves when the disk is back), a full reindex, old backups. Nothing is deleted because a
-disk is missing. Plug it back in and run `refresh` again, or `attach -Number 1 -Path F:\...` when
+disk is missing. Plug it back in and run `refresh` again, or `attach -Number 2 -Path F:\...` (the part's number) when
 the drive letter changed. If the part was the one written to, collection stops with the status
 `part_offline` until it is back or until you switch to another part.
 
 **Unplugging on purpose.** `storage.ps1 detach -Number 2` (refused for a part that is written to, and for part 1, whose disk
 also holds the settings).
 
-**One archive out of all the parts.** `hdctl storage join --to <empty folder>` writes an
-ordinary archive that homedeck's desktop opens; the parts are never changed.
+**One archive out of all the parts.** `hdctl storage join --to /data/exports/joined` (a new or
+empty folder; on Windows it appears as `<data>\exports\joined`) writes an ordinary archive that
+homedeck's desktop opens; the parts are never changed.
 
 The database lives in Docker's disk image and cannot continue on a second Windows disk by
 itself: Docker Desktop, Settings, Resources, Disk image location moves it as a whole (take a
@@ -358,7 +372,7 @@ can be started now with `hdctl backup now`.
 
 ## Cleanup (remove data)
 
-Owner's button only: `/cleanup` in the bot (or `/menu` > upkeep) or `hdctl cleanup --logs --backups
+Owner's button only: `/cleanup` in the bot (or `/menu` → «🛠 Обслуживание» → «🧹 Очистка данных») or `hdctl cleanup --logs --backups
 ...`. Targets: `database`, `logs`, `backups`, `archive`, `exports`, in any combination. First a plan
 (what goes, what stays, what it means) and a token valid ten minutes; then the confirmation. Removing
 all five also needs the typed phrase `УДАЛИТЬ ВСЁ`. Refused while a backup or a restore check runs.
