@@ -5,7 +5,9 @@ use serde_json::json;
 use server_common::config::{DigestSchedule, ScheduleOverride, ServerConfig};
 use server_db::to_db;
 
-use super::{BACKUP_JOB, Misfire, ScheduleRow, build_specs};
+use super::{
+    BACKUP_JOB, Misfire, REPORT_MORNING_JOB, REPORT_WEEKLY_JOB, ScheduleRow, build_specs,
+};
 use crate::cron::CronSchedule;
 
 fn names(config: &ServerConfig) -> Vec<String> {
@@ -29,6 +31,8 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
             "topics",
             "backup",
             "backup_check",
+            "report_morning",
+            "report_weekly",
             "golden",
             "digest.weekly"
         ]
@@ -50,6 +54,54 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
         "the golden set waits for stage 5"
     );
     assert_eq!(by_name("golden").misfire, Misfire::Skip);
+}
+
+#[test]
+fn the_reports_are_scheduled_with_a_catch_up_window_and_name_their_kind() {
+    let specs = build_specs(&ServerConfig::default()).expect("specs");
+    let by_name = |name: &str| specs.iter().find(|spec| spec.name == name).expect("a job");
+    let morning = by_name(REPORT_MORNING_JOB);
+    assert_eq!(morning.cron, "0 0 8 * * *");
+    assert!(morning.enabled);
+    assert_eq!(morning.misfire, Misfire::RunOnce);
+    assert_eq!(morning.max_catchup, Some(Duration::from_secs(12 * 3600)));
+    assert_eq!(
+        morning.payload,
+        json!({ "kind": "report", "report": "morning" })
+    );
+    let weekly = by_name(REPORT_WEEKLY_JOB);
+    assert_eq!(weekly.cron, "0 0 9 * * 1");
+    assert!(weekly.enabled);
+    assert_eq!(weekly.misfire, Misfire::RunOnce);
+    assert_eq!(weekly.max_catchup, Some(Duration::from_secs(2 * 24 * 3600)));
+    assert_eq!(
+        weekly.payload,
+        json!({ "kind": "report", "report": "weekly" })
+    );
+}
+
+#[test]
+fn a_report_may_be_moved_or_switched_off_by_an_override() {
+    let config = ServerConfig {
+        schedules: vec![
+            ScheduleOverride {
+                name: REPORT_MORNING_JOB.into(),
+                cron: Some("0 30 7 * * *".into()),
+                enabled: None,
+            },
+            ScheduleOverride {
+                name: REPORT_WEEKLY_JOB.into(),
+                cron: None,
+                enabled: Some(false),
+            },
+        ],
+        ..ServerConfig::default()
+    };
+    let specs = build_specs(&config).expect("specs");
+    let by_name = |name: &str| specs.iter().find(|spec| spec.name == name).expect("a job");
+    assert_eq!(by_name(REPORT_MORNING_JOB).cron, "0 30 7 * * *");
+    assert!(by_name(REPORT_MORNING_JOB).enabled);
+    assert!(!by_name(REPORT_WEEKLY_JOB).enabled);
 }
 
 #[test]
