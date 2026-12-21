@@ -1,5 +1,8 @@
 use serde_json::to_value;
-use server_common::api::{Accepted, BackupResult, JobView, ReindexRequest, StatusReport};
+use server_common::api::{
+    Accepted, BackupCheckRequest, BackupCheckResult, BackupList, BackupResult, BackupSummary,
+    JobView, ReindexRequest, StatusReport,
+};
 
 use super::Context;
 use crate::error::CliError;
@@ -194,15 +197,104 @@ pub(crate) async fn backup_now(context: &Context) -> Result<(), CliError> {
             crate::client::LONG * 15,
         )
         .await?;
-    context.show(value, |result: BackupResult| {
+    context.show(value, render_backup)
+}
+
+fn render_backup(result: BackupResult) -> String {
+    let mut out = format!(
+        "Backup {} written to {} ({} in {} volume(s), {} pieces, {} rows, {:.1} s); {} kept.",
+        result.id,
+        result.folder,
+        bytes(result.bytes),
+        result.volumes.len(),
+        result.pieces,
+        result.rows,
+        result.took_s,
+        result.kept
+    );
+    let logs = &result.logs;
+    out.push_str(&format!("\nLogs: {}", logs.outcome));
+    match (&logs.folder, &logs.reason) {
+        (Some(folder), _) => out.push_str(&format!(
+            ", {} lines in {} file(s), {} volume(s), {} to {folder}; {} kept.",
+            logs.lines,
+            logs.files,
+            logs.volumes,
+            bytes(logs.bytes),
+            logs.kept
+        )),
+        (None, Some(reason)) => out.push_str(&format!(" ({reason})")),
+        (None, None) => {}
+    }
+    out
+}
+
+pub(crate) async fn backup_list(context: &Context) -> Result<(), CliError> {
+    let value = context.client.get(&["v1", "backups"], &[]).await?;
+    context.show(value, |list: BackupList| {
+        let section = |title: &str, summaries: &[BackupSummary]| {
+            let rows: Vec<Vec<String>> = summaries
+                .iter()
+                .map(|summary| {
+                    vec![
+                        summary.id.clone(),
+                        time(summary.finished_at),
+                        summary.volumes.to_string(),
+                        bytes(summary.bytes),
+                        summary.server_version.clone(),
+                    ]
+                })
+                .collect();
+            format!(
+                "{title}\n{}",
+                table(&["id", "finished", "volumes", "size", "server"], &rows)
+            )
+        };
         format!(
-            "Backup written to {} ({}, {:.1} s); {} kept.",
-            result.file,
-            bytes(result.bytes),
-            result.took_s,
-            result.kept
+            "{}\n\n{}",
+            section("Database backups", &list.postgres),
+            section("Log archives", &list.logs)
         )
     })
+}
+
+pub(crate) async fn backup_check(context: &Context, id: Option<String>) -> Result<(), CliError> {
+    let body = to_value(BackupCheckRequest { id }).map_err(CliError::other)?;
+    let value = context
+        .client
+        .call(
+            crate::client::Target::Api,
+            reqwest::Method::POST,
+            &["v1", "backup", "check"],
+            &[],
+            Some(body),
+            crate::client::LONG * 15,
+        )
+        .await?;
+    let passed = value.get("ok").and_then(serde_json::Value::as_bool) == Some(true);
+    context.show(value, render_check)?;
+    if passed {
+        Ok(())
+    } else {
+        Err(CliError::other("the backup did not pass the restore check"))
+    }
+}
+
+fn render_check(result: BackupCheckResult) -> String {
+    let mut out = format!(
+        "Backup {}: {} ({} volumes, {} pieces, {} tables, {} rows, {:.1} s)",
+        result.id,
+        if result.ok { "restores" } else { "FAILS" },
+        result.volumes,
+        result.pieces,
+        result.tables,
+        result.rows,
+        result.took_s
+    );
+    for failure in &result.failures {
+        out.push_str(&format!("\n  - {failure}"));
+    }
+    out
 }
 
 #[cfg(test)]

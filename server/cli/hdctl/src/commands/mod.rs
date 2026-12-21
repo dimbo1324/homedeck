@@ -115,6 +115,8 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Jobs(JobsCommand::Run { name }) => ops::jobs_run(context, &name).await,
         Command::Reindex { chat, from } => ops::reindex(context, chat, from).await,
         Command::Backup(BackupCommand::Now) => ops::backup_now(context).await,
+        Command::Backup(BackupCommand::List) => ops::backup_list(context).await,
+        Command::Backup(BackupCommand::Check { id }) => ops::backup_check(context, id).await,
     }
 }
 

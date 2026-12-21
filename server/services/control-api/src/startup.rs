@@ -21,6 +21,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::{Mutex, RwLock};
 use tokio_util::task::TaskTracker;
 
+use crate::backup::PgTools;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
 use crate::{collector, digests, library_sync, monitor, routes, scheduler, schedules};
 
@@ -54,6 +55,8 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         down_alerted: Mutex::new(HashMap::new()),
         quiet_until: AtomicI64::new(0),
         backup_lock: Mutex::new(()),
+        check_lock: Mutex::new(()),
+        pg_tools: PgTools::default(),
         tasks: TaskTracker::new(),
         cancel: cancel.clone(),
         pool: pool.clone(),
@@ -168,6 +171,7 @@ fn docker_config() -> DockerConfig {
             .unwrap_or_else(|| default.to_string())
     };
     DockerConfig {
+        enabled: std::env::var("DOCKER_PROXY_URL").map_or(true, |value| !value.trim().is_empty()),
         base_url: non_empty("DOCKER_PROXY_URL", DEFAULT_DOCKER_PROXY)
             .trim_end_matches('/')
             .to_string(),

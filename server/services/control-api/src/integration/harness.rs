@@ -25,11 +25,29 @@ use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
 use wiremock::MockServer;
 
+use crate::backup::PgTools;
 use crate::routes;
 use crate::schedules;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
 
 pub(crate) const TOKEN: &str = "integration-test-token";
+
+pub(crate) struct Options {
+    pub(crate) config: ServerConfig,
+    /// Other ways to start `pg_dump` and `pg_restore` than inside the Postgres container.
+    pub(crate) tools: Option<PgTools>,
+    pub(crate) docker_enabled: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            config: ServerConfig::default(),
+            tools: None,
+            docker_enabled: true,
+        }
+    }
+}
 
 pub(crate) struct Harness {
     pub(crate) state: AppState,
@@ -44,6 +62,15 @@ impl Harness {
     /// Starts both containers, migrates, provisions the streams, seeds the schedules and builds
     /// the real router over a state that points at them.
     pub(crate) async fn start() -> Self {
+        Self::start_with(Options::default()).await
+    }
+
+    pub(crate) async fn start_with(options: Options) -> Self {
+        let Options {
+            config,
+            tools,
+            docker_enabled,
+        } = options;
         let postgres = Postgres::default()
             .with_name("pgvector/pgvector")
             .with_tag("pg17")
@@ -93,7 +120,6 @@ impl Harness {
         std::fs::create_dir_all(&paths.config).expect("a config directory");
         std::fs::create_dir_all(&paths.archive).expect("an archive directory");
         let docker = MockServer::start().await;
-        let config = ServerConfig::default();
         let zone = config.timezone();
         let env = ServiceEnv {
             service: SERVICE.into(),
@@ -116,6 +142,7 @@ impl Harness {
             docker: DockerConfig {
                 base_url: docker.uri(),
                 project: "homedeck-server".into(),
+                enabled: docker_enabled,
             },
             started: Instant::now(),
             collector: RwLock::new(None),
@@ -123,6 +150,8 @@ impl Harness {
             down_alerted: Mutex::new(HashMap::new()),
             quiet_until: AtomicI64::new(0),
             backup_lock: Mutex::new(()),
+            check_lock: Mutex::new(()),
+            pg_tools: tools.unwrap_or_else(|| PgTools::in_container(postgres.id())),
             tasks: TaskTracker::new(),
             cancel: CancellationToken::new(),
             pool,

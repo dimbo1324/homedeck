@@ -1,7 +1,10 @@
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use jiff::Timestamp;
-use server_common::api::{Accepted, BackupResult, JobView, ReindexRequest};
+use server_common::api::{
+    Accepted, BackupCheckRequest, BackupCheckResult, BackupList, BackupResult, JobView,
+    ReindexRequest,
+};
 use server_common::events::{Envelope, ReindexJob};
 use server_common::ids::new_event_id;
 use server_common::subjects;
@@ -83,4 +86,15 @@ pub(crate) async fn reindex(
 
 pub(crate) async fn backup_now(State(state): State<AppState>) -> ApiResult<BackupResult> {
     Ok(Json(backup::run(&state).await?))
+}
+
+pub(crate) async fn backup_list(State(state): State<AppState>) -> ApiResult<BackupList> {
+    Ok(Json(backup::list(&state).await?))
+}
+
+pub(crate) async fn backup_check(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<BackupCheckRequest>,
+) -> ApiResult<BackupCheckResult> {
+    Ok(Json(backup::check::run(&state, body.id).await?))
 }

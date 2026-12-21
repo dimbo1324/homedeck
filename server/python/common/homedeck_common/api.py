@@ -248,11 +248,64 @@ class ReindexRequest(Model):
     from_: str | None = Field(default=None, alias="from")
 
 
-class BackupResult(Model):
+class BackupVolumeView(Model):
+    number: NonNegative
     file: str
+    bytes: NonNegative
+    sha256: str
+
+
+class LogArchiveResult(Model):
+    outcome: str
+    id: str | None = None
+    folder: str | None = None
+    volumes: NonNegative = 0
+    files: NonNegative = 0
+    lines: NonNegative = 0
+    bytes: NonNegative = 0
+    kept: NonNegative = 0
+    reason: str | None = None
+
+
+class BackupResult(Model):
+    id: str
+    folder: str
+    volumes: list[BackupVolumeView] = Field(default_factory=list[BackupVolumeView])
+    pieces: NonNegative
+    rows: NonNegative
     bytes: NonNegative
     took_s: float
     kept: NonNegative
+    logs: LogArchiveResult
+
+
+class BackupSummary(Model):
+    id: str
+    started_at: Timestamp
+    finished_at: Timestamp
+    volumes: NonNegative
+    bytes: NonNegative
+    server_version: str
+
+
+class BackupList(Model):
+    postgres: list[BackupSummary] = Field(default_factory=list[BackupSummary])
+    logs: list[BackupSummary] = Field(default_factory=list[BackupSummary])
+
+
+class BackupCheckRequest(Model):
+    id: str | None = None
+
+
+class BackupCheckResult(Model):
+    id: str
+    ok: bool
+    volumes: NonNegative
+    pieces: NonNegative
+    tables: NonNegative
+    rows: NonNegative
+    took_s: float
+    failures: list[str] = Field(default_factory=list[str])
 
 
 class MediaStatusCount(Model):

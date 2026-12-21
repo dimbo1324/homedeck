@@ -1,41 +1,33 @@
-//! The nightly Postgres backup: `pg_dump -Fc` into `backups/postgres/YYYY-MM-DD.dump`, the
-//! newest fourteen kept.
+//! Backups of the database and of the logs (Q72 item 1): zip volumes no larger than
+//! `[backup] max_volume_bytes`, each opening on its own, with a manifest beside them.
+//! `docs/backups.md` describes the layout and how to restore from the zips alone.
 
-use std::process::Stdio;
 use std::time::Instant;
 
-use jiff::Timestamp;
-use server_common::api::BackupResult;
-use server_common::logging::{note, observe};
+use server_common::api::{
+    BackupList, BackupResult, BackupSummary, BackupVolumeView, LogArchiveResult,
+};
+use server_common::logging::observe;
 use server_common::process;
-use tokio::process::Command;
 
-use crate::failure::ApiFailure;
-use crate::input::clip;
+use self::logs::LogOutcome;
+use self::manifest::{Kind, Manifest};
 use crate::state::AppState;
 
-const KEEP: usize = 14;
-const STDERR_CHARS: usize = 500;
+pub(crate) mod check;
+pub(crate) mod database;
+mod error;
+pub(crate) mod logs;
+pub(crate) mod manifest;
+mod pack;
+mod pgtools;
+mod retention;
+mod snapshot;
 
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum BackupError {
-    #[error("a backup is already running")]
-    Busy,
-    #[error("backup files: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("pg_dump failed: {0}")]
-    Dump(String),
-}
+pub(crate) use error::BackupError;
+pub(crate) use pgtools::PgTools;
 
-impl From<BackupError> for ApiFailure {
-    fn from(error: BackupError) -> Self {
-        match error {
-            BackupError::Busy => ApiFailure::conflict("a backup is already running"),
-            other => ApiFailure::internal(other),
-        }
-    }
-}
-
+/// The database backup, then the log archive; a failed archive does not undo the backup.
 pub(crate) async fn run(state: &AppState) -> Result<BackupResult, BackupError> {
     observe(process!("control.backup"), dump(state)).await
 }
@@ -46,67 +38,111 @@ async fn dump(state: &AppState) -> Result<BackupResult, BackupError> {
         .try_lock()
         .map_err(|_| BackupError::Busy)?;
     let started = Instant::now();
-    let directory = state.env.paths.backups.join("postgres");
-    tokio::fs::create_dir_all(&directory).await?;
-
-    let date = Timestamp::now()
-        .to_zoned(state.zone.clone())
-        .strftime("%Y-%m-%d")
-        .to_string();
-    let target = directory.join(format!("{date}.dump"));
-    let partial = directory.join(format!("{date}.dump.partial"));
-    let postgres = &state.postgres;
-
-    let output = Command::new("pg_dump")
-        .arg("--format=custom")
-        .arg("--no-password")
-        .args(["--host", &postgres.host])
-        .args(["--port", &postgres.port.to_string()])
-        .args(["--username", &postgres.user])
-        .args(["--dbname", &postgres.database])
-        .arg("--file")
-        .arg(&partial)
-        .env("PGPASSWORD", postgres.password.expose())
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await?;
-    if !output.status.success() {
-        let _ = tokio::fs::remove_file(&partial).await;
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(BackupError::Dump(clip(stderr.trim(), STDERR_CHARS)));
-    }
-    tokio::fs::rename(&partial, &target).await?;
-    let bytes = tokio::fs::metadata(&target).await?.len();
-    let kept = prune(&directory).await?;
-    note("bytes", bytes);
-    note("kept", kept);
+    let finished = database::run(state).await?;
+    let root = state.env.paths.backups.join(Kind::Postgres.directory());
+    let kept = retention::prune(&root, state.config.backup.keep).await?;
+    let logs = match logs::archive(state).await {
+        Ok(outcome) => log_result(outcome),
+        Err(error) => {
+            tracing::warn!(%error, "the log archive failed");
+            LogArchiveResult {
+                outcome: "failed".to_string(),
+                reason: Some(error.to_string()),
+                ..empty_logs()
+            }
+        }
+    };
+    let manifest = finished.manifest;
     Ok(BackupResult {
-        file: target.display().to_string(),
-        bytes,
+        id: manifest.id.clone(),
+        folder: finished.folder.display().to_string(),
+        volumes: volume_views(&manifest),
+        pieces: manifest.piece_count(),
+        rows: manifest.tables.iter().map(|table| table.rows).sum(),
+        bytes: manifest.bytes(),
         took_s: started.elapsed().as_secs_f64(),
         kept,
+        logs,
     })
 }
 
-/// Deletes all but the newest [`KEEP`] dumps (the date in the name orders them) and returns
-/// how many remain.
-async fn prune(directory: &std::path::Path) -> Result<usize, BackupError> {
-    let mut names = Vec::new();
-    let mut entries = tokio::fs::read_dir(directory).await?;
-    while let Some(entry) = entries.next_entry().await? {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".dump") && entry.file_type().await?.is_file() {
-            names.push(name);
+fn volume_views(manifest: &Manifest) -> Vec<BackupVolumeView> {
+    manifest
+        .volumes
+        .iter()
+        .map(|volume| BackupVolumeView {
+            number: volume.number,
+            file: volume.file.clone(),
+            bytes: volume.bytes,
+            sha256: volume.sha256.clone(),
+        })
+        .collect()
+}
+
+fn empty_logs() -> LogArchiveResult {
+    LogArchiveResult {
+        outcome: "skipped".to_string(),
+        id: None,
+        folder: None,
+        volumes: 0,
+        files: 0,
+        lines: 0,
+        bytes: 0,
+        kept: 0,
+        reason: None,
+    }
+}
+
+fn log_result(outcome: LogOutcome) -> LogArchiveResult {
+    match outcome {
+        LogOutcome::Skipped(reason) => LogArchiveResult {
+            reason: Some(reason),
+            ..empty_logs()
+        },
+        LogOutcome::Archived {
+            manifest,
+            folder,
+            kept,
+        } => LogArchiveResult {
+            outcome: "ok".to_string(),
+            id: Some(manifest.id.clone()),
+            folder: Some(folder.display().to_string()),
+            volumes: manifest.volumes.len(),
+            files: manifest.piece_count(),
+            lines: manifest.pieces().filter_map(|piece| piece.rows).sum(),
+            bytes: manifest.bytes(),
+            kept,
+            reason: None,
+        },
+    }
+}
+
+pub(crate) async fn list(state: &AppState) -> Result<BackupList, BackupError> {
+    Ok(BackupList {
+        postgres: summaries(state, Kind::Postgres).await?,
+        logs: summaries(state, Kind::Logs).await?,
+    })
+}
+
+async fn summaries(state: &AppState, kind: Kind) -> Result<Vec<BackupSummary>, BackupError> {
+    let root = state.env.paths.backups.join(kind.directory());
+    let mut summaries = Vec::new();
+    for id in retention::finished(&root).await? {
+        match retention::read_manifest(&root, &id).await {
+            Ok(manifest) => summaries.push(BackupSummary {
+                id,
+                started_at: manifest.started_at,
+                finished_at: manifest.finished_at,
+                volumes: manifest.volumes.len(),
+                bytes: manifest.bytes(),
+                server_version: manifest.server_version,
+            }),
+            Err(error) => {
+                tracing::warn!(%error, backup = %id, "a backup folder has no readable manifest")
+            }
         }
     }
-    names.sort_unstable_by(|a, b| b.cmp(a));
-    for stale in names.iter().skip(KEEP) {
-        if let Err(error) = tokio::fs::remove_file(directory.join(stale)).await {
-            tracing::warn!(%error, file = %stale, "could not delete an old backup");
-        }
-    }
-    Ok(names.len().min(KEEP))
+    Ok(summaries)
 }
 
 #[cfg(test)]

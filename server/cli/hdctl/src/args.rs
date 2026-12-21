@@ -169,8 +169,15 @@ pub(crate) enum JobsCommand {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum BackupCommand {
-    /// Dump Postgres now.
+    /// Back up Postgres into volumes now, then archive the logs.
     Now,
+    /// The backups on disk, the newest first.
+    List,
+    /// Restore a backup into a throwaway database and compare it with its manifest.
+    Check {
+        /// The backup's id (see `backup list`); the newest when omitted.
+        id: Option<String>,
+    },
 }
 
 #[cfg(test)]

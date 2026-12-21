@@ -57,6 +57,11 @@ max_text_chars = 20_000
 js_fallback_below_chars = 300
 youtube_audio = false
 
+[backup]
+max_volume_bytes = 4_000_000_000   # no zip is larger (1_000_000 to 4_000_000_000), so a volume fits a Telegram message
+keep = 14                          # database backups kept, the newest first
+keep_logs = 0                      # log archives kept; 0 keeps them all, for the project's history
+
 [search]
 rrf_k = 60.0
 max_results = 50

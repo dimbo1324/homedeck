@@ -73,7 +73,17 @@ SETTINGS = {
     "relevance_threshold": 0.45,
     "schedules": [JOB_VIEW],
 }
-BACKUP = {"file": "f.dump", "bytes": 10, "took_s": 1.5, "kept": 14}
+BACKUP = {
+    "id": "2026-12-20T03-00-00Z",
+    "folder": "/data/backups/postgres/2026-12-20T03-00-00Z",
+    "volumes": [{"number": 1, "file": "homedeck-db-x-001.zip", "bytes": 10, "sha256": "ab"}],
+    "pieces": 3,
+    "rows": 7,
+    "bytes": 10,
+    "took_s": 1.5,
+    "kept": 14,
+    "logs": {"outcome": "skipped", "reason": "no Docker proxy is configured"},
+}
 LOGS = {"service": "bot", "lines": ["a", "b"]}
 
 Call = Callable[[ControlApiClient], Awaitable[Any]]

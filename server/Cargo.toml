@@ -105,6 +105,9 @@ jiff = { version = "0.2", features = ["serde"] }
 jiff-sqlx = { version = "0.2", features = ["postgres"] }
 ulid = { version = "1", features = ["serde"] }
 sha2 = "0.10"
+# Backup volumes. The same major as the desktop's archives, deflate only (no encryption, no
+# other codecs).
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 hex = "0.4"
 # xxHash: MIT. (`xxhash-rust` is BSL-1.0, which `deny.toml` does not allow.)
 twox-hash = { version = "2", default-features = false, features = ["xxhash64", "std"] }
