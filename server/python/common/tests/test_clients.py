@@ -653,6 +653,7 @@ class TestAgent:
         http.add(
             json={
                 "conversation_id": "c1",
+                "answer_id": 41,
                 "answer_md": "text [1]",
                 "citations": [
                     {
@@ -687,6 +688,40 @@ class TestAgent:
         assert answer.unverified_citations == ["[9]"]
         assert answer.cached
         assert answer.took_ms == 1500
+        assert answer.answer_id == 41
+
+    @pytest.mark.parametrize(
+        ("action", "wire", "reply", "expected"),
+        [
+            (api.RateAction.UP, "up", "up", api.Rating.UP),
+            (api.RateAction.DOWN, "down", "down", api.Rating.DOWN),
+            (api.RateAction.WITHDRAW, "none", None, None),
+        ],
+    )
+    async def test_rating_an_answer_posts_the_button_and_reads_the_rating(
+        self,
+        agent: AgentClient,
+        http: Recorder,
+        action: api.RateAction,
+        wire: str,
+        reply: str | None,
+        expected: api.Rating | None,
+    ) -> None:
+        http.add(json={"answer_id": 41, "rating": reply})
+        answer = await agent.rate_answer(41, action)
+        assert http.last.method == "POST"
+        assert http.last.url.path == "/v1/answers/41/rating"
+        assert http.last.headers["x-actor"] == "tg:1"
+        assert json.loads(http.last.content) == {"rating": wire}
+        assert (answer.answer_id, answer.rating) == (41, expected)
+
+    async def test_rating_a_missing_answer_is_an_api_error(
+        self, agent: AgentClient, http: Recorder
+    ) -> None:
+        http.add(status=404, json={"code": "not_found", "message": "there is no such answer"})
+        with pytest.raises(ApiError) as caught:
+            await agent.rate_answer(9, api.RateAction.UP)
+        assert caught.value.code == "not_found"
 
     async def test_a_tool_call_wraps_the_arguments(
         self, agent: AgentClient, http: Recorder

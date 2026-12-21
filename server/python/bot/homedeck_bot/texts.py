@@ -103,6 +103,14 @@ ASK_UNVERIFIED: Final = "⚠️ Не подтверждены источника
 ASK_SOURCES: Final = "<b>Источники</b>"
 ASK_REFRESH: Final = "🔄 Без кэша"
 ASK_REFRESH_EXPIRED: Final = "Вопрос уже не сохранён, задайте его заново."
+RATE_UP: Final = "👍"
+RATE_DOWN: Final = "👎"
+RATE_MARK: Final = " ✓"
+RATE_SET_UP: Final = "Оценка сохранена: хороший ответ."
+RATE_SET_DOWN: Final = "Оценка сохранена: плохой ответ."
+RATE_WITHDRAWN: Final = "Оценка снята."
+RATE_GONE: Final = "Этого ответа уже нет в базе."
+RATE_UNKNOWN: Final = "Эта кнопка устарела."
 HOT_EMPTY: Final = "Горячих тем за этот период нет."
 HOT_USAGE: Final = "Использование: /hot [day|week|month]"
 
@@ -429,6 +437,7 @@ REPORT_OBSERVATIONS: Final = {
     "tool_unused": "Инструмент {subject} не использовался.",
     "preset_unused": "Заготовка {subject} не использовалась.",
     "command_unused": "Команда {subject} не использовалась.",
+    "answers_rated_worse": "Ответы оценивают хуже, чем неделей раньше: доля хороших упала на {value} п.п.",
     "fallbacks_high": "Модель {subject} часто заменяют запасной: {value}% ответов.",
     "tokens_up": "Расход токенов у {subject} вырос на {value}%.",
     "disk_full_soon": "Диск {subject} заполнится примерно через {value} дн.",
@@ -468,6 +477,10 @@ REPORT_WEEK_PRESETS: Final = "Заготовки"
 REPORT_WEEK_NEVER: Final = "ни разу: {names}"
 REPORT_WEEK_IDLE: Final = "затихли: {names}"
 REPORT_WEEK_MODELS: Final = "<b>Модели за неделю</b>"
+REPORT_WEEK_RATINGS: Final = "<b>Оценки ответов</b>"
+REPORT_RATINGS_LINE: Final = "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+REPORT_RATINGS_GROUP: Final = "{alias}{cache}: 👍 {up} · 👎 {down}"
+REPORT_RATINGS_CACHE: Final = " (из кэша)"
 REPORT_WEEK_GROWTH: Final = "<b>Рост</b>"
 REPORT_WEEK_FORECAST: Final = "<b>Прогноз по дискам</b>"
 REPORT_SPEED_LINE: Final = "{process}: {runs} запусков, обычно {p50}, медленные {p95}"

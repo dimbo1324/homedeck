@@ -138,8 +138,11 @@ In this order; one item, one branch or a few commits. Each is specified in
    API key by one tiny model call through LiteLLM; every finding with what to do. The check writes
    `server/deploy/smoke/invented_archive.py`'s chat, waits for the index, searches, asks the
    agent, cleans up after itself.
-2. Ratings of answers (item 10): 👍/👎 under an answer in the bot, a table, a line in the log, the
-   weekly report counts them.
+2. Ratings of answers (item 10): **written, unbuilt** on `feat/next-answers` (migration 0006,
+   `POST /v1/answers/{id}/rating`, the bot's thumbs, `hdctl rate`, `agent.rate` log line, the
+   weekly report's `ratings`). Look first at `ALTER TABLE agent_turns ADD COLUMN id bigserial UNIQUE`,
+   the `FOR UPDATE` in `agent/ratings.rs`, and `answer_ratings` being in `DATA_TABLES` of
+   `cleanup/database.rs` (added, so the TRUNCATE of `agent_turns` works).
 3. The spending guard (item 9): a daily token limit per provider, counted where
    `LlmClient` (Rust and Python) sees the reply's usage; at the limit the paid alias is refused and
    the owner told; a warning when the free chain is exhausted (LiteLLM's fallbacks).

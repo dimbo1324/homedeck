@@ -27,6 +27,10 @@ where
         .map_err(|reason| reason.0)
 }
 
+pub(super) fn note_answer(answer_id: i64) {
+    note("answer_id", answer_id);
+}
+
 pub(super) fn note_conversation(conversation_id: &str) {
     note("conversation", conversation_id);
 }

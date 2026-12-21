@@ -14,6 +14,7 @@ use crate::state::AppState;
 
 mod analysis;
 mod observe;
+mod ratings;
 mod storage;
 
 const WEEK_DAYS: i64 = 7;
@@ -61,6 +62,7 @@ pub(crate) async fn build(state: &AppState) -> Result<WeeklyReport, ReportError>
         commands: analysis::commands(&input),
         presets: analysis::presets(&input),
         models: analysis::models(&input),
+        ratings: ratings::load(&state.pool, now).await?,
         growth: storage::growth(&samples, &messages_weeks),
         disk_forecasts: storage::forecasts(&samples),
         observations: Vec::new(),

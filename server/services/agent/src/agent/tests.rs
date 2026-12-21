@@ -124,6 +124,45 @@ async fn only_markers_a_tool_returned_become_citations_and_the_rest_are_reported
 
 #[tokio::test]
 #[ignore = "needs Docker"]
+async fn every_answer_has_a_stored_id_that_says_how_it_came_about() {
+    let world = start().await;
+    script(
+        &world,
+        vec![
+            tool_answer("c1", "search_messages", json!({ "query": "tasa" })),
+            text_answer("La tasa subió [c:1:1]."),
+        ],
+    )
+    .await;
+    let agent = agent(&world);
+    let first = agent
+        .ask("tg:1", question("¿Qué pasó con la tasa?"))
+        .await
+        .unwrap();
+    let second = agent
+        .ask("tg:1", question("¿Qué pasó con la tasa?"))
+        .await
+        .unwrap();
+    assert!(second.cached);
+    assert_ne!(first.answer_id, second.answer_id);
+    for (answer_id, alias, cached) in [
+        (first.answer_id, Some("smart"), false),
+        (second.answer_id, None, true),
+    ] {
+        let (role, stored_alias, stored_cached): (String, Option<String>, bool) =
+            sqlx::query_as("SELECT role, alias, cached FROM agent_turns WHERE id = $1")
+                .bind(answer_id)
+                .fetch_one(&world.pool)
+                .await
+                .unwrap();
+        assert_eq!(role, "assistant");
+        assert_eq!(stored_alias.as_deref(), alias);
+        assert_eq!(stored_cached, cached);
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
 async fn a_conversation_continues_with_its_history_and_remembers_what_tools_returned() {
     let world = start().await;
     script(

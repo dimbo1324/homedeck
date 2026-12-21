@@ -12,6 +12,7 @@ from homedeck_common.api import (
     GrowthLine,
     MorningReport,
     ProcessSpeed,
+    RatingsWeek,
     UsageRanking,
     Verdict,
     WeeklyReport,
@@ -162,6 +163,31 @@ def _growth(item: GrowthLine) -> str:
     )
 
 
+def _ratings(week: RatingsWeek) -> str | None:
+    if week.up + week.down == 0:
+        return None
+    before = "—" if week.previous_good_percent is None else f"{_num(week.previous_good_percent)}%"
+    lines = [
+        texts.REPORT_RATINGS_LINE.format(
+            up=week.up,
+            down=week.down,
+            percent=_num(week.good_percent),
+            before=before,
+            answers=week.answers,
+        )
+    ]
+    lines.extend(
+        texts.REPORT_RATINGS_GROUP.format(
+            alias=esc(group.alias),
+            cache=texts.REPORT_RATINGS_CACHE if group.cached else "",
+            up=group.up,
+            down=group.down,
+        )
+        for group in week.groups[:MAX_LISTED]
+    )
+    return f"{texts.REPORT_WEEK_RATINGS}\n{_bullets(lines)}"
+
+
 def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
     title = texts.REPORT_WEEKLY_TITLE.format(
         from_=fmt_dt(report.week_from, tz), to=fmt_dt(report.week_to, tz)
@@ -217,6 +243,9 @@ def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
     ]
     if models:
         second.append(f"{texts.REPORT_WEEK_MODELS}\n{_bullets(models)}")
+    rated = _ratings(report.ratings)
+    if rated is not None:
+        second.append(rated)
     third: list[str] = []
     if report.growth:
         third.append(f"{texts.REPORT_WEEK_GROWTH}\n{_bullets([_growth(g) for g in report.growth])}")

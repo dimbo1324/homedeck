@@ -3,17 +3,18 @@
 from typing import Any, cast
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject, StateFilter
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 from aiogram.utils.chat_action import ChatActionSender
-from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from homedeck_bot import texts, views
 from homedeck_bot.context import BotContext
-from homedeck_bot.keyboards import AskCb
+from homedeck_bot.keyboards import AskCb, RateCb, answer_kb, with_rating
 from homedeck_bot.parsing import HOT_PERIODS
 from homedeck_bot.replies import callback_message, reply, send_html, toast
-from homedeck_common.api import AskRequest
+from homedeck_common.api import AskRequest, RateAction, Rating
+from homedeck_common.errors import ApiError
 
 router = Router(name="ask")
 MAX_QUESTION_CHARS = 4000
@@ -34,12 +35,8 @@ async def answer_question(
     async with ChatActionSender.typing(bot=ctx.bot, chat_id=chat_id):
         response = await ctx.agent_for(user_id).ask(request)
     await ctx.conversations.set(user_id, response.conversation_id)
-    markup: InlineKeyboardMarkup | None = None
-    if response.cached:
-        token = await ctx.questions.put({"q": request.question})
-        builder = InlineKeyboardBuilder()
-        builder.button(text=texts.ASK_REFRESH, callback_data=AskCb(token=token))
-        markup = builder.as_markup()
+    token = await ctx.questions.put({"q": request.question}) if response.cached else None
+    markup = answer_kb(response.answer_id, token)
     await send_html(ctx.bot, chat_id, views.ask_answer(response, ctx.tz), markup)
 
 
@@ -71,6 +68,39 @@ async def ask_again(query: CallbackQuery, callback_data: AskCb, ctx: BotContext)
         new_conversation=False,
         fresh=True,
     )
+
+
+RATE_TOASTS: dict[Rating | None, str] = {
+    Rating.UP: texts.RATE_SET_UP,
+    Rating.DOWN: texts.RATE_SET_DOWN,
+    None: texts.RATE_WITHDRAWN,
+}
+
+
+@router.callback_query(RateCb.filter())
+async def rate_answer(query: CallbackQuery, callback_data: RateCb, ctx: BotContext) -> None:
+    try:
+        action = RateAction(callback_data.action)
+    except ValueError:
+        await toast(query, texts.RATE_UNKNOWN, alert=True)
+        return
+    try:
+        result = await ctx.agent_for(query.from_user.id).rate_answer(callback_data.id, action)
+    except ApiError as error:
+        if error.code != "not_found":
+            raise
+        await toast(query, texts.RATE_GONE, alert=True)
+        return
+    await toast(query, RATE_TOASTS[result.rating])
+    message = callback_message(query)
+    if message is None:
+        return
+    markup = with_rating(message.reply_markup, result.answer_id, result.rating)
+    try:
+        await message.edit_reply_markup(reply_markup=markup)
+    except TelegramBadRequest as error:
+        if "not modified" not in error.message.lower():
+            raise
 
 
 async def show_hot(message: Message, ctx: BotContext, user_id: int, word: str) -> None:
