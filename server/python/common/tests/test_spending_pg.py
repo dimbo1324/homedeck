@@ -29,7 +29,7 @@ MIGRATION = (
 def postgres_env() -> Iterator[PostgresEnv]:
     from testcontainers.postgres import PostgresContainer
 
-    with PostgresContainer("postgres:17-alpine") as container:
+    with PostgresContainer("pgvector/pgvector:pg17") as container:
         yield PostgresEnv(
             host=container.get_container_host_ip(),
             port=int(container.get_exposed_port(5432)),

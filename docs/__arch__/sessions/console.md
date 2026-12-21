@@ -1,10 +1,11 @@
 # Console session
 
-**Now** (2026-12-21T17:58-03:00): the failures of the first run of the unit tests (12 of about
-2,930). ruff and pyright are clean. `uv sync` in this folder and the container tests wait for
-`heavy.lock`; the unit tests ran on the packages of an older worktree's environment.
+**Now** (2026-12-21T18:01-03:00): waiting for `heavy.lock` for `uv sync` and then the container tests. ruff, pyright
+and the unit tests are green (2,933 passed on 2026-12-21, on the packages of an older worktree's
+environment, because `uv sync` has not run here yet).
 
-**Ready:** `server/deploy/*.ps1` (tried on a temporary folder), `runbook.md`, `degradation.md`.
+**Ready:** everything on `feat/server-python`: `server/deploy/*.ps1` (tried on a temporary folder with
+a stub docker), `runbook.md`, `degradation.md`, the Python fixes.
 
 **Asks** (each read in the code by the lead, none run):
 
