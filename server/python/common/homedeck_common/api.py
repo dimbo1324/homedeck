@@ -554,3 +554,151 @@ class CleanupResult(Model):
     outcome: str
     steps: list[CleanupStepResult] = Field(default_factory=list[CleanupStepResult])
     took_s: float = 0.0
+
+
+# --- reports (Q73 items 1 and 11) ---
+
+ALERT_CODE_REPORT_MORNING: Final = "report_morning"
+ALERT_CODE_REPORT_WEEKLY: Final = "report_weekly"
+
+
+class ReportKind(StrEnum):
+    MORNING = "morning"
+    WEEKLY = "weekly"
+
+
+class Verdict(StrEnum):
+    FINE = "fine"
+    LOOK = "look"
+
+
+class Finding(Model):
+    code: str
+    subject: str | None = None
+    value: float | None = None
+
+
+class NameCount(Model):
+    name: str
+    count: int
+
+
+class VolumeFigure(Model):
+    volume: str
+    roles: list[str] = Field(default_factory=list[str])
+    total_bytes: NonNegative
+    free_bytes: NonNegative
+    free_percent: float
+
+
+class BackupFigure(Model):
+    last_at: Timestamp | None = None
+    last_bytes: NonNegative | None = None
+    last_result: str | None = None
+    kept: NonNegative = 0
+
+
+class RestoreFigure(Model):
+    last_at: Timestamp | None = None
+    ok: bool | None = None
+
+
+class FailureFigure(Model):
+    failed_jobs: int = 0
+    alerts: list[NameCount] = Field(default_factory=list[NameCount])
+    processes: list[NameCount] = Field(default_factory=list[NameCount])
+
+
+class CollectedFigure(Model):
+    messages: int = 0
+    chats: int = 0
+
+
+class NextJob(Model):
+    name: str
+    at: Timestamp
+
+
+class MorningReport(Model):
+    at: Timestamp
+    verdict: Verdict
+    reasons: list[Finding] = Field(default_factory=list[Finding])
+    services: list[ServiceHealth] = Field(default_factory=list[ServiceHealth])
+    volumes: list[VolumeFigure] = Field(default_factory=list[VolumeFigure])
+    backup: BackupFigure = Field(default_factory=BackupFigure)
+    restore_check: RestoreFigure = Field(default_factory=RestoreFigure)
+    failures: FailureFigure = Field(default_factory=FailureFigure)
+    queues: list[QueueDepth] = Field(default_factory=list[QueueDepth])
+    collected: CollectedFigure = Field(default_factory=CollectedFigure)
+    models_known: bool = True
+    models: list[UsageRow] = Field(default_factory=list[UsageRow])
+    next_jobs: list[NextJob] = Field(default_factory=list[NextJob])
+
+
+class ProcessSpeed(Model):
+    process: str
+    label: str
+    runs: int
+    p50_ms: NonNegative
+    p95_ms: NonNegative
+    previous_p95_ms: NonNegative | None = None
+    ratio: float | None = None
+
+
+class FailureStat(Model):
+    process: str
+    error: str = ""
+    count: int
+    runs: int
+    percent: float
+
+
+class UsageRanking(Model):
+    most: list[NameCount] = Field(default_factory=list[NameCount])
+    never: list[str] = Field(default_factory=list[str])
+    idle: list[str] = Field(default_factory=list[str])
+
+
+class ModelWeek(Model):
+    alias: str
+    calls: int
+    failed: int
+    fallbacks: int
+    tokens_in: int
+    tokens_out: int
+    p50_ms: NonNegative
+    p95_ms: NonNegative
+    previous_tokens: int | None = None
+
+
+class GrowthLine(Model):
+    subject: str
+    current: int
+    previous: int | None = None
+    change_percent: float | None = None
+
+
+class DiskForecast(Model):
+    volume: str
+    free_bytes: NonNegative
+    lost_per_day: int
+    days_left: NonNegative | None = None
+
+
+class WeeklyReport(Model):
+    at: Timestamp
+    week_from: Timestamp
+    week_to: Timestamp
+    history_days: NonNegative
+    enough_history: bool
+    slowest: list[ProcessSpeed] = Field(default_factory=list[ProcessSpeed])
+    slower: list[ProcessSpeed] = Field(default_factory=list[ProcessSpeed])
+    failures: list[FailureStat] = Field(default_factory=list[FailureStat])
+    new_failures: list[FailureStat] = Field(default_factory=list[FailureStat])
+    tools: UsageRanking = Field(default_factory=UsageRanking)
+    commands: UsageRanking = Field(default_factory=UsageRanking)
+    presets: UsageRanking = Field(default_factory=UsageRanking)
+    models: list[ModelWeek] = Field(default_factory=list[ModelWeek])
+    growth: list[GrowthLine] = Field(default_factory=list[GrowthLine])
+    disk_forecasts: list[DiskForecast] = Field(default_factory=list[DiskForecast])
+    observations: list[Finding] = Field(default_factory=list[Finding])

@@ -25,6 +25,7 @@ from homedeck_bot.handlers import (
     jobs,
     login,
     prompts,
+    reports,
     search,
     settings,
     status,
@@ -117,6 +118,10 @@ async def _cleanup(message: Message, ctx: BotContext, user_id: int, state: FSMCo
     await cleanup.show_cleanup(message, ctx, user_id)
 
 
+async def _report(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await reports.show_report_menu(message)
+
+
 async def _help(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
     await common.show_help(message)
 
@@ -144,6 +149,7 @@ ACTIONS: Final[dict[str, Action]] = {
     "logout": _logout,
     "backup": _backup,
     "cleanup": _cleanup,
+    "report": _report,
     "help": _help,
     "cancel": _cancel,
 }

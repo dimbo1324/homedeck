@@ -40,6 +40,7 @@ from homedeck_common.api import (
     LoginState,
     LogLines,
     MediaQueues,
+    MorningReport,
     RecheckRequest,
     ReindexRequest,
     RewriteDigest,
@@ -53,6 +54,7 @@ from homedeck_common.api import (
     TrimRequest,
     UpdateChat,
     UsageReport,
+    WeeklyReport,
 )
 from homedeck_common.errors import ApiError
 from homedeck_common.events import DigestStatus
@@ -328,6 +330,20 @@ class ControlApiClient:
         body = CleanupRunRequest(token=token, phrase=phrase)
         return _parse(
             CleanupResult, await self._call("POST", "/v1/cleanup/run", body, timeout=1200.0)
+        )
+
+    async def morning_report(self, fresh: bool = False) -> MorningReport:
+        params = {"fresh": "true"} if fresh else None
+        return _parse(
+            MorningReport,
+            await self._call("GET", "/v1/reports/morning", params=params, timeout=300.0),
+        )
+
+    async def weekly_report(self, fresh: bool = False) -> WeeklyReport:
+        params = {"fresh": "true"} if fresh else None
+        return _parse(
+            WeeklyReport,
+            await self._call("GET", "/v1/reports/weekly", params=params, timeout=300.0),
         )
 
     async def media_queues(self) -> MediaQueues:

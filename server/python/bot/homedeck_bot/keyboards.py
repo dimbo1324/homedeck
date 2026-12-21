@@ -378,3 +378,17 @@ def cleanup_plan_kb(token: str) -> InlineKeyboardMarkup:
     builder.button(text=texts.CLEANUP_CANCEL, callback_data=CleanupCb(action="no"))
     builder.adjust(1)
     return builder.as_markup()
+
+
+class ReportCb(CallbackData, prefix="rp"):
+    action: str
+
+
+def report_kb() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=texts.REPORT_MORNING_BUTTON, callback_data=ReportCb(action="m"))
+    builder.button(text=texts.REPORT_WEEKLY_BUTTON, callback_data=ReportCb(action="w"))
+    builder.button(text=texts.REPORT_MORNING_NOW_BUTTON, callback_data=ReportCb(action="mf"))
+    builder.button(text=texts.REPORT_WEEKLY_NOW_BUTTON, callback_data=ReportCb(action="wf"))
+    builder.adjust(2, 1, 1)
+    return builder.as_markup()
