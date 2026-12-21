@@ -15,6 +15,7 @@ mod failure;
 mod input;
 mod jobs;
 mod library_sync;
+mod markdown_export;
 mod monitor;
 mod pruning;
 mod queues;

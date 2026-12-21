@@ -121,6 +121,20 @@ another model` with `from` and `to` (Python: `alias_from`, `alias_to`) when the 
 chain's state could not be noted` say the ledger (Postgres) failed; the reply itself is never lost
 to it. The area `llm` selects them too.
 
+### Upkeep processes
+
+Jobs run through `control.job` (`job`, `kind`); the daily ones add their own process and notes.
+
+| Process | Where | Says |
+|---|---|---|
+| `control.job` with `job=retention` | control-api, daily 03:40 | notes `transcripts`, `figures`, `reports`, `spending`: rows removed per kind; a kind set to 0 in `[retention]` is left alone |
+| `control.job` with `job=secrets_check` | control-api, daily 07:30 | `kind=secrets_check`; the work is `control.secret_check` |
+| `control.secret_check` | control-api | the daily pass over every secret: names and verdicts only, never a value |
+| `bot.token_check` | bot, once a day | `verdict` (`valid`, `rejected`, `unknown`) of the bot's own token, reported to `POST /v1/secrets/bot-token` |
+| `bot.whats_new` | bot, at start | `version`, `releases` told to the owners; `skipped` when the version was already announced |
+| `control.markdown_export` | control-api, on `POST /v1/export/markdown` and the `markdown_export` job (off by default) | `written`, `unchanged`, `failed` notes; a failed note is a warning with its folder and file name, never its text |
+| `control.alert` | control-api | with `alert=secret_invalid`, `secret_recovered` or `secret_expiring` (details: `subject`, `secret`, the secret's name) |
+
 ## What of a line is kept as figures
 
 Q72 item 5, Q73 items 1 and 11. The nightly log archive reads each container's lines of the

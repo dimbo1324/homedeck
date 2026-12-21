@@ -351,6 +351,11 @@ fn help_and_version_exit_cleanly() {
 }
 
 #[test]
+fn export_has_no_arguments() {
+    assert!(matches!(ok(&["export"]), Command::Export));
+}
+
+#[test]
 fn spending_has_no_arguments() {
     assert!(matches!(ok(&["spending"]), Command::Spending));
 }

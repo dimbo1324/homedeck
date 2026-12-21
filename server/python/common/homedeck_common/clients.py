@@ -41,6 +41,7 @@ from homedeck_common.api import (
     LoginStart,
     LoginState,
     LogLines,
+    MarkdownExportResult,
     MediaQueues,
     MorningReport,
     RateAction,
@@ -380,6 +381,9 @@ class ControlApiClient:
     async def report_bot_token(self, verdict: str) -> Accepted:
         body = BotTokenReport(verdict=verdict)
         return _parse(Accepted, await self._call("POST", "/v1/secrets/bot-token", body))
+
+    async def export_markdown(self) -> MarkdownExportResult:
+        return _parse(MarkdownExportResult, await self._call("POST", "/v1/export/markdown"))
 
     async def spending(self) -> SpendingReport:
         return _parse(SpendingReport, await self._call("GET", "/v1/spending"))

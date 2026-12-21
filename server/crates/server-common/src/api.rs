@@ -14,6 +14,7 @@ use crate::config::DigestMode;
 use crate::events::DigestStatus;
 
 mod cleanup;
+mod export;
 mod ratings;
 mod reports;
 mod selfcheck;
@@ -21,6 +22,7 @@ mod spending;
 mod storage;
 
 pub use cleanup::*;
+pub use export::*;
 pub use ratings::*;
 pub use reports::*;
 pub use selfcheck::*;

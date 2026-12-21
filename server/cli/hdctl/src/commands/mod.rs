@@ -1,6 +1,7 @@
 mod chats;
 mod cleanup;
 mod digest;
+mod export;
 mod ops;
 mod query;
 mod report;
@@ -126,6 +127,7 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Report { kind, fresh } => report::run(context, kind, fresh).await,
         Command::Storage(command) => storage::run(context, command).await,
         Command::Spending => spending::run(context).await,
+        Command::Export => export::run(context).await,
         Command::Doctor(_) | Command::Check(_) => Err(CliError::other(
             "doctor and check run before a token exists and are not dispatched here",
         )),

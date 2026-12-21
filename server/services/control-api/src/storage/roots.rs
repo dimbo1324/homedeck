@@ -74,6 +74,23 @@ pub(crate) async fn exports_write_dir(state: &AppState) -> Result<PathBuf, Stora
     Ok(write_dir(&storage, Kind::Exports).join("digests"))
 }
 
+/// The folder the Obsidian notes go to (the active part's), and the same folder in every online
+/// part, so a note an older part already holds is not written again.
+pub(crate) async fn obsidian_dirs(
+    state: &AppState,
+) -> Result<(PathBuf, Vec<PathBuf>), StorageError> {
+    let paths = state.env.paths.clone();
+    let storage = tokio::task::spawn_blocking(move || load(&paths))
+        .await
+        .map_err(|error| join_failure(&error))??;
+    let write = write_dir(&storage, Kind::Exports).join("obsidian");
+    let read = read_dirs(&storage, Kind::Exports)
+        .into_iter()
+        .map(|(_, dir)| dir.join("obsidian"))
+        .collect();
+    Ok((write, read))
+}
+
 fn join_failure(error: &tokio::task::JoinError) -> StorageError {
     StorageError::BadRegistry(format!("a task failed: {error}"))
 }

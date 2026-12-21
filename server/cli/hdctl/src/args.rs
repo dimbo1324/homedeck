@@ -79,6 +79,9 @@ pub(crate) enum Command {
     Storage(StorageCommand),
     /// Today's model use against the daily token limits, and the state of the free model chain.
     Spending,
+    /// Write the digests, the answers rated up and the kept reports as Markdown notes into
+    /// `exports/obsidian/`, a folder Obsidian opens. Safe to repeat: the same notes are rewritten.
+    Export,
     /// Check this machine and the stack: Docker, secrets, model files, disk, ports, the services,
     /// the clock. Says what to fix; exits 1 when something is a problem.
     Doctor(DoctorArgs),

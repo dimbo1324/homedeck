@@ -5,6 +5,7 @@ mod audit;
 mod chats;
 mod cleanup;
 mod collector_cmds;
+mod export;
 mod interests;
 mod jobs;
 mod logs;
@@ -110,6 +111,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/cleanup", get(cleanup::overview))
         .route("/v1/cleanup/prepare", post(cleanup::prepare))
         .route("/v1/cleanup/run", post(cleanup::run))
+        .route("/v1/export/markdown", post(export::markdown))
         .route("/v1/storage", get(storage::overview))
         .route("/v1/storage/switch/prepare", post(storage::prepare))
         .route("/v1/storage/switch/run", post(storage::run))
