@@ -119,3 +119,6 @@ pub(crate) async fn run_scheduled(
         .await?;
     Ok(summary)
 }
+
+#[cfg(test)]
+mod tests;

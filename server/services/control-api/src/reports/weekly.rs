@@ -123,3 +123,6 @@ pub(crate) fn preset_ids(text: &str) -> Vec<String> {
         })
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;

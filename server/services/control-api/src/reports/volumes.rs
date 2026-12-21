@@ -122,3 +122,6 @@ pub(crate) async fn measure(paths: &DataPaths) -> Vec<Volume> {
     }
     group(readings)
 }
+
+#[cfg(test)]
+mod tests;

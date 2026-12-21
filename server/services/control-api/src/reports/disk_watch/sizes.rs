@@ -92,3 +92,6 @@ pub(crate) async fn measure_folders(paths: &DataPaths, cancel: &CancellationToke
     .await
     .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;
