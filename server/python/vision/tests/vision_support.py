@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from homedeck_common.events import MediaJob, MediaType
-from homedeck_common.storage import PartEntry, Registry, Storage
+from homedeck_common.storage import Kind, PartEntry, Registry, Storage
 from homedeck_vision import store
 from homedeck_vision.config import VisionConfig
 from homedeck_vision.describe import Description
@@ -56,7 +56,7 @@ def fixed_storage(archive: Path) -> Callable[[], Storage]:
     """One part, whose archive is `archive`: what a system that never switched has."""
 
     def load() -> Storage:
-        folders = {"archive": archive, "backups": archive, "exports": archive}
+        folders: dict[Kind, Path] = {"archive": archive, "backups": archive, "exports": archive}
         return Storage(Registry.single(), folders, archive.parent / "parts")
 
     return load
@@ -80,7 +80,7 @@ def two_parts(root: Path, *, attached: bool = True, present: bool = True) -> Sto
     (second / "archive" / "chat" / "media").mkdir(parents=True, exist_ok=True)
     if present:
         (second / "part.json").write_text("{}", encoding="utf-8")
-    folders = {
+    folders: dict[Kind, Path] = {
         "archive": data / "archive",
         "backups": data / "backups",
         "exports": data / "exports",

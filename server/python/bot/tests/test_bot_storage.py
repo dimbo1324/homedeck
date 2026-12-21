@@ -119,7 +119,7 @@ class TestSwitching:
         control.storage_prepare.return_value = plan()
         await press(bot, ctx, StorageCb(action="pick", number=2))
         control.storage_prepare.assert_awaited_once_with(2)
-        text = bot.edits[-1].text
+        text = bot.edits[-1].text or ""
         assert texts.STORAGE_CONSEQUENCES["collection_pauses_for_a_minute"] in text
         assert "something_new" in text
         assert data_of(bot.edits[-1].reply_markup) == [

@@ -269,8 +269,8 @@ async def test_a_local_alias_is_never_refused_and_a_private_chat_never_leaves_it
     for _ in range(3):
         _, used = await llm.chat_degrading(private, request(), True)
         assert used.alias is ModelAlias.SMART_LOCAL
-    for call in route.calls:
-        assert json.loads(call.request.content)["model"] == "smart-local"
+        assert json.loads(route.calls.last.request.content)["model"] == "smart-local"
+    assert route.call_count == 3
 
 
 @respx.mock

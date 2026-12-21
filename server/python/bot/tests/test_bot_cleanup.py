@@ -91,7 +91,7 @@ class TestSelecting:
     ) -> None:
         control.cleanup_overview.return_value = overview()
         await press(bot, ctx, state, CleanupCb(action="tg", mask=0b00101, idx=1))
-        text = bot.edits[-1].text
+        text = bot.edits[-1].text or ""
         assert text.count("☑") == 3
         assert "cl:go:7:0:" in data_of(bot.edits[-1].reply_markup)
 
@@ -100,14 +100,14 @@ class TestSelecting:
     ) -> None:
         control.cleanup_overview.return_value = overview()
         await press(bot, ctx, state, CleanupCb(action="tg", mask=0b00011, idx=0))
-        assert bot.edits[-1].text.count("☑") == 1
+        assert (bot.edits[-1].text or "").count("☑") == 1
 
     async def test_select_all_ticks_everything(
         self, bot: FakeBot, ctx: Any, state: Any, control: Any
     ) -> None:
         control.cleanup_overview.return_value = overview()
         await press(bot, ctx, state, CleanupCb(action="set", mask=EVERYTHING))
-        assert bot.edits[-1].text.count("☑") == len(CLEANUP_ORDER)
+        assert (bot.edits[-1].text or "").count("☑") == len(CLEANUP_ORDER)
 
     async def test_going_on_with_nothing_ticked_is_refused_on_the_spot(
         self, bot: FakeBot, ctx: Any, state: Any, control: Any
@@ -134,7 +134,7 @@ class TestConfirming:
         control.cleanup_prepare.assert_awaited_once_with(
             [CleanupTarget.DATABASE, CleanupTarget.BACKUPS]
         )
-        text = bot.edits[-1].text
+        text = bot.edits[-1].text or ""
         assert texts.CLEANUP_PLAN_REMOVE in text
         assert texts.CLEANUP_CONSEQUENCES[Consequence.NO_BACKUP_LEFT] in text
         buttons = data_of(bot.edits[-1].reply_markup)
@@ -165,7 +165,7 @@ class TestConfirming:
             [CleanupTarget(name) for name in CLEANUP_ORDER], needs_phrase=True
         )
         await press(bot, ctx, state, CleanupCb(action="go", mask=EVERYTHING))
-        assert CLEANUP_PHRASE in bot.edits[-1].text
+        assert CLEANUP_PHRASE in (bot.edits[-1].text or "")
         assert bot.edits[-1].reply_markup is None
         assert await state.get_state() == CleanupFlow.phrase.state
         assert (await state.get_data())["token"] == "TOKEN0123456789ABCDEFGHJK"
