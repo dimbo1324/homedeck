@@ -23,6 +23,7 @@ pub mod commands {
     pub const LOGOUT: &str = "logout";
     pub const LIST_DIALOGS: &str = "list_dialogs";
     pub const WIPE_ARCHIVE: &str = "wipe_archive";
+    pub const STORAGE_SWITCH: &str = "storage_switch";
 }
 
 /// The body of a request; the subject names the command, the body carries its arguments.
@@ -30,6 +31,8 @@ pub mod commands {
 pub struct CollectorRequest {
     pub chat_id: Option<i64>,
     pub days: Option<u32>,
+    /// `storage_switch` only: the number of the part the archive moves to.
+    pub number: Option<u32>,
     pub percent: Option<u8>,
     #[serde(default)]
     pub repair: bool,
@@ -55,11 +58,23 @@ pub enum CollectorReply {
         records_trimmed: u64,
         freed_bytes: u64,
     },
-    /// `wipe_archive`: the chat folders removed, with the files and bytes they held.
+    /// `wipe_archive`: the chat folders removed from every online part, with the files and
+    /// bytes they held, and the parts that are not attached and so were left as they are.
     Wiped {
         chats: usize,
         files: u64,
         bytes: u64,
+        #[serde(default)]
+        offline_parts: Vec<u32>,
+    },
+    /// `storage_switch`: the archive is written to part `number` from now on; `chats` folders
+    /// were opened there with `files` copied files of `bytes` bytes.
+    Switched {
+        number: u32,
+        chats: usize,
+        files: u64,
+        bytes: u64,
+        skipped_folders: usize,
     },
     Checked {
         issues: Vec<CheckIssueWire>,

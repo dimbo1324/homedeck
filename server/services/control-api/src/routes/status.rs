@@ -22,7 +22,7 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> ApiResult<Statu
         services(&state, now),
         collector::snapshot(&state),
         queues::depths(&state.bus, &queues::ALL),
-        diskinfo::usage(state.env.paths.archive.clone()),
+        diskinfo::usage(archive_dir(&state)),
         gpu_holder(&state),
         last_wake(&state),
         failed_jobs::count_since(&state.pool, 24),
@@ -45,6 +45,18 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> ApiResult<Statu
         last_wake: last_wake?,
         failed_jobs_24h: failed?,
     }))
+}
+
+/// The archive folder the system writes to now; the data folder's when the registry cannot be
+/// read, since this is only a measurement.
+fn archive_dir(state: &AppState) -> std::path::PathBuf {
+    match crate::storage::roots::load(&state.env.paths) {
+        Ok(storage) => storage.active_dir(server_common::storage::Kind::Archive),
+        Err(error) => {
+            tracing::warn!(%error, "the storage registry cannot be read for the disk figure");
+            state.env.paths.archive.clone()
+        }
+    }
 }
 
 async fn services(state: &AppState, now: Timestamp) -> Result<Vec<ServiceHealth>, ApiFailure> {

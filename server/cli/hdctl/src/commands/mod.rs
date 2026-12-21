@@ -5,6 +5,7 @@ mod ops;
 mod query;
 mod report;
 mod spending;
+mod storage;
 mod telegram;
 
 use std::io::{BufRead, IsTerminal, Write};
@@ -123,6 +124,7 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Backup(BackupCommand::Check { id }) => ops::backup_check(context, id).await,
         Command::Cleanup(args) => cleanup::run(context, args).await,
         Command::Report { kind, fresh } => report::run(context, kind, fresh).await,
+        Command::Storage(command) => storage::run(context, command).await,
         Command::Spending => spending::run(context).await,
         Command::Doctor(_) | Command::Check(_) => Err(CliError::other(
             "doctor and check run before a token exists and are not dispatched here",

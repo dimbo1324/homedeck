@@ -9,8 +9,10 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use server_common::bus::Bus;
 use server_common::config::ServerConfig;
+use server_common::env::DataPaths;
 use server_common::events::{EnrichDone, Envelope, MediaJob, MediaRef};
 use server_common::logging::{note, observe, skipped};
+use server_common::storage::{PART_OFFLINE_REASON, Storage, StorageError};
 use server_common::{gpu_lock, ids, process, time};
 use server_db::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -32,6 +34,9 @@ pub(crate) enum Done {
     Reused,
     /// Too long for the daytime: waits for the night window.
     Deferred,
+    /// The file is in a storage part that is not online: waits, as `deferred` with the reason
+    /// `part_offline`, until the part is back. Never failed.
+    WaitingForPart,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -52,7 +57,9 @@ pub(crate) struct Worker {
     pub(crate) pool: PgPool,
     pub(crate) bus: Bus,
     pub(crate) engine: EngineConfig,
-    pub(crate) archive: PathBuf,
+    pub(crate) paths: DataPaths,
+    /// Where the parts after the first are mounted (`HOMEDECK_PARTS_DIR`).
+    pub(crate) parts_root: PathBuf,
     pub(crate) server_toml: PathBuf,
     pub(crate) cancel: CancellationToken,
 }
@@ -77,6 +84,10 @@ where
                 note("deferred", true);
                 skipped();
             }
+            Done::WaitingForPart => {
+                note("waiting", PART_OFFLINE_REASON);
+                skipped();
+            }
         }
         Ok(done)
     })
@@ -94,6 +105,12 @@ fn media_ref(job: &MediaJob) -> MediaRef {
 }
 
 impl Worker {
+    /// The registry as it is now. One that cannot be read is no reason to fail a recording:
+    /// callers retry.
+    pub(crate) fn storage(&self) -> Result<Storage, StorageError> {
+        Storage::load_with(&self.paths, self.parts_root.clone())
+    }
+
     pub(crate) fn server_config(&self) -> ServerConfig {
         ServerConfig::load(&self.server_toml).unwrap_or_else(|error| {
             tracing::warn!(%error, "server.toml could not be read; using the defaults");
@@ -185,8 +202,14 @@ impl Worker {
             return Ok(Done::Reused);
         }
 
-        let source = match media::resolve(&self.archive, &job.file_path) {
+        let storage = self.storage().map_err(retry)?;
+        let source = match media::resolve(&storage, &job.file_path) {
             Ok(path) => path,
+            Err(MediaError::PartOffline(number)) => {
+                store::mark_waiting(&self.pool, job).await.map_err(retry)?;
+                note("part", number);
+                return Ok(Done::WaitingForPart);
+            }
             Err(error) => return Err(self.fail(job, error.to_string()).await),
         };
         let duration = match job.duration_s.filter(|seconds| *seconds > 0.0) {

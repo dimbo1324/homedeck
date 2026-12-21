@@ -28,7 +28,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 @pytest.fixture
 def fake_store(monkeypatch: pytest.MonkeyPatch) -> FakeStore:
     fake = FakeStore()
-    for name in ("blob", "finish", "mark", "description_of", "album", "share_description"):
+    for name in (
+        "blob",
+        "finish",
+        "mark",
+        "description_of",
+        "album",
+        "share_description",
+        "wait_for_part",
+        "waiting_for_part",
+    ):
         monkeypatch.setattr(store, name, getattr(fake, name))
     return fake
 

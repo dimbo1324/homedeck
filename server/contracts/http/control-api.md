@@ -109,6 +109,9 @@ heading or a period line keeps the stored ones.
 | GET | `/v1/cleanup` | — | `CleanupOverview` (size and items per target) |
 | POST | `/v1/cleanup/prepare` | `CleanupPrepareRequest` | `CleanupPlan` (single-use token, 10 minutes, bound to the actor and the targets) |
 | POST | `/v1/cleanup/run` | `CleanupRunRequest` (`token`, `phrase`) | `CleanupResult`; only the bot and `hdctl` may call prepare and run; the phrase is required when every target is chosen |
+| GET | `/v1/storage` | — | `StorageOverview`: every part of the registry with `attached`, `online`, what it is active for, and what it held when last counted (chats, messages, bytes, dates, `offline_since`) |
+| POST | `/v1/storage/switch/prepare` | `StorageSwitchPrepareRequest` (`number`, `only`) | `StorageSwitchPlan` (single-use token, 10 minutes, bound to the actor and the part); only the bot and `hdctl` may call prepare and run |
+| POST | `/v1/storage/switch/run` | `StorageSwitchRunRequest` (`token`) | `StorageSwitchResult`: one step per kind (`archive`, `backups`, `exports`), each `ok` or `failed` with a fixed `reason` |
 | POST | `/v1/selfcheck/purge` | `Confirm` | `SelfcheckPurge` (the rows removed per table); removes the invented chat of `hdctl check` from the index, and only that one: its id is a constant of the server (`server_common::selfcheck::CHAT_ID`), never a parameter; the owner's doors only (the bot and `hdctl`), audited before and after, never reachable by the agent or MCP |
 | POST | `/v1/audit` | `AuditRecord` | `Accepted` |
 

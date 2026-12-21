@@ -17,6 +17,7 @@ fn result(steps: Vec<CleanupStepResult>) -> CleanupResult {
         outcome: outcome_of(&steps).to_string(),
         steps,
         took_s: 0.0,
+        offline_parts: Vec::new(),
     }
 }
 

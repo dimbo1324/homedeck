@@ -24,8 +24,10 @@ use tokio_util::task::TaskTracker;
 use crate::backup::PgTools;
 use crate::cleanup::CleanupGate;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
+use crate::storage::StorageGate;
 use crate::{
     collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, spending,
+    storage,
 };
 
 const DEFAULT_LITELLM_DATABASE: &str = "litellm";
@@ -60,6 +62,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         backup_lock: Mutex::new(()),
         check_lock: Mutex::new(()),
         cleanup: CleanupGate::default(),
+        storage: StorageGate::default(),
         pg_tools: PgTools::default(),
         tasks: TaskTracker::new(),
         cancel: cancel.clone(),
@@ -131,6 +134,7 @@ fn start_loops(state: &AppState, gap: Option<Timestamp>) {
         .spawn(digests::auto::run_publish_loop(state.clone()));
     state.tasks.spawn(scheduler::run(state.clone(), gap));
     state.tasks.spawn(reports::disk_watch::run(state.clone()));
+    state.tasks.spawn(storage::watch::run(state.clone()));
     state.tasks.spawn(spending::watch::run(state.clone()));
 }
 

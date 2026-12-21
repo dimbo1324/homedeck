@@ -13,7 +13,7 @@ use crate::worker::{JobError, Worker};
 
 const CHECK_EVERY: Duration = Duration::from_secs(60);
 /// Night jobs treat an engine failure as final: nobody is waiting for a redelivery.
-const FINAL_ATTEMPT: i64 = i64::MAX;
+pub(crate) const FINAL_ATTEMPT: i64 = i64::MAX;
 
 /// Takes deferred recordings one by one while the window is open and any are left. Returns
 /// the number processed.

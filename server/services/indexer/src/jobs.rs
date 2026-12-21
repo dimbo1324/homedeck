@@ -3,6 +3,8 @@
 //! Both only change bookkeeping and wake the poller: a reindex resets the progress marks so
 //! the parts are read again whole (every write is an upsert, so nothing is lost while it
 //! runs), and a reconcile resets the parts whose accounting disagrees with the database.
+//! With several storage parts a reindex is read from the oldest part to the newest, which the
+//! pass does by itself: sealed parts first, the active part last, so the newest version wins.
 
 use std::sync::Arc;
 
@@ -39,6 +41,7 @@ impl JobsHandler {
                 .await
                 .map_err(HandlerError::retry)?;
             drop(_guard);
+            self.engine.forget_sealed();
             note("parts", parts);
             self.engine.wake();
             Ok(())

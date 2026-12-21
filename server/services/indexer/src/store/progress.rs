@@ -38,6 +38,28 @@ pub(crate) async fn load(pool: &PgPool, chat_id: i64) -> Result<Vec<ProgressRow>
     .await?)
 }
 
+/// Every chat's rows, for the check whether a sealed part was read to the end.
+pub(crate) async fn load_all(pool: &PgPool) -> Result<HashMap<i64, Vec<ProgressRow>>> {
+    type Row = (i64, String, i64, i64, Option<i64>, Option<i64>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT chat_id, part, bytes_indexed, records_indexed, head_crc, tail_crc
+         FROM archive_progress",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut grouped: HashMap<i64, Vec<ProgressRow>> = HashMap::new();
+    for (chat_id, part, bytes_indexed, records_indexed, head_crc, tail_crc) in rows {
+        grouped.entry(chat_id).or_default().push(ProgressRow {
+            part,
+            bytes_indexed,
+            records_indexed,
+            head_crc,
+            tail_crc,
+        });
+    }
+    Ok(grouped)
+}
+
 pub(crate) async fn save(
     pool: &PgPool,
     chat_id: i64,
@@ -78,8 +100,10 @@ pub(crate) async fn reset_parts(pool: &PgPool, chat_id: i64, parts: Vec<String>)
     Ok(())
 }
 
-/// Reindex: resets the progress of a chat (or of all) from a month on, and forgets what
-/// `state.json` said so the chat is looked at again. Returns the parts reset.
+/// Reindex: resets the progress of a chat (or of all) from a month on, in every part, and
+/// forgets what `state.json` said so the chat is looked at again. A part's number in front of
+/// its name (`p2:`) does not take part in the comparison with the month. Returns the parts
+/// reset.
 pub(crate) async fn reset_scope(
     pool: &PgPool,
     chat_id: Option<i64>,
@@ -90,7 +114,8 @@ pub(crate) async fn reset_scope(
         "UPDATE archive_progress SET bytes_indexed = 0, records_indexed = 0,
                 head_crc = NULL, tail_crc = NULL, updated_at = now()
          WHERE ($1::bigint IS NULL OR chat_id = $1)
-           AND ($2::text IS NULL OR part >= $2 COLLATE \"C\")",
+           AND ($2::text IS NULL
+                OR regexp_replace(part, '^p[0-9]+:', '') >= $2 COLLATE \"C\")",
     )
     .bind(chat_id)
     .bind(from_month)

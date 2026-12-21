@@ -74,6 +74,9 @@ pub(crate) enum Command {
     Backup(BackupCommand),
     /// Remove the system's data or chosen parts of it. Irreversible: shows a plan first.
     Cleanup(CleanupArgs),
+    /// The storage parts: which disks hold the archive, backups and exports.
+    #[command(subcommand)]
+    Storage(StorageCommand),
     /// Today's model use against the daily token limits, and the state of the free model chain.
     Spending,
     /// Check this machine and the stack: Docker, secrets, model files, disk, ports, the services,
@@ -237,6 +240,38 @@ pub(crate) enum BackupCommand {
         /// The backup's id (see `backup list`); the newest when omitted.
         id: Option<String>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum StorageCommand {
+    /// The parts, what each holds and whether its disk is there.
+    List,
+    /// Write to another part from now on (backups and exports at once, the archive after a copy).
+    Switch(StorageSwitchArgs),
+    /// Write one ordinary archive out of every part into a new folder. Never changes the parts.
+    Join(StorageJoinArgs),
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct StorageSwitchArgs {
+    /// The part's number (see `storage list`).
+    pub(crate) number: u32,
+    /// Only these: `archive`, `backups`, `exports` (default: all three).
+    #[arg(long, value_delimiter = ',')]
+    pub(crate) only: Vec<String>,
+    /// Skip the question.
+    #[arg(long, short)]
+    pub(crate) yes: bool,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct StorageJoinArgs {
+    /// The new folder, which must not exist or be empty.
+    #[arg(long)]
+    pub(crate) to: std::path::PathBuf,
+    /// Go on although a part is not online: its months are then missing from the result.
+    #[arg(long)]
+    pub(crate) allow_missing: bool,
 }
 
 #[derive(Debug, Args)]

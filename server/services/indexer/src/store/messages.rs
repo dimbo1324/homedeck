@@ -12,6 +12,10 @@ use crate::rows::{DeleteRow, EditRow, MessageRow};
 /// 23 columns: 500 rows stay far below Postgres's 65 535 bind parameters.
 const ROWS_PER_STATEMENT: usize = 500;
 
+/// The part that owns a row is the newest one that wrote it: an older part read later (a
+/// sealed part that was offline, a retried chat) does not take the overlap months back.
+/// `hd_part_number` is in migration 0009; a row with no part counts as 0.
+///
 /// A re-read of a message record must not take back an edit applied later: the edit's own
 /// record may sit in a part that is not read again.
 const KEEP_EDIT: &str = "(messages.edit_date IS NOT NULL \
@@ -41,7 +45,8 @@ fn conflict_clause() -> String {
             reactions_total = COALESCE(EXCLUDED.reactions_total, messages.reactions_total),
             urls = COALESCE(EXCLUDED.urls, messages.urls),
             archive_part = EXCLUDED.archive_part,
-            updated_at = now()"
+            updated_at = now()
+         WHERE hd_part_number(messages.archive_part) <= hd_part_number(EXCLUDED.archive_part)"
     )
 }
 

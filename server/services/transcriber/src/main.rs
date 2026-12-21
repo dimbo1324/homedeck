@@ -10,6 +10,7 @@ mod night;
 mod process;
 mod ready;
 mod store;
+mod waiting;
 mod worker;
 
 pub(crate) const SERVICE: &str = "transcriber";

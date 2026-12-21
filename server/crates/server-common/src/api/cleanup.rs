@@ -125,6 +125,9 @@ pub struct CleanupPlan {
     pub needs_phrase: bool,
     /// [`CLEANUP_PHRASE`] when `needs_phrase`.
     pub phrase: Option<String>,
+    /// Storage parts that are not attached: what they hold stays, the plan says so.
+    #[serde(default)]
+    pub offline_parts: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -153,6 +156,9 @@ pub struct CleanupResult {
     pub outcome: String,
     pub steps: Vec<CleanupStepResult>,
     pub took_s: f64,
+    /// Storage parts that were not attached, so what they hold stayed.
+    #[serde(default)]
+    pub offline_parts: Vec<u32>,
 }
 
 #[cfg(test)]

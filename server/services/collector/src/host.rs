@@ -3,7 +3,7 @@
 //! outlive all of those, so the host reports the reason through the status, keeps answering
 //! commands with it, and tries again every [`RETRY`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
@@ -13,9 +13,10 @@ use homedeck_telegram::{
     TelegramService,
 };
 use server_common::ctl::CollectorReply;
-use server_common::env::{ServiceEnv, secret_names};
+use server_common::env::{DataPaths, ServiceEnv, secret_names};
 use server_common::secret::read_optional_secret;
 use server_common::shutdown::GRACE;
+use server_common::storage::{FIRST_PART, Kind, Storage, StorageError, parts_root_from_env};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinHandle;
@@ -25,6 +26,7 @@ use crate::convert::{error_reply, status_from};
 use crate::pump;
 use crate::settings;
 use crate::status::{StatusCache, blank, run_state};
+use crate::switch;
 
 const RETRY: Duration = Duration::from_secs(30);
 const DRAIN_COMMANDS: Duration = Duration::from_secs(5);
@@ -74,8 +76,22 @@ impl Failure {
     }
 }
 
+/// Where the data folders and the parts after the first are, as this container sees them.
+#[derive(Debug, Clone)]
+pub(crate) struct Site {
+    pub(crate) paths: DataPaths,
+    pub(crate) parts_root: PathBuf,
+}
+
+impl Site {
+    pub(crate) fn storage(&self) -> Result<Storage, StorageError> {
+        Storage::load_with(&self.paths, self.parts_root.clone())
+    }
+}
+
 pub(crate) struct Host {
     env: ServiceEnv,
+    parts_root: PathBuf,
     cache: Arc<StatusCache>,
     events: UnboundedSender<ServiceEvent>,
     service: RwLock<Option<Arc<TelegramService>>>,
@@ -102,6 +118,7 @@ impl Host {
     ) -> Self {
         Self {
             env,
+            parts_root: parts_root_from_env(),
             cache,
             events,
             service: RwLock::new(None),
@@ -112,8 +129,17 @@ impl Host {
         }
     }
 
-    pub(crate) fn archive_root(&self) -> std::path::PathBuf {
-        self.env.paths.archive.clone()
+    pub(crate) fn site(&self) -> Site {
+        Site {
+            paths: self.env.paths.clone(),
+            parts_root: self.parts_root.clone(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_parts_root(mut self, parts_root: PathBuf) -> Self {
+        self.parts_root = parts_root;
+        self
     }
 
     pub(crate) fn current(&self) -> Option<Arc<TelegramService>> {
@@ -163,11 +189,11 @@ impl Host {
                 "api_id and api_hash are not configured (secrets tg_api_id and tg_api_hash)",
             ));
         }
+        let archive_root = active_archive(&self.site())?;
+        prepare_dir(&self.env.paths.session)?;
         let paths = &self.env.paths;
-        prepare_dir(&paths.archive)?;
-        prepare_dir(&paths.session)?;
         Ok(ServiceConfig {
-            archive_root: paths.archive.clone(),
+            archive_root,
             library_path: paths.chats_toml(),
             session_path: paths.session.join(SESSION_FILE),
             settings,
@@ -292,6 +318,49 @@ impl Host {
             }
         }
     }
+}
+
+/// The folder the archive is written to, from the registry at every start. A registry that
+/// cannot be read, a part that is not attached or belongs to another installation, and a part
+/// file that cannot be put right are failures the status shows: the collector never falls back
+/// to part 1, which would write the archive into the wrong disk.
+fn active_archive(site: &Site) -> Result<PathBuf, Failure> {
+    let storage = site.storage().map_err(|error| {
+        tracing::error!(%error, "the storage registry cannot be read");
+        Failure::error(
+            "storage_registry",
+            "the storage registry cannot be read; the collector waits",
+        )
+    })?;
+    let number = storage.active(Kind::Archive);
+    let root = storage.active_dir(Kind::Archive);
+    if number == FIRST_PART {
+        prepare_dir(&root)?;
+    } else if !storage.is_online(number) {
+        tracing::warn!(
+            part = number,
+            "the part the archive is written to is not attached"
+        );
+        return Err(Failure::error(
+            "part_offline",
+            format!("part {number}, where the archive is written, is not attached"),
+        ));
+    }
+    storage.verify_part(number).map_err(|error| {
+        tracing::error!(part = number, %error, "the active part cannot be verified");
+        Failure::error(
+            "part_unverified",
+            format!("part {number}, where the archive is written, cannot be verified"),
+        )
+    })?;
+    switch::ensure_active_meta(&storage).map_err(|error| {
+        tracing::error!(part = number, %error, "the active part's file cannot be written");
+        Failure::error(
+            "part_file",
+            format!("the file of part {number} cannot be written"),
+        )
+    })?;
+    Ok(root)
 }
 
 fn prepare_dir(path: &Path) -> Result<(), Failure> {

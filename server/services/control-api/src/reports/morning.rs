@@ -85,9 +85,26 @@ pub(crate) async fn build(state: &AppState) -> Result<MorningReport, ReportError
         .as_ref()
         .is_some_and(|collector| collector.run_state == "running");
     report.reasons = judge(&report, &state.config.storage, collector_running);
+    report.reasons.extend(offline_parts(state).await);
     report.verdict = verdict_of(&report.reasons);
     note("reasons", report.reasons.len());
     Ok(report)
+}
+
+/// A part that was online and is not (its disk was pulled out): one line each, naming it.
+async fn offline_parts(state: &AppState) -> Vec<Finding> {
+    match crate::storage::overview(state).await {
+        Ok(overview) => overview
+            .parts
+            .iter()
+            .filter(|part| !part.online && part.offline_since.is_some())
+            .map(|part| Finding::new(reason::PART_OFFLINE, Some(&part.number.to_string()), None))
+            .collect(),
+        Err(error) => {
+            tracing::warn!(%error, "the morning report has no storage parts");
+            Vec::new()
+        }
+    }
 }
 
 pub(crate) fn verdict_of(reasons: &[Finding]) -> Verdict {

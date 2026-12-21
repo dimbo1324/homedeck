@@ -22,10 +22,14 @@ pub use resolve::{ResolveError, resolve_plain_file};
 
 pub const REGISTRY_FILE: &str = "storage.toml";
 pub const PART_FILE: &str = "part.json";
+pub const PART_ONE_FILE: &str = "part-1.json";
 pub const FIRST_PART: u32 = 1;
 pub const MAX_PART: u32 = 99;
 pub const PARTS_DIR_VARIABLE: &str = "HOMEDECK_PARTS_DIR";
 pub const DEFAULT_PARTS_DIR: &str = "/data/parts";
+/// The reason stored beside the status `deferred` of a media row whose file is in a part that
+/// is not online: the row waits there, and is taken again when the part is back.
+pub const PART_OFFLINE_REASON: &str = "part_offline";
 
 /// What a part can hold. Each kind has exactly one active part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -141,11 +145,7 @@ impl Storage {
     /// Reads `<config>/storage.toml`; a missing file is one part. The parts folder comes
     /// from `HOMEDECK_PARTS_DIR` (default `/data/parts`).
     pub fn load(paths: &DataPaths) -> Result<Self, StorageError> {
-        let parts_root = std::env::var(PARTS_DIR_VARIABLE)
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .map_or_else(|| PathBuf::from(DEFAULT_PARTS_DIR), PathBuf::from);
-        Self::load_with(paths, parts_root)
+        Self::load_with(paths, parts_root_from_env())
     }
 
     pub fn load_with(paths: &DataPaths, parts_root: PathBuf) -> Result<Self, StorageError> {
@@ -229,8 +229,7 @@ impl Storage {
             // Its parent is `/data`, which every container has: only the archive tells.
             return self.part_one.archive.is_dir();
         }
-        std::fs::symlink_metadata(self.root_of(number).join(PART_FILE))
-            .is_ok_and(|meta| meta.is_file())
+        std::fs::symlink_metadata(self.meta_path(number)).is_ok_and(|meta| meta.is_file())
     }
 
     /// The numbers of the online parts, oldest first.
@@ -262,8 +261,40 @@ impl Storage {
             .collect()
     }
 
+    /// Where a part's `part.json` lives. Part 1 has no folder of its own in a container (only
+    /// `/data/archive`, `/data/config` and the others are mounted, never `/data`), so its file
+    /// sits beside the registry, on the disk that holds the configuration.
+    pub fn meta_path(&self, number: u32) -> PathBuf {
+        if number == FIRST_PART {
+            self.registry_path.with_file_name(PART_ONE_FILE)
+        } else {
+            self.root_of(number).join(PART_FILE)
+        }
+    }
+
+    /// Part 1 without a file yet is what a system that never switched has: live, opened when
+    /// the registry says. For any other part a missing file is an error.
     pub fn read_meta(&self, number: u32) -> Result<PartMeta, StorageError> {
-        PartMeta::read(&self.root_of(number).join(PART_FILE))
+        let path = self.meta_path(number);
+        match PartMeta::read(&path) {
+            Err(StorageError::Read { source, .. })
+                if number == FIRST_PART && source.kind() == std::io::ErrorKind::NotFound =>
+            {
+                let entry = self
+                    .registry
+                    .part(FIRST_PART)
+                    .ok_or(StorageError::UnknownPart(FIRST_PART))?;
+                let mut meta =
+                    PartMeta::new(FIRST_PART, &self.registry.installation, entry.opened_at);
+                meta.archive = ArchiveState::Live;
+                Ok(meta)
+            }
+            other => other,
+        }
+    }
+
+    pub fn write_meta(&self, meta: &PartMeta) -> Result<(), StorageError> {
+        meta.write(&self.meta_path(meta.number))
     }
 
     /// Reads `part.json` and checks that it names this part and this installation. A disk
@@ -294,6 +325,14 @@ impl Storage {
         }
         resolve_plain_file(&dirs.archive, relative)
     }
+}
+
+/// `HOMEDECK_PARTS_DIR`, or `/data/parts`: where a container sees the parts after the first.
+pub fn parts_root_from_env() -> PathBuf {
+    std::env::var(PARTS_DIR_VARIABLE)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .map_or_else(|| PathBuf::from(DEFAULT_PARTS_DIR), PathBuf::from)
 }
 
 /// Writes `bytes` to `path` through a temporary file beside it and a rename, so a reader

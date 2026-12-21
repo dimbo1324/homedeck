@@ -32,6 +32,19 @@ part are in `SPEC.md`; the rules for writing code are in `conventions.md`.
                                              └── job.digest.* ─────────────► Bot API → owner's channel
 ```
 
+## Storage in parts
+
+The data is not tied to one disk (Q72 item 4). `config/storage.toml` is the registry of parts
+(a folder with a number); for each of the archive, the backups and the exports exactly one part is
+active. Every service reads the registry through `server_common::storage` (Python mirror
+`homedeck_common.storage`); a registry that cannot be read is an error, never "one part", and a
+part that is not online never causes a deletion. The collector copies the recent months into a new
+part at `storage_switch`; the indexer reads sealed parts first, then the active one, and a row
+belongs to the newest part that wrote it (`hd_part_number`, migration 0009); the transcriber and
+vision resolve media through one function and leave a job waiting while its part is away; the
+control API keeps the `storage_parts` table, backs up to the active part and reads every online
+one. Host side: `deploy/storage.ps1`. Details: `storage-parts.md`.
+
 ## Principles (spec §4.2)
 
 1. **The archive is the truth.** Only the collector writes it. `hdctl reindex` rebuilds

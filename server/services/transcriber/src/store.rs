@@ -1,6 +1,7 @@
 //! `message_media` and `media_blobs` as the transcriber uses them.
 
 use server_common::events::{MediaJob, MediaType};
+use server_common::storage::PART_OFFLINE_REASON;
 use server_db::{from_db, to_db};
 use sqlx::PgPool;
 
@@ -91,6 +92,12 @@ pub(crate) async fn mark_deferred(
     set_state(pool, &job, "deferred", None, None, None).await
 }
 
+/// The recording's file is in a part that is not online: the row waits, `deferred` with the
+/// reason, and is never failed. [`waiting_for_part`] hands it out again.
+pub(crate) async fn mark_waiting(pool: &PgPool, job: &MediaJob) -> Result<()> {
+    set_state(pool, job, "deferred", None, None, Some(PART_OFFLINE_REASON)).await
+}
+
 pub(crate) async fn mark_failed(pool: &PgPool, job: &MediaJob, error: &str) -> Result<()> {
     let error: String = error.chars().take(500).collect();
     set_state(pool, job, "failed", None, None, Some(&error)).await
@@ -154,36 +161,63 @@ type DeferredRow = (
     Option<String>,
 );
 
-/// The oldest recording waiting for the night, if any.
+fn job_of(row: DeferredRow) -> MediaJob {
+    let (chat_id, msg_id, date, kind, mime, file_path, sha256, size, duration, lang_hint) = row;
+    MediaJob {
+        chat_id,
+        msg_id,
+        date: from_db(date),
+        media_type: MediaType::parse(&kind),
+        file_path,
+        sha256,
+        mime,
+        size: size.and_then(|size| u64::try_from(size).ok()),
+        duration_s: duration,
+        grouped_id: None,
+        lang_hint,
+        candidate: false,
+    }
+}
+
+const DEFERRED_COLUMNS: &str = "SELECT mm.chat_id, mm.msg_id, mm.date, mm.type, mm.mime,
+        mm.file_path, mm.sha256, mm.size, mm.duration, c.lang_hint
+     FROM message_media mm LEFT JOIN chats c ON c.chat_id = mm.chat_id
+     WHERE mm.status = 'deferred' AND mm.file_path IS NOT NULL AND mm.sha256 IS NOT NULL";
+
+/// The oldest recording waiting for the night, if any. One that waits for a part is not
+/// among them: it is not a question of the clock.
 pub(crate) async fn next_deferred(pool: &PgPool) -> Result<Option<MediaJob>> {
-    let row: Option<DeferredRow> = sqlx::query_as(
-        "SELECT mm.chat_id, mm.msg_id, mm.date, mm.type, mm.mime, mm.file_path, mm.sha256,
-                mm.size, mm.duration, c.lang_hint
-         FROM message_media mm LEFT JOIN chats c ON c.chat_id = mm.chat_id
-         WHERE mm.status = 'deferred' AND mm.file_path IS NOT NULL AND mm.sha256 IS NOT NULL
-         ORDER BY mm.date, mm.msg_id
-         LIMIT 1",
-    )
-    .fetch_optional(pool)
-    .await?;
-    Ok(row.map(
-        |(chat_id, msg_id, date, kind, mime, file_path, sha256, size, duration, lang_hint)| {
-            MediaJob {
-                chat_id,
-                msg_id,
-                date: from_db(date),
-                media_type: MediaType::parse(&kind),
-                file_path,
-                sha256,
-                mime,
-                size: size.and_then(|size| u64::try_from(size).ok()),
-                duration_s: duration,
-                grouped_id: None,
-                lang_hint,
-                candidate: false,
-            }
-        },
-    ))
+    let sql = format!(
+        "{DEFERRED_COLUMNS} AND mm.error IS DISTINCT FROM $1 ORDER BY mm.date, mm.msg_id LIMIT 1"
+    );
+    let row: Option<DeferredRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(PART_OFFLINE_REASON)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.map(job_of))
+}
+
+/// Up to `limit` recordings waiting for a part to come back, oldest first. The pictures and
+/// documents that wait for the same reason are the vision service's. Rows of the parts in
+/// `offline` are left out of the selection itself, so that many rows of a part that stays away
+/// never crowd out those of a part that is back.
+pub(crate) async fn waiting_for_part(
+    pool: &PgPool,
+    limit: i64,
+    offline: &[i32],
+) -> Result<Vec<MediaJob>> {
+    let sql = format!(
+        "{DEFERRED_COLUMNS} AND mm.error = $1 AND mm.type IN ('voice', 'video_note', 'audio')
+         AND hd_media_part(mm.file_path) <> ALL($3::int[])
+         ORDER BY mm.date, mm.msg_id LIMIT $2"
+    );
+    let rows: Vec<DeferredRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(PART_OFFLINE_REASON)
+        .bind(limit)
+        .bind(offline.to_vec())
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().map(job_of).collect())
 }
 
 #[cfg(test)]

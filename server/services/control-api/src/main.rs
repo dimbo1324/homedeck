@@ -5,6 +5,7 @@ mod backup;
 mod chat_key;
 mod cleanup;
 mod collector;
+mod confirm;
 mod cron;
 mod digests;
 mod diskinfo;
@@ -26,6 +27,7 @@ mod selfcheck;
 mod spending;
 mod startup;
 mod state;
+mod storage;
 mod wake;
 
 #[cfg(test)]

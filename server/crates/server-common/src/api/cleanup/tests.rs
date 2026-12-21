@@ -72,9 +72,17 @@ fn a_result_round_trips() {
             reason: Some("collector_unavailable".into()),
         }],
         took_s: 1.5,
+        offline_parts: vec![2],
     };
     let value = serde_json::to_value(&result).unwrap();
     assert_eq!(value["steps"][0]["target"], "archive");
     let back: CleanupResult = serde_json::from_value(value).unwrap();
     assert_eq!(back.steps, result.steps);
+}
+
+#[test]
+fn a_plan_and_a_result_from_before_parts_still_read() {
+    let result: CleanupResult =
+        serde_json::from_value(json!({ "outcome": "ok", "steps": [], "took_s": 0.0 })).unwrap();
+    assert!(result.offline_parts.is_empty());
 }

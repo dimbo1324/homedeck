@@ -41,6 +41,9 @@ from homedeck_common.api import (
     Rating,
     SearchPage,
     SpendingReport,
+    StorageOverview,
+    StorageSwitchPlan,
+    StorageSwitchResult,
     UsageReport,
     Verdict,
     WeeklyReport,
@@ -82,6 +85,51 @@ def wire_services(control: Any, agent: Any) -> None:
             CleanupTargetView(target=target, bytes=1024, items=2, effect="x")
             for target in CleanupTarget
         ]
+    )
+    control.storage_overview.return_value = StorageOverview.model_validate(
+        {
+            "installation": "inst",
+            "parts": [
+                {
+                    "number": 1,
+                    "host_path": "C:/data",
+                    "attached": True,
+                    "online": True,
+                    "active_for": ["archive"],
+                    "chats": 2,
+                    "messages": 10,
+                    "bytes": 2048,
+                },
+                {
+                    "number": 2,
+                    "host_path": "E:/two",
+                    "attached": True,
+                    "online": True,
+                    "active_for": [],
+                    "chats": 0,
+                    "messages": 0,
+                    "bytes": 0,
+                },
+            ],
+            "busy": False,
+        }
+    )
+    control.storage_prepare.return_value = StorageSwitchPlan.model_validate(
+        {
+            "token": "TOKEN0123456789ABCDEFGHJK",
+            "expires_at": "2026-12-21T12:10:00Z",
+            "number": 2,
+            "kinds": ["archive"],
+            "consequences": ["recent_months_are_copied"],
+        }
+    )
+    control.storage_run.return_value = StorageSwitchResult.model_validate(
+        {
+            "outcome": "ok",
+            "number": 2,
+            "took_s": 1.0,
+            "steps": [{"kind": "archive", "outcome": "ok", "chats": 2, "files": 3, "bytes": 10}],
+        }
     )
     control.backup_now.return_value = BackupResult.model_validate(
         {

@@ -221,3 +221,27 @@ async fn without_a_visible_folder_the_check_says_so() {
     };
     assert!(matches!(gather(&layout).await, DiskFacts::NotChecked(_)));
 }
+
+#[test]
+fn a_registry_that_cannot_be_read_is_said_and_not_taken_for_one_part() {
+    use crate::layout::{Layout, Mode, Vars, data_paths};
+
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("config")).unwrap();
+    std::fs::create_dir_all(dir.path().join("archive")).unwrap();
+    std::fs::write(dir.path().join("config/storage.toml"), "installation = [").unwrap();
+    let layout = Layout {
+        mode: Mode::Host,
+        deploy_dir: None,
+        dotenv: None,
+        vars: Vars::new(),
+        data_dir: Some(dir.path().to_path_buf()),
+        secrets_dir: None,
+        paths: Some(data_paths(dir.path())),
+    };
+    let facts = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+        .block_on(gather(&layout));
+    assert!(matches!(facts, DiskFacts::NotChecked(reason) if reason.contains("registry")));
+}

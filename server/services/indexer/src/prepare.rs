@@ -13,6 +13,7 @@ use homedeck_chats::{MediaInfo, Record};
 use jiff::Timestamp;
 use knowledge_core::{lang, simhash, text, urls};
 use serde_json::{Map, Value};
+use server_common::storage::media_path;
 use sha2::{Digest, Sha256};
 
 use crate::directory::ChatDirectory;
@@ -26,8 +27,12 @@ const HASH_BUFFER: usize = 64 * 1024;
 
 /// Where a batch comes from; owned, so it can move to a blocking thread.
 pub(crate) struct Source {
+    /// The archive folder of the part being read.
     pub(crate) root: PathBuf,
+    pub(crate) part: u32,
     pub(crate) folder: String,
+    /// `messages.archive_part`: the key of the part file, with the part's number in front
+    /// when it is not part 1.
     pub(crate) part_key: String,
     pub(crate) directory: Arc<ChatDirectory>,
 }
@@ -226,7 +231,7 @@ fn saved_media(record: &MediaSavedRecord, source: &Source) -> Option<SavedMedia>
     Some(SavedMedia {
         chat_id: record.chat_id,
         msg_id: record.msg_id,
-        file_path: format!("{}/{}", source.folder, record.file),
+        file_path: media_path(source.part, &format!("{}/{}", source.folder, record.file)),
         sha256,
         size: i64::try_from(size).ok()?,
     })

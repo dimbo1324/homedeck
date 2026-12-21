@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 
 use homedeck_chats::layout::iter_chat_folders;
+use server_common::storage::{FIRST_PART, Kind, Storage};
 use server_common::tree::{TreeStats, tree_stats};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -16,12 +17,21 @@ pub(crate) struct Wiped {
     pub(crate) bytes: u64,
 }
 
+/// What a wipe of every online part removed, and the parts it could not reach.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct WipedParts {
+    pub(crate) wiped: Wiped,
+    pub(crate) offline: Vec<u32>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum WipeError {
     #[error("the archive's chat folders could not be listed")]
     Listing,
     #[error("a chat folder could not be removed; {removed} were removed before it")]
     Removing { removed: usize },
+    #[error("the storage registry cannot be read; nothing was removed")]
+    Registry,
 }
 
 /// Deletes every chat folder under `root` and keeps `root` itself and the service files
@@ -52,6 +62,44 @@ pub(crate) fn wipe_archive(root: &Path) -> Result<Wiped, WipeError> {
         wiped.bytes = wiped.bytes.saturating_add(stats.bytes);
     }
     Ok(wiped)
+}
+
+/// Wipes the archive of every online part, oldest first. A part that is not attached, or whose
+/// disk belongs to another installation, is left as it is and named: it may come back with its
+/// archive intact, and a stranger's disk is never ours to empty. Part 1 whose archive folder
+/// does not exist yet is not "offline", it just has nothing in it. Blocking.
+pub(crate) fn wipe_parts(storage: &Storage) -> Result<WipedParts, WipeError> {
+    let mut total = Wiped::default();
+    let mut offline: Vec<u32> = storage
+        .offline_parts()
+        .into_iter()
+        .filter(|number| {
+            *number != FIRST_PART
+                || storage
+                    .registry()
+                    .part(FIRST_PART)
+                    .is_some_and(|entry| !entry.attached)
+        })
+        .collect();
+    for (number, root) in storage.online_dirs(Kind::Archive) {
+        if storage.verify_part(number).is_err() {
+            tracing::warn!(
+                part = number,
+                "a part could not be verified; it was not wiped"
+            );
+            offline.push(number);
+            continue;
+        }
+        let wiped = wipe_archive(&root)?;
+        total.chats += wiped.chats;
+        total.files = total.files.saturating_add(wiped.files);
+        total.bytes = total.bytes.saturating_add(wiped.bytes);
+    }
+    offline.sort_unstable();
+    Ok(WipedParts {
+        wiped: total,
+        offline,
+    })
 }
 
 fn remove_folder(folder: &Path) -> io::Result<()> {

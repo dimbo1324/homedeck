@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use jiff::Timestamp;
 
 use crate::state::AppState;
+use crate::storage::roots;
 
 /// Writes `YYYY-MM-DD_<id><suffix>.md` atomically. A failure is logged and returned; the
 /// caller does not undo the decision it records.
@@ -14,7 +15,9 @@ pub(crate) async fn write_copy(
     content_md: &str,
     suffix: &str,
 ) -> std::io::Result<PathBuf> {
-    let directory = state.env.paths.digests_dir();
+    let directory = roots::exports_write_dir(state)
+        .await
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
     tokio::fs::create_dir_all(&directory).await?;
     let date = Timestamp::now()
         .to_zoned(state.zone.clone())

@@ -118,6 +118,21 @@ A crash before the last write leaves the old part active: running the switch aga
 new folder, which it may do only while the new archive holds nothing but what a switch copied
 (`part.json` says so). A crash after it is a finished switch.
 
+As built (`services/collector/src/switch.rs`): the new part's `part.json` goes `empty` (the host
+script made it) → `copying` → `copied` → [registry written] → `live`. Only the first three may be
+rewritten; `live` never. The old part's `part.json` gets its `sealed_at` and its chat spans before
+the registry is written. At every start the collector puts the active part right
+(`ensure_active_meta`): a `copied` part that the registry already names becomes `live`, and a
+`sealed_at` left by a switch that never finished is withdrawn. A request that can be refused
+without stopping anything (unknown or detached part, a part of another installation, a part that
+holds messages of its own, the active part itself) is refused before the facade is stopped.
+Only the month files of the window are copied; the media of those months stay in the old part and
+the rows that point at them keep the old part's form (`chat_-100…/media/…`).
+
+`part.json` of part 1 cannot sit in the part's own folder: only `/data/archive`, `/data/config` and
+the other sub-folders are mounted into the containers, never `/data`. It is `part-1.json` beside
+`storage.toml` (`Storage::meta_path`); without the file part 1 is `live`.
+
 Copied months exist in both parts. That is the overlap by design: the message id says they are
 the same, and the newer part is the one that is right.
 
@@ -135,6 +150,24 @@ the same, and the newer part is the one that is right.
 - **Cleanup** of the archive, the backups or the exports covers every online part, names in its
   plan the parts that are not attached, and says that these stay.
 
+As built (`services/indexer/src/parts.rs`, `engine.rs`, `engine/sync.rs`): every pass reads the
+registry first — one that cannot be read ends the pass with an error, and nothing is read or
+dropped. The readable parts are the online ones whose `part.json` says `live` and whose disk is
+this installation's; the active part is read last. A sealed part's chats are read only while a
+progress row is missing or differs from the size `state.json` lists, and once a whole sealed part
+is complete it is not looked at again until a sweep (every `INDEXER_SWEEP_SECONDS`) or a reindex
+forgets that. Progress rows, `messages.archive_part` and media paths carry the part's number; the
+rows of one part are never taken for another's (a file missing from part 2 says nothing about
+part 1). The state hash of a chat in part 2 or later starts with `p<n>:`, so a switch makes every
+chat be looked at once. A sealed part never renames a chat. Reconcile checks the active part
+only. `hdctl reindex --from` ignores the `p<n>:` in front of a part when it compares months.
+
+For media (`transcriber`, `vision`): a job whose file is in a part that is not online is saved as
+`deferred` with `error = 'part_offline'` and acknowledged; nothing is failed and nothing leaves
+the queue. Each service takes its own waiting rows up again every minute, as soon as the part is
+online (the transcriber the voice, video-note and audio rows, vision the pictures and documents);
+the night queue never picks them. A registry that cannot be read is a retry, not a failure.
+
 The table `storage_parts` (written by the control API at the switch and once a day) mirrors the
 registry with what each part holds: chats, messages, bytes, the first and last date, when it was
 last seen. `hdctl storage list` and the bot's screen show it; the morning report names a part
@@ -149,10 +182,11 @@ copied, `state.json` rebuilt by `homedeck-chats`. It never changes the parts.
 
 ## Unplugging
 
-`deploy/storage.ps1 detach 1` refuses an active part, marks the part not attached, rewrites
+Any part but the first can be unplugged: the settings and the registry are in the data folder of
+part 1, so nothing runs without its disk. `deploy/storage.ps1 detach 2` refuses an active part, marks the part not attached, rewrites
 `compose.storage.yaml` without it and recreates the containers. Search, answers and digests go
 on: they live in Postgres. What stops is only what needs the files: media not yet transcribed or
-described, a full reindex, old backups. `attach 1 -Path F:\…` brings it back, also under another
+described, a full reindex, old backups. `attach 2 -Path F:\…` brings it back, also under another
 drive letter. `refresh` repairs the mounts after a disk was pulled out without `detach` (the
 containers will not start then; the runbook starts with this command).
 
@@ -181,3 +215,32 @@ it costs time, not data.
   minute and catches up by itself.
 - The owner plugs in the disk and runs one command on the host; the bot can only say that it is
   time to, and switch to a part that is already attached.
+
+## As built: the control API, the doors, the host script
+
+- **Ownership by part.** `hd_part_number(archive_part)` and `hd_media_part(file_path)`
+  (migration 0009) put a key's part number in one place. An upsert from a lower part never
+  overwrites a row owned by a higher one (messages, saved media), so reading order does not
+  decide who wins. A trim in the active part drops only the rows that part owns and resets the
+  progress of the same chat and months in the other parts, so the messages come back from the
+  older part, at once or when its disk is back.
+- **The switch.** `POST /v1/storage/switch/prepare` and `/run`: only the bot and `hdctl`, a token
+  bound to the actor (the cleanup's `Confirmations`), audited. Backups and exports change only the
+  registry; the archive is the collector's `storage_switch`, which re-reads the registry right
+  before its write and changes only `active.archive`. After a timed-out archive step the other
+  steps are not run and the result says the collector may still finish.
+- **`storage_parts`** is kept by the control API at a switch, once a day (counts) and every five
+  minutes (which parts are online); a part that was online and is not raises the alert
+  `storage_part_offline` and a line in the morning report. Backups and exports are written to the
+  active part and read from every online one; the cleanup covers every online part and names
+  the parts that are not attached (`offline_parts`); the disk watch, the volumes and `/status`
+  look at the active part's disks and every other online part's.
+- **Doors.** `hdctl storage list|switch|join`, the bot's `/storage` (and the menu's button),
+  `GET /v1/storage`. `join` never changes the parts: for every chat, month by month, the records
+  of all parts in part order, the later record of a message winning, media copied, `state.json`
+  rebuilt by `homedeck-chats`.
+- **Host.** `deploy/storage.ps1 add|detach|attach|refresh` writes the registry, the new part's
+  `part.json` (state `empty`) and `compose.storage.yaml` (read-write only for the collector and
+  the control API), and recreates the containers.
+- **Not built.** The Postgres tablespace on a Linux host (`--only database`); a media file of a
+  copied month is not copied (see above).

@@ -5,6 +5,7 @@ use super::*;
 fn source(root: &Path) -> Source {
     Source {
         root: root.to_path_buf(),
+        part: 1,
         folder: "chat_-1001".to_string(),
         part_key: "2026-11_001".to_string(),
         directory: Arc::new(ChatDirectory::new([
@@ -199,6 +200,38 @@ fn a_saved_file_is_hashed_and_named_from_the_archive_root() {
     assert_eq!(file.sha256, hex::encode(Sha256::digest(b"voice bytes")));
     assert_eq!(file.size, 11);
     assert_eq!(batch.missing_files, 0);
+}
+
+#[test]
+fn a_file_of_a_later_part_is_named_with_the_part_in_front() {
+    let dir = tempfile::tempdir().unwrap();
+    chat_with_file(dir.path(), "media/2026-12/5.ogg", b"voice bytes");
+    let later = Source {
+        part: 2,
+        part_key: "p2:2026-12_001".to_string(),
+        ..source(dir.path())
+    };
+    let batch = prepare(
+        &[saved("media/2026-12/5.ogg"), message(5, "hello there", "")],
+        &later,
+    );
+    assert_eq!(
+        batch.saved[0].file_path,
+        "p2/chat_-1001/media/2026-12/5.ogg"
+    );
+    assert_eq!(batch.messages[0].archive_part, "p2:2026-12_001");
+}
+
+#[test]
+fn a_saved_file_that_is_not_in_this_part_is_missing_not_guessed_elsewhere() {
+    let dir = tempfile::tempdir().unwrap();
+    let later = Source {
+        part: 2,
+        ..source(dir.path())
+    };
+    let batch = prepare(&[saved("media/2026-12/5.ogg")], &later);
+    assert!(batch.saved.is_empty());
+    assert_eq!(batch.missing_files, 1);
 }
 
 #[test]

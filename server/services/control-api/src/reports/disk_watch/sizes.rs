@@ -5,9 +5,11 @@
 use std::path::Path;
 
 use server_common::env::DataPaths;
+use server_common::storage::Kind;
 use tokio_util::sync::CancellationToken;
 
 use crate::reports::store::SampleRow;
+use crate::storage::roots;
 
 pub(crate) const ARCHIVE: &str = "size:archive";
 pub(crate) const BACKUPS: &str = "size:backups";
@@ -75,19 +77,46 @@ pub(crate) fn dir_size(path: &Path, cancel: &CancellationToken) -> Option<u64> {
     Some(total)
 }
 
-/// The three folders' sizes, on a blocking thread; the database's is filled in by the caller.
+/// The three kinds' sizes over every online part, on a blocking thread; the database's is filled
+/// in by the caller. A registry that cannot be read leaves the three folders of the data
+/// folder as they are, which is only a measurement.
 pub(crate) async fn measure_folders(paths: &DataPaths, cancel: &CancellationToken) -> Sizes {
-    let (archive, backups, exports) = (
-        paths.archive.clone(),
-        paths.backups.clone(),
-        paths.exports.clone(),
-    );
+    let paths = paths.clone();
     let cancel = cancel.clone();
-    tokio::task::spawn_blocking(move || Sizes {
-        archive: dir_size(&archive, &cancel),
-        backups: dir_size(&backups, &cancel),
-        exports: dir_size(&exports, &cancel),
-        database: None,
+    tokio::task::spawn_blocking(move || {
+        let sum = |dirs: Vec<std::path::PathBuf>| -> Option<u64> {
+            let mut total = 0_u64;
+            for dir in dirs {
+                total = total.saturating_add(dir_size(&dir, &cancel)?);
+            }
+            Some(total)
+        };
+        match roots::load(&paths) {
+            Ok(storage) => {
+                let of = |kind| {
+                    storage
+                        .online_dirs(kind)
+                        .into_iter()
+                        .map(|(_, dir)| dir)
+                        .collect::<Vec<_>>()
+                };
+                Sizes {
+                    archive: sum(of(Kind::Archive)),
+                    backups: sum(of(Kind::Backups)),
+                    exports: sum(of(Kind::Exports)),
+                    database: None,
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "the storage registry cannot be read; measuring the data folder only");
+                Sizes {
+                    archive: sum(vec![paths.archive.clone()]),
+                    backups: sum(vec![paths.backups.clone()]),
+                    exports: sum(vec![paths.exports.clone()]),
+                    database: None,
+                }
+            }
+        }
     })
     .await
     .unwrap_or_default()
