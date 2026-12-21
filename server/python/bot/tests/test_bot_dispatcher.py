@@ -27,6 +27,10 @@ from homedeck_bot.dispatcher import COMMAND_NAMES, COMMANDS, build_dispatcher
 from homedeck_bot.menu_tree import all_ids
 from homedeck_bot.presets import PresetStore
 from homedeck_common.api import (
+    BackupResult,
+    CleanupOverview,
+    CleanupTarget,
+    CleanupTargetView,
     DigestModeView,
     InterestsView,
     LogLines,
@@ -60,6 +64,25 @@ def wire_services(control: Any, agent: Any) -> None:
     control.settings.return_value = settings_view()
     control.interests.return_value = InterestsView(threshold=0.4)
     control.logs.return_value = LogLines(service="bot", lines=["one"])
+    control.cleanup_overview.return_value = CleanupOverview(
+        targets=[
+            CleanupTargetView(target=target, bytes=1024, items=2, effect="x")
+            for target in CleanupTarget
+        ]
+    )
+    control.backup_now.return_value = BackupResult.model_validate(
+        {
+            "id": "2026-12-21T03-00-00Z",
+            "folder": "/data/backups/postgres/x",
+            "volumes": [{"number": 1, "file": "a.zip", "bytes": 10, "sha256": "ab"}],
+            "pieces": 1,
+            "rows": 1,
+            "bytes": 10,
+            "took_s": 1.0,
+            "kept": 1,
+            "logs": {"outcome": "skipped"},
+        }
+    )
     agent.hot_topics.return_value = []
     agent.search_messages.return_value = SearchPage(hits=[])
     agent.ask.return_value = ask_response()
