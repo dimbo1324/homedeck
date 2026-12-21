@@ -43,6 +43,8 @@ $deploy = $PSScriptRoot
 function Find-Gpu {
     $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
     if (-not $smi) { return $null }
+    # Windows PowerShell turns a program's redirected stderr into an error that 'Stop' throws.
+    $ErrorActionPreference = 'Continue'
     $line = & $smi.Source --query-gpu=name,memory.total --format=csv,noheader,nounits 2>$null |
         Select-Object -First 1
     if ($LASTEXITCODE -ne 0 -or -not $line) { return $null }
@@ -125,6 +127,9 @@ if ((Test-Path $envFile) -and -not $Force) {
     $lines = Set-EnvValue $lines 'HOMEDECK_DATA' ($DataDir -replace '\\', '/')
     $lines = Set-EnvValue $lines 'HOMEDECK_SECRETS' ($SecretsDir -replace '\\', '/')
     $machineValues = Read-EnvFile (Join-Path $deploy "machines\$Machine.env")
+    if (Test-Path -LiteralPath (Join-Path $deploy 'compose.storage.yaml')) {
+        $machineValues['COMPOSE_FILE'] = "$($machineValues['COMPOSE_FILE']);compose.storage.yaml"
+    }
     foreach ($key in $machineValues.Keys) { $lines = Set-EnvValue $lines $key $machineValues[$key] }
     [IO.File]::WriteAllLines($envFile, [string[]] $lines)
     Write-Host "Written: $envFile ($Machine profile)"
