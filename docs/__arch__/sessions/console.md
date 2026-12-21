@@ -1,7 +1,7 @@
 # Console session
 
 **Now** (2026-12-21T18:01-03:00): waiting for `heavy.lock` for `uv sync` and then the container tests. ruff, pyright
-and the unit tests are green (2,933 passed on 2026-12-21, on the packages of an older worktree's
+and the unit tests are green (2,928 passed on 2026-12-21, on the packages of an older worktree's
 environment, because `uv sync` has not run here yet).
 
 **Ready:** everything on `feat/server-python`: `server/deploy/*.ps1` (tried on a temporary folder with
