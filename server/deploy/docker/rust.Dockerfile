@@ -81,7 +81,7 @@ ENTRYPOINT ["/usr/local/bin/control-api"]
 # build stops here if one is missing rather than at the first voice message. The default target in compose.yaml; compose.gpu.yaml switches to the CUDA one.
 FROM debian:bookworm-slim AS crispasr-cpu
 ARG CRISPASR_REPO=https://github.com/CrispStrobe/CrispASR.git
-ARG CRISPASR_REF=main
+ARG CRISPASR_REF=v0.8.61
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -112,7 +112,7 @@ ENTRYPOINT ["/usr/local/bin/transcriber"]
 # reliable through CUDA, not Vulkan, so the desktop's Vulkan builds are not used here.
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04 AS crispasr
 ARG CRISPASR_REPO=https://github.com/CrispStrobe/CrispASR.git
-ARG CRISPASR_REF=main
+ARG CRISPASR_REF=v0.8.61
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
  && rm -rf /var/lib/apt/lists/*
