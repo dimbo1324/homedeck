@@ -172,9 +172,15 @@ function Find-Part {
     $null
 }
 
+# Docker creates an empty folder in place of a missing one, so the folder alone proves nothing.
+function Test-PartPresent {
+    param($Part)
+    Test-Path -LiteralPath (($Part.host_path -replace '/', '\') + '\part.json')
+}
+
 function Format-ComposeOverride {
     param($Registry)
-    $mounted = @($Registry.parts | Where-Object { $_.number -ne 1 -and $_.attached -and (Test-Path -LiteralPath ($_.host_path -replace '/', '\')) })
+    $mounted = @($Registry.parts | Where-Object { $_.number -ne 1 -and $_.attached -and (Test-PartPresent $_) })
     $lines = @('# Written by deploy\storage.ps1 from config\storage.toml. Do not edit by hand.', 'services:')
     foreach ($service in $allServices) {
         $lines += "  ${service}:"
@@ -348,7 +354,7 @@ switch ($Action) {
         Write-Host "Part $Number is attached again."
     }
     'refresh' {
-        $missing = @($registry.parts | Where-Object { $_.number -ne 1 -and $_.attached -and -not (Test-Path -LiteralPath ($_.host_path -replace '/', '\')) })
+        $missing = @($registry.parts | Where-Object { $_.number -ne 1 -and $_.attached -and -not (Test-PartPresent $_) })
         Test-Docker
         $plan = @("rewrite $composePath with the parts whose folder is there", 'run docker compose up -d')
         foreach ($part in $missing) { $plan += "leave part $($part.number) ($($part.host_path)) out: its folder is not there (the registry keeps it attached)" }

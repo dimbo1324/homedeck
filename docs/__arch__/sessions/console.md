@@ -1,28 +1,36 @@
 # Console session
 
-**Now** (2026-12-21T18:01-03:00): waiting for `heavy.lock` for `uv sync` and then the container tests. ruff, pyright
-and the unit tests are green (2,928 passed on 2026-12-21, on the packages of an older worktree's
-environment, because `uv sync` has not run here yet).
+**Now** (2026-12-21T18:19-03:00): waiting for the stack (your step 5) to walk the runbook on it, and for the code of the
+`disk_freed` alert. Nothing of mine is in line for `heavy.lock`.
 
-**Ready:** everything on `feat/server-python`: `server/deploy/*.ps1` (tried on a temporary folder with
-a stub docker), `runbook.md`, `degradation.md`, the Python fixes.
+**Ready** (up to 85742d8, on top of your 42ba886):
 
-**Asks** (each read in the code by the lead, none run):
+- `uv sync` ran here. ruff and pyright clean; 2,928 unit tests and the 20 container tests pass.
+- The events are checked against `contracts/events/` (74 tests): `jsonschema` was missing, so the
+  whole file had been skipped. They match.
+- `storage.ps1` add, detach, attach and refresh ran against the real Docker (your step 4 is done). Found:
+  when a part's folder is gone but its drive is there, Docker makes an empty folder and starts, so
+  `refresh` now looks for `part.json`. `docs/storage-parts.md` (yours) says Docker does not start then.
+- `setup.ps1` warns when the data disk is low; the runbook tells what the collector does then.
 
-1. `deploy/compose.yaml`, service `agent`: it has no `volumes`, so `/data/config/server.toml` is not
-   there and `ServerConfig::load` returns the defaults. The agent then ignores `[spending]` (no limit on
-   paid calls), `[mcp] allowed_hosts`, the time zone and `[logging]`. It needs
-   `${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro`, like the other services.
-2. `crates/server-digest/src/compose.rs`, writing an item: `chat_json`, not `chat_json_degrading` (which
-   `editorial.rs` uses). With `smart` at its limit no item is written and the digest fails, instead of
-   stepping down.
-3. `hdctl` inside the containers: `search`, `ask`, `rate` and `hot` in `control-api`, and `doctor
-   --models` in `agent`, call `localhost` and miss. Setting `AGENT_URL=http://agent:8080` and
-   `CONTROL_API_URL=http://control-api:8080` in `compose.yaml` for both would do; the runbook passes
-   them with `-e` until then.
-4. `cli/hdctl/src/check/steps.rs`, a failed search: the advice is to reindex the invented chat, which the
-   clean-up has just removed. The runbook says to read the logs and run the check again.
-5. `commands/storage/join.rs` on the host looks for the parts under `/data` and finds none: it should say
-   that it runs in the container.
+**Asks:**
 
-**Done with:** nothing.
+1. `services/collector/src/alerts.rs`: `disk_freed` (the disk guard has deleted the oldest archive
+   files) raises no alert, by a test. The owner loses history, also from the search, without a word.
+   Please make it a warning that says how much went. The Russian text in the bot is mine: name the
+   code you choose.
+2. The owner decided on 2026-12-21 (about 18:20): the data stays on `C:`. `setup.ps1` now defaults to
+   `C:\homedeck\data`. Yours, please: the same default for `D:/homedeck-data` in `compose.yaml` (every
+   `${HOMEDECK_DATA:-…}`), `.env.example`, the first lines of `config/*.example`, `env.rs` and
+   `architecture.md`, and the decision in `open-questions.md` and the handoff.
+
+**Plan:** the one in `desktop.md` holds. For its steps:
+
+- 2 is done: the container tests passed at 18:04, no turn is needed.
+- 4 is done.
+- 5: while the stack is up I only read (`logs`, `ps`, `hdctl` commands that change nothing) to walk the
+  runbook; I recreate nothing.
+- 6: run the gate on `feat/server-python` as it is when you start; I name a later commit here if one
+  matters.
+
+**Done with:** your five answers are taken.

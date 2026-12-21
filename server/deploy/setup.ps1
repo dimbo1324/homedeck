@@ -18,7 +18,7 @@
     memory a question offers light), nvidia, cpu or light.
 
 .PARAMETER DataDir
-    The data folder (spec §5.1). Default: D:\homedeck-data if D: exists, else C:\homedeck-data.
+    The data folder (spec §5.1). Default: C:\homedeck\data.
 
 .PARAMETER SecretsDir
     One file per secret, readable only by the current user. Default: C:\homedeck\secrets.
@@ -94,7 +94,12 @@ if ($Machine -eq 'nvidia' -and -not $gpu) {
 }
 
 # --- Folders -----------------------------------------------------------------------------
-if (-not $DataDir) { $DataDir = if (Test-Path 'D:\') { 'D:\homedeck-data' } else { 'C:\homedeck-data' } }
+if (-not $DataDir) { $DataDir = 'C:\homedeck\data' }
+$guard = (Get-Content -LiteralPath (Join-Path $deploy 'config\telegram.json.example') -Raw -Encoding UTF8 | ConvertFrom-Json).disk
+$freeGb = try { [math]::Floor((New-Object System.IO.DriveInfo([System.IO.Path]::GetPathRoot($DataDir))).AvailableFreeSpace / 1GB) } catch { $null }
+if ($null -ne $freeGb -and $freeGb -lt $guard.high_watermark_gb + 5) {
+    Write-Warning "Only $freeGb GB are free on the disk of $DataDir. Below $($guard.low_watermark_gb) GB the collector deletes the oldest archive files (all but the newest $($guard.protect_recent_days) days). Choose another disk with -DataDir, or lower both watermarks in $DataDir\config\telegram.json before the first start."
+}
 foreach ($sub in 'archive', 'config', 'exports\digests', 'backups\postgres', 'models') {
     New-Item -ItemType Directory -Force -Path (Join-Path $DataDir $sub) | Out-Null
 }
