@@ -6,6 +6,14 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-21 — the team runs on Claude Opus 5.6 and Claude Sonnet 5.6
+
+**Changed.** `CLAUDE.md` and the five `homedeck-senior-*` agents (`.claude/agents/`, with the same
+words in `.codex/`) name Claude Opus 5.6 at effort `high` for the lead and Claude Sonnet 5.6 at effort
+`medium` for the implementers. The agents pin `model: claude-sonnet-5-6` instead of the alias `sonnet`.
+**Why.** The alias resolved to Sonnet 5.5, so subagents asked for as 5.6 ran on 5.5. **Decided by** the
+owner (2026-12-21).
+
 ## 2026-12-21 — the server's own rules are reachable from the shared ones
 
 **Changed.** `project/10-project-map.md` says that work in `server/` also obeys

@@ -57,9 +57,9 @@ for when and how to change them, and `.ai/CHANGELOG.md` for what changed so far.
 - `.claude/agents/` — project subagents (`homedeck-*`) for delegated work; mirrors
   `.codex/agents/` one-to-one.
 - **Team structure** (owner decision 2026-11-29): the main session is the tech lead and
-  team lead on **Claude Opus 5.5, effort `high`** (chosen in the app's model picker). It
+  team lead on **Claude Opus 5.6, effort `high`** (chosen in the app's model picker). It
   delegates implementation to senior-plus subagents — `homedeck-senior-alpha` and
-  `homedeck-senior-beta`, and up to five with `-gamma`, `-delta`, `-epsilon` (owner, 2026-11-29) — on **Claude Sonnet 5.5, effort `medium`** — pinned by `model:`
+  `homedeck-senior-beta`, and up to five with `-gamma`, `-delta`, `-epsilon` (owner, 2026-11-29) — on **Claude Sonnet 5.6, effort `medium`** — pinned by `model:`
   and `effort:` in their frontmatter, and passed explicitly when the lead starts them. A
   subagent takes one task, reports, is reviewed by the lead, and only then gets the next;
   the lead merges, runs the full gate, and alone decides what reaches `main`.
