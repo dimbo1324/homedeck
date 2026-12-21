@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -342,4 +343,53 @@ async fn the_command_server_answers_over_nats() {
 
     cancel.cancel();
     assert!(task.await.unwrap().is_ok());
+}
+
+fn dispatcher_over(archive: &Path) -> Dispatcher {
+    let mut env = ServiceEnv::from_env("collector").unwrap();
+    env.paths.archive = archive.to_path_buf();
+    let cache = Arc::new(StatusCache::new());
+    let (events, _receiver) = mpsc::unbounded_channel();
+    Dispatcher {
+        host: Arc::new(Host::new(env, Arc::clone(&cache), events)),
+        cache,
+    }
+}
+
+#[tokio::test]
+async fn wiping_the_archive_removes_the_chat_folders_and_keeps_the_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("chat_1");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("state.json"), "{}").unwrap();
+    let reply = dispatcher_over(dir.path())
+        .dispatch(commands::WIPE_ARCHIVE, br#"{"actor":"cli"}"#)
+        .await;
+    let CollectorReply::Wiped {
+        chats,
+        files,
+        bytes,
+    } = reply
+    else {
+        panic!("not a wipe: {reply:?}");
+    };
+    assert_eq!((chats, files, bytes), (1, 1, 2));
+    assert!(dir.path().is_dir());
+    assert!(!folder.exists());
+}
+
+#[tokio::test]
+async fn wiping_an_archive_that_is_not_there_is_an_empty_wipe() {
+    let dir = tempfile::tempdir().unwrap();
+    let reply = dispatcher_over(&dir.path().join("none"))
+        .dispatch(commands::WIPE_ARCHIVE, b"{}")
+        .await;
+    assert!(matches!(
+        reply,
+        CollectorReply::Wiped {
+            chats: 0,
+            files: 0,
+            bytes: 0
+        }
+    ));
 }
