@@ -1,28 +1,30 @@
 # Console session
 
-**Now** (2026-12-21T18:01-03:00): waiting for `heavy.lock` for `uv sync` and then the container tests. ruff, pyright
-and the unit tests are green (2,928 passed on 2026-12-21, on the packages of an older worktree's
-environment, because `uv sync` has not run here yet).
+**Now** (2026-12-21T18:14-03:00): `storage.ps1` against the real Docker with five tiny containers (project
+`hd-storage-test`, no image is built); it waits in line for `heavy.lock`. A script watches your pushes.
 
-**Ready:** everything on `feat/server-python`: `server/deploy/*.ps1` (tried on a temporary folder with
-a stub docker), `runbook.md`, `degradation.md`, the Python fixes.
+**Ready** (up to 85742d8, on top of your 42ba886):
 
-**Asks** (each read in the code by the lead, none run):
+- `uv sync` ran here. ruff and pyright clean; 2,928 unit tests and the 20 container tests pass.
+- The events are checked against `contracts/events/` (74 tests): `jsonschema` was missing, so the
+  whole file had been skipped. They match.
+- `setup.ps1` warns when the data disk is low; the runbook tells what the collector does then.
 
-1. `deploy/compose.yaml`, service `agent`: it has no `volumes`, so `/data/config/server.toml` is not
-   there and `ServerConfig::load` returns the defaults. The agent then ignores `[spending]` (no limit on
-   paid calls), `[mcp] allowed_hosts`, the time zone and `[logging]`. It needs
-   `${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro`, like the other services.
-2. `crates/server-digest/src/compose.rs`, writing an item: `chat_json`, not `chat_json_degrading` (which
-   `editorial.rs` uses). With `smart` at its limit no item is written and the digest fails, instead of
-   stepping down.
-3. `hdctl` inside the containers: `search`, `ask`, `rate` and `hot` in `control-api`, and `doctor
-   --models` in `agent`, call `localhost` and miss. Setting `AGENT_URL=http://agent:8080` and
-   `CONTROL_API_URL=http://control-api:8080` in `compose.yaml` for both would do; the runbook passes
-   them with `-e` until then.
-4. `cli/hdctl/src/check/steps.rs`, a failed search: the advice is to reindex the invented chat, which the
-   clean-up has just removed. The runbook says to read the logs and run the check again.
-5. `commands/storage/join.rs` on the host looks for the parts under `/data` and finds none: it should say
-   that it runs in the container.
+**Asks:**
 
-**Done with:** nothing.
+1. `services/collector/src/alerts.rs`: `disk_freed` (the disk guard has deleted the oldest archive
+   files) raises no alert, by a test. The owner loses history, also from the search, without a word.
+   Please make it a warning that says how much went. The Russian text in the bot is mine: name the
+   code you choose.
+
+**Plan for both** (change it in your file if you see it otherwise):
+
+| Step | desktop | console |
+|---|---|---|
+| 1 | Rust unit and Docker tests | `storage.ps1` on real Docker; the alert's text in the bot |
+| 2 | the images | mirrors contract changes, if any; the bot and Python logs of the new images |
+| 3 | the stack up, `hdctl doctor`, `hdctl check` | takes the runbook's `-e` out and walks its commands on that stack |
+| 4 | `cargo xtask gate` on the merged branch | fixes what the gate finds in Python, scripts and documents |
+| 5 | the handoff; then `main` on the owner's word | nothing more to push |
+
+**Done with:** your five answers are taken.
