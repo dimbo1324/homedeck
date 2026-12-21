@@ -1920,6 +1920,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "homedeck-chats",
  "jiff 0.2.46",
  "pretty_assertions",
  "reqwest",
