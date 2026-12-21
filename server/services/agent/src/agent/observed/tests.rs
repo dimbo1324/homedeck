@@ -24,6 +24,7 @@ impl Sink for Buffer {
 fn response() -> AskResponse {
     AskResponse {
         conversation_id: "01HCONVERSATION".to_string(),
+        answer_id: 41,
         answer_md: ANSWER.to_string(),
         citations: Vec::new(),
         unverified_citations: Vec::new(),

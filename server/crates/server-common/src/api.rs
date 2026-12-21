@@ -14,9 +14,11 @@ use crate::config::DigestMode;
 use crate::events::DigestStatus;
 
 mod cleanup;
+mod ratings;
 mod reports;
 
 pub use cleanup::*;
+pub use ratings::*;
 pub use reports::*;
 
 pub const HEADER_ACTOR: &str = "x-actor";
@@ -524,6 +526,8 @@ pub struct AskRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AskResponse {
     pub conversation_id: String,
+    /// The stored answer, which `POST /v1/answers/{id}/rating` rates.
+    pub answer_id: i64,
     /// Markdown with `[n]` markers that refer to `citations`.
     pub answer_md: String,
     pub citations: Vec<Citation>,

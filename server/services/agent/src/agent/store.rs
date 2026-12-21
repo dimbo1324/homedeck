@@ -53,6 +53,8 @@ pub(super) struct Exchange<'a> {
     pub answer_raw: &'a str,
     pub citations: &'a [Citation],
     pub model: &'a str,
+    pub alias: Option<&'a str>,
+    pub cached: bool,
 }
 
 #[derive(Clone)]
@@ -92,7 +94,8 @@ impl ConversationStore {
     }
 
     /// Writes the question and its answer together, so a failed answer leaves no orphan turn.
-    pub(super) async fn save(&self, exchange: Exchange<'_>) -> Result<(), AgentError> {
+    /// Returns the answer's id, which ratings point at.
+    pub(super) async fn save(&self, exchange: Exchange<'_>) -> Result<i64, AgentError> {
         let scope = serde_json::to_value(exchange.state)
             .map_err(|e| AgentError::Internal(e.to_string()))?;
         let citations = serde_json::to_value(exchange.citations)
@@ -128,19 +131,22 @@ impl ConversationStore {
         .bind(exchange.question)
         .execute(&mut *tx)
         .await?;
-        sqlx::query(
-            "INSERT INTO agent_turns (conversation_id, n, role, content, citations, model)
-             VALUES ($1, $2, 'assistant', $3, $4, $5)",
+        let (answer_id,): (i64,) = sqlx::query_as(
+            "INSERT INTO agent_turns (conversation_id, n, role, content, citations, model, alias, cached)
+             VALUES ($1, $2, 'assistant', $3, $4, $5, $6, $7)
+             RETURNING id",
         )
         .bind(exchange.conversation_id)
         .bind(next + 1)
         .bind(exchange.answer_raw)
         .bind(&citations)
         .bind(exchange.model)
-        .execute(&mut *tx)
+        .bind(exchange.alias)
+        .bind(exchange.cached)
+        .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(answer_id)
     }
 }
 

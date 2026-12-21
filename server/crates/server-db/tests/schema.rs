@@ -41,6 +41,7 @@ async fn the_migrations_apply_on_an_empty_database_and_again_without_harm() {
         "answer_cache",
         "agent_conversations",
         "agent_turns",
+        "answer_ratings",
         "settings",
         "heartbeat",
         "audit_log",

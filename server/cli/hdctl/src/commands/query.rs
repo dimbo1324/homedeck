@@ -1,9 +1,12 @@
 use reqwest::Method;
 use serde_json::{Value, json};
-use server_common::api::{AskRequest, AskResponse, HotItem, SearchPage, ToolCallResponse};
+use server_common::api::{
+    AskRequest, AskResponse, HotItem, RateAction, RateRequest, RateResponse, SearchPage,
+    ToolCallResponse,
+};
 
 use super::Context;
-use crate::args::{AskArgs, SearchArgs};
+use crate::args::{AskArgs, RatingChoice, SearchArgs};
 use crate::client::{LONG, SHORT, Target, decode};
 use crate::error::CliError;
 use crate::output::{clip, table, time};
@@ -109,13 +112,38 @@ pub(crate) async fn ask(context: &Context, args: AskArgs) -> Result<(), CliError
             ));
         }
         out.push_str(&format!(
-            "\n\n({}{}, {} tool calls, {} ms)",
+            "\n\n({}{}, {} tool calls, {} ms, answer {})",
             answer.model,
             if answer.cached { ", cached" } else { "" },
             answer.tool_calls,
-            answer.took_ms
+            answer.took_ms,
+            answer.answer_id
         ));
         out
+    })
+}
+
+pub(crate) async fn rate(context: &Context, id: i64, rating: RatingChoice) -> Result<(), CliError> {
+    let action = match rating {
+        RatingChoice::Up => RateAction::Up,
+        RatingChoice::Down => RateAction::Down,
+        RatingChoice::Withdraw => RateAction::Withdraw,
+    };
+    let id_text = id.to_string();
+    let value = context
+        .client
+        .call(
+            Target::Agent,
+            Method::POST,
+            &["v1", "answers", &id_text, "rating"],
+            &[],
+            Some(serde_json::to_value(RateRequest { rating: action }).map_err(CliError::other)?),
+            SHORT,
+        )
+        .await?;
+    context.show(value, |reply: RateResponse| match reply.rating {
+        Some(rating) => format!("Answer {} is rated {}.", reply.answer_id, rating.as_str()),
+        None => format!("Answer {} has no rating.", reply.answer_id),
     })
 }
 

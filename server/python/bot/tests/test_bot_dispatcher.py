@@ -37,6 +37,8 @@ from homedeck_common.api import (
     LogLines,
     MediaQueues,
     MorningReport,
+    RateResponse,
+    Rating,
     SearchPage,
     UsageReport,
     Verdict,
@@ -100,6 +102,7 @@ def wire_services(control: Any, agent: Any) -> None:
     agent.hot_topics.return_value = []
     agent.search_messages.return_value = SearchPage(hits=[])
     agent.ask.return_value = ask_response()
+    agent.rate_answer.return_value = RateResponse(answer_id=41, rating=Rating.UP)
 
 
 def markup_of(call: object) -> InlineKeyboardMarkup | None:

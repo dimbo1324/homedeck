@@ -4,6 +4,7 @@ mod cache;
 mod citations;
 mod observed;
 mod prompt;
+mod ratings;
 mod reach;
 mod run;
 mod store;
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use knowledge_core::period::{Period, resolve_shorthand};
-use server_common::api::{AskRequest, AskResponse, Citation};
+use server_common::api::{AskRequest, AskResponse, Citation, RateAction, RateResponse};
 use server_common::ids::new_event_id;
 use server_common::llm::ChatMessage;
 use server_common::logging::note;
@@ -26,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::AgentError;
 use cache::{AnswerCache, CacheScope, CachedAnswer, Watermark};
+use ratings::Ratings;
 use reach::{ONLY_PRIVATE, Reach, touched_private, with_left_out};
 use run::{RunInput, run};
 use store::{ConversationState, ConversationStore, Exchange, StoredConversation};
@@ -38,6 +40,7 @@ pub(crate) struct Agent {
     env: Arc<ToolEnv>,
     registry: Arc<ToolRegistry>,
     store: ConversationStore,
+    ratings: Ratings,
     cache: AnswerCache,
     cancel: CancellationToken,
     local_model: bool,
@@ -60,6 +63,7 @@ impl Agent {
     ) -> Self {
         Self {
             store: ConversationStore::new(env.pool.clone()),
+            ratings: Ratings::new(env.pool.clone()),
             cache: AnswerCache::new(env.clone()),
             env,
             registry,
@@ -74,6 +78,14 @@ impl Agent {
         request: AskRequest,
     ) -> Result<AskResponse, AgentError> {
         observed::ask(self.answer(actor, request)).await
+    }
+
+    pub(crate) async fn rate(
+        &self,
+        answer_id: i64,
+        action: RateAction,
+    ) -> Result<RateResponse, AgentError> {
+        self.ratings.rate(answer_id, action).await
     }
 
     async fn answer(&self, actor: &str, request: AskRequest) -> Result<AskResponse, AgentError> {
@@ -129,7 +141,8 @@ impl Agent {
             unverified,
         } = outcome;
 
-        self.store
+        let answer_id = self
+            .store
             .save(Exchange {
                 conversation_id: &prepared.conversation_id,
                 actor,
@@ -139,8 +152,11 @@ impl Agent {
                 answer_raw: &output.answer,
                 citations: &citations,
                 model: &output.model,
+                alias: Some(output.alias.as_str()),
+                cached: false,
             })
             .await?;
+        observed::note_answer(answer_id);
 
         if let Some((vector, watermark)) = miss
             && unverified.is_empty()
@@ -176,6 +192,7 @@ impl Agent {
         });
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
+            answer_id,
             answer_md: with_left_out(processed_text, left_out),
             citations,
             unverified_citations: unverified,
@@ -294,7 +311,8 @@ impl Agent {
                 .map(|citation| (citation.chat_id, citation.msg_id)),
         );
         state.cap();
-        self.store
+        let answer_id = self
+            .store
             .save(Exchange {
                 conversation_id: &prepared.conversation_id,
                 actor,
@@ -304,11 +322,15 @@ impl Agent {
                 answer_raw: &answer.raw,
                 citations: &answer.citations,
                 model: &answer.model,
+                alias: None,
+                cached: true,
             })
             .await?;
         observed::note_cached(answer.citations.len());
+        observed::note_answer(answer_id);
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
+            answer_id,
             answer_md: with_left_out(answer.answer_md, left_out),
             citations: answer.citations,
             unverified_citations: answer.unverified,
@@ -325,7 +347,8 @@ impl Agent {
         prepared: Prepared,
         started: Instant,
     ) -> Result<AskResponse, AgentError> {
-        self.store
+        let answer_id = self
+            .store
             .save(Exchange {
                 conversation_id: &prepared.conversation_id,
                 actor,
@@ -335,10 +358,14 @@ impl Agent {
                 answer_raw: ONLY_PRIVATE,
                 citations: &[],
                 model: "none",
+                alias: None,
+                cached: false,
             })
             .await?;
+        observed::note_answer(answer_id);
         Ok(AskResponse {
             conversation_id: prepared.conversation_id,
+            answer_id,
             answer_md: ONLY_PRIVATE.to_string(),
             citations: Vec::new(),
             unverified_citations: Vec::new(),

@@ -415,6 +415,7 @@ class Citation(Model):
 
 class AskResponse(Model):
     conversation_id: str
+    answer_id: int
     answer_md: str
     citations: list[Citation] = Field(default_factory=list[Citation])
     unverified_citations: list[str] = Field(default_factory=list[str])
@@ -422,6 +423,28 @@ class AskResponse(Model):
     cached: bool = False
     tool_calls: NonNegative = 0
     took_ms: NonNegative = 0
+
+
+class Rating(StrEnum):
+    UP = "up"
+    DOWN = "down"
+
+
+class RateAction(StrEnum):
+    """A button the owner pressed: `up` and `down` toggle, `none` withdraws."""
+
+    UP = "up"
+    DOWN = "down"
+    WITHDRAW = "none"
+
+
+class RateRequest(Model):
+    rating: RateAction
+
+
+class RateResponse(Model):
+    answer_id: int
+    rating: Rating | None = None
 
 
 class ToolCallRequest(Model):
@@ -671,6 +694,25 @@ class ModelWeek(Model):
     previous_tokens: int | None = None
 
 
+class RatingGroup(Model):
+    alias: str
+    cached: bool
+    up: int
+    down: int
+    good_percent: float | None = None
+
+
+class RatingsWeek(Model):
+    up: int = 0
+    down: int = 0
+    good_percent: float | None = None
+    previous_up: int = 0
+    previous_down: int = 0
+    previous_good_percent: float | None = None
+    answers: int = 0
+    groups: list[RatingGroup] = Field(default_factory=list[RatingGroup])
+
+
 class GrowthLine(Model):
     subject: str
     current: int
@@ -699,6 +741,7 @@ class WeeklyReport(Model):
     commands: UsageRanking = Field(default_factory=UsageRanking)
     presets: UsageRanking = Field(default_factory=UsageRanking)
     models: list[ModelWeek] = Field(default_factory=list[ModelWeek])
+    ratings: RatingsWeek = Field(default_factory=RatingsWeek)
     growth: list[GrowthLine] = Field(default_factory=list[GrowthLine])
     disk_forecasts: list[DiskForecast] = Field(default_factory=list[DiskForecast])
     observations: list[Finding] = Field(default_factory=list[Finding])

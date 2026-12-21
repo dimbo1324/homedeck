@@ -335,6 +335,7 @@ def status_report() -> StatusReport:
 def ask_response(**changes: Any) -> AskResponse:
     data: dict[str, Any] = {
         "conversation_id": "conv-1",
+        "answer_id": 41,
         "answer_md": "Open an account [1] and see [2] and [9].",
         "citations": [
             {

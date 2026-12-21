@@ -115,6 +115,11 @@ mod routes {
                 Some(json!({ "args": { "text": "week" } })),
             ),
             ("POST", "/v1/ask", Some(json!({ "question": "hola" }))),
+            (
+                "POST",
+                "/v1/answers/1/rating",
+                Some(json!({ "rating": "up" })),
+            ),
         ] {
             let (status, refusal) =
                 send(app(&world), method, uri, None, None, payload.clone()).await;
@@ -245,6 +250,83 @@ mod routes {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "bad_request");
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn an_answer_is_rated_changed_and_withdrawn_through_its_route() {
+        let world = start().await;
+        sqlx::query("INSERT INTO agent_conversations (id, actor) VALUES ('c-http', 'test')")
+            .execute(&world.pool)
+            .await
+            .unwrap();
+        let (answer,): (i64,) = sqlx::query_as(
+            "INSERT INTO agent_turns (conversation_id, n, role, content, alias)
+             VALUES ('c-http', 1, 'assistant', 'a', 'smart') RETURNING id",
+        )
+        .fetch_one(&world.pool)
+        .await
+        .unwrap();
+        let uri = format!("/v1/answers/{answer}/rating");
+        for (sent, expected) in [
+            ("up", json!("up")),
+            ("down", json!("down")),
+            ("down", Value::Null),
+            ("up", json!("up")),
+            ("none", Value::Null),
+        ] {
+            let (status, body) = send(
+                app(&world),
+                "POST",
+                &uri,
+                Some(TOKEN),
+                Some("tg:42"),
+                Some(json!({ "rating": sent })),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{sent}");
+            assert_eq!(body["answer_id"], answer);
+            assert_eq!(body["rating"], expected, "{sent}");
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs Docker"]
+    async fn rating_something_that_is_not_an_answer_or_in_a_wrong_form_is_refused() {
+        let world = start().await;
+        let (status, body) = send(
+            app(&world),
+            "POST",
+            "/v1/answers/987654/rating",
+            Some(TOKEN),
+            None,
+            Some(json!({ "rating": "up" })),
+        )
+        .await;
+        assert_eq!(
+            (status, body["code"].as_str()),
+            (StatusCode::NOT_FOUND, Some("not_found"))
+        );
+        let (status, _) = send(
+            app(&world),
+            "POST",
+            "/v1/answers/1/rating",
+            Some(TOKEN),
+            None,
+            Some(json!({ "rating": "meh" })),
+        )
+        .await;
+        assert!(status.is_client_error());
+        let (status, _) = send(
+            app(&world),
+            "POST",
+            "/v1/answers/not-a-number/rating",
+            Some(TOKEN),
+            None,
+            Some(json!({ "rating": "up" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

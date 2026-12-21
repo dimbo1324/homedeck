@@ -10,8 +10,16 @@ Types are in `crates/server-common/src/api.rs`.
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/v1/ask` | `AskRequest` | `AskResponse` |
+| POST | `/v1/answers/{id}/rating` | `RateRequest {rating: "up" \| "down" \| "none"}` | `RateResponse {answer_id, rating: "up" \| "down" \| null}` |
 | GET | `/v1/tools` | — | tool specs: `[{name, description, parameters}]` |
 | POST | `/v1/tools/{name}` | `ToolCallRequest {args}` | `ToolCallResponse {tool, result, truncated, took_ms}` |
+
+`AskResponse.answer_id` names the stored answer. A rating is one per answer and changeable: `up` and
+`down` toggle (pressing the rating the answer already has withdraws it), `none` withdraws. The id of
+something that is not an answer is `404 not_found`; an `id` that is not a number or an unknown
+`rating` is a `4xx` of the framework. Each press logs one `agent.rate` line (`answer_id`, `rating`,
+`previous`, `alias`, `cached`), never a text. The weekly report counts the ratings given in the
+week (`WeeklyReport.ratings`, with `answers_rated_worse` among the observations).
 
 `search_messages` returns a `SearchPage`; `hot_topics` returns `[HotItem]`.
 

@@ -12,7 +12,7 @@ from homedeck_bot import texts
 from homedeck_bot.fmt import truncate
 from homedeck_bot.menu_tree import CHOICES, GROUP_ITEMS, HOME, HOME_ENTRIES, parent_of
 from homedeck_bot.presets import Preset
-from homedeck_common.api import ChatView, DigestView, JobView, SettingsView
+from homedeck_common.api import ChatView, DigestView, JobView, Rating, SettingsView
 from homedeck_common.events import DigestStatus
 from homedeck_common.settings import DigestMode
 
@@ -48,6 +48,13 @@ class JobCb(CallbackData, prefix="jb"):
 
 class AskCb(CallbackData, prefix="aq"):
     token: str
+
+
+class RateCb(CallbackData, prefix="rt"):
+    """A thumb under an answer: `action` is `up` or `down`, `id` the stored answer."""
+
+    action: str
+    id: int
 
 
 class SettingsCb(CallbackData, prefix="st"):
@@ -102,6 +109,49 @@ def chat_label(chat: ChatView) -> str:
 
 def find_by_key(chats: Sequence[ChatView], key: str) -> ChatView | None:
     return next((chat for chat in chats if chat_key(chat) == key), None)
+
+
+def rating_row(answer_id: int, rating: Rating | None = None) -> list[InlineKeyboardButton]:
+    """The two thumbs; the one the answer is rated with carries a mark."""
+    up = texts.RATE_UP + (texts.RATE_MARK if rating is Rating.UP else "")
+    down = texts.RATE_DOWN + (texts.RATE_MARK if rating is Rating.DOWN else "")
+    return [
+        InlineKeyboardButton(
+            text=up, callback_data=RateCb(action=Rating.UP.value, id=answer_id).pack()
+        ),
+        InlineKeyboardButton(
+            text=down, callback_data=RateCb(action=Rating.DOWN.value, id=answer_id).pack()
+        ),
+    ]
+
+
+def answer_kb(answer_id: int, refresh_token: str | None = None) -> InlineKeyboardMarkup:
+    """Under every answer: the thumbs, and for a cached one the button that asks again."""
+    rows = [rating_row(answer_id)]
+    if refresh_token is not None:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=texts.ASK_REFRESH, callback_data=AskCb(token=refresh_token).pack()
+                )
+            ]
+        )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def with_rating(
+    markup: InlineKeyboardMarkup | None, answer_id: int, rating: Rating | None
+) -> InlineKeyboardMarkup:
+    """`markup` with its thumbs row redrawn for `rating`; the other rows stay as they were."""
+    rows = [list(row) for row in markup.inline_keyboard] if markup is not None else []
+    thumbs = rating_row(answer_id, rating)
+    for index, row in enumerate(rows):
+        if any((button.callback_data or "").startswith("rt:") for button in row):
+            rows[index] = thumbs
+            break
+    else:
+        rows.insert(0, thumbs)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def confirm_kb(token: str) -> InlineKeyboardMarkup:
