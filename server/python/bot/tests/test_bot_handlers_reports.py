@@ -28,8 +28,8 @@ def weekly_report(**changes: Any) -> WeeklyReport:
     return WeeklyReport.model_validate(data)
 
 
-def buttons(markup: InlineKeyboardMarkup | None) -> list[tuple[str, str]]:
-    assert markup is not None
+def buttons(markup: Any) -> list[tuple[str, str]]:
+    assert isinstance(markup, InlineKeyboardMarkup)
     return [
         (button.text, button.callback_data or "")
         for row in markup.inline_keyboard

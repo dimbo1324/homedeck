@@ -155,6 +155,17 @@ function Write-Atomic {
     if (Test-Path -LiteralPath $File) { Move-Item -LiteralPath $temp -Destination $File -Force } else { Move-Item -LiteralPath $temp -Destination $File }
 }
 
+function Format-HostPath {
+    param([string] $Folder)
+    $clean = $Folder -replace '\\', '/'
+    if ($clean -match '^[A-Za-z]:/+$') { return $clean.Substring(0, 3) }
+    $clean.TrimEnd('/')
+}
+
+function Get-RegistryText {
+    if (Test-Path -LiteralPath $registryFile) { [System.IO.File]::ReadAllText($registryFile) } else { '' }
+}
+
 function Find-Part {
     param($Registry, [int] $Wanted)
     foreach ($part in $Registry.parts) { if ($part.number -eq $Wanted) { return $part } }
@@ -173,7 +184,8 @@ function Format-ComposeOverride {
             $lines += '    volumes:'
             foreach ($part in $mounted) {
                 $mode = if ($writers -contains $service) { '' } else { ':ro' }
-                $lines += "      - `"$($part.host_path -replace '\\', '/'):/data/parts/$($part.number)$mode`""
+                $source = (Format-HostPath $part.host_path) -replace '\$', '$$$$'
+                $lines += "      - `"${source}:/data/parts/$($part.number)$mode`""
             }
         }
     }
@@ -201,12 +213,16 @@ function Invoke-Compose {
     Push-Location $deploy
     try {
         & docker compose @Arguments
-        if ($LASTEXITCODE -ne 0) { throw "docker compose $($Arguments -join ' ') failed (exit code $LASTEXITCODE)." }
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose $($Arguments -join ' ') failed (exit code $LASTEXITCODE). The registry and $composeFile are already written: fix what Docker says above, then run storage.ps1 refresh."
+        }
     } finally { Pop-Location }
 }
 
 function Test-Docker {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker is not installed or not on PATH.' }
+    # Windows PowerShell turns a program's redirected stderr into an error that 'Stop' throws.
+    $ErrorActionPreference = 'Continue'
     & docker version --format '{{.Server.Version}}' 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Docker does not answer; start Docker Desktop first.' }
 }
@@ -218,6 +234,7 @@ function Confirm-Plan {
     if ($Yes) { return }
     $answer = Read-Host 'Go on? [y/N]'
     if ($answer -notmatch '^(y|yes)$') { throw 'Cancelled, nothing was changed.' }
+    if ((Get-RegistryText) -cne $registryText) { throw "$registryFile was changed while the question waited; nothing was changed here. Run the command again." }
 }
 
 function Test-NewFolder {
@@ -250,7 +267,9 @@ function New-PartMeta {
 
 $dataDir = Get-DataDir
 $registryFile = Join-Path (Join-Path $dataDir 'config') 'storage.toml'
+$registryText = Get-RegistryText
 $registry = Read-Registry $registryFile $dataDir
+if ($Path) { $Path = (Format-HostPath $Path) -replace '/', '\' }
 
 switch ($Action) {
     'add' {
@@ -276,7 +295,7 @@ switch ($Action) {
         )
         foreach ($sub in 'archive', 'backups', 'exports') { New-Item -ItemType Directory -Force -Path (Join-Path $Path $sub) | Out-Null }
         Write-Atomic (Join-Path $Path 'part.json') (New-PartMeta $new $registry.installation)
-        $registry.parts += , ([ordered]@{ number = $new; host_path = ($Path -replace '\\', '/'); opened_at = (Format-Moment); attached = $true })
+        $registry.parts += , ([ordered]@{ number = $new; host_path = (Format-HostPath $Path); opened_at = (Format-Moment); attached = $true })
         Write-Atomic $registryFile (Format-Registry $registry)
         Write-Atomic $composePath (Format-ComposeOverride $registry)
         Set-ComposeFileList
@@ -320,7 +339,7 @@ switch ($Action) {
             "rewrite $composePath with it",
             'run docker compose up -d (containers are recreated)'
         )
-        $part.host_path = ($Path -replace '\\', '/')
+        $part.host_path = Format-HostPath $Path
         $part.attached = $true
         Write-Atomic $registryFile (Format-Registry $registry)
         Write-Atomic $composePath (Format-ComposeOverride $registry)

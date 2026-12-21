@@ -122,7 +122,7 @@ class ReplyWiped(Model):
     chats: NonNegative
     files: NonNegative
     bytes: NonNegative
-    offline_parts: list[NonNegative] = Field(default_factory=list)
+    offline_parts: list[NonNegative] = Field(default_factory=list[NonNegative])
 
 
 class ReplySwitched(Model):

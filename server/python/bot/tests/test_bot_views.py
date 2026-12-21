@@ -306,8 +306,8 @@ class TestMisc:
         )
         text = views.media(queues, TZ)
         assert "transcriber (MEDIA): ждут 4" in text
-        assert "voice — done: 3, failed: 1" in text
-        assert "link — ok: 2" in text
+        assert "voice — готово: 3, ошибка: 1" in text
+        assert "link — готово: 2" in text
         assert "ocr" in text
         assert "bad &lt;e&gt;" in text
         assert is_balanced(text)

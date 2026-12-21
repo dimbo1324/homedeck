@@ -7,9 +7,9 @@ throughout, `ruff` and `pyright` (strict).
 |---|---|---|---|
 | `common/` | `homedeck_common` | contracts (events, HTTP), bus, database, health, heartbeat, GPU lock, URL rules | library |
 | `bot/` | `homedeck_bot` | the owner's Telegram bot: administration, digests, alerts | `python -m homedeck_bot` |
-| `enricher/` | `homedeck_enricher` | embeddings, topics, relevance (written separately) | `python -m homedeck_enricher` |
-| `vision/` | `homedeck_vision` | OCR, pictures, documents (written separately) | `python -m homedeck_vision` |
-| `linker/` | `homedeck_linker` | page fetching, no database access (written separately) | `python -m homedeck_linker` |
+| `enricher/` | `homedeck_enricher` | embeddings, topics, relevance | `python -m homedeck_enricher` |
+| `vision/` | `homedeck_vision` | OCR, pictures, documents | `python -m homedeck_vision` |
+| `linker/` | `homedeck_linker` | page fetching, no database access | `python -m homedeck_linker` |
 
 Services never import each other; shared code goes in `homedeck_common`. The contracts it
 mirrors are the Rust ones in `crates/server-common/src/` (`events.rs`, `subjects.rs`, `api.rs`,
@@ -20,7 +20,7 @@ on both sides in one commit.
 
 ```powershell
 cd server/python
-uv sync                       # creates .venv with every member (no uv.lock is committed yet)
+uv sync --all-packages --locked   # creates .venv with every member, from uv.lock
 uv run ruff check . ; uv run ruff format --check .
 uv run pyright
 uv run pytest

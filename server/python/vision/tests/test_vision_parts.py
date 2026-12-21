@@ -81,7 +81,7 @@ async def test_the_same_job_runs_when_the_part_is_back(
     (tmp_path / "parts/2/archive/chat/media/6.png").write_bytes(png())
     await make_pipeline(lambda: storage, journal).run(job_in_part_two(6), 1)
     assert fake_store.waits == []
-    assert fake_store.finishes[0]["kind"] == "ocr"
+    assert fake_store.finishes[0]["text"] == "text on the picture"
 
 
 @pytest.mark.usefixtures("fake_store")
@@ -184,10 +184,12 @@ async def test_a_retry_ends_the_round_and_a_broken_registry_runs_nothing(
     assert runner.ran == []
 
 
-async def test_nothing_waiting_is_nothing_to_do(fake_store: FakeStore) -> None:
+async def test_nothing_waiting_is_nothing_to_do(tmp_path: Path, fake_store: FakeStore) -> None:
+    storage = two_parts(tmp_path)
     fake_store.waiting = []
     runner = RecordingPipeline()
-    assert await waiting.resume(None, runner, lambda: None, asyncio.Event()) == 0  # type: ignore[arg-type]
+    assert await waiting.resume(None, runner, lambda: storage, asyncio.Event()) == 0  # type: ignore[arg-type]
+    assert runner.ran == []
 
 
 async def test_the_rows_of_a_part_that_is_away_are_left_out_of_the_selection(

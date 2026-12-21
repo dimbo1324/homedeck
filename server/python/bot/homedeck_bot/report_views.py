@@ -118,9 +118,10 @@ def _backup_lines(report: MorningReport, tz: ZoneInfo) -> str:
     check = report.restore_check
     if check.last_at is None:
         lines.append(texts.REPORT_RESTORE_NONE)
+    elif check.ok:
+        lines.append(texts.REPORT_RESTORE_OK.format(when=fmt_dt(check.last_at, tz)))
     else:
-        template = texts.REPORT_RESTORE_OK if check.ok else texts.REPORT_RESTORE_FAILED
-        lines.append(template.format(when=fmt_dt(check.last_at, tz)))
+        lines.append(texts.REPORT_RESTORE_FAILED.format(when=fmt_dt(check.last_at, tz)))
     return "\n".join(lines)
 
 

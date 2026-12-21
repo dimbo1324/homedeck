@@ -105,10 +105,13 @@ class TestChat:
         assert response.message.tool_calls == [{"id": "c1"}]
         assert response.text == ""
 
-    async def test_missing_usage_counts_as_zero(self, client: LlmClient, http: Recorder) -> None:
+    async def test_missing_usage_is_estimated_and_marked(
+        self, client: LlmClient, http: Recorder
+    ) -> None:
         http.add(json={"choices": [{"message": {"content": "x"}}]})
         response = await client.chat(SMART, ChatRequest([ChatMessage.user("u")]))
-        assert (response.prompt_tokens, response.completion_tokens, response.model) == (0, 0, "")
+        assert (response.prompt_tokens, response.completion_tokens, response.model) == (1, 1, "")
+        assert response.estimated
 
     async def test_a_non_checked_alias_is_a_type_error_and_sends_nothing(
         self, client: LlmClient

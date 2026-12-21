@@ -180,8 +180,9 @@ def _tokens_of(chars: int) -> int:
 def _message_chars(message: Any) -> int:
     text = len(message.content) if message.content else 0
     calls = 0
-    for call in message.tool_calls or []:
-        function = call.get("function", {}) if isinstance(call, dict) else {}
+    tool_calls: list[dict[str, Any]] = message.tool_calls or []
+    for call in tool_calls:
+        function: dict[str, Any] = call.get("function") or {}
         calls += len(str(function.get("name", ""))) + len(str(function.get("arguments", "")))
     return text + calls
 

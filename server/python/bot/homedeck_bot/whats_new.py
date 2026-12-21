@@ -53,7 +53,11 @@ def render(releases: Sequence[Release], current: str) -> str:
 
 
 async def announce(
-    pool: "asyncpg.Pool[Any]", bot: Bot, owners: tuple[int, ...], current: str = __version__
+    pool: "asyncpg.Pool[Any]",
+    bot: Bot,
+    owners: tuple[int, ...],
+    current: str = __version__,
+    releases: Sequence[Release] = RELEASES,
 ) -> None:
     """Tells the owners what is new since the version last told, then remembers `current`."""
     async with process("bot.whats_new", version=current):
@@ -62,7 +66,7 @@ async def announce(
         if previous == current:
             skipped()
             return
-        news = releases_since(previous, current)
+        news = releases_since(previous, current, releases)
         note("releases", len(news))
         if news:
             text = render(news, current)
