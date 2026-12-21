@@ -222,3 +222,44 @@ fn aliases_have_stable_names_and_locality() {
     );
     assert_eq!(serde_json::to_value(ModelAlias::Small).unwrap(), "small");
 }
+
+#[tokio::test]
+async fn a_refused_cloud_alias_steps_down_to_its_local_twin_only_where_one_runs() {
+    let scope = Scope::AllChats;
+    let smart = check_for(CLOUD_ONLY, ModelAlias::Smart, &scope, &OPEN)
+        .await
+        .unwrap();
+    assert_eq!(
+        smart.degraded_for(WITH_LOCAL).map(CheckedAlias::alias),
+        Some(ModelAlias::SmartLocal)
+    );
+    assert!(smart.degraded_for(CLOUD_ONLY).is_none());
+    let small = check_for(CLOUD_ONLY, ModelAlias::Small, &scope, &OPEN)
+        .await
+        .unwrap();
+    assert_eq!(
+        small.degraded_for(WITH_LOCAL).map(CheckedAlias::alias),
+        Some(ModelAlias::LocalSmall)
+    );
+}
+
+#[tokio::test]
+async fn a_local_alias_has_nothing_to_step_down_to() {
+    let local = check_for(
+        WITH_LOCAL,
+        ModelAlias::SmartLocal,
+        &Scope::AllChats,
+        &BROKEN,
+    )
+    .await
+    .unwrap();
+    assert!(local.degraded_for(WITH_LOCAL).is_none());
+}
+
+#[test]
+fn an_alias_is_known_by_the_name_litellm_serves_it_under() {
+    for alias in ALL {
+        assert_eq!(ModelAlias::from_name(alias.as_str()), Some(alias));
+    }
+    assert_eq!(ModelAlias::from_name("smart-groq"), None);
+}

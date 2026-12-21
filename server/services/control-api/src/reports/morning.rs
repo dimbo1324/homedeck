@@ -68,6 +68,7 @@ pub(crate) async fn build(state: &AppState) -> Result<MorningReport, ReportError
         collected: collected?,
         models_known,
         models,
+        spending: None,
         next_jobs: next_jobs(&schedule_rows),
     };
     let collector_running = status

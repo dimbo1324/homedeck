@@ -84,6 +84,7 @@ fn fine() -> MorningReport {
         },
         models_known: true,
         models: Vec::new(),
+        spending: None,
         next_jobs: Vec::new(),
     }
 }

@@ -4,9 +4,10 @@ use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 use serde_json::Value;
 use server_common::api::{
-    BackupFigure, CollectedFigure, DiskForecast, FailureFigure, FailureStat, Finding, GrowthLine,
-    ModelWeek, NameCount, NextJob, ProcessSpeed, QueueDepth, RestoreFigure, ServiceHealth,
-    UsageRanking, UsageRow, VolumeFigure,
+    AliasSpending, BackupFigure, ChainFigure, ChainState, CollectedFigure, DiskForecast,
+    FailureFigure, FailureStat, Finding, GrowthLine, ModelUse, ModelWeek, NameCount, NextJob,
+    ProcessSpeed, QueueDepth, RestoreFigure, ServiceHealth, SpendingReport, SpendingStatus,
+    SpendingWeek, UsageRanking, UsageRow, VolumeFigure,
 };
 
 use super::*;
@@ -73,6 +74,37 @@ fn morning_report() -> MorningReport {
             completion_tokens: 50,
             failures: 1,
         }],
+        spending: Some(SpendingReport {
+            at: now(),
+            day: "2026-12-21".into(),
+            zone: "utc".into(),
+            warn_percent: 80,
+            aliases: vec![AliasSpending {
+                alias: "smart".into(),
+                paid: true,
+                limit: Some(1000),
+                tokens_in: 700,
+                tokens_out: 150,
+                calls: 9,
+                estimated_calls: 1,
+                estimated_tokens: 40,
+                percent: Some(85.0),
+                status: SpendingStatus::Warning,
+                refused: 0,
+                models: vec![ModelUse {
+                    model: "gemini-test".into(),
+                    calls: 9,
+                    tokens: 850,
+                }],
+            }],
+            chains: vec![ChainFigure {
+                alias: "smart".into(),
+                state: ChainState::Degraded,
+                clean: 7,
+                degraded: 2,
+                exhausted: 0,
+            }],
+        }),
         next_jobs: vec![NextJob {
             name: "backup".into(),
             at: now(),
@@ -130,6 +162,15 @@ fn weekly_report() -> WeeklyReport {
             previous_tokens: Some(900),
         }],
         ratings: server_common::api::RatingsWeek::default(),
+        spending: vec![SpendingWeek {
+            alias: "smart".into(),
+            tokens: 4000,
+            days_warned: 2,
+            days_at_limit: 1,
+            refused: 3,
+            degraded: 5,
+            exhausted: 1,
+        }],
         growth: vec![GrowthLine {
             subject: "database".into(),
             current: 1000,

@@ -41,6 +41,16 @@ impl ModelAlias {
         }
     }
 
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "local-small" => Some(Self::LocalSmall),
+            "smart" => Some(Self::Smart),
+            "smart-local" => Some(Self::SmartLocal),
+            "small" => Some(Self::Small),
+            _ => None,
+        }
+    }
+
     pub fn is_local(self) -> bool {
         matches!(self, Self::LocalSmall | Self::SmartLocal)
     }
@@ -92,6 +102,16 @@ impl CheckedAlias {
 
     pub fn as_str(self) -> &'static str {
         self.alias.as_str()
+    }
+
+    /// The local alias of the same size, for a call the spending guard refused. It needs no
+    /// new check: a local model sees nothing a cloud one may not, so the step down never
+    /// widens who reads a chat. `None` when this machine serves no local model, or the alias
+    /// is local already.
+    pub fn degraded_for(self, local_model: bool) -> Option<Self> {
+        (local_model && !self.alias.is_local()).then(|| Self {
+            alias: self.alias.local(),
+        })
     }
 
     /// A task that reads no chat at all (a prompt about the owner's own interests profile):

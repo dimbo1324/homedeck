@@ -29,6 +29,7 @@ fn quiet() -> WeeklyReport {
         presets: UsageRanking::default(),
         models: Vec::new(),
         ratings: RatingsWeek::default(),
+        spending: Vec::new(),
         growth: Vec::new(),
         disk_forecasts: Vec::new(),
         observations: Vec::new(),

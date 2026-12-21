@@ -32,6 +32,7 @@ pub mod machine;
 pub mod privacy;
 pub mod secret;
 pub mod shutdown;
+pub mod spending;
 pub mod storage;
 pub mod subjects;
 pub mod time;

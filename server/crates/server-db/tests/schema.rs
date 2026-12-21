@@ -42,6 +42,8 @@ async fn the_migrations_apply_on_an_empty_database_and_again_without_harm() {
         "agent_conversations",
         "agent_turns",
         "answer_ratings",
+        "model_spending",
+        "model_chain_days",
         "settings",
         "heartbeat",
         "audit_log",

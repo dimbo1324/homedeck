@@ -63,6 +63,7 @@ pub(crate) async fn build(state: &AppState) -> Result<WeeklyReport, ReportError>
         presets: analysis::presets(&input),
         models: analysis::models(&input),
         ratings: ratings::load(&state.pool, now).await?,
+        spending: Vec::new(),
         growth: storage::growth(&samples, &messages_weeks),
         disk_forecasts: storage::forecasts(&samples),
         observations: Vec::new(),
