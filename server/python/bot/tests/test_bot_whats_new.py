@@ -3,10 +3,9 @@ import re
 import tomllib
 from pathlib import Path
 from typing import Any
-
-import pytest
 from zoneinfo import ZoneInfo
 
+import pytest
 from bot_helpers import OWNER, FakeBot, status_report
 
 from homedeck_bot import __version__, views
@@ -66,7 +65,8 @@ def test_the_text_names_the_version_and_each_release() -> None:
 async def test_after_an_update_the_owners_are_told_once_and_the_version_is_kept() -> None:
     bot, pool = FakeBot(), SettingsPool("0.1.0")
     await announce(pool, bot, (OWNER,), "0.2.0")  # pyright: ignore[reportArgumentType]
-    assert len(bot.texts) == 1 and "0.2.0" in bot.texts[0]
+    assert len(bot.texts) == 1
+    assert "0.2.0" in bot.texts[0]
     assert pool.writes == [(SETTINGS_KEY, "0.2.0")]
     await announce(pool, bot, (OWNER,), "0.2.0")  # pyright: ignore[reportArgumentType]
     assert len(bot.texts) == 1
