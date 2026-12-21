@@ -198,15 +198,23 @@ pub(crate) async fn next_deferred(pool: &PgPool) -> Result<Option<MediaJob>> {
 }
 
 /// Up to `limit` recordings waiting for a part to come back, oldest first. The pictures and
-/// documents that wait for the same reason are the vision service's.
-pub(crate) async fn waiting_for_part(pool: &PgPool, limit: i64) -> Result<Vec<MediaJob>> {
+/// documents that wait for the same reason are the vision service's. Rows of the parts in
+/// `offline` are left out of the selection itself, so that many rows of a part that stays away
+/// never crowd out those of a part that is back.
+pub(crate) async fn waiting_for_part(
+    pool: &PgPool,
+    limit: i64,
+    offline: &[i32],
+) -> Result<Vec<MediaJob>> {
     let sql = format!(
         "{DEFERRED_COLUMNS} AND mm.error = $1 AND mm.type IN ('voice', 'video_note', 'audio')
+         AND hd_media_part(mm.file_path) <> ALL($3::int[])
          ORDER BY mm.date, mm.msg_id LIMIT $2"
     );
     let rows: Vec<DeferredRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(PART_OFFLINE_REASON)
         .bind(limit)
+        .bind(offline.to_vec())
         .fetch_all(pool)
         .await?;
     Ok(rows.into_iter().map(job_of).collect())

@@ -390,3 +390,92 @@ async fn reconcile_with_the_active_part_offline_resets_nothing() {
         0
     );
 }
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn an_older_part_read_after_the_newer_one_does_not_take_the_overlap_back() {
+    let env = Env::start(true).await;
+    switched(&env).await;
+    sqlx::query(
+        "UPDATE archive_progress SET bytes_indexed = 0, records_indexed = 0,
+                head_crc = NULL, tail_crc = NULL WHERE hd_part_number(part) = 1",
+    )
+    .execute(&env.pool)
+    .await
+    .unwrap();
+    env.engine.forget_sealed();
+    pass_quietly(&env).await;
+    assert_eq!(archive_part(&env, 2).await, format!("p2:{NOV_KEY}"));
+    assert_eq!(
+        env.scalar::<String>("SELECT text FROM messages WHERE msg_id = 2")
+            .await,
+        "november text number two, as copied"
+    );
+    assert_eq!(archive_part(&env, 1).await, OCT_KEY);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_row_owned_by_no_part_is_taken_by_whichever_reads_it() {
+    let env = Env::start(true).await;
+    switched(&env).await;
+    sqlx::query("UPDATE messages SET archive_part = NULL")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        env.scalar::<i32>("SELECT hd_part_number(archive_part) FROM messages WHERE msg_id = 1")
+            .await,
+        0
+    );
+    JobsHandler::new(env.engine.clone())
+        .reindex(job())
+        .await
+        .unwrap();
+    pass_quietly(&env).await;
+    assert_eq!(archive_part(&env, 2).await, format!("p2:{NOV_KEY}"));
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_trim_in_the_active_part_gives_the_month_back_from_the_older_part() {
+    let env = Env::start(true).await;
+    switched(&env).await;
+    env.write_chat_in(
+        2,
+        &[(DEC_KEY, vec![message(3, DEC, "december text number three")])],
+    );
+    pass_quietly(&env).await;
+    pass_quietly(&env).await;
+    assert_eq!(
+        count(&env, "SELECT count(*) FROM messages WHERE msg_id = 2").await,
+        1,
+        "the older part still holds the november message"
+    );
+    assert_eq!(archive_part(&env, 2).await, NOV_KEY);
+    assert_eq!(count(&env, "SELECT count(*) FROM messages").await, 3);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_trim_while_the_older_part_is_away_loses_nothing_and_the_message_returns_with_the_disk() {
+    let env = Env::start(true).await;
+    switched(&env).await;
+    let away = env.parts.path().join("part-one-away");
+    std::fs::rename(env.archive.path(), &away).unwrap();
+    env.write_chat_in(
+        2,
+        &[(DEC_KEY, vec![message(3, DEC, "december text number three")])],
+    );
+    pass_quietly(&env).await;
+    assert_eq!(
+        count(&env, "SELECT count(*) FROM messages WHERE msg_id = 1").await,
+        1
+    );
+    std::fs::rename(&away, env.archive.path()).unwrap();
+    pass_quietly(&env).await;
+    assert_eq!(
+        count(&env, "SELECT count(*) FROM messages WHERE msg_id = 2").await,
+        1
+    );
+}

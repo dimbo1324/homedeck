@@ -185,3 +185,14 @@ async def test_nothing_waiting_is_nothing_to_do(fake_store: FakeStore) -> None:
     fake_store.waiting = []
     runner = RecordingPipeline()
     assert await waiting.resume(None, runner, lambda: None, asyncio.Event()) == 0  # type: ignore[arg-type]
+
+
+async def test_the_rows_of_a_part_that_is_away_are_left_out_of_the_selection(
+    tmp_path: Path, fake_store: FakeStore
+) -> None:
+    away = two_parts(tmp_path, present=False)
+    await waiting.resume(None, RecordingPipeline(), lambda: away, asyncio.Event())  # type: ignore[arg-type]
+    assert fake_store.asked_offline == [2]
+    online = two_parts(tmp_path / "online")
+    await waiting.resume(None, RecordingPipeline(), lambda: online, asyncio.Event())  # type: ignore[arg-type]
+    assert fake_store.asked_offline == []

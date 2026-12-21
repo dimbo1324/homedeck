@@ -127,9 +127,13 @@ async def wait_for_part(pool: "asyncpg.Pool[Any]", job: MediaJob) -> None:
     await _set_state(pool, job, "deferred", None, None, None, PART_OFFLINE_REASON)
 
 
-async def waiting_for_part(pool: "asyncpg.Pool[Any]", limit: int) -> list[MediaJob]:
+async def waiting_for_part(
+    pool: "asyncpg.Pool[Any]", limit: int, offline: list[int]
+) -> list[MediaJob]:
     """Up to `limit` pictures and documents waiting for a part to come back, oldest first. The
-    recordings that wait for the same reason are the transcriber's."""
+    recordings that wait for the same reason are the transcriber's. Rows of the parts in
+    `offline` are left out of the selection itself, so that many rows of a part that stays away
+    never crowd out those of a part that is back."""
     rows = await pool.fetch(
         "SELECT mm.chat_id, mm.msg_id, mm.date, mm.type, mm.mime, mm.file_path, mm.sha256, "
         "mm.size, m.grouped_id FROM message_media mm "
@@ -137,9 +141,11 @@ async def waiting_for_part(pool: "asyncpg.Pool[Any]", limit: int) -> list[MediaJ
         "AND m.date = mm.date "
         "WHERE mm.status = 'deferred' AND mm.error = $1 AND mm.type IN ('photo', 'document') "
         "AND mm.file_path IS NOT NULL AND mm.sha256 IS NOT NULL "
+        "AND hd_media_part(mm.file_path) <> ALL($3::int[]) "
         "ORDER BY mm.date, mm.msg_id LIMIT $2",
         PART_OFFLINE_REASON,
         limit,
+        offline,
     )
     return [
         MediaJob(

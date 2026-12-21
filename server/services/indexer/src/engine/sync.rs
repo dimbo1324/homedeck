@@ -154,7 +154,8 @@ impl Engine {
     }
 
     /// Drops what parts that left the active archive (a trim) held; a month with no part left
-    /// loses every row dated in it. Only ever called for the active part, which is online.
+    /// loses the rows dated in it that this part owns. Only ever called for the active part,
+    /// which is online. Whatever an older part still holds of those months is read again.
     async fn forget_parts(
         &self,
         chat_id: i64,
@@ -168,15 +169,27 @@ impl Engine {
         let mut tx = self.pool.begin().await?;
         let tagged_keys = keys.iter().map(|key| part_key(number, key)).collect();
         let dropped = prune::drop_parts(&mut tx, chat_id, tagged_keys).await?;
+        let touched: Vec<String> = names
+            .iter()
+            .filter_map(|name| month_of(name))
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(str::to_string)
+            .collect();
         let mut months: HashSet<&str> = names.iter().filter_map(|name| month_of(name)).collect();
         months.retain(|month| !listed_months.contains(month));
         let mut dropped_months = 0;
         for month in months {
             if let Some(start) = UtcSeconds::month_start(month) {
-                dropped_months += prune::drop_month(&mut tx, chat_id, start.0).await?;
+                dropped_months += prune::drop_month(&mut tx, chat_id, start.0, number).await?;
             }
         }
+        let reset = prune::reset_other_parts(&mut tx, chat_id, number, touched).await?;
         tx.commit().await?;
+        if reset > 0 {
+            self.forget_sealed();
+            note("other_parts_reset", reset);
+        }
         let tagged_names = names.iter().map(|name| part_key(number, name)).collect();
         progress::delete_parts(&self.pool, chat_id, tagged_names).await?;
         note("dropped", dropped);

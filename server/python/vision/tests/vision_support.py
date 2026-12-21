@@ -121,12 +121,16 @@ class FakeStore:
     descriptions: dict[int, str] = field(default_factory=dict)
     waits: list[int] = field(default_factory=list)
     waiting: list[MediaJob] = field(default_factory=list)
+    asked_offline: list[int] = field(default_factory=list)
 
     async def wait_for_part(self, _pool: Any, job: MediaJob) -> None:
         self.waits.append(job.msg_id)
         self.rows[(job.chat_id, job.msg_id)] = {"status": "deferred", "error": "part_offline"}
 
-    async def waiting_for_part(self, _pool: Any, _limit: int) -> list[MediaJob]:
+    async def waiting_for_part(
+        self, _pool: Any, _limit: int, offline: list[int]
+    ) -> list[MediaJob]:
+        self.asked_offline = offline
         return list(self.waiting)
 
     async def blob(self, _pool: Any, sha256: str) -> store.Blob | None:

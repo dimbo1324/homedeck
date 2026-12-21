@@ -183,3 +183,26 @@ async fn a_recording_of_a_part_the_registry_does_not_know_fails_for_what_it_is()
         "failed"
     );
 }
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn rows_of_a_part_that_stays_away_do_not_crowd_out_those_of_a_part_that_is_back() {
+    let env = Env::start(Env::ANSWER).await;
+    env.server_toml(ALWAYS_DAY, 20);
+    env.open_part_two(true);
+    let job = env.recording_in_part_two(1, b"ogg bytes");
+    env.pull_part_two();
+    env.worker.run_job(&job, 1, false).await.unwrap();
+    let first = env.recording(300, b"in part one");
+    store::mark_waiting(&env.pool, &first).await.unwrap();
+    let waiting = store::waiting_for_part(&env.pool, 1, &[2]).await.unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].msg_id, 300);
+    assert_eq!(
+        store::waiting_for_part(&env.pool, 5, &[])
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+}

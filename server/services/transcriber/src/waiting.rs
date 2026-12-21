@@ -28,19 +28,18 @@ fn part_is_back(storage: &Storage, job: &MediaJob) -> bool {
     }
 }
 
+/// The numbers of the registry's parts that are not online. Their rows are not even selected.
+fn offline_parts(storage: &Storage) -> Vec<i32> {
+    storage
+        .offline_parts()
+        .into_iter()
+        .filter_map(|number| i32::try_from(number).ok())
+        .collect()
+}
+
 /// Runs the waiting recordings whose part is back, oldest first, and returns how many ended.
 /// Daytime rules apply as for any job: a long recording goes on to wait for the night.
 pub(crate) async fn resume(worker: &Arc<Worker>, cancel: &CancellationToken) -> usize {
-    let waiting = match store::waiting_for_part(&worker.pool, LOOK_AT).await {
-        Ok(jobs) => jobs,
-        Err(error) => {
-            tracing::warn!(%error, "could not read the recordings waiting for a part");
-            return 0;
-        }
-    };
-    if waiting.is_empty() {
-        return 0;
-    }
     let storage = match worker.storage() {
         Ok(storage) => storage,
         Err(error) => {
@@ -48,6 +47,17 @@ pub(crate) async fn resume(worker: &Arc<Worker>, cancel: &CancellationToken) -> 
             return 0;
         }
     };
+    let waiting =
+        match store::waiting_for_part(&worker.pool, LOOK_AT, &offline_parts(&storage)).await {
+            Ok(jobs) => jobs,
+            Err(error) => {
+                tracing::warn!(%error, "could not read the recordings waiting for a part");
+                return 0;
+            }
+        };
+    if waiting.is_empty() {
+        return 0;
+    }
     let ready: Vec<MediaJob> = waiting
         .into_iter()
         .filter(|job| part_is_back(&storage, job))

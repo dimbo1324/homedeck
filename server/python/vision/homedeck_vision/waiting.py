@@ -46,16 +46,17 @@ async def resume(
 ) -> int:
     """Runs the waiting jobs whose part is back, oldest first, and returns how many ended."""
     try:
-        waiting = await store.waiting_for_part(pool, LOOK_AT)
+        current = await asyncio.to_thread(storage)
+    except StorageError:
+        log.warning("the storage registry cannot be read; the waiting files stay")
+        return 0
+    away = [e.number for e in current.registry.parts if not current.is_online(e.number)]
+    try:
+        waiting = await store.waiting_for_part(pool, LOOK_AT, away)
     except (asyncpg.PostgresError, OSError) as error:
         log.warning("could not read the files waiting for a part", error_type=type(error).__name__)
         return 0
     if not waiting:
-        return 0
-    try:
-        current = await asyncio.to_thread(storage)
-    except StorageError:
-        log.warning("the storage registry cannot be read; the waiting files stay")
         return 0
     ready = [job for job in waiting if part_is_back(current, job)]
     ended = 0
