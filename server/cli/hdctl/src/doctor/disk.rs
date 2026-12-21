@@ -95,6 +95,69 @@ fn targets(layout: &Layout) -> Result<Vec<Target>, String> {
     Ok(found)
 }
 
+/// What the file system behind one folder says.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Reading {
+    pub(crate) device: u64,
+    pub(crate) total: u64,
+    pub(crate) available: u64,
+}
+
+/// In a container the list of volumes leaves out the folders Docker mounts from the host, so
+/// every path would seem to be on the container's own disk. Each folder is asked instead, and
+/// those on one device are one volume, named by its first folder.
+fn read_mounts(targets: Vec<Target>) -> DiskFacts {
+    let mut read = Vec::new();
+    let mut unread = Vec::new();
+    for target in targets {
+        match read_folder(&target.path) {
+            Some(reading) => read.push((reading, target)),
+            None => unread.push(target),
+        }
+    }
+    by_device(read, unread)
+}
+
+pub(crate) fn by_device(read: Vec<(Reading, Target)>, unread: Vec<Target>) -> DiskFacts {
+    let mut volumes: BTreeMap<u64, Volume> = BTreeMap::new();
+    let mut targets = unread;
+    for (reading, target) in read {
+        let volume = volumes.entry(reading.device).or_insert_with(|| Volume {
+            mount: target.path.clone(),
+            total: reading.total,
+            available: reading.available,
+        });
+        targets.push(Target {
+            label: target.label,
+            path: volume.mount.clone(),
+        });
+    }
+    DiskFacts::Known {
+        volumes: volumes.into_values().collect(),
+        targets,
+    }
+}
+
+#[cfg(unix)]
+fn read_folder(path: &str) -> Option<Reading> {
+    use std::os::unix::fs::MetadataExt;
+    let device = std::fs::metadata(path).ok()?.dev();
+    let stats = nix::sys::statvfs::statvfs(path).ok()?;
+    let unit = u64::try_from(stats.fragment_size()).ok()?;
+    Some(Reading {
+        device,
+        total: u64::try_from(stats.blocks()).ok()?.saturating_mul(unit),
+        available: u64::try_from(stats.blocks_available())
+            .ok()?
+            .saturating_mul(unit),
+    })
+}
+
+#[cfg(not(unix))]
+fn read_folder(_path: &str) -> Option<Reading> {
+    None
+}
+
 pub(crate) async fn gather(layout: &Layout) -> DiskFacts {
     let targets = match targets(layout) {
         Ok(targets) => targets,
@@ -104,6 +167,12 @@ pub(crate) async fn gather(layout: &Layout) -> DiskFacts {
         return DiskFacts::NotChecked(
             "no data folder is visible from here; run hdctl doctor on the host".to_string(),
         );
+    }
+    if layout.mode == Mode::Container {
+        return match tokio::task::spawn_blocking(move || read_mounts(targets)).await {
+            Ok(facts) => facts,
+            Err(_) => DiskFacts::NotChecked("the folders could not be measured".to_string()),
+        };
     }
     match tokio::task::spawn_blocking(homedeck_system::list_volumes).await {
         Ok(Ok(list)) => DiskFacts::Known {

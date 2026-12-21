@@ -176,6 +176,7 @@ impl Host {
         };
         let api_id = read_optional_secret(secret_names::TG_API_ID)
             .map_err(secrets_unreadable)?
+            .filter(|secret| !secret.is_empty())
             .map(|secret| secret.expose().trim().parse::<i64>())
             .transpose()
             .map_err(|_| Failure::error("bad_api_id", "the tg_api_id secret is not a number"))?;

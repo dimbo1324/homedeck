@@ -1,7 +1,7 @@
 use pretty_assertions::assert_eq;
 use server_common::config::StorageConfig;
 
-use super::{DiskFacts, Target, Volume, gather, judge, volume_of};
+use super::{DiskFacts, Reading, Target, Volume, by_device, gather, judge, volume_of};
 use crate::doctor::finding::Status;
 use crate::layout::{Layout, Mode, Vars, data_paths};
 
@@ -190,7 +190,7 @@ async fn the_real_volumes_hold_a_real_folder() {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::create_dir_all(dir.path().join("archive")).expect("a folder");
     let layout = Layout {
-        mode: Mode::Container,
+        mode: Mode::Host,
         deploy_dir: None,
         dotenv: None,
         vars: Vars::new(),
@@ -245,4 +245,36 @@ fn a_registry_that_cannot_be_read_is_said_and_not_taken_for_one_part() {
         .unwrap()
         .block_on(gather(&layout));
     assert!(matches!(facts, DiskFacts::NotChecked(reason) if reason.contains("registry")));
+}
+
+#[test]
+fn folders_mounted_from_one_host_disk_are_one_volume_and_never_the_containers_own() {
+    let host = Reading {
+        device: 7,
+        total: 476 * GIB,
+        available: 20 * GIB,
+    };
+    let other = Reading {
+        device: 9,
+        total: 931 * GIB,
+        available: 400 * GIB,
+    };
+    let found = judge(
+        &by_device(
+            vec![
+                (host, target("archive", "/data/archive")),
+                (host, target("backups", "/data/backups")),
+                (other, target("storage part 2", "/data/parts/2")),
+            ],
+            vec![target("models", "relative")],
+        ),
+        &StorageConfig::default(),
+    );
+    assert_eq!(found.len(), 3);
+    assert_eq!(found[0].title, "Volume /data/archive");
+    assert_eq!(found[0].status, Status::Problem);
+    assert!(found[0].detail.ends_with("holds archive, backups"));
+    assert_eq!(found[1].title, "Volume /data/parts/2");
+    assert_eq!(found[1].status, Status::Ok);
+    assert_eq!(found[2].status, Status::NotChecked);
 }

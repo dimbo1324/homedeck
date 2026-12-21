@@ -28,6 +28,10 @@ anyhow.workspace = true
 # Reads the 2FA password and the login code without echo (MIT/Apache-2.0).
 rpassword = "7"
 
+# The free space behind a folder Docker mounts into the container (the control API uses it too).
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", default-features = false, features = ["fs"] }
+
 [dev-dependencies]
 wiremock.workspace = true
 pretty_assertions.workspace = true

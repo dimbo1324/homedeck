@@ -21,7 +21,7 @@ archive that opens on its own.
 | `state.json` carries `last_id`, `floor_id` and the state of the history download | A new archive can start exactly where the old one stopped: the collector continues from `last_id` |
 | Links on disk are never followed (invariant I7) | The parts cannot be joined with symbolic links |
 | Postgres needs a file system with Unix ownership; a Windows disk (NTFS, exFAT) mounted into a container has none | A tablespace on the new disk works on a Linux host, not on Windows. See "The database" |
-| Docker does not start a container whose mounted folder is gone | Unplugging a disk needs `detach` first, or the script's `refresh` afterwards |
+| Docker does not start a container when the whole disk of a mounted folder is gone; when only the folder is gone, it makes an empty one and starts | Unplugging a disk needs `detach` first, or the script's `refresh` afterwards. A part is known by its `part.json`, never by its folder alone |
 
 ## On disk
 
@@ -188,7 +188,7 @@ part 1, so nothing runs without its disk. `deploy/storage.ps1 detach 2` refuses 
 on: they live in Postgres. What stops is only what needs the files: media not yet transcribed or
 described, a full reindex, old backups. `attach 2 -Path F:\…` brings it back, also under another
 drive letter. `refresh` repairs the mounts after a disk was pulled out without `detach` (the
-containers will not start then; the runbook starts with this command).
+containers do not start while the whole disk is missing; the runbook starts with this command).
 
 ## The database
 

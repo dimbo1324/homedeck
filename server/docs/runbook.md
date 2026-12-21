@@ -8,8 +8,7 @@ Conventions used below:
 - `compose` means `docker compose` run in `server/deploy` (the folder with `.env`, which
   holds `COMPOSE_PROFILES`, `HOMEDECK_DATA` and `HOMEDECK_SECRETS`).
 - `hdctl` means `docker compose exec control-api hdctl …`: the command line lives in the
-  control API's image, where the internal token already is. `search`, `ask`, `rate` and `hot` call the
-  agent, so for them write `docker compose exec -e AGENT_URL=http://agent:8080 control-api hdctl …`.
+  control API's image, where the internal token already is.
 - On the host (`doctor`, `check`) `hdctl` is `cargo run -p hdctl --`, run anywhere below
   `server\`, or the built binary. If `TAILSCALE_IP` in `.env` is not `127.0.0.1`, add
   `--api http://<TAILSCALE_IP>:8080 --agent http://<TAILSCALE_IP>:8090`.
@@ -51,7 +50,7 @@ prints what to fix under each problem. It needs no token and no running service.
 cd server\deploy
 cargo run -p hdctl -- doctor      # on the host: Docker, folders, secrets, ports, clock
 docker compose exec control-api hdctl doctor     # inside: /readyz of every service but the linker
-docker compose exec -e CONTROL_API_URL=http://control-api:8080 agent hdctl doctor --models  # one tiny call per model alias
+docker compose exec agent hdctl doctor --models  # one tiny call per model alias
 ```
 
 Reading it:
