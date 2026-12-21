@@ -15,6 +15,7 @@ mod input;
 mod jobs;
 mod library_sync;
 mod monitor;
+mod pruning;
 mod queues;
 mod reports;
 mod routes;

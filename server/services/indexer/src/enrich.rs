@@ -5,6 +5,7 @@
 
 use async_trait::async_trait;
 use server_common::bus::{Delivery, Handler, HandlerError, HandlerResult};
+use server_common::config::DEFAULT_LINK_PAGES_DAYS;
 use server_common::events::EnrichDone;
 use sqlx::PgPool;
 
@@ -12,11 +13,21 @@ use crate::store::{aux_text, links};
 
 pub(crate) struct EnrichHandler {
     pool: PgPool,
+    link_ttl_days: u32,
 }
 
 impl EnrichHandler {
     pub(crate) fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            link_ttl_days: DEFAULT_LINK_PAGES_DAYS,
+        }
+    }
+
+    /// How long a fetched page is fresh (`[retention] link_pages_days`).
+    pub(crate) fn with_link_ttl_days(mut self, days: u32) -> Self {
+        self.link_ttl_days = days;
+        self
     }
 
     async fn rebuild(&self, pairs: &[(i64, i64)]) -> HandlerResult {
@@ -37,7 +48,7 @@ impl EnrichHandler {
                 self.rebuild(&[(media.chat_id, media.msg_id)]).await
             }
             EnrichDone::Link { link, internal } => {
-                links::upsert_link(&self.pool, &link)
+                links::upsert_link(&self.pool, &link, self.link_ttl_days)
                     .await
                     .map_err(HandlerError::retry)?;
                 if let Some(target) = internal {

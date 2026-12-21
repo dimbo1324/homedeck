@@ -239,3 +239,22 @@ async fn kinds_the_indexer_does_not_store_are_ignored() {
     };
     handler.apply(done).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_fetched_page_is_fresh_for_the_days_the_retention_section_names() {
+    let env = Env::start(true).await;
+    let handler = EnrichHandler::new(env.pool.clone()).with_link_ttl_days(7);
+    let result = link_result("https://example.org/week", "A week", "ok");
+    let fetched = result.fetched_at;
+    handler
+        .apply(EnrichDone::Link {
+            link: result,
+            internal: None,
+        })
+        .await
+        .unwrap();
+    let expires: jiff_sqlx::Timestamp = env.scalar("SELECT expires_at FROM links").await;
+    let days = (expires.to_jiff().as_second() - fetched.as_second()) / 86_400;
+    assert_eq!(days, 7);
+}

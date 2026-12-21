@@ -183,7 +183,16 @@ class TestServerConfigExample:
 
     def test_example_equals_the_defaults_where_it_repeats_them(self) -> None:
         example, default = ServerConfig.load(EXAMPLE_TOML), ServerConfig()
-        for section in ("hot", "relevance", "gpu", "linker", "search", "agent", "spending"):
+        for section in (
+            "hot",
+            "relevance",
+            "gpu",
+            "linker",
+            "search",
+            "agent",
+            "spending",
+            "retention",
+        ):
             assert getattr(example, section) == getattr(default, section), section
 
 
@@ -322,3 +331,38 @@ class TestSpendingConfig:
     ) -> None:
         with pytest.raises(ConfigError):
             ServerConfig.load(self.write(tmp_path, body))
+
+
+class TestRetention:
+    def load(self, tmp_path: Path, text: str) -> ServerConfig:
+        path = tmp_path / "server.toml"
+        path.write_text(text, encoding="utf-8")
+        return ServerConfig.load(path)
+
+    def test_the_defaults_are_what_is_kept_today(self) -> None:
+        config = ServerConfig()
+        assert config.retention.link_pages_days == 30
+        assert (config.backups_kept(), config.log_archives_kept()) == (14, 0)
+        assert config.retention.transcripts_days == 0
+
+    def test_the_old_backup_keys_work_and_the_new_section_wins(self, tmp_path: Path) -> None:
+        old = self.load(tmp_path, "[backup]\nkeep = 3\nkeep_logs = 30\n")
+        assert (old.backups_kept(), old.log_archives_kept()) == (3, 30)
+        both = self.load(
+            tmp_path,
+            "[backup]\nkeep = 3\nkeep_logs = 30\n[retention]\nbackups = 5\nlog_archives = 0\n",
+        )
+        assert (both.backups_kept(), both.log_archives_kept()) == (5, 0)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "[retention]\nbackups = 0\n",
+            "[retention]\nlink_pages_days = 0\n",
+            "[retention]\nspending_days = 99999999\n",
+            "[retention]\nlog_archives = -1\n",
+        ],
+    )
+    def test_a_value_that_cannot_mean_anything_is_refused(self, tmp_path: Path, text: str) -> None:
+        with pytest.raises(ConfigError):
+            self.load(tmp_path, text)

@@ -12,6 +12,7 @@ use server_common::time::days_before;
 
 use crate::backup::{self, BackupError, check};
 use crate::effective;
+use crate::pruning;
 use crate::reports::{self, ReportError};
 use crate::schedules::{self, ScheduleRow};
 use crate::state::AppState;
@@ -141,6 +142,10 @@ async fn execute(
                 result.bytes,
                 result.logs.outcome
             ))
+        }
+        "retention" => {
+            note("kind", "retention");
+            Ok(pruning::run(state).await?)
         }
         "backup_check" => {
             note("kind", "backup_check");

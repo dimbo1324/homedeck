@@ -18,6 +18,7 @@ from homedeck_common.errors import ConfigError
 from homedeck_common.secrets import SecretStr, read_optional_secret, read_secret
 
 DEFAULT_TIMEZONE = "America/Montevideo"
+MAX_RETENTION_DAYS = 36_500
 
 
 class SecretNames:
@@ -354,6 +355,40 @@ class SpendingConfig(_Section):
         return limit * self.warn_percent // 100
 
 
+class RetentionConfig(_Section):
+    """`[retention]` (`config/retention.rs`): how long each kind of data is kept."""
+
+    backups: int | None = None
+    log_archives: int | None = None
+    link_pages_days: int = 30
+    transcripts_days: int = 0
+    figures_days: int = 0
+    reports_days: int = 0
+    spending_days: int = 0
+
+    @model_validator(mode="after")
+    def _validate(self) -> Self:
+        if self.backups is not None and self.backups < 1:
+            raise ValueError("retention.backups must be at least 1")
+        if self.log_archives is not None and self.log_archives < 0:
+            raise ValueError("retention.log_archives must not be negative")
+        if self.link_pages_days < 1:
+            raise ValueError("retention.link_pages_days must be at least 1")
+        for name in ("transcripts_days", "figures_days", "reports_days", "spending_days"):
+            if not 0 <= getattr(self, name) <= MAX_RETENTION_DAYS:
+                raise ValueError(f"retention.{name} must be between 0 and {MAX_RETENTION_DAYS}")
+        if self.link_pages_days > MAX_RETENTION_DAYS:
+            raise ValueError(f"retention.link_pages_days must be at most {MAX_RETENTION_DAYS}")
+        return self
+
+
+class BackupConfig(_Section):
+    """`[backup]` (`config.rs`): only the keys the retention fallbacks read."""
+
+    keep: int = 14
+    keep_logs: int = 0
+
+
 class ScheduleOverride(_Section):
     name: str
     cron: str | None = None
@@ -370,6 +405,8 @@ class ServerConfig(_Section):
     search: SearchConfig = Field(default_factory=SearchConfig)
     agent: AgentConfig = Field(default_factory=AgentConfig)
     spending: SpendingConfig = Field(default_factory=SpendingConfig)
+    backup: BackupConfig = Field(default_factory=BackupConfig)
+    retention: RetentionConfig = Field(default_factory=RetentionConfig)
     schedules: list[ScheduleOverride] = Field(default_factory=list[ScheduleOverride])
 
     @model_validator(mode="after")
@@ -400,6 +437,15 @@ class ServerConfig(_Section):
             return cls.model_validate(tomllib.loads(text))
         except (tomllib.TOMLDecodeError, ValidationError) as error:
             raise ConfigError(f"{path}: {error}") from error
+
+    def backups_kept(self) -> int:
+        """`[retention] backups`, else `[backup] keep`."""
+        return self.retention.backups if self.retention.backups is not None else self.backup.keep
+
+    def log_archives_kept(self) -> int:
+        """`[retention] log_archives`, else `[backup] keep_logs` (0 is all)."""
+        found = self.retention.log_archives
+        return found if found is not None else self.backup.keep_logs
 
     def timezone(self) -> ZoneInfo:
         try:

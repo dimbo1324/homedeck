@@ -211,3 +211,41 @@ fn without_a_spending_section_the_zone_is_utc_and_nothing_is_limited() {
     assert_eq!(config.spending_zone().iana_name(), Some("UTC"));
     assert_eq!(config.spending.limit_for("smart"), None);
 }
+
+#[test]
+fn the_retention_section_wins_over_the_old_backup_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = ServerConfig::load(&write(&dir, "[backup]\nkeep = 3\nkeep_logs = 30\n")).unwrap();
+    assert_eq!((old.backups_kept(), old.log_archives_kept()), (3, 30));
+    let both = ServerConfig::load(&write(
+        &dir,
+        "[backup]\nkeep = 3\nkeep_logs = 30\n[retention]\nbackups = 5\nlog_archives = 0\n",
+    ))
+    .unwrap();
+    assert_eq!((both.backups_kept(), both.log_archives_kept()), (5, 0));
+    let defaults = ServerConfig::default();
+    assert_eq!(
+        (defaults.backups_kept(), defaults.log_archives_kept()),
+        (14, 0)
+    );
+}
+
+#[test]
+fn the_retention_section_is_read_and_checked() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = ServerConfig::load(&write(
+        &dir,
+        "[retention]\nlink_pages_days = 7\ntranscripts_days = 365\nfigures_days = 730\n",
+    ))
+    .unwrap();
+    assert_eq!(config.retention.link_pages_days, 7);
+    assert_eq!(config.retention.transcripts_days, 365);
+    assert_eq!(config.retention.reports_days, 0);
+    for bad in [
+        "[retention]\nbackups = 0\n",
+        "[retention]\nlink_pages_days = 0\n",
+        "[retention]\nspending_days = 99999999\n",
+    ] {
+        assert!(ServerConfig::load(&write(&dir, bad)).is_err());
+    }
+}

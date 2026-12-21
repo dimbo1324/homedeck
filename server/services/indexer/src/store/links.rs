@@ -10,7 +10,6 @@ use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder};
 use crate::error::Result;
 
 const ROWS_PER_STATEMENT: usize = 1000;
-const LINK_TTL_DAYS: i64 = 30;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MessageLink {
@@ -74,10 +73,10 @@ pub(crate) async fn fresh_hashes(
 
 /// Stores a fetched page (the linker has no database). An older result never replaces a
 /// newer one; the summary the agent generated later is never touched.
-pub(crate) async fn upsert_link(pool: &PgPool, link: &LinkResult) -> Result<()> {
+pub(crate) async fn upsert_link(pool: &PgPool, link: &LinkResult, ttl_days: u32) -> Result<()> {
     let expires = link
         .fetched_at
-        .checked_add(Span::new().hours(LINK_TTL_DAYS * 24))
+        .checked_add(Span::new().hours(i64::from(ttl_days) * 24))
         .unwrap_or(link.fetched_at);
     sqlx::query(
         "INSERT INTO links (url_hash, url, final_url, domain, status, content_type, title, text,

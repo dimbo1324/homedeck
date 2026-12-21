@@ -127,7 +127,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
     tokio::fs::rename(&work, &folder).await?;
     guard.keep();
     move_watermark(state, &book, cut).await?;
-    let kept = retention::prune(&root, state.config.backup.keep_logs).await?;
+    let kept = retention::prune(&root, state.config.log_archives_kept()).await?;
     note("volumes", manifest.volumes.len());
     note("files", files);
     note("lines", lines);

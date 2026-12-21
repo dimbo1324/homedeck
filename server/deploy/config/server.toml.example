@@ -61,6 +61,17 @@ youtube_audio = false
 max_volume_bytes = 4_000_000_000   # no zip is larger (1_000_000 to 4_000_000_000), so a volume fits a Telegram message
 keep = 14                          # database backups kept, the newest first
 keep_logs = 0                      # log archives kept; 0 keeps them all, for the project's history
+                                   # (keep and keep_logs still work; [retention] below wins when it names them)
+
+[retention]                     # how long each kind of data is kept (Q73 item 13); the daily "retention" job prunes
+# backups = 14                     # database backups kept, the newest first (at least 1); absent: [backup] keep
+# log_archives = 0                 # log archives kept, 0 keeps them all; absent: [backup] keep_logs
+link_pages_days = 30               # a fetched page counts as fresh this long, then it may be fetched again; never deleted
+transcripts_days = 0               # voice transcripts older than this leave the index, the recording stays; 0 keeps them for ever
+figures_days = 0                   # daily process figures and storage samples older than this are dropped; 0 keeps them
+reports_days = 0                   # kept morning and weekly reports older than this are dropped; 0 keeps them
+spending_days = 0                  # daily token counts older than this are dropped; 0 keeps them
+# Messages and the collected archive have no setting here: they are removed only by the owner's cleanup button.
 
 [storage]                       # the disk watch and the morning report's verdict
 warn_free_percent = 10.0           # free space of a volume below which the owner is warned

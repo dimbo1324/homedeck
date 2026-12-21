@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CommonError, Result};
 
+mod retention;
 mod spending;
 mod storage;
 
+pub use retention::{DEFAULT_LINK_PAGES_DAYS, RetentionConfig};
 pub use spending::{
     DAY_ZONE_OWNER, DAY_ZONE_UTC, DEFAULT_EXHAUSTED_AFTER_FALLBACKS, DEFAULT_WARN_PERCENT,
     SpendingConfig,
@@ -32,6 +34,7 @@ pub struct ServerConfig {
     pub mcp: McpConfig,
     pub schedules: Vec<ScheduleOverride>,
     pub backup: BackupConfig,
+    pub retention: RetentionConfig,
     pub storage: StorageConfig,
     pub spending: SpendingConfig,
     pub logging: crate::logging::LoggingConfig,
@@ -88,6 +91,7 @@ impl ServerConfig {
         }
         self.storage.validate()?;
         self.spending.validate()?;
+        self.retention.validate()?;
         self.backup.validate()
     }
 
@@ -99,6 +103,16 @@ impl ServerConfig {
     /// The zone whose midnight starts the spending guard's day (`[spending] day_zone`).
     pub fn spending_zone(&self) -> jiff::tz::TimeZone {
         self.spending.zone(&self.timezone())
+    }
+
+    /// Database backups kept: `[retention] backups`, else `[backup] keep`.
+    pub fn backups_kept(&self) -> usize {
+        self.retention.backups.unwrap_or(self.backup.keep)
+    }
+
+    /// Log archives kept (0 is all): `[retention] log_archives`, else `[backup] keep_logs`.
+    pub fn log_archives_kept(&self) -> usize {
+        self.retention.log_archives.unwrap_or(self.backup.keep_logs)
     }
 
     pub fn is_owner(&self, telegram_id: i64) -> bool {
