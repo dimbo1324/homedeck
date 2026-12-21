@@ -105,12 +105,14 @@ async def finish(
     pages: int | None,
     model: str,
     save_blob: bool,
+    note: str | None = None,
 ) -> None:
-    """The result to the message and, for a fresh one, to the blob table, together."""
+    """The result to the message and, for a fresh one, to the blob table, together. `note` is
+    the visible reason when part of the result is missing (the `error` column of a done row)."""
     async with pool.acquire() as conn, conn.transaction():
         if save_blob:
             await conn.execute(_UPSERT_BLOB, job.sha256, kind, text, description, pages, model)
-        await _set_state(conn, job, "done", text, description, model, None)
+        await _set_state(conn, job, "done", text, description, model, note)
 
 
 async def mark(pool: "asyncpg.Pool[Any]", job: MediaJob, status: str, reason: str) -> None:

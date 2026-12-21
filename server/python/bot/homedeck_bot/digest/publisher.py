@@ -32,7 +32,7 @@ from homedeck_common.api import DigestPublished, DigestRendering
 from homedeck_common.clients import ControlApiClient
 from homedeck_common.errors import ApiError
 from homedeck_common.events import DigestStatus
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_common.shutdown import sleep_or_stop
 
 log = get_logger(__name__)
@@ -54,6 +54,8 @@ class PublishOutcome(StrEnum):
 class PublishRetry(Exception):  # noqa: N818
     """A transient failure: Telegram or the control API is not ready; try again later."""
 
+    log_outcome = "retry"
+
     def __init__(self, reason: str, delay: float | None = None) -> None:
         super().__init__(reason)
         self.delay = delay
@@ -62,6 +64,8 @@ class PublishRetry(Exception):  # noqa: N818
 class PublishFatal(Exception):  # noqa: N818
     """The digest cannot be published as it stands (the bot is not the channel's admin, the
     channel does not exist, the digest vanished)."""
+
+    log_outcome = "failed"
 
 
 @dataclass(slots=True)
@@ -128,14 +132,19 @@ class DigestPublisher:
             await self._redis.delete(lock)
 
     async def _publish_locked(self, digest_id: int) -> PublishOutcome:
+        async with process("bot.digest_publish", digest_id=digest_id):
+            outcome = await self._publish_steps(digest_id)
+            note("result", outcome.value)
+            if outcome is not PublishOutcome.PUBLISHED:
+                skipped()
+            return outcome
+
+    async def _publish_steps(self, digest_id: int) -> PublishOutcome:
         view = await self._control.get_digest(digest_id)
         if view.status is DigestStatus.PUBLISHED:
-            log.info("digest already published; nothing to do", digest_id=digest_id)
             return PublishOutcome.ALREADY_PUBLISHED
         if view.status is not DigestStatus.APPROVED:
-            log.info(
-                "digest is not approved; skipped", digest_id=digest_id, status=view.status.value
-            )
+            note("status", view.status.value)
             return PublishOutcome.NOT_APPROVED
         rendering = await self._control.rendering(digest_id)
         if not rendering.parts_html:
@@ -160,7 +169,8 @@ class DigestPublisher:
         )
         await self._redis.delete(key)
         await self._redis.zrem(SCHEDULE_KEY, str(digest_id))
-        log.info("digest published", digest_id=digest_id, messages=len(progress.message_ids))
+        note("parts", len(progress.message_ids))
+        note("mode", progress.mode)
         return PublishOutcome.PUBLISHED
 
     async def _plan(self, rendering: DigestRendering) -> Progress:

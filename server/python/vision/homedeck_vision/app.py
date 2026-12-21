@@ -14,7 +14,7 @@ from homedeck_common import db, health, heartbeat
 from homedeck_common.bus import Bus, run_consumer
 from homedeck_common.errors import CommonError
 from homedeck_common.llm import LlmClient
-from homedeck_common.logging import configure_logging, get_logger
+from homedeck_common.logging import get_logger
 from homedeck_common.privacy import PgLocalOnly
 from homedeck_common.settings import ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
@@ -39,7 +39,6 @@ def _tesseract_check(config: VisionConfig) -> health.ReadinessCheck:
 
 
 async def run() -> int:
-    configure_logging(SERVICE)
     # One Tesseract thread per job: parallelism comes from the jobs, not from OpenMP.
     os.environ.setdefault("OMP_THREAD_LIMIT", "1")
     env = ServiceEnv.from_env(SERVICE)
@@ -64,7 +63,12 @@ async def run() -> int:
         _tesseract_check(config),
     ]
     try:
-        log.info("vision starting", version=__version__, ocr_languages=config.ocr_languages)
+        log.info(
+            "configured",
+            ocr_languages=config.ocr_languages,
+            concurrency=config.concurrency,
+            short_ocr_chars=config.short_ocr_chars,
+        )
         return await run_until_stopped(
             stop,
             {

@@ -8,7 +8,7 @@ from homedeck_bot import texts
 from homedeck_bot.fmt import esc, truncate
 from homedeck_bot.replies import send_html
 from homedeck_common.errors import ApiError
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note
 
 log = get_logger(__name__)
 _WITH_DETAIL = frozenset({"bad_request", "conflict", "upstream"})
@@ -46,11 +46,13 @@ async def on_api_error(event: ErrorEvent, bot: Bot) -> bool:
     if not isinstance(error, ApiError):
         return False
     log.warning("API call failed", code=error.code, status=error.status)
+    note("api_error", error.code)
     await _tell(event, bot, api_error_text(error))
     return True
 
 
 async def on_unexpected_error(event: ErrorEvent, bot: Bot) -> bool:
+    note("error_type", type(event.exception).__name__)
     log.error("handler failed", error_type=type(event.exception).__name__, exc_info=event.exception)
     await _tell(event, bot, texts.INTERNAL_ERROR)
     return True

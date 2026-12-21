@@ -9,7 +9,7 @@ from homedeck_common import subjects
 from homedeck_common.bus import Delivery, HandlerRetry
 from homedeck_common.events import PeriodJob, utc_now
 from homedeck_common.llm import LlmClient
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, process
 from homedeck_common.privacy import LocalOnlyLookup
 from homedeck_enricher.topics import run_topics
 
@@ -40,10 +40,16 @@ class JobsHandler:
         start = job.from_ or end - timedelta(days=DEFAULT_DAYS)
         if start >= end:
             return
-        log.info("topics job started", requested_by=job.requested_by)
         try:
-            await run_topics(
-                self._pool, self._llm, self._lookup, self._model, start, end, delivery.in_progress
-            )
+            async with process("enricher.topics", requested_by=job.requested_by):
+                await run_topics(
+                    self._pool,
+                    self._llm,
+                    self._lookup,
+                    self._model,
+                    start,
+                    end,
+                    delivery.in_progress,
+                )
         except (asyncpg.PostgresError, OSError, MemoryError) as error:
             raise HandlerRetry(f"topics failed: {type(error).__name__}") from error

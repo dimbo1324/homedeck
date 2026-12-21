@@ -22,7 +22,7 @@ from homedeck_common.events import (
     MsgIngested,
     message_event_id,
 )
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_enricher import store
 from homedeck_enricher.batcher import MicroBatcher
 from homedeck_enricher.relevance import RelevanceItem, RelevanceStage
@@ -62,14 +62,19 @@ class MsgPipeline:
         bus: Bus,
         service: EmbeddingService,
         relevance: RelevanceStage,
+        batch_items: int = BATCH_ITEMS,
     ) -> None:
         self._pool = pool
         self._bus = bus
         self._service = service
         self._relevance = relevance
-        self.batcher: MicroBatcher[MsgItem] = MicroBatcher(self.process, BATCH_ITEMS, BATCH_WAIT)
+        self.batcher: MicroBatcher[MsgItem] = MicroBatcher(self.process, batch_items, BATCH_WAIT)
 
     async def process(self, items: list[MsgItem]) -> list[Exception | None]:
+        async with process("enricher.embed", level="debug", items=len(items)):
+            return await self._process_batch(items)
+
+    async def _process_batch(self, items: list[MsgItem]) -> list[Exception | None]:
         results: list[Exception | None] = [None] * len(items)
         work: list[tuple[int, _Work]] = []
         for index, item in enumerate(items):
@@ -82,7 +87,9 @@ class MsgPipeline:
                 except (asyncpg.PostgresError, OSError) as error:
                     results[index] = HandlerRetry(type(error).__name__)
         if not work:
+            skipped()
             return results
+        note("texts", len(work))
         try:
             fresh = await self._embed_and_write([w for _, w in work])
         except (asyncpg.PostgresError, OSError, RuntimeError) as error:
@@ -129,6 +136,8 @@ class MsgPipeline:
         by_hash.update(copied)
         missing = {w.sha: w.text for w in todo if w.sha not in by_hash}
         by_hash.update(await self._service.compute(missing))
+        note("computed", len(missing))
+        note("reused", len(todo) - len(missing))
 
         rows: list[store.EmbeddingRow] = []
         for w in todo:

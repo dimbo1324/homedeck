@@ -44,14 +44,22 @@ AREAS: Final[dict[str, tuple[str, ...]]] = {
 }
 
 LIBRARIES: Final = (
+    "PIL",
     "aiogram",
     "aiohttp",
+    "asyncio",
     "asyncpg",
+    "filelock",
     "httpcore",
     "httpx",
+    "huggingface_hub",
     "nats",
+    "pdfminer",
     "playwright",
+    "pypdf",
     "redis",
+    "sentence_transformers",
+    "transformers",
     "urllib3",
 )
 

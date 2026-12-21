@@ -1,6 +1,4 @@
 # pyright: reportPrivateUsage=false
-from typing import Any
-
 import pytest
 
 from homedeck_common.errors import ConfigError
@@ -43,9 +41,5 @@ async def test_an_unusable_configuration_ends_the_process_with_code_two(
     def broken(service: str, environ: object = None) -> ServiceEnv:
         raise ConfigError("bad")
 
-    def silent(*_args: Any, **_kwargs: Any) -> None:
-        return None
-
-    monkeypatch.setattr(app, "configure_logging", silent)
     monkeypatch.setattr(app.ServiceEnv, "from_env", staticmethod(broken))
     assert await app.main() == 2

@@ -110,8 +110,15 @@ The same images and the same code run on two kinds of machine (Q71), chosen by a
 | Local model | Ollama (profile `local-llm`), `config.yaml` | none, `config.cloud.yaml` |
 | `local_only` chats | summarised and classified locally | collected, indexed, searched; left out of answers and digests, which say so |
 
-`server_common::machine` tells a worker what it has (threads, memory, the card, whether a
-local model runs); every value can be overridden by an environment variable. LiteLLM serves
+`server_common::machine` (and `homedeck_common.machine` for the Python services) tells a worker
+what it has (threads, memory, the card, whether a local model runs); every value can be
+overridden by an environment variable. `homedeck_common.privacy` carries the same decision
+table as `server_common::privacy`: without a local model a `local_only` chat raises
+`LocalModelUnavailableError`, and the caller skips and says so (the enricher keeps the vector
+decision and leaves such a chat's texts out of topic prompts; vision stores the OCR text and
+notes in the `error` column of the done row that no description was made). The enricher sizes
+itself from the machine: torch threads leave two to the rest, and the batch of messages follows
+the memory (`enricher/sizing.py`; `HOMEDECK_EMBED_THREADS` and `HOMEDECK_EMBED_BATCH` override). LiteLLM serves
 `small` (cloud) beside `smart`; a request for `local-small` becomes `small` where no local
 model runs, unless a `local_only` chat is involved.
 

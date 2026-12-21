@@ -1,15 +1,8 @@
-import logging
 import os
-from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 import respx
-import structlog
-from common_helpers import Logs, Recorder
-
-from homedeck_common.logging import processes
-from homedeck_common.logging.runtime import stop_following
+from common_helpers import Recorder
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -25,32 +18,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip)
-
-
-def _levels() -> dict[str, int]:
-    loggers = logging.getLogger().manager.loggerDict
-    return {name: item.level for name, item in loggers.items() if isinstance(item, logging.Logger)}
-
-
-@pytest.fixture
-def restore_logging() -> Iterator[None]:
-    """`configure_logging` changes process-wide state; put it back afterwards."""
-    root = logging.getLogger()
-    handlers, level, before = list(root.handlers), root.level, _levels()
-    yield
-    stop_following()
-    processes.set_starts(False)
-    root.handlers[:] = handlers
-    root.setLevel(level)
-    for name in _levels():
-        logging.getLogger(name).setLevel(before.get(name, logging.NOTSET))
-    structlog.reset_defaults()
-    structlog.contextvars.clear_contextvars()
-
-
-@pytest.fixture
-def logs(restore_logging: None, tmp_path: Path) -> Logs:
-    return Logs(tmp_path)
 
 
 @pytest.fixture

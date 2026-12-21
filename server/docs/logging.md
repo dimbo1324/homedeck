@@ -75,8 +75,28 @@ that does not wait uses `observe_sync`. A service's whole `main` is
 `logging::service(SERVICE, app::run)`: it installs the logger, follows its settings and
 logs how the service ended.
 
-**Python:** `homedeck_common.logging.process("vision.ocr", chat_id=…)` as an async context
-manager, with `note()` and `skipped()` the same way.
+**Python:** the same, in `homedeck_common.logging`. A service's whole `__main__` is
+`sys.exit(asyncio.run(service(SERVICE, __version__, run)))`, which installs the logger, follows
+`[logging]` and logs `starting`, `stopped` or `stopped by an error`. A process is a context
+manager, for `async with` and `with` alike, and `note()` and `skipped()` work as in Rust:
+
+```python
+from homedeck_common.logging import note, process, skipped
+
+async with process("vision.job", chat_id=chat_id, msg_id=msg_id, sha256=digest):
+    async with process("vision.ocr", level="debug"):    # a step inside it
+        text = await recognise(path)
+    note("chars", len(text))                              # a field of the closing line
+    if not text:
+        skipped()
+```
+
+A failure is `failed` with `error` (our own exceptions say class and message, a library's only
+its class, since it may quote its input); a cancelled block is `unfinished`; an exception with
+a `log_outcome` attribute says how it counts (`HandlerRetry` is `retry`). The first argument of
+`process` is positional-only, so a field may be called `name`. The bot logs every update that
+reaches a handler as `bot.command`, named by the command or the button's action and never by
+its words.
 
 ## The trace
 
@@ -121,7 +141,7 @@ llm = "debug"
 Areas (`settings.rs`, `AREAS`): `bus`, `db`, `digest`, `gpu`, `http`, `llm`, `privacy`,
 `search`, `telegram`, `tools`. Libraries (`sqlx`, `hyper`, `async_nats`, …) are at `warn`
 unless an area names them. An unknown area is reported once and ignored. `RUST_LOG` (or
-`LOG_LEVEL` for Python), when set, overrides the file and pins the level: for a one-off
+`LOG_LEVEL` for Python, which also reads `RUST_LOG`), when set, overrides the file and pins the level: for a one-off
 debugging session, not for normal running.
 
 ## Privacy

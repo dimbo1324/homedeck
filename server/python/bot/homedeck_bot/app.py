@@ -33,7 +33,7 @@ from homedeck_common import db, health, heartbeat
 from homedeck_common.bus import Bus, run_consumer
 from homedeck_common.clients import AgentClient, ControlApiClient
 from homedeck_common.errors import CommonError
-from homedeck_common.logging import configure_logging, get_logger
+from homedeck_common.logging import get_logger
 from homedeck_common.settings import SecretNames, ServerConfig, ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
 
@@ -70,7 +70,6 @@ async def _prepare_bot(bot: Bot) -> None:
 
 
 async def run() -> int:
-    configure_logging(SERVICE)
     env = ServiceEnv.from_env(SERVICE)
     config = ServerConfig.load(env.paths.server_toml())
     owners = tuple(config.owner.telegram_ids)
@@ -116,7 +115,7 @@ async def run() -> int:
     ]
     try:
         await _prepare_bot(bot)
-        log.info("bot starting", owners=len(owners), version=__version__)
+        log.info("configured", owners=len(owners))
         return await run_until_stopped(
             stop,
             {

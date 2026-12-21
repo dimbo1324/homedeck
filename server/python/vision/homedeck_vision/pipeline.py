@@ -27,8 +27,8 @@ from homedeck_common.events import (
     message_event_id,
 )
 from homedeck_common.llm import LlmError
-from homedeck_common.logging import get_logger
-from homedeck_common.privacy import PrivacyError
+from homedeck_common.logging import get_logger, note, process, skipped
+from homedeck_common.privacy import LocalModelUnavailableError, PrivacyError
 from homedeck_common.shutdown import sleep_or_stop
 from homedeck_vision import documents, ocr, store
 from homedeck_vision.config import VisionConfig
@@ -38,6 +38,8 @@ from homedeck_vision.paths import UnsafePathError, resolve_archive_file
 log = get_logger(__name__)
 
 GPU_HOLDER = "vision"
+#: Said in the `error` column of a done row whose picture was not described (Q72 item 2).
+NO_DESCRIPTION = "no description: this machine has no local model for a private chat"
 #: An OCR failure on this delivery or later is final.
 OCR_ATTEMPTS = 3
 
@@ -76,9 +78,21 @@ class Pipeline:
     # --- entry ---
 
     async def run(self, job: MediaJob, attempt: int) -> None:
+        async with process(
+            "vision.job",
+            chat_id=job.chat_id,
+            msg_id=job.msg_id,
+            sha256=job.sha256,
+            attempt=attempt,
+        ):
+            await self._dispatch(job, attempt)
+
+    async def _dispatch(self, job: MediaJob, attempt: int) -> None:
         reason = _skip_reason(job)
         if reason is not None:
             await store.mark(self._pool, job, "skipped", reason)
+            note("reason", reason)
+            skipped()
             return
         if job.media_type is MediaType.PHOTO:
             await self._photo(job, attempt)
@@ -86,6 +100,8 @@ class Pipeline:
             await self._document(job)
         else:
             await store.mark(self._pool, job, "skipped", "not a picture or a document")
+            note("reason", "not a picture or a document")
+            skipped()
 
     # --- helpers ---
 
@@ -166,19 +182,27 @@ class Pipeline:
         else:
             text = await self._ocr(job, path, attempt)
         description: Description | None = None
+        missing: str | None = None
         if self._needs_description(text, job.candidate):
-            description = await self._describe(job, path)
+            try:
+                description = await self._describe(job, path)
+            except LocalModelUnavailableError:
+                missing = NO_DESCRIPTION
+                note("llm_skipped", "no_local_model")
         await self._finish_photo(
             job,
             text,
             description.text if description else None,
             description.model if description else f"tesseract:{self._config.ocr_languages}",
             fresh=True,
+            missing=missing,
         )
 
     async def _ocr(self, job: MediaJob, path: Path, attempt: int) -> str:
         try:
-            result = await asyncio.to_thread(ocr.recognize, path, self._config)
+            async with process("vision.ocr", level="debug"):
+                result = await asyncio.to_thread(ocr.recognize, path, self._config)
+            note("ocr_chars", len(result.text))
         except ocr.UnreadableImageError as error:
             raise await self._fail(job, "ocr", f"not a readable picture: {error}") from error
         except TesseractNotFoundError as error:
@@ -194,6 +218,10 @@ class Pipeline:
     async def _describe(self, job: MediaJob, path: Path) -> Description | None:
         """The picture model's description of the photo, or of its whole album, under the
         GPU lock (Ollama runs on the card)."""
+        async with process("vision.describe", level="debug", album=job.grouped_id is not None):
+            return await self._describe_under_lock(job, path)
+
+    async def _describe_under_lock(self, job: MediaJob, path: Path) -> Description | None:
         album: list[store.AlbumMember] = []
         if job.grouped_id is not None:
             if await sleep_or_stop(self._stop, self._config.album_wait_seconds):
@@ -208,6 +236,8 @@ class Pipeline:
                 described = await self._describer.describe(
                     job.chat_id, [url for _msg_id, url in members]
                 )
+        except LocalModelUnavailableError:
+            raise
         except (BusError, PrivacyError) as error:
             raise HandlerRetry(f"the picture model could not be used: {error}") from error
         except LlmError as error:
@@ -247,7 +277,14 @@ class Pipeline:
         return images
 
     async def _finish_photo(
-        self, job: MediaJob, text: str, description: str | None, model: str, *, fresh: bool
+        self,
+        job: MediaJob,
+        text: str,
+        description: str | None,
+        model: str,
+        *,
+        fresh: bool,
+        missing: str | None = None,
     ) -> None:
         kind = "vision" if description else "ocr"
         try:
@@ -260,6 +297,7 @@ class Pipeline:
                 pages=None,
                 model=model,
                 save_blob=fresh,
+                note=missing,
             )
         except (asyncpg.PostgresError, OSError) as error:
             raise HandlerRetry(f"database: {type(error).__name__}") from error
@@ -268,15 +306,10 @@ class Pipeline:
             await self._emit(job, OcrDone(media=ref, model=model, chars=len(text)))
         if description:
             await self._emit(job, VisionDone(media=ref, model=model, chars=len(description)))
-        log.info(
-            "photo processed",
-            chat_id=job.chat_id,
-            msg_id=job.msg_id,
-            sha256=job.sha256,
-            ocr_chars=len(text),
-            described=description is not None,
-            reused=not fresh,
-        )
+        note("kind", kind)
+        note("chars", len(text))
+        note("described", description is not None)
+        note("reused", not fresh)
 
     # --- documents ---
 
@@ -293,10 +326,13 @@ class Pipeline:
             return
         path = await self._file(job, self._config.max_document_bytes, "document")
         try:
-            result = await asyncio.to_thread(documents.extract, path, self._config)
+            async with process("vision.document", level="debug"):
+                result = await asyncio.to_thread(documents.extract, path, self._config)
         except documents.UnsupportedDocumentError as error:
             await store.mark(self._pool, job, "skipped", str(error))
-            log.info("document skipped", chat_id=job.chat_id, msg_id=job.msg_id, reason=str(error))
+            note("kind", "document")
+            note("reason", str(error))
+            skipped()
             return
         except documents.UnreadableDocumentError as error:
             raise await self._fail(job, "document", f"unreadable document: {error}") from error
@@ -321,15 +357,10 @@ class Pipeline:
         await self._emit(
             job, DocumentDone(media=self._ref(job), model=model, pages=pages, chars=len(text))
         )
-        log.info(
-            "document processed",
-            chat_id=job.chat_id,
-            msg_id=job.msg_id,
-            sha256=job.sha256,
-            pages=pages,
-            chars=len(text),
-            reused=not fresh,
-        )
+        note("kind", "document")
+        note("pages", pages)
+        note("chars", len(text))
+        note("reused", not fresh)
 
 
 MEDIA_FILTERS = (subjects.MEDIA_PHOTO, subjects.MEDIA_DOCUMENT)

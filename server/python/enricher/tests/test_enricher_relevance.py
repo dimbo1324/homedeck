@@ -131,6 +131,7 @@ async def test_a_message_the_model_already_decided_is_never_sent_again() -> None
     assert bus.published[-1][1].payload.decided_by == "embed"
 
 
+@pytest.mark.usefixtures("with_local_model")
 @respx.mock
 async def test_a_local_only_chat_is_classified_by_the_local_alias() -> None:
     route = respx.post(URL).mock(return_value=llm_answer(GOOD))

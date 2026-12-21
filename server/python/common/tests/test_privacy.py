@@ -3,6 +3,7 @@ from typing import Any
 
 import asyncpg
 import pytest
+from common_helpers import WITH_LOCAL
 
 from homedeck_common.privacy import (
     CheckedAlias,
@@ -39,7 +40,7 @@ class TestCheck:
         self, alias: ModelAlias
     ) -> None:
         lookup = FakeLookup(local=True)
-        checked = await check(alias, Scope.chats([1]), lookup)
+        checked = await check(alias, Scope.chats([1]), lookup, WITH_LOCAL)
         assert checked.alias is alias
         assert lookup.calls == []
 
@@ -50,13 +51,15 @@ class TestCheck:
         assert lookup.calls == [("chats", (1, 2))]
 
     async def test_any_local_only_chat_turns_the_cloud_alias_into_smart_local(self) -> None:
-        checked = await check(ModelAlias.SMART, Scope.chats([1, 2]), FakeLookup(local=True))
+        checked = await check(
+            ModelAlias.SMART, Scope.chats([1, 2]), FakeLookup(local=True), WITH_LOCAL
+        )
         assert checked.alias is ModelAlias.SMART_LOCAL
         assert checked.value == "smart-local"
 
     async def test_the_whole_archive_scope_asks_about_every_chat(self) -> None:
         lookup = FakeLookup(local=True)
-        checked = await check(ModelAlias.SMART, Scope.all_chats(), lookup)
+        checked = await check(ModelAlias.SMART, Scope.all_chats(), lookup, WITH_LOCAL)
         assert checked.alias is ModelAlias.SMART_LOCAL
         assert lookup.calls == [("anywhere",)]
 
@@ -90,7 +93,7 @@ class TestCheckedAlias:
         checked = CheckedAlias.without_chat_data(ModelAlias.SMART)
         assert checked.alias is ModelAlias.SMART
         assert checked == CheckedAlias.without_chat_data(ModelAlias.SMART)
-        assert checked != CheckedAlias.without_chat_data(ModelAlias.LOCAL_SMALL)
+        assert checked != CheckedAlias.without_chat_data(ModelAlias.LOCAL_SMALL, WITH_LOCAL)
         assert hash(checked) == hash(CheckedAlias.without_chat_data(ModelAlias.SMART))
         assert repr(checked) == "CheckedAlias(smart)"
 

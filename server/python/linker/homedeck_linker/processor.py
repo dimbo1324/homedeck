@@ -13,7 +13,7 @@ import httpx
 
 from homedeck_common import urls
 from homedeck_common.events import LinkFound, LinkResult, utc_now
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, note, process, skipped
 from homedeck_common.settings import LinkerConfig
 from homedeck_linker import extract, video
 from homedeck_linker.browser import BrowserUnavailable, Renderer
@@ -37,6 +37,8 @@ PDF_TYPE = "application/pdf"
 class Transient(Exception):  # noqa: N818
     """Raised out of `process` when the job should be retried later."""
 
+    log_outcome = "retry"
+
 
 def _gate(response: httpx.Response) -> None:
     """Looks at the headers before the body is read: errors, and types nobody wants."""
@@ -50,6 +52,12 @@ def _gate(response: httpx.Response) -> None:
         raise Unsupported(declared[:60] or "no content type")
 
 
+def _kind(result: LinkResult) -> str:
+    if result.content_type == "video":
+        return "video"
+    return "pdf" if result.content_type == PDF_TYPE else "page"
+
+
 class Processor:
     def __init__(
         self, config: LinkerConfig, fetcher: SafeFetcher, robots: Robots, renderer: Renderer
@@ -60,6 +68,10 @@ class Processor:
         self._renderer = renderer
 
     async def process(self, link: LinkFound, final_attempt: bool) -> LinkResult:
+        async with process("linker.link", url_hash=link.url_hash, final_attempt=final_attempt):
+            return await self._process(link, final_attempt)
+
+    async def _process(self, link: LinkFound, final_attempt: bool) -> LinkResult:
         started = time.monotonic()
         normalized = urls.normalize(link.url)
         host = urls.domain(normalized) if normalized else None
@@ -83,13 +95,13 @@ class Processor:
                 )
                 raise Transient(problem.reason) from problem
             result = base.model_copy(update={"status": problem.status, "error": problem.reason})
-        log.info(
-            "link read",
-            url_hash=link.url_hash,
-            domain=result.domain,
-            status=result.status,
-            took_ms=int((time.monotonic() - started) * 1000),
-        )
+        note("domain", result.domain)
+        note("status", result.status)
+        note("chars", len(result.text or ""))
+        note("kind", _kind(result))
+        note("took_ms", int((time.monotonic() - started) * 1000))
+        if result.status == "skipped":
+            skipped()
         return result
 
     @staticmethod
@@ -122,22 +134,25 @@ class Processor:
                 }
             )
 
-        response = await self._fetcher.get_following(
-            normalized, gate=_gate, before_hop=self._robots.check
-        )
+        async with process("linker.fetch", level="debug"):
+            response = await self._fetcher.get_following(
+                normalized, gate=_gate, before_hop=self._robots.check
+            )
         final = urls.normalize(response.url) or response.url
         found = base.model_copy(update={"final_url": final, "content_type": response.content_type})
         if response.content_type == PDF_TYPE:
-            document = await asyncio.to_thread(extract.extract_pdf, response.body, max_chars)
+            async with process("linker.extract", level="debug", kind="pdf"):
+                document = await asyncio.to_thread(extract.extract_pdf, response.body, max_chars)
             return self._with_text(found, document)
         return await self._from_html(found, response, max_chars)
 
     async def _from_html(
         self, found: LinkResult, response: RawResponse, max_chars: int
     ) -> LinkResult:
-        first = await asyncio.to_thread(
-            extract.extract_html, response.body, response.url, max_chars
-        )
+        async with process("linker.extract", level="debug", kind="page"):
+            first = await asyncio.to_thread(
+                extract.extract_html, response.body, response.url, max_chars
+            )
         threshold = self._config.js_fallback_below_chars
         if (first is None or len(first.text) < threshold) and extract.looks_script_rendered(
             response.body
@@ -151,7 +166,8 @@ class Processor:
 
     async def _render(self, url: str, max_chars: int) -> extract.Extracted | None:
         try:
-            html, title = await self._renderer.render(url)
+            async with process("linker.browser", level="debug"):
+                html, title = await self._renderer.render(url)
         except BrowserUnavailable as error:
             log.warning("the browser fallback failed", reason=str(error))
             return None

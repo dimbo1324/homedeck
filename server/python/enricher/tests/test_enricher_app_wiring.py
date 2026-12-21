@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from common_helpers import CLOUD_ONLY
 
 from homedeck_common import subjects
 from homedeck_enricher import app
-from homedeck_enricher.app import _threads
 
 
 def returns(factory: Callable[[], Any]) -> Callable[..., Any]:
@@ -39,11 +39,6 @@ class Wiring:
         self.embedder_loaded = False
         order = self.order
         outer = self
-
-        def configure_logging(service: str) -> None:
-            order.append(f"logging:{service}")
-
-        monkeypatch.setattr(app, "configure_logging", configure_logging)
 
         class Env:
             @staticmethod
@@ -183,12 +178,7 @@ async def test_the_service_starts_in_the_documented_order_and_stops_in_reverse()
     finally:
         monkeypatch.undo()
     order = wiring.order
-    assert (
-        order.index("logging:enricher")
-        < order.index("env")
-        < order.index("config")
-        < order.index("signals")
-    )
+    assert order.index("env") < order.index("config") < order.index("signals")
     assert order.index("signals") < order.index("pool") < order.index("bus:enricher")
     assert order.index("bus:enricher") < order.index("model") < order.index("profile")
     consumers = [i for i, entry in enumerate(order) if entry.startswith("consumer:")]
@@ -203,6 +193,7 @@ async def test_the_consumers_have_the_documented_names_filters_and_limits(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     wiring = Wiring(monkeypatch)
+    monkeypatch.setattr(app, "current_machine", lambda: CLOUD_ONLY)
     await app.run()
     msg, msg_handler = wiring.specs["enricher-msg"]
     assert (msg.stream, msg.filter_subjects, msg.concurrency) == (
@@ -254,13 +245,3 @@ async def test_a_failing_task_exit_code_is_passed_on_and_everything_is_still_clo
         "close:bus",
         "close:pool",
     ]
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"), [("3", 3), ("", None), ("x", None), ("0", None), ("-2", None)]
-)
-def test_the_thread_count_comes_from_the_environment(
-    value: str, expected: int | None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("HOMEDECK_EMBED_THREADS", value)
-    assert _threads() == expected

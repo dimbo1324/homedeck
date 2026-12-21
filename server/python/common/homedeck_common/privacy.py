@@ -16,20 +16,43 @@ from typing import Any, Final, Protocol
 import asyncpg
 
 from homedeck_common.errors import CommonError
+from homedeck_common.machine import Machine, current
 
 
 class PrivacyError(CommonError):
     """A model call was refused, or the check could not be made."""
 
 
+class LocalModelUnavailableError(PrivacyError):
+    """A `local_only` chat is in scope and this machine serves no local model: the task must
+    skip, and say so; retrying cannot help."""
+
+
 class ModelAlias(StrEnum):
     LOCAL_SMALL = "local-small"
     SMART = "smart"
     SMART_LOCAL = "smart-local"
+    #: The free cloud chain of small models: what `local-small` becomes on a machine that
+    #: serves no local model.
+    SMALL = "small"
 
     @property
     def is_local(self) -> bool:
-        return self is not ModelAlias.SMART
+        return self in (ModelAlias.LOCAL_SMALL, ModelAlias.SMART_LOCAL)
+
+    @property
+    def local(self) -> ModelAlias:
+        """The local alias of the same size."""
+        if self in (ModelAlias.SMART, ModelAlias.SMART_LOCAL):
+            return ModelAlias.SMART_LOCAL
+        return ModelAlias.LOCAL_SMALL
+
+    @property
+    def cloud(self) -> ModelAlias:
+        """The cloud alias of the same size."""
+        if self in (ModelAlias.SMART, ModelAlias.SMART_LOCAL):
+            return ModelAlias.SMART
+        return ModelAlias.SMALL
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +74,11 @@ class LocalOnlyLookup(Protocol):
     async def any_local_only(self, chat_ids: Sequence[int]) -> bool: ...
 
     async def any_local_only_anywhere(self) -> bool: ...
+
+
+def local_model_available(machine: Machine | None = None) -> bool:
+    """Whether this machine serves a local model (`HOMEDECK_LOCAL_MODEL=on`)."""
+    return (machine or current()).local_model
 
 
 _TOKEN: Final = object()
@@ -75,9 +103,11 @@ class CheckedAlias:
         return self._alias.value
 
     @classmethod
-    def without_chat_data(cls, alias: ModelAlias) -> CheckedAlias:
-        """A task that reads no chat at all: nothing private is in it, so the alias stands."""
-        return cls(alias, _token=_TOKEN)
+    def without_chat_data(cls, alias: ModelAlias, machine: Machine | None = None) -> CheckedAlias:
+        """A task that reads no chat at all: nothing private is in it, so the alias stands, or
+        its cloud twin where no local model runs."""
+        local_model = local_model_available(machine)
+        return cls(alias.cloud if alias.is_local and not local_model else alias, _token=_TOKEN)
 
     def __repr__(self) -> str:
         return f"CheckedAlias({self._alias.value})"
@@ -113,10 +143,24 @@ class PgLocalOnly:
         return bool(found)
 
 
-async def check(requested: ModelAlias, scope: Scope, lookup: LocalOnlyLookup) -> CheckedAlias:
+async def check(
+    requested: ModelAlias,
+    scope: Scope,
+    lookup: LocalOnlyLookup,
+    machine: Machine | None = None,
+) -> CheckedAlias:
     """The alias a task may use. A lookup that fails refuses the call rather than guessing: a
-    wrong guess sends a private chat to a cloud provider."""
-    if requested.is_local:
+    wrong guess sends a private chat to a cloud provider.
+
+    | Asked | A `local_only` chat in scope | Local model | Result |
+    |---|---|---|---|
+    | local | - | yes | the alias asked for, no lookup |
+    | any | yes | yes | the local alias of that size |
+    | any | yes | no | `LocalModelUnavailableError` |
+    | any | no | - | the alias asked for; a local one becomes its cloud twin without a local model |
+    """
+    local_model = local_model_available(machine)
+    if requested.is_local and local_model:
         return CheckedAlias(requested, _token=_TOKEN)
     if scope.chat_ids is not None and not scope.chat_ids:
         raise PrivacyError("an empty chat scope is ambiguous; use Scope.all_chats()")
@@ -128,4 +172,8 @@ async def check(requested: ModelAlias, scope: Scope, lookup: LocalOnlyLookup) ->
         )
     except (OSError, asyncpg.PostgresError, TimeoutError) as error:
         raise PrivacyError(f"local_only lookup failed: {type(error).__name__}") from error
-    return CheckedAlias(ModelAlias.SMART_LOCAL if touches_local_only else requested, _token=_TOKEN)
+    if touches_local_only:
+        if not local_model:
+            raise LocalModelUnavailableError("a local_only chat and no local model on this machine")
+        return CheckedAlias(requested.local, _token=_TOKEN)
+    return CheckedAlias(requested if local_model else requested.cloud, _token=_TOKEN)

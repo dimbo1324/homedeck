@@ -14,8 +14,14 @@ from homedeck_common.bus import Bus
 from homedeck_common.errors import BusError, CommonError
 from homedeck_common.events import Envelope, RelevanceDone, message_event_id
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient
-from homedeck_common.logging import get_logger
-from homedeck_common.privacy import LocalOnlyLookup, ModelAlias, Scope, check
+from homedeck_common.logging import get_logger, note, process, skipped
+from homedeck_common.privacy import (
+    LocalModelUnavailableError,
+    LocalOnlyLookup,
+    ModelAlias,
+    Scope,
+    check,
+)
 from homedeck_enricher.interests import ProfileManager
 from homedeck_enricher.textrules import clip
 from homedeck_enricher.vectors import Vector
@@ -74,6 +80,12 @@ class RelevanceStage:
                 log.warning("relevance failed for a message", error_type=type(result).__name__)
 
     async def _one(self, item: RelevanceItem) -> None:
+        async with process(
+            "enricher.relevance", level="debug", chat_id=item.chat_id, msg_id=item.msg_id
+        ):
+            await self._decide(item)
+
+    async def _decide(self, item: RelevanceItem) -> None:
         threshold = self._profile.threshold
         floor = max(MIN_FLOOR, threshold - FLOOR_BELOW_THRESHOLD)
         scores = {
@@ -82,6 +94,7 @@ class RelevanceStage:
             if score >= floor
         }
         if not scores:
+            skipped()
             return
         await self._store_embed_scores(item, scores)
         best_topic, best_score = max(scores.items(), key=lambda pair: pair[1])
@@ -136,6 +149,9 @@ class RelevanceStage:
             alias = await check(ModelAlias.SMART, Scope.chats([item.chat_id]), self._lookup)
             async with self._slots:
                 data, response = await self._llm.chat_json(alias, request)
+        except LocalModelUnavailableError:
+            note("llm_skipped", "no_local_model")
+            return None
         except CommonError as error:
             log.warning("the relevance model call failed", error_type=type(error).__name__)
             return None
@@ -168,6 +184,8 @@ class RelevanceStage:
     async def _publish(
         self, item: RelevanceItem, topic: str, score: float, decided_by: str
     ) -> None:
+        note("decided_by", decided_by)
+        note("score", round(score, 3))
         done = RelevanceDone(
             chat_id=item.chat_id,
             msg_id=item.msg_id,

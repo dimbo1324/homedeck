@@ -26,7 +26,7 @@ from homedeck_common import db, subjects
 from homedeck_common.bus import ConsumerSpec, Delivery, HandlerFatal, HandlerRetry
 from homedeck_common.errors import ApiError
 from homedeck_common.events import Alert, DigestEvent
-from homedeck_common.logging import get_logger
+from homedeck_common.logging import get_logger, process
 
 log = get_logger(__name__)
 
@@ -94,7 +94,8 @@ class DigestHandler:
         except (asyncpg.PostgresError, OSError) as error:
             raise HandlerRetry(f"database: {type(error).__name__}") from error
         try:
-            await self._dispatch(delivery.subject, envelope.payload)
+            async with process("bot.event", level="debug", subject=delivery.subject):
+                await self._dispatch(delivery.subject, envelope.payload)
         except ApiError as error:
             raise api_failure(error) from error
         try:
@@ -174,7 +175,10 @@ class AlertHandler:
         if send:
             text = views.alert(envelope.payload, repeats)
             try:
-                await to_owners(ctx.bot, ctx.owners, lambda owner: send_html(ctx.bot, owner, text))
+                async with process("bot.event", level="debug", subject=delivery.subject):
+                    await to_owners(
+                        ctx.bot, ctx.owners, lambda owner: send_html(ctx.bot, owner, text)
+                    )
             except HandlerRetry:
                 await ctx.alerts.release(key)
                 raise

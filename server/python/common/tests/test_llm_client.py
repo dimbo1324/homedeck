@@ -4,6 +4,7 @@ import httpx
 import pytest
 import respx
 import structlog
+from common_helpers import WITH_LOCAL
 
 from homedeck_common.llm import ChatMessage, ChatRequest, LlmClient, LlmError, strip_fence
 from homedeck_common.privacy import CheckedAlias, ModelAlias
@@ -31,7 +32,7 @@ def client() -> LlmClient:
 
 
 def alias(value: ModelAlias = ModelAlias.SMART) -> CheckedAlias:
-    return CheckedAlias.without_chat_data(value)
+    return CheckedAlias.without_chat_data(value, WITH_LOCAL)
 
 
 @respx.mock

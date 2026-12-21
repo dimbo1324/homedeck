@@ -12,6 +12,8 @@ from homedeck_common.secrets import SecretStr
 from homedeck_vision import describe
 from homedeck_vision.describe import Describer, MultimodalMessage
 
+pytestmark = pytest.mark.usefixtures("with_local_model")
+
 
 class CountingLookup:
     """A lookup that says every chat is `local_only`, and counts how often it is asked."""
