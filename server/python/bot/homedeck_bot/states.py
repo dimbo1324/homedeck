@@ -32,3 +32,7 @@ class MenuFlow(StatesGroup):
     search = State()
     ask = State()
     add = State()
+
+
+class CleanupFlow(StatesGroup):
+    phrase = State()

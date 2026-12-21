@@ -293,6 +293,17 @@ fn jobs_reindex_and_backup() {
         ok(&["backup", "list"]),
         Command::Backup(BackupCommand::List)
     ));
+    match ok(&["cleanup", "--logs", "--backups", "-y"]) {
+        Command::Cleanup(args) => {
+            assert!(args.logs && args.backups && args.yes);
+            assert!(!args.database && !args.archive && !args.exports && !args.all);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        ok(&["cleanup", "--all"]),
+        Command::Cleanup(args) if args.all && !args.yes
+    ));
     assert!(matches!(
         ok(&["backup", "check"]),
         Command::Backup(BackupCommand::Check { id: None })

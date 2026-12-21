@@ -1,4 +1,5 @@
 mod chats;
+mod cleanup;
 mod digest;
 mod ops;
 mod query;
@@ -117,6 +118,7 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Backup(BackupCommand::Now) => ops::backup_now(context).await,
         Command::Backup(BackupCommand::List) => ops::backup_list(context).await,
         Command::Backup(BackupCommand::Check { id }) => ops::backup_check(context, id).await,
+        Command::Cleanup(args) => cleanup::run(context, args).await,
     }
 }
 

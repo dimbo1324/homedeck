@@ -16,7 +16,9 @@ from homedeck_bot import texts
 from homedeck_bot.context import BotContext
 from homedeck_bot.handlers import (
     ask,
+    backup,
     chats,
+    cleanup,
     common,
     digests,
     interests,
@@ -107,6 +109,14 @@ async def _logout(message: Message, ctx: BotContext, user_id: int, state: FSMCon
     await login.begin_logout(message, ctx, user_id)
 
 
+async def _backup(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await backup.run_backup(message, ctx, user_id)
+
+
+async def _cleanup(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
+    await cleanup.show_cleanup(message, ctx, user_id)
+
+
 async def _help(message: Message, ctx: BotContext, user_id: int, state: FSMContext) -> None:
     await common.show_help(message)
 
@@ -132,6 +142,8 @@ ACTIONS: Final[dict[str, Action]] = {
     "interests": _interests,
     "login": _login,
     "logout": _logout,
+    "backup": _backup,
+    "cleanup": _cleanup,
     "help": _help,
     "cancel": _cancel,
 }

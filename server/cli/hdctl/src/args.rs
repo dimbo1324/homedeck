@@ -65,6 +65,8 @@ pub(crate) enum Command {
     },
     #[command(subcommand)]
     Backup(BackupCommand),
+    /// Remove the system's data or chosen parts of it. Irreversible: shows a plan first.
+    Cleanup(CleanupArgs),
 }
 
 #[derive(Debug, Subcommand)]
@@ -178,6 +180,31 @@ pub(crate) enum BackupCommand {
         /// The backup's id (see `backup list`); the newest when omitted.
         id: Option<String>,
     },
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CleanupArgs {
+    /// Empty the database (the library of chats, settings, schedules and the audit log stay).
+    #[arg(long)]
+    pub(crate) database: bool,
+    /// Remove the log archives.
+    #[arg(long)]
+    pub(crate) logs: bool,
+    /// Remove the database backups.
+    #[arg(long)]
+    pub(crate) backups: bool,
+    /// Remove the collected Telegram archive.
+    #[arg(long)]
+    pub(crate) archive: bool,
+    /// Remove the exports.
+    #[arg(long)]
+    pub(crate) exports: bool,
+    /// Everything above; asks for the phrase to be typed.
+    #[arg(long)]
+    pub(crate) all: bool,
+    /// Skip the question. The phrase for `--all` is still typed.
+    #[arg(long, short)]
+    pub(crate) yes: bool,
 }
 
 #[cfg(test)]
