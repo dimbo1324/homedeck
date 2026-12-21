@@ -20,6 +20,7 @@ use crate::config::Config;
 use crate::engine::Engine;
 use crate::enrich::EnrichHandler;
 use crate::jobs::JobsHandler;
+use crate::parts::Site;
 
 const ENRICH_CONCURRENCY: usize = 4;
 const JOBS_ACK_WAIT: Duration = Duration::from_secs(30 * 60);
@@ -53,7 +54,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         pool.clone(),
         bus.clone(),
         config,
-        env.paths.archive.clone(),
+        Site::from_env(env.paths.clone()),
     ));
     let engine_task = tokio::spawn(Arc::clone(&engine).run(cancel.clone()));
 

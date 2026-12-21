@@ -13,6 +13,8 @@ pub(crate) enum IndexError {
     Bus(#[from] server_common::CommonError),
     #[error("archive: {0}")]
     Archive(#[from] homedeck_chats::ChatsError),
+    #[error("storage: {0}")]
+    Storage(#[from] server_common::storage::StorageError),
     #[error("file system: {0}")]
     Io(#[from] std::io::Error),
     #[error("a blocking task failed: {0}")]

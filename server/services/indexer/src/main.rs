@@ -11,6 +11,7 @@ mod error;
 mod events;
 mod jobs;
 mod parse;
+mod parts;
 mod prepare;
 mod reconcile;
 mod rows;

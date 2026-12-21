@@ -8,3 +8,4 @@ mod enrichment;
 mod harness;
 mod indexing;
 mod jobs_and_reconcile;
+mod parts;
