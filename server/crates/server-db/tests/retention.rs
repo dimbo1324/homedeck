@@ -98,3 +98,49 @@ async fn an_old_transcript_loses_its_text_and_says_why_while_a_picture_text_stay
     assert_eq!(rows[2].1.as_deref(), Some("old ocr"));
     assert_eq!(count(&db.pool, "media_blobs").await, 1);
 }
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_removed_transcript_is_no_longer_searchable_but_the_message_still_is() {
+    let db = support::start().await;
+    sqlx::query(
+        "INSERT INTO messages (chat_id, msg_id, date, text, lang, tsv)
+         VALUES (1, 1, '2020-01-01T00:00:00Z', 'plain keyword', 'en', hd_message_tsv('en', 'plain keyword', NULL))",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO message_media (chat_id, msg_id, date, type, status, text, sha256)
+         VALUES (1, 1, '2020-01-01T00:00:00Z', 'voice', 'done', 'zanzibar', 'abc')",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    sqlx::query("SELECT hd_rebuild_aux(ARRAY[1]::bigint[], ARRAY[1]::bigint[])")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let finds = |word: &'static str| {
+        let pool = db.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM messages WHERE tsv @@ hd_query($1)")
+                .bind(word)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(finds("zanzibar").await, 1);
+    assert_eq!(
+        retention::prune_transcripts(&db.pool, 365).await.unwrap(),
+        1
+    );
+    assert_eq!(finds("zanzibar").await, 0);
+    assert_eq!(finds("keyword").await, 1);
+    let aux: Option<String> = sqlx::query_scalar("SELECT aux_text FROM messages WHERE msg_id = 1")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(aux, None);
+}

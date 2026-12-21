@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 use crate::error::{CommonError, Result};
 
 mod retention;
+mod secrets;
 mod spending;
 mod storage;
 
 pub use retention::{DEFAULT_LINK_PAGES_DAYS, RetentionConfig};
+pub use secrets::{DEFAULT_WARN_DAYS, SECRET_NAMES, SecretsConfig};
 pub use spending::{
     DAY_ZONE_OWNER, DAY_ZONE_UTC, DEFAULT_EXHAUSTED_AFTER_FALLBACKS, DEFAULT_WARN_PERCENT,
     SpendingConfig,
@@ -35,6 +37,7 @@ pub struct ServerConfig {
     pub schedules: Vec<ScheduleOverride>,
     pub backup: BackupConfig,
     pub retention: RetentionConfig,
+    pub secrets: SecretsConfig,
     pub storage: StorageConfig,
     pub spending: SpendingConfig,
     pub logging: crate::logging::LoggingConfig,
@@ -92,6 +95,7 @@ impl ServerConfig {
         self.storage.validate()?;
         self.spending.validate()?;
         self.retention.validate()?;
+        self.secrets.validate()?;
         self.backup.validate()
     }
 

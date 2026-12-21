@@ -249,3 +249,21 @@ fn the_retention_section_is_read_and_checked() {
         assert!(ServerConfig::load(&write(&dir, bad)).is_err());
     }
 }
+
+#[test]
+fn the_secrets_section_is_read_and_checked() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = ServerConfig::load(&write(
+        &dir,
+        "[secrets]\nwarn_days = 30\n[secrets.expires]\ngemini_api_key = \"2027-01-15\"\n",
+    ))
+    .unwrap();
+    assert_eq!(config.secrets.warn_days, 30);
+    assert_eq!(config.secrets.expiries().len(), 1);
+    for bad in [
+        "[secrets.expires]\nbot_token = \"soon\"\n",
+        "[secrets.expires]\npg_password = \"2027-01-15\"\n",
+    ] {
+        assert!(ServerConfig::load(&write(&dir, bad)).is_err());
+    }
+}

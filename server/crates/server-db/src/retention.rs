@@ -70,25 +70,28 @@ pub async fn prune_spending(pool: &PgPool, older_than_days: u32) -> Result<u64> 
 }
 
 /// The text of voice messages, video notes and audio older than `days`: it leaves
-/// `message_media` and the shared blob table, and the row says why. The recording stays in
-/// the archive, so the text can be made again. Returns the messages that lost their text.
+/// `message_media`, the shared blob table, the messages' search text (`aux_text` and `tsv`,
+/// rebuilt by `hd_rebuild_aux`) and their media embeddings, all in one transaction, and the
+/// row says why. The recording stays in the archive. An indexer upsert of the same file keeps
+/// the row `done` with its reason, so a reindex or a redelivery does not transcribe it again.
+/// Returns the messages that lost their text.
 pub async fn prune_transcripts(pool: &PgPool, older_than_days: u32) -> Result<u64> {
     if older_than_days == 0 {
         return Ok(0);
     }
     let mut tx = pool.begin().await?;
-    let cleared = sqlx::query(
+    let cleared: Vec<(i64, i64)> = sqlx::query_as(
         "UPDATE message_media
             SET text = NULL, error = 'transcript removed by the retention setting',
                 updated_at = now()
           WHERE type IN ('voice', 'video_note', 'audio')
             AND text IS NOT NULL
-            AND date < now() - make_interval(days => $1)",
+            AND date < now() - make_interval(days => $1)
+      RETURNING chat_id, msg_id",
     )
     .bind(days(older_than_days))
-    .execute(&mut *tx)
-    .await?
-    .rows_affected();
+    .fetch_all(&mut *tx)
+    .await?;
     sqlx::query(
         "DELETE FROM media_blobs
           WHERE kind = 'transcript' AND processed_at < now() - make_interval(days => $1)",
@@ -96,6 +99,23 @@ pub async fn prune_transcripts(pool: &PgPool, older_than_days: u32) -> Result<u6
     .bind(days(older_than_days))
     .execute(&mut *tx)
     .await?;
+    if !cleared.is_empty() {
+        let chat_ids: Vec<i64> = cleared.iter().map(|pair| pair.0).collect();
+        let msg_ids: Vec<i64> = cleared.iter().map(|pair| pair.1).collect();
+        sqlx::query(
+            "DELETE FROM embeddings e USING UNNEST($1::bigint[], $2::bigint[]) AS k(chat_id, msg_id)
+              WHERE e.chat_id = k.chat_id AND e.msg_id = k.msg_id AND e.kind = 'media'",
+        )
+        .bind(&chat_ids)
+        .bind(&msg_ids)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("SELECT hd_rebuild_aux($1, $2)")
+            .bind(&chat_ids)
+            .bind(&msg_ids)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
-    Ok(cleared)
+    Ok(cleared.len() as u64)
 }
