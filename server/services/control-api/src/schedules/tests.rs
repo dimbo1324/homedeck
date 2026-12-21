@@ -31,6 +31,7 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
             "backup_check",
             "retention",
             "secrets_check",
+            "markdown_export",
             "report_morning",
             "report_weekly",
             "golden",
@@ -46,6 +47,11 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
     assert_eq!(by_name(BACKUP_JOB).payload, json!({ "kind": "backup" }));
     assert_eq!(by_name("retention").cron, "0 40 3 * * *");
     assert_eq!(by_name("retention").payload, json!({ "kind": "retention" }));
+    assert!(!by_name("markdown_export").enabled);
+    assert_eq!(
+        by_name("markdown_export").payload,
+        json!({ "kind": "markdown_export" })
+    );
     assert_eq!(by_name("backup_check").cron, "0 0 4 1 * *");
     assert_eq!(
         by_name("backup_check").payload,

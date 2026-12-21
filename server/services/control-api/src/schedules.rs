@@ -20,6 +20,7 @@ const WEEKLY_CATCHUP: Duration = Duration::from_secs(2 * 24 * 3600);
 pub(crate) const BACKUP_JOB: &str = "backup";
 pub(crate) const BACKUP_CHECK_JOB: &str = "backup_check";
 pub(crate) const RETENTION_JOB: &str = "retention";
+pub(crate) const MARKDOWN_EXPORT_JOB: &str = "markdown_export";
 pub(crate) const SECRETS_JOB: &str = "secrets_check";
 pub(crate) const REPORT_MORNING_JOB: &str = "report_morning";
 pub(crate) const REPORT_WEEKLY_JOB: &str = "report_weekly";
@@ -146,6 +147,14 @@ pub(crate) fn build_specs(config: &ServerConfig) -> Result<Vec<ScheduleSpec>, Sc
             misfire: Misfire::RunOnce,
             max_catchup: Some(MORNING_CATCHUP),
             payload: json!({ "kind": "secrets_check" }),
+        },
+        ScheduleSpec {
+            name: MARKDOWN_EXPORT_JOB.to_string(),
+            cron: "0 50 3 * * *".to_string(),
+            enabled: false,
+            misfire: Misfire::Skip,
+            max_catchup: None,
+            payload: json!({ "kind": "markdown_export" }),
         },
         ScheduleSpec {
             name: REPORT_MORNING_JOB.to_string(),

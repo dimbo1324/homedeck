@@ -274,6 +274,7 @@ pub(crate) fn job_title(name: &str) -> String {
         "backup" => "бэкап Postgres".to_string(),
         "backup_check" => "проверка восстановления бэкапа".to_string(),
         "secrets_check" => "проверка секретов".to_string(),
+        "markdown_export" => "выгрузка заметок в Obsidian".to_string(),
         "retention" => "очистка по срокам хранения".to_string(),
         "golden" => "золотой набор вопросов".to_string(),
         other => match other.strip_prefix(schedules::DIGEST_PREFIX) {

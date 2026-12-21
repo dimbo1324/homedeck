@@ -110,6 +110,7 @@ heading or a period line keeps the stored ones.
 | POST | `/v1/cleanup/prepare` | `CleanupPrepareRequest` | `CleanupPlan` (single-use token, 10 minutes, bound to the actor and the targets) |
 | POST | `/v1/cleanup/run` | `CleanupRunRequest` (`token`, `phrase`) | `CleanupResult`; only the bot and `hdctl` may call prepare and run; the phrase is required when every target is chosen |
 | POST | `/v1/selfcheck/purge` | `Confirm` | `SelfcheckPurge` (the rows removed per table); removes the invented chat of `hdctl check` from the index, and only that one: its id is a constant of the server (`server_common::selfcheck::CHAT_ID`), never a parameter; the owner's doors only (the bot and `hdctl`), audited before and after, never reachable by the agent or MCP |
+| POST | `/v1/export/markdown` | — | `MarkdownExportResult` (`written`, `unchanged`, `failed`): digests that were approved or published, answers with a thumb up and the kept reports become notes in `exports/obsidian/{digests,answers,reports}/`, named date plus id, so a second call rewrites the same files and a note whose bytes would not change counts as `unchanged` |
 | POST | `/v1/audit` | `AuditRecord` | `Accepted` |
 
 ## Spending (Q73 item 9)

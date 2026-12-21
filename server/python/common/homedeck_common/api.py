@@ -28,6 +28,12 @@ class Accepted(Model):
     job_id: str | None = None
 
 
+class MarkdownExportResult(Model):
+    written: int
+    unchanged: int
+    failed: int
+
+
 # --- status ---
 
 

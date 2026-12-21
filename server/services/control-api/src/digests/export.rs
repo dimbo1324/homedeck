@@ -1,6 +1,6 @@
 //! The copy of every digest in `exports/digests/` (spec 6.11.11).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 
@@ -21,9 +21,19 @@ pub(crate) async fn write_copy(
         .strftime("%Y-%m-%d")
         .to_string();
     let name = format!("{date}_{digest_id}{suffix}.md");
-    let target = directory.join(&name);
+    write_atomic(&directory, &name, content_md).await
+}
+
+/// Writes `content` to `directory/name` through a temporary file in the same folder, so a
+/// reader never sees half of it.
+pub(crate) async fn write_atomic(
+    directory: &Path,
+    name: &str,
+    content: &str,
+) -> std::io::Result<PathBuf> {
+    let target = directory.join(name);
     let partial = directory.join(format!(".{name}.partial"));
-    tokio::fs::write(&partial, content_md.as_bytes()).await?;
+    tokio::fs::write(&partial, content.as_bytes()).await?;
     tokio::fs::rename(&partial, &target).await?;
     Ok(target)
 }

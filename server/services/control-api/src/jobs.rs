@@ -12,6 +12,7 @@ use server_common::time::days_before;
 
 use crate::backup::{self, BackupError, check};
 use crate::effective;
+use crate::markdown_export;
 use crate::pruning;
 use crate::reports::{self, ReportError};
 use crate::schedules::{self, ScheduleRow};
@@ -147,6 +148,11 @@ async fn execute(
         "secrets_check" => {
             note("kind", "secrets_check");
             Ok(secret_watch::run(state).await?)
+        }
+        "markdown_export" => {
+            note("kind", "markdown_export");
+            let result = markdown_export::run(state).await?;
+            Ok(markdown_export::summary(&result))
         }
         "retention" => {
             note("kind", "retention");
