@@ -1,47 +1,34 @@
 # Task Checklist
 
-**Task:** HomeDeck Server, code only: write everything that is left (owner instruction
-2026-12-21: "just write the code base, without running it; all of it"). The list is "What is
-left to write" in `docs/__arch__/server-handoff.md`. (The previous filled checklist is commit
-`1862480`.)
+**Task:** HomeDeck Server, desktop session: build and prove what was written without a compiler,
+then write what "What is left to write" in `docs/__arch__/server-handoff.md` lists. The owner
+allowed building in the prompt of this session. (The previous filled checklist is commit
+`dab5c7e`.)
 
-**Date:** 2026-12-21, started 16:30 -03:00
-**Branch:** `feat/server-next`; parts are written on branches from it and merged after the
-lead's review. Everything on it is **unbuilt**. `main` is not touched.
+**Date:** started 2026-12-21T17:47-03:00
+**Branch:** `feat/server-next`. `main` is not touched.
 
 ## Preparation
 
-- [+] This checklist committed
+- [ ] This checklist and `sessions/desktop.md` committed
 
-## Reports and the disk watch: what was left
+## Building and proving
 
-- [+] Tests: figures, hysteresis, percentiles, morning, weekly, rendering, `hdctl`, schedules
-- [+] A test over the sources: neither the agent nor `server-tools` can reach a cleanup
-- [+] Documents: `logging.md`, the runbook's disk section, `contracts/http/`
+- [ ] `cargo check --workspace --all-targets`; `Cargo.lock` settled and its difference read
+- [ ] `cargo fmt`, clippy with warnings denied
+- [ ] `cargo test --workspace`
+- [ ] The Rust tests that need Docker, every one
+- [ ] The images build and their programs run
+- [ ] The stack is up; `hdctl doctor`; `hdctl check`
+- [ ] `cargo xtask gate`, full
 
-## New code (Q73, with tests and documents each)
+## What is left to write
 
-- [+] `hdctl doctor` and the one-command check after an update
-- [+] Ratings of the agent's answers
-- [+] The spending guard: daily token limits, a warning when the free chain is exhausted
-- [+] Container memory limits and the light mode
-- [+] Retention in one section of the settings
-- [+] A version and "what's new"; secret reminders; the export to Markdown
-- [+] The table of what works without what
-
-## Contract gaps
-
-- [+] `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`,
-      `SearchHit.link_public`, a multimodal `ChatMessage` in Python, `deferred` in `/media`, the
-      digest's heading, a repeated digest build; `CRISPASR_REF` pinned
-
-## Storage in parts (Q72 item 4, second half)
-
-- [+] The design, with what a container, the archive format and Postgres allow
-- [+] The code of the chosen design (without the Postgres tablespace on a Linux host)
+- [ ] Reports as text in the Markdown export
+- [ ] The database tablespace of a part on a Linux host
+- [ ] An integration test of `secret_watch::pass`; `docs/backups.md` on backups in several parts
 
 ## Completion
 
-- [+] (the code that deletes, moves or refuses was read line by line, the rest in part) Every delivery read by the lead; merged into `feat/server-next`; pushed
-- [+] The handoff lists what is unbuilt and where to look first; the desktop pointer updated
-- [+] Checklist filled with `+`/`-`; report to the owner (Russian)
+- [ ] The console's ready commits merged
+- [ ] The handoff and `sessions/desktop.md` say what is true; report to the owner (Russian)

@@ -1,6 +1,6 @@
 # Desktop session
 
-**Now** (2026-12-21T17:41-03:00): not started.
+**Now** (2026-12-21T17:47-03:00): the first compilation of the workspace: `cargo check`, clippy, tests.
 
 **Ready:** nothing.
 
