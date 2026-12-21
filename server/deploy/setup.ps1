@@ -10,9 +10,12 @@
     Machine profiles (deploy\machines\):
       nvidia  an NVIDIA card: speech on the card, a local model through Ollama
       cpu     no NVIDIA card: speech on the processor, models through the cloud APIs only
+      light   a machine short of memory: cpu, without pictures and documents (vision), smaller
+              memory limits; chosen by -Machine light, and offered when auto finds under 12 GB
 
 .PARAMETER Machine
-    auto (default: an NVIDIA card answering nvidia-smi means nvidia), nvidia or cpu.
+    auto (default: an NVIDIA card answering nvidia-smi means nvidia, else cpu; under 12 GB of
+    memory a question offers light), nvidia, cpu or light.
 
 .PARAMETER DataDir
     The data folder (spec §5.1). Default: D:\homedeck-data if D: exists, else C:\homedeck-data.
@@ -28,7 +31,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('auto', 'nvidia', 'cpu')] [string] $Machine = 'auto',
+    [ValidateSet('auto', 'nvidia', 'cpu', 'light')] [string] $Machine = 'auto',
     [string] $DataDir = '',
     [string] $SecretsDir = 'C:\homedeck\secrets',
     [switch] $Force
@@ -73,8 +76,14 @@ function New-Secret {
 
 # --- The machine -------------------------------------------------------------------------
 $gpu = Find-Gpu
-if ($Machine -eq 'auto') { $Machine = if ($gpu) { 'nvidia' } else { 'cpu' } }
 $memoryGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+if ($Machine -eq 'auto') { $Machine = if ($gpu) { 'nvidia' } else { 'cpu' } }
+if ($Machine -eq 'cpu' -and $memoryGb -lt 12 -and [Environment]::UserInteractive) {
+    Write-Host "This machine has $memoryGb GB of memory. The light profile switches off pictures and"
+    Write-Host 'documents (they are marked skipped, with the reason) and lowers every memory limit.'
+    $answer = Read-Host 'Use the light profile? [y/N]'
+    if ($answer -match '^(y|yes)$') { $Machine = 'light' }
+}
 $threads = [Environment]::ProcessorCount
 Write-Host "Machine: $Machine profile; $threads threads, $memoryGb GB of memory" -NoNewline
 if ($gpu) { Write-Host "; $($gpu.Name), $($gpu.MemoryMb) MB" } else { Write-Host '; no NVIDIA card' }

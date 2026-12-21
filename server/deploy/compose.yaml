@@ -58,6 +58,7 @@ services:
       timeout: 5s
       retries: 5
     profiles: [core]
+    mem_limit: ${MEM_NATS:-256m}
 
   postgres:
     <<: *service
@@ -79,6 +80,7 @@ services:
       timeout: 5s
       retries: 10
     profiles: [core]
+    mem_limit: ${MEM_POSTGRES:-2g}
 
   valkey:
     <<: *service
@@ -102,6 +104,7 @@ services:
       timeout: 5s
       retries: 5
     profiles: [core]
+    mem_limit: ${MEM_VALKEY:-768m}
 
   # ------------------------------------------------------------------ core services
 
@@ -124,6 +127,7 @@ services:
       postgres: { condition: service_healthy }
     healthcheck: *healthcheck
     profiles: [core]
+    mem_limit: ${MEM_CONTROL_API:-512m}
 
   collector:
     <<: *service
@@ -140,6 +144,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [core]
+    mem_limit: ${MEM_COLLECTOR:-512m}
 
   indexer:
     <<: *service
@@ -155,6 +160,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [core]
+    mem_limit: ${MEM_INDEXER:-512m}
 
   bot:
     <<: *service
@@ -169,6 +175,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [core]
+    mem_limit: ${MEM_BOT:-384m}
 
   # ------------------------------------------------------------------ AI
 
@@ -184,6 +191,7 @@ services:
     volumes: [ollama-models:/root/.ollama]
     networks: [core, egress]
     profiles: [local-llm]
+    mem_limit: ${MEM_OLLAMA:-6g}
 
   litellm:
     <<: *service
@@ -212,6 +220,7 @@ services:
       retries: 5
       start_period: 60s
     profiles: [ai]
+    mem_limit: ${MEM_LITELLM:-1536m}
 
   agent:
     <<: *service
@@ -227,6 +236,7 @@ services:
       litellm: { condition: service_healthy }
     healthcheck: *healthcheck
     profiles: [ai]
+    mem_limit: ${MEM_AGENT:-512m}
 
   enricher:
     <<: *service
@@ -244,6 +254,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [ai]
+    mem_limit: ${MEM_ENRICHER:-4g}
 
   # Once, before the enricher's first start: the enricher has no way out, so its model
   # (BAAI/bge-m3, about 2.3 GB) is fetched into its volume by
@@ -262,6 +273,7 @@ services:
       - hf-models:/models/hf
     networks: [egress]
     profiles: [setup]
+    mem_limit: ${MEM_MODELS:-4g}
 
   analytics:
     <<: *service
@@ -276,6 +288,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [ai]
+    mem_limit: ${MEM_ANALYTICS:-512m}
 
   # ------------------------------------------------------------------ media
 
@@ -295,6 +308,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [media]
+    mem_limit: ${MEM_TRANSCRIBER:-3g}
 
   vision:
     <<: *service
@@ -310,6 +324,7 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [media]
+    mem_limit: ${MEM_VISION:-1g}
 
   linker:
     <<: *service
@@ -327,6 +342,7 @@ services:
       nats: { condition: service_healthy }
     healthcheck: *healthcheck
     profiles: [media]
+    mem_limit: ${MEM_LINKER:-512m}
 
   # ------------------------------------------------------------------ operations
 
@@ -340,6 +356,7 @@ services:
     volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
     networks: [ops]
     profiles: [ops]
+    mem_limit: ${MEM_DOCKER_PROXY:-64m}
 
   uptime-kuma:
     <<: *service
@@ -348,6 +365,7 @@ services:
     ports: ["${TAILSCALE_IP:-127.0.0.1}:3001:3001"]
     networks: [core, edge]
     profiles: [ops]
+    mem_limit: ${MEM_UPTIME_KUMA:-512m}
 
   dozzle:
     <<: *service
@@ -356,6 +374,7 @@ services:
     ports: ["${TAILSCALE_IP:-127.0.0.1}:8888:8080"]
     networks: [edge]
     profiles: [ops]
+    mem_limit: ${MEM_DOZZLE:-128m}
 
 volumes:
   nats-data: {}

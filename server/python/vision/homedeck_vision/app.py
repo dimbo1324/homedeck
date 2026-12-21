@@ -70,6 +70,7 @@ async def run() -> int:
             "configured",
             ocr_languages=config.ocr_languages,
             concurrency=config.concurrency,
+            enabled=config.enabled,
             short_ocr_chars=config.short_ocr_chars,
         )
         return await run_until_stopped(

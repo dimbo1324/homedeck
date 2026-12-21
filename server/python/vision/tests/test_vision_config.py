@@ -61,3 +61,10 @@ def test_blank_values_fall_back_to_the_defaults() -> None:
 def test_a_value_out_of_range_or_not_a_number_is_refused(name: str, value: str) -> None:
     with pytest.raises(ConfigError):
         VisionConfig.from_env({name: value})
+
+
+@pytest.mark.parametrize(
+    ("value", "enabled"), [("", True), ("on", True), ("off", False), (" OFF ", False)]
+)
+def test_vision_is_switched_off_by_the_machine_profile(value: str, enabled: bool) -> None:
+    assert VisionConfig.from_env({"HOMEDECK_VISION": value}).enabled is enabled
