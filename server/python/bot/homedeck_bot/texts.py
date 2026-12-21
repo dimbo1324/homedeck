@@ -464,7 +464,9 @@ REPORT_OBSERVATIONS: Final = {
     "tool_unused": "Инструмент {subject} не использовался.",
     "preset_unused": "Заготовка {subject} не использовалась.",
     "command_unused": "Команда {subject} не использовалась.",
-    "answers_rated_worse": "Ответы оценивают хуже, чем неделей раньше: доля хороших упала на {value} п.п.",
+    "answers_rated_worse": (
+        "Ответы оценивают хуже, чем неделей раньше: доля хороших упала на {value} п.п."
+    ),
     "fallbacks_high": "Модель {subject} часто заменяют запасной: {value}% ответов.",
     "tokens_up": "Расход токенов у {subject} вырос на {value}%.",
     "disk_full_soon": "Диск {subject} заполнится примерно через {value} дн.",

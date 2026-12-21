@@ -17,7 +17,7 @@ def rust_source() -> str:
 
 
 def test_the_targets_are_the_rust_ones_in_the_rust_order() -> None:
-    declared = re.search(r"pub enum CleanupTarget \{(.*?)\}", rust_source(), re.S)
+    declared = re.search(r"pub enum CleanupTarget \{(.*?)\}", rust_source(), re.DOTALL)
     assert declared is not None
     names = [line.strip().rstrip(",").lower() for line in declared.group(1).split("\n")]
     names = [name for name in names if name]

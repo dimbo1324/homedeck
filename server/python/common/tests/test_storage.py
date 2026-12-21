@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+
 from homedeck_common.settings import DataPaths
 from homedeck_common.storage import (
     KeyFormatError,
@@ -24,8 +25,8 @@ from homedeck_common.storage import (
 )
 
 pytest.importorskip("hypothesis")
-from hypothesis import given  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
+from hypothesis import given
+from hypothesis import strategies as st
 
 CASES = json.loads(
     (Path(__file__).parents[3] / "contracts" / "storage" / "keys.json").read_text("utf-8")

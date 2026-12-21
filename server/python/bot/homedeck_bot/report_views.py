@@ -200,13 +200,11 @@ def weekly(report: WeeklyReport, tz: ZoneInfo) -> list[str]:
         f"{texts.REPORT_WEEK_LOOK}\n{_bullets(look)}" if look else texts.REPORT_WEEK_NOTHING
     )
     if report.slowest:
-        first.append(
-            f"{texts.REPORT_WEEK_SLOWEST}\n{_bullets([_speed(i) for i in report.slowest[:MAX_LISTED]])}"
-        )
+        slowest = _bullets([_speed(item) for item in report.slowest[:MAX_LISTED]])
+        first.append(f"{texts.REPORT_WEEK_SLOWEST}\n{slowest}")
     if report.slower:
-        first.append(
-            f"{texts.REPORT_WEEK_SLOWER}\n{_bullets([_speed(i) for i in report.slower[:MAX_LISTED]])}"
-        )
+        slower = _bullets([_speed(item) for item in report.slower[:MAX_LISTED]])
+        first.append(f"{texts.REPORT_WEEK_SLOWER}\n{slower}")
     stats = [
         (texts.REPORT_WEEK_FAILURES, report.failures),
         (texts.REPORT_WEEK_NEW_FAILURES, report.new_failures),

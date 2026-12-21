@@ -78,8 +78,10 @@ def result(value: CleanupResult) -> str:
 def backup(value: BackupResult) -> str:
     lines = [
         texts.BACKUP_TITLE,
-        f"Всего {fmt_bytes(value.bytes)} в {len(value.volumes)} томах, "
-        f"{value.rows} строк, {value.took_s:.0f} с.",
+        (
+            f"Всего {fmt_bytes(value.bytes)} в {len(value.volumes)} томах, "
+            f"{value.rows} строк, {value.took_s:.0f} с."
+        ),
     ]
     lines.extend(f"• том {volume.number}: {fmt_bytes(volume.bytes)}" for volume in value.volumes)
     logs = value.logs

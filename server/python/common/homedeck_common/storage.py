@@ -134,7 +134,7 @@ class Registry:
     @classmethod
     def single(cls) -> "Registry":
         entry = PartEntry(FIRST_PART, "", _EPOCH, True)
-        return cls("", {k: FIRST_PART for k in KINDS}, (entry,))
+        return cls("", dict.fromkeys(KINDS, FIRST_PART), (entry,))
 
     def part(self, number: int) -> PartEntry | None:
         return next((entry for entry in self.parts if entry.number == number), None)

@@ -6,7 +6,7 @@ import httpx
 import pytest
 import respx
 
-from homedeck_common.llm import ChatResponse, LlmClient, LlmError
+from homedeck_common.llm import ChatMessage, ChatResponse, LlmClient, LlmError
 from homedeck_common.privacy import CheckedAlias, ModelAlias
 from homedeck_common.secrets import SecretStr
 from homedeck_vision import describe
