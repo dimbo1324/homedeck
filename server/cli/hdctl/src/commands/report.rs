@@ -299,3 +299,6 @@ pub(crate) fn render_weekly(report: &WeeklyReport) -> String {
     section(&mut out, "Disk forecast", &forecasts);
     out.trim_end().to_string()
 }
+
+#[cfg(test)]
+mod tests;
