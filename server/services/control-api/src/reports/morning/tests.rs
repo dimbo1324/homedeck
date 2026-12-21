@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use pretty_assertions::assert_eq;
 use proptest::prelude::*;
 use serde_json::json;
-use server_common::api::VolumeFigure;
+use server_common::api::{ChainState, SpendingReport, SpendingStatus, VolumeFigure};
 use server_db::to_db;
 
 use super::*;
@@ -518,4 +518,69 @@ proptest! {
         let found = judge(&report, &storage(), running);
         prop_assert_eq!(verdict_of(&found) == Verdict::Look, !found.is_empty());
     }
+}
+
+fn spending_with(status: server_common::api::SpendingStatus, state: ChainState) -> SpendingReport {
+    SpendingReport {
+        at: now(),
+        day: "2026-12-21".to_string(),
+        zone: "UTC".to_string(),
+        warn_percent: 80,
+        aliases: vec![server_common::api::AliasSpending {
+            alias: "smart".to_string(),
+            paid: true,
+            limit: Some(1000),
+            tokens_in: 500,
+            tokens_out: 400,
+            calls: 3,
+            estimated_calls: 0,
+            estimated_tokens: 0,
+            percent: Some(90.0),
+            status,
+            refused: 0,
+            models: Vec::new(),
+        }],
+        chains: vec![server_common::api::ChainFigure {
+            alias: "small".to_string(),
+            state,
+            clean: 1,
+            degraded: 0,
+            exhausted: 0,
+        }],
+    }
+}
+
+#[test]
+fn spending_near_or_at_the_limit_and_a_running_out_chain_are_each_a_reason() {
+    let mut report = fine();
+    report.spending = Some(spending_with(SpendingStatus::Warning, ChainState::Ok));
+    assert_eq!(
+        codes(&judge(&report, &storage(), true)),
+        [reason::SPENDING_WARN]
+    );
+    report.spending = Some(spending_with(SpendingStatus::LimitReached, ChainState::Ok));
+    assert_eq!(
+        codes(&judge(&report, &storage(), true)),
+        [reason::SPENDING_LIMIT]
+    );
+    report.spending = Some(spending_with(SpendingStatus::Ok, ChainState::Exhausted));
+    assert_eq!(
+        codes(&judge(&report, &storage(), true)),
+        [reason::MODELS_EXHAUSTED]
+    );
+}
+
+#[test]
+fn quiet_spending_or_none_known_is_no_reason() {
+    let mut report = fine();
+    for status in [
+        SpendingStatus::Ok,
+        SpendingStatus::Free,
+        SpendingStatus::Unlimited,
+    ] {
+        report.spending = Some(spending_with(status, ChainState::Ok));
+        assert!(judge(&report, &storage(), true).is_empty());
+    }
+    report.spending = None;
+    assert!(judge(&report, &storage(), true).is_empty());
 }

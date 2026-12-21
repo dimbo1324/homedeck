@@ -10,6 +10,7 @@ use self::analysis::Input;
 use super::figures::{Key, Sums};
 use super::store;
 use super::{ReportError, utc_day};
+use crate::spending;
 use crate::state::AppState;
 
 mod analysis;
@@ -63,7 +64,7 @@ pub(crate) async fn build(state: &AppState) -> Result<WeeklyReport, ReportError>
         presets: analysis::presets(&input),
         models: analysis::models(&input),
         ratings: ratings::load(&state.pool, now).await?,
-        spending: Vec::new(),
+        spending: spending::week_lines(state, now).await?,
         growth: storage::growth(&samples, &messages_weeks),
         disk_forecasts: storage::forecasts(&samples),
         observations: Vec::new(),

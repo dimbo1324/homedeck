@@ -24,7 +24,9 @@ use tokio_util::task::TaskTracker;
 use crate::backup::PgTools;
 use crate::cleanup::CleanupGate;
 use crate::state::{AppState, DockerConfig, Inner, SERVICE};
-use crate::{collector, digests, library_sync, monitor, reports, routes, scheduler, schedules};
+use crate::{
+    collector, digests, library_sync, monitor, reports, routes, scheduler, schedules, spending,
+};
 
 const DEFAULT_LITELLM_DATABASE: &str = "litellm";
 const DEFAULT_DOCKER_PROXY: &str = "http://docker-proxy:2375";
@@ -129,6 +131,7 @@ fn start_loops(state: &AppState, gap: Option<Timestamp>) {
         .spawn(digests::auto::run_publish_loop(state.clone()));
     state.tasks.spawn(scheduler::run(state.clone(), gap));
     state.tasks.spawn(reports::disk_watch::run(state.clone()));
+    state.tasks.spawn(spending::watch::run(state.clone()));
 }
 
 fn litellm_pool(postgres: &PostgresEnv) -> anyhow::Result<PgPool> {

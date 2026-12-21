@@ -20,6 +20,7 @@ mod reports;
 mod routes;
 mod scheduler;
 mod schedules;
+mod spending;
 mod startup;
 mod state;
 mod wake;

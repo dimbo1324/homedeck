@@ -483,3 +483,33 @@ fn too_few_ratings_in_either_week_say_nothing() {
     assert_eq!(worse(&rated(5, 5, 2, 0)), None);
     assert_eq!(worse(&rated(0, 0, 0, 0)), None);
 }
+
+fn week_of_spending(days_at_limit: u32) -> WeeklyReport {
+    WeeklyReport {
+        spending: vec![server_common::api::SpendingWeek {
+            alias: "smart".to_string(),
+            tokens: 5000,
+            days_warned: 1,
+            days_at_limit,
+            refused: 4,
+            degraded: 0,
+            exhausted: 0,
+        }],
+        ..quiet()
+    }
+}
+
+#[test]
+fn a_limit_reached_on_three_days_of_the_week_is_named_with_the_count() {
+    for (days, named) in [(0, false), (2, false), (3, true), (7, true)] {
+        let found = observe(&week_of_spending(days));
+        assert_eq!(
+            codes(&found).contains(&code::LIMIT_HIT_OFTEN),
+            named,
+            "{days}"
+        );
+    }
+    let found = observe(&week_of_spending(4));
+    assert_eq!(found[0].subject.as_deref(), Some("smart"));
+    assert_eq!(found[0].value, Some(4.0));
+}
