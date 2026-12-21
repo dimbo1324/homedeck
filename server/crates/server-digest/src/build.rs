@@ -106,6 +106,23 @@ pub(crate) async fn emit_draft(
     ))
 }
 
+async fn announce_left_out(deps: &DigestDeps, id: i64, count: usize) {
+    let raised = deps
+        .bus
+        .alert(
+            AlertLevel::Info,
+            "digest_private_left_out",
+            format!(
+                "{count} private chats were left out of digest {id}: this machine has no local model"
+            ),
+            serde_json::json!({ "digest_id": id, "private_left_out": count }),
+        )
+        .await;
+    if let Err(error) = raised {
+        tracing::warn!(%error, "could not raise the digest_private_left_out alert");
+    }
+}
+
 struct Profiled {
     candidate: Candidate,
     ids: Vec<MemberId>,
@@ -113,7 +130,15 @@ struct Profiled {
 }
 
 async fn assemble(deps: &DigestDeps, job: &DigestBuildJob, id: i64) -> Result<()> {
-    let scope = scope::resolve(&deps.pool, job).await?;
+    let resolved = scope::resolve_for(&deps.pool, job, !deps.local_model).await?;
+    if resolved.private_left_out > 0 {
+        note("private_left_out", resolved.private_left_out);
+        announce_left_out(deps, id, resolved.private_left_out).await;
+    }
+    let scope = resolved.chat_ids;
+    if scope.is_empty() {
+        return Err(DigestError::NothingToReport);
+    }
     let mut candidates = hot_source::load(
         &deps.pool,
         &deps.config,

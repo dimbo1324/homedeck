@@ -56,9 +56,15 @@ async fn rewrite_items(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), 
 
     note("items", targets.len());
     let mut kept = 0usize;
+    let mut private_kept = 0usize;
     let mut model: Option<String> = None;
     for index in targets {
         let item = &mut items[index];
+        if !deps.local_model && deps.lookup.any_local_only(&item.chat_ids).await? {
+            kept += 1;
+            private_kept += 1;
+            continue;
+        }
         let ids: Vec<MemberId> = item
             .members
             .iter()
@@ -105,6 +111,9 @@ async fn rewrite_items(deps: &DigestDeps, job: &DigestRewriteJob) -> Result<(), 
     }
 
     note("kept", kept);
+    if private_kept > 0 {
+        note("private_left_out", private_kept);
+    }
     let title = row
         .title()
         .unwrap_or_else(|| editorial::default_title(from, to, &deps.zone));

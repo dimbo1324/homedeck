@@ -33,4 +33,6 @@ pub struct DigestDeps {
     pub lookup: Arc<dyn LocalOnlyLookup>,
     pub config: ServerConfig,
     pub zone: jiff::tz::TimeZone,
+    /// A local model is served. Without one, a `local_only` chat is left out of every digest.
+    pub local_model: bool,
 }

@@ -69,9 +69,18 @@ async fn arrange(
     renumber: bool,
     instructions: Option<&str>,
 ) -> Result<Edited> {
-    let live: Vec<usize> = (0..items.len())
+    let mut live: Vec<usize> = (0..items.len())
         .filter(|index| !items[*index].view.removed)
         .collect();
+    if !deps.local_model {
+        let mut public = Vec::with_capacity(live.len());
+        for index in live {
+            if !deps.lookup.any_local_only(&items[index].chat_ids).await? {
+                public.push(index);
+            }
+        }
+        live = public;
+    }
     if live.is_empty() {
         return Ok(Edited {
             title: fallback_title,
@@ -84,7 +93,8 @@ async fn arrange(
         .collect();
     chat_ids.sort_unstable();
     chat_ids.dedup();
-    let alias = privacy::check(
+    let alias = privacy::check_for(
+        deps.local_model,
         ModelAlias::Smart,
         &Scope::Chats(chat_ids),
         deps.lookup.as_ref(),

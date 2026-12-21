@@ -125,6 +125,7 @@ pub(crate) async fn run(
         lookup,
         config,
         zone,
+        local_model: server_common::machine::current().local_model,
     });
     let consumer = {
         let cancel = cancel.clone();

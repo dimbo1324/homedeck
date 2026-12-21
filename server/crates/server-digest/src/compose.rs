@@ -101,7 +101,8 @@ async fn write(
     hints: &Hints<'_>,
     instructions: Option<&str>,
 ) -> Result<Composition> {
-    let alias = privacy::check(
+    let alias = privacy::check_for(
+        deps.local_model,
         ModelAlias::Smart,
         &Scope::Chats(chat_ids.to_vec()),
         deps.lookup.as_ref(),
