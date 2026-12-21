@@ -8,12 +8,11 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > **You are another assistant continuing this work? Start here.** In this order: read this file
 > to the end; `server/docs/conventions.md` (above all the owner's requirements Q72 and Q73);
 > `task-checklist.md`; then `git log -15 --date=iso-strict --format="%h %cd %s"` on `main` and on
-> `feat/server-next`. **Mode now: code only** (instruction 11): write business logic first, then
-> tests, then deployment, then documents, and run nothing: no compiler, no tests, no containers.
-> The owner debugs it themselves; ask them before building anything. Work on
-> `feat/server-next` or a branch from it, commit small, end the subject with `[skip ci]`, say
-> `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
-> left to write" below, and leave this file true when you stop.
+> `feat/server-next`; then `sessions/README.md`, because **two sessions work here at once**, each with its
+> own folder, branch and files. **Mode**: what the owner's prompt to your session says. When it allows
+> building, follow "When building is allowed again"; when it says nothing, code only (instruction 11).
+> Commit small, end the subject with `[skip ci]`, say `(unbuilt)` in it while that is true, never push to
+> `main` without the owner's word, and leave this file true when you stop (the desktop session writes it).
 
 **State as of 2026-12-21T17:40-03:00 (one subagent is writing the Markdown export).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
@@ -67,7 +66,8 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 9. Near the end of the 5-hour usage limit, bring the work to a logical end, update this file,
    and leave on the owner's desktop only a short Russian pointer to it.
 10. The requirements of Q72 and Q73 bind every task.
-11. **Code only, until the owner says otherwise (2026-12-21).** They need the laptop: no builds,
+11. **Code only, until the owner says otherwise (2026-12-21).** The prompt the owner gives a
+    session may say otherwise for that session. They need the laptop: no builds,
     no `cargo check`, clippy or tests, no `uv sync`, pytest or pyright, no containers. Only
     reading, writing, formatting (`cargo fmt`, `ruff format`) and committing. The owner builds
     and runs it later, alone or with a session. So:
