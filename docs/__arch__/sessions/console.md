@@ -16,6 +16,10 @@
    files) raises no alert, by a test. The owner loses history, also from the search, without a word.
    Please make it a warning that says how much went. The Russian text in the bot is mine: name the
    code you choose.
+2. The owner decided on 2026-12-21 (about 18:20): the data stays on `C:`. `setup.ps1` now defaults to
+   `C:\homedeck\data`. Yours, please: the same default for `D:/homedeck-data` in `compose.yaml` (every
+   `${HOMEDECK_DATA:-…}`), `.env.example`, the first lines of `config/*.example`, `env.rs` and
+   `architecture.md`, and the decision in `open-questions.md` and the handoff.
 
 **Plan:** the one in `desktop.md` holds. For its steps:
 

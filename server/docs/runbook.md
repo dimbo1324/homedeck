@@ -13,7 +13,7 @@ Conventions used below:
 - On the host (`doctor`, `check`) `hdctl` is `cargo run -p hdctl --`, run anywhere below
   `server\`, or the built binary. If `TAILSCALE_IP` in `.env` is not `127.0.0.1`, add
   `--api http://<TAILSCALE_IP>:8080 --agent http://<TAILSCALE_IP>:8090`.
-- `<data>` is `HOMEDECK_DATA` (default `D:\homedeck-data`), `<secrets>` is `HOMEDECK_SECRETS`
+- `<data>` is `HOMEDECK_DATA` (default `C:\homedeck\data`), `<secrets>` is `HOMEDECK_SECRETS`
   (default `C:\homedeck\secrets`).
 - Bot commands (`/status`, `/menu`, …) work only for the owner; `/menu` offers all of them as
   buttons.
