@@ -8,7 +8,7 @@ from homedeck_common import heartbeat, shutdown
 from homedeck_common.bus import Bus, ConsumerSpec, run_consumer
 from homedeck_common.errors import CommonError
 from homedeck_common.health import ReadinessCheck, nats_check, serve
-from homedeck_common.logging import configure_logging, get_logger
+from homedeck_common.logging import get_logger
 from homedeck_common.settings import ServerConfig, ServiceEnv
 from homedeck_common.subjects import LINK_FOUND, STREAM_LINK, Consumers
 from homedeck_linker import SERVICE
@@ -32,7 +32,6 @@ def _version() -> str:
 
 
 async def main() -> int:
-    configure_logging(SERVICE)
     try:
         env = ServiceEnv.from_env(SERVICE)
         config = ServerConfig.load(env.paths.server_toml())
@@ -43,6 +42,12 @@ async def main() -> int:
     if settings.youtube_audio:
         log.info("linker.youtube_audio is set; the linker still never downloads media")
 
+    log.info(
+        "configured",
+        concurrency=CONCURRENCY,
+        per_domain_interval_s=settings.per_domain_interval_s,
+        max_text_chars=settings.max_text_chars,
+    )
     stop = asyncio.Event()
     shutdown.install_signal_handlers(stop)
     bus = await Bus.connect(env.nats, SERVICE, stop)
