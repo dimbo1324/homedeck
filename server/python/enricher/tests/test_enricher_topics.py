@@ -194,6 +194,10 @@ def test_well_separated_groups_become_topics() -> None:
     clusters = topics.fit_clusters(corpus)
     assert len(clusters) >= 3
     assert all(len(cluster.members) >= 8 for cluster in clusters)
-    assert all(
-        cluster.centroid.shape == (1024,) and len(cluster.keywords) > 0 for cluster in clusters
-    )
+    assert all(cluster.centroid.shape == (1024,) for cluster in clusters)
+    named = [
+        [words for words in vocab if set(" ".join(cluster.keywords[:3]).split()) <= set(words)]
+        for cluster in clusters
+    ]
+    assert all(len(groups) == 1 for groups in named), [cluster.keywords for cluster in clusters]
+    assert {tuple(groups[0]) for groups in named} == {tuple(words) for words in vocab}

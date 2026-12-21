@@ -281,6 +281,8 @@ def fit_clusters(corpus: Corpus) -> list[Cluster]:
     count = len(corpus.texts)
     min_cluster = max(8, min(50, count // 500))
     model = BERTopic(
+        # "english", the default, strips every letter outside A-Z before the keywords.
+        language="multilingual",
         embedding_model=None,
         umap_model=UMAP(
             n_neighbors=15,
@@ -297,9 +299,10 @@ def fit_clusters(corpus: Corpus) -> list[Cluster]:
         ),
         vectorizer_model=CountVectorizer(
             stop_words=_STOP_WORDS,
+            # Its documents are the topics, one each: a minimum above one would drop exactly
+            # the words that tell a topic from the others.
             ngram_range=(1, 2),
-            min_df=2,
-            max_df=0.5,
+            min_df=1,
             max_features=20_000,
         ),
         ctfidf_model=ClassTfidfTransformer(reduce_frequent_words=True),
