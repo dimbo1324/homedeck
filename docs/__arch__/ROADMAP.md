@@ -893,14 +893,14 @@ workspace. Outside S0–S14 and T0–T7 by that instruction. **The order SV0 →
 | SV5 | Efficiency and quality: sketches, semantic cache, reranker, golden set, fitted weights | statistics grow with top-K; cache hit rate ≥ 30 % on repeated questions; golden-set accuracy tracked with an alert |
 | SV6 | Knowledge and clean-up: facts with validity, summary pyramid, value-based clean-up, new sources | — |
 
-**Progress, 2026-12-21 (no status yet: the system has never been started as a whole).** The
-code of SV1–SV5 is written, builds, and passes its unit tests and its tests against real
-Postgres and NATS containers. Every service, Rust and Python, logs its processes in one
-shape with a trace across services (`server/docs/logging.md`); the workers size themselves
-from the machine, and without a local model `local_only` chats are left out and that is said.
-No dependency has an open advisory. Next: images and the first run of the stack (SV0 on the
-target machine waits for the owner), then the owner's requirements Q72 and Q73. The state
-between sessions is `server-handoff.md`.
+**Progress, 2026-12-21 (no status yet: SV1's acceptance needs a Telegram sign-in).** The code of
+SV1–SV5 is written; the full gate, server included, is green, and so are the tests against real
+Postgres and NATS. The stack ran for the first time on the owner's PC without an NVIDIA card:
+an invented chat went from the archive to the search and its link to the linker under one trace,
+in 320 MB of memory. Every service logs its processes in one shape (`server/docs/logging.md`);
+without a local model `local_only` chats are left out and that is said. Next: the services that
+need the owner's keys and the models, then the requirements Q72 and Q73. The state between
+sessions is `server-handoff.md`.
 
 ---
 

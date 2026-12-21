@@ -5,10 +5,15 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 `ROADMAP.md` §17, the decisions are `open-questions.md`, the current task is
 `task-checklist.md`.
 
-**State as of 2026-12-21T02:10-03:00.** The code base is written, builds, and passes its unit
-tests and its Docker tests (real Postgres and NATS); all logging branches and the dependency
-upgrades are merged, no advisory is open. The whole system has never been started: that is the
-next real step.
+**State as of 2026-12-21T03:45-03:00.** The full gate is green on `feat/server-foundation`
+(`2eb55ef`, all 13 sections), no dependency has an open advisory, and the stack has run for the
+first time, on the owner's PC (profile `cpu`). Seen working there: migrations, an invented chat
+indexed within seconds and found in Russian, Spanish and English, its link read by the linker
+under the same trace, `hdctl status`, `hdctl backup now`, a log level changed while running;
+nats, postgres, valkey, control-api, indexer, analytics, linker and vision together took 320 MB
+and logged no warning. All ten images build. Not started yet: collector and bot (no keys),
+agent and LiteLLM (no model key), enricher (its model is not downloaded), transcriber (no speech
+models), the ops profile.
 
 ## Where things are
 
@@ -56,9 +61,15 @@ next real step.
 ## Next, in order
 
 1. What `task-checklist.md` left open.
-2. The stand on this PC (profile `cpu`): `deploy/setup.ps1`, images, `docker compose up`,
-   `/healthz`, logs, one trace across services, an invented archive indexed and searched. Needs
-   the owner's answer on where data and secrets live (asked on 2026-12-20, "later").
+2. The rest of the stand on this PC. Data in `C:\homedeck\data`, secrets in
+   `C:\homedeck\secrets` (the owner agreed); `server/deploy/.env` is git-ignored and was written
+   in the session's worktree: run `setup.ps1 -DataDir C:\homedeck\data` again in another checkout.
+   With the owner's keys in the secrets folder and `telegram_ids` in `server.toml`: collector,
+   bot, LiteLLM, agent. Downloads that need the owner's yes: BAAI/bge-m3 (about 2.3 GB, `docker
+   compose --profile setup run --rm models`) and the three speech files `setup.ps1` names. Then
+   the whole path: a voice message transcribed, a question answered with citations, a digest.
+   `server/deploy/smoke/invented_archive.py` writes the invented chat; the check itself is still
+   by hand (Q73, item 7, makes it one command).
 3. Contract gaps: `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`
    in `DigestModeView`/`SettingsPatch`, `SearchHit.link_public`, a multimodal `ChatMessage` in
    Python, the `deferred` status in `/media`, the digest's heading, a repeated digest build
@@ -71,7 +82,10 @@ next real step.
 
 ## Waiting for the owner
 
-- Where data and secrets live on this PC and on the target machine; its disk space and WSL.
+- Merging into `main`: the gate is green, the word is the owner's.
+- The keys (they put them into the secrets files themselves): the bot token, `api_id` and
+  `api_hash`, one model provider; and the model downloads named above.
+- Where data and secrets live on the target machine; its disk space and WSL.
 - The archive fields `views`, `forwards`, `reactions`, `urls` (for the hot score) would change
   `homedeck-telegram` and `homedeck-chats`, whose format is promised byte for byte.
 - Signing in to Telegram through the bot: keep it, or off by default.
@@ -95,6 +109,9 @@ next real step.
   into it (80 GB on 2026-12-21): delete its `debug` folder after a round of work.
 - A deployment reached by another name than `localhost` or `agent` (a Tailscale address) must be
   listed in `[mcp] allowed_hosts` of `server.toml`, or MCP answers 403.
+- An image that builds may still not run: CrispASR built, and missed its libraries. Run the
+  program inside the image before calling it done.
+- CrispASR is cloned from its `main` (`CRISPASR_REF`): pin it to a release.
 - The pre-commit hook is not installed in a worktree: format by hand.
 - A patch for `git apply` written by Python on Windows needs `newline=""`.
 - `AGENTS.md` is within 60 bytes of its budget: a longer rule goes into an extended module.
