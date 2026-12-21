@@ -42,7 +42,15 @@ class Embedder:
         return self.ready.is_set()
 
     async def load(self) -> None:
-        await asyncio.to_thread(self._load_blocking)
+        try:
+            await asyncio.to_thread(self._load_blocking)
+        except OSError:
+            log.error(
+                "the embedding model is not downloaded or cannot be read",
+                model=MODEL_TAG,
+                fix="docker compose --profile setup run --rm models",
+            )
+            raise
         self.ready.set()
         log.info("embedding model loaded", model=MODEL_TAG, threads=self._threads)
 

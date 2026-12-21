@@ -20,12 +20,16 @@ const PROVIDERS: [(&str, &str); 4] = [
 ];
 
 pub(super) fn classify(error: &str) -> Verdict {
-    let text = error.to_lowercase();
+    let said = error
+        .split("Traceback (most recent call last)")
+        .next()
+        .unwrap_or_default();
+    let text = said.to_lowercase();
     let missing = text.contains("api_key client option")
         || text.contains("no api key")
         || text.contains("api key not set")
         || text.contains("must be set")
-        || text.contains("missing api key");
+        || (text.contains("missing") && text.contains("api key"));
     if missing {
         return Verdict::NotSet;
     }

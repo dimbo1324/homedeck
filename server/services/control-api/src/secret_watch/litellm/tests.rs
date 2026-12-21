@@ -18,6 +18,18 @@ fn an_error_is_classified_and_never_kept() {
         classify("The api_key client option must be set"),
         Verdict::NotSet
     );
+    // As LiteLLM answered on the first live stack, with every key file empty.
+    assert_eq!(
+        classify(
+            "litellm.APIConnectionError: Missing Gemini API key. Set the GEMINI_API_KEY or \
+             GOOGLE_API_KEY environment variable.\nTraceback (most recent call last):\n invalid 401"
+        ),
+        Verdict::NotSet
+    );
+    assert_eq!(
+        classify("litellm.AuthenticationError: GroqException - Invalid API Key"),
+        Verdict::Rejected
+    );
     assert_eq!(classify("connection timed out"), Verdict::Unknown);
     assert_eq!(classify("429 rate limit"), Verdict::Unknown);
 }

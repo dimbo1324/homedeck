@@ -192,8 +192,10 @@ recreate the services that read it (a plain `restart` may keep the old value):
 ### A secret stops being valid
 
 The daily `secrets_check` job (07:30) asks each service whether its key is still accepted, and the
-bot checks its own token. When one is refused you get one alert `secret_invalid` naming it (never
-its value); it is not repeated while the secret stays bad. A refused bot token cannot be announced
+bot checks its own token. When one that worked is refused you get one alert `secret_invalid` naming it (never
+its value); it is not repeated while the secret stays bad. A key that never worked raises nothing,
+because a provider you do not use may stay empty: after pasting a key, look at it with step 1 or with
+`docker compose exec agent hdctl doctor --models`. A refused bot token cannot be announced
 in Telegram, the bot being the messenger: its log shows it. Then:
 
 1. `GET /v1/secrets` lists the secrets that can be checked (bot token, Telegram session, the four

@@ -24,6 +24,13 @@ async fn litellm(server: &MockServer, health: Value) {
         .await;
 }
 
+fn all_work() -> Value {
+    json!({
+        "healthy_endpoints": [{ "model": "gemini/flash" }, { "model": "groq/llama" }],
+        "unhealthy_endpoints": [],
+    })
+}
+
 fn refused_gemini() -> Value {
     json!({
         "healthy_endpoints": [{ "model": "groq/llama" }],
@@ -79,6 +86,15 @@ async fn a_refused_key_and_a_near_expiry_are_each_told_once_and_a_recovery_too()
         .expect("kept");
 
     pass(&harness.state, Some(&key)).await.expect("a pass");
+    assert_eq!(
+        harness.count_events("ALERT", "evt.alert.warning").await,
+        0,
+        "a key that never worked is not one that stopped working"
+    );
+    litellm(&server, all_work()).await;
+    pass(&harness.state, Some(&key)).await.expect("a pass");
+    litellm(&server, refused_gemini()).await;
+    pass(&harness.state, Some(&key)).await.expect("a pass");
     pass(&harness.state, Some(&key)).await.expect("a pass");
     assert_eq!(harness.count_events("ALERT", "evt.alert.warning").await, 1);
     assert_eq!(harness.count_events("ALERT", "evt.alert.info").await, 1);
@@ -103,11 +119,7 @@ async fn a_refused_key_and_a_near_expiry_are_each_told_once_and_a_recovery_too()
     assert_eq!(verdict_of(&report, "telegram_session"), "unknown");
     assert!(!report.to_string().contains("PART-OF-A-KEY"));
 
-    litellm(
-        &server,
-        json!({ "healthy_endpoints": [{ "model": "gemini/flash" }], "unhealthy_endpoints": [] }),
-    )
-    .await;
+    litellm(&server, all_work()).await;
     pass(&harness.state, Some(&key)).await.expect("a pass");
     let recovered = harness
         .last_event("ALERT", "evt.alert.info")
@@ -122,6 +134,8 @@ async fn a_litellm_that_does_not_answer_neither_alarms_nor_clears_an_alarm() {
     let server = MockServer::start().await;
     let harness = harness(&server).await;
     let key = SecretString::new(KEY);
+    litellm(&server, all_work()).await;
+    pass(&harness.state, Some(&key)).await.expect("a pass");
     litellm(&server, refused_gemini()).await;
     pass(&harness.state, Some(&key)).await.expect("a pass");
     server.reset().await;

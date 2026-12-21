@@ -36,6 +36,9 @@ pub(crate) struct Entry {
     pub(crate) verdict: Verdict,
     pub(crate) since: Option<String>,
     pub(crate) alerted: bool,
+    /// It was accepted at least once. Only such a secret can stop working: a provider also calls
+    /// an empty key "invalid", and the owner may leave a provider they do not use empty.
+    pub(crate) worked: bool,
     pub(crate) expiry_date: Option<String>,
     /// 0 nothing said, 1 warned ahead of the date, 2 told it has expired.
     pub(crate) expiry_stage: u8,
@@ -128,12 +131,12 @@ pub(crate) fn decide(
 ) -> Vec<Action> {
     let mut due = Vec::new();
     for finding in findings {
-        let alerted = memory
+        let (alerted, worked) = memory
             .0
             .get(&finding.name)
-            .is_some_and(|entry| entry.alerted);
+            .map_or((false, false), |entry| (entry.alerted, entry.worked));
         match finding.verdict {
-            Verdict::Rejected if !alerted => due.push(Action::Invalid {
+            Verdict::Rejected if worked && !alerted => due.push(Action::Invalid {
                 name: finding.name.clone(),
             }),
             Verdict::Valid if alerted => due.push(Action::Recovered {
@@ -171,6 +174,7 @@ pub(crate) fn decide(
 impl Memory {
     pub(crate) fn observe(&mut self, finding: &Finding, now: &str) {
         let entry = self.0.entry(finding.name.clone()).or_default();
+        entry.worked |= finding.verdict == Verdict::Valid;
         if entry.verdict != finding.verdict || entry.since.is_none() {
             entry.verdict = finding.verdict;
             entry.since = Some(now.to_string());

@@ -28,9 +28,24 @@ fn invalid(name: &str) -> Action {
     Action::Invalid { name: name.into() }
 }
 
+fn worked(name: &str) -> Memory {
+    let mut memory = Memory::default();
+    memory.observe(&found(name, Verdict::Valid), "2026-12-01T08:00:00Z");
+    memory
+}
+
+#[test]
+fn a_key_that_never_worked_is_listed_but_raises_nothing() {
+    let mut memory = Memory::default();
+    let findings = [found("groq_api_key", Verdict::Rejected)];
+    memory.observe(&findings[0], "2026-12-21T08:00:00Z");
+    assert!(decide(&memory, &findings, today(), &none(), 14).is_empty());
+    assert_eq!(memory.0["groq_api_key"].verdict, Verdict::Rejected);
+}
+
 #[test]
 fn a_secret_that_stops_working_raises_one_alert_and_not_one_a_day() {
-    let mut memory = Memory::default();
+    let mut memory = worked("groq_api_key");
     let findings = [found("groq_api_key", Verdict::Rejected)];
     let due = decide(&memory, &findings, today(), &none(), 14);
     assert_eq!(due, vec![invalid("groq_api_key")]);
@@ -40,7 +55,7 @@ fn a_secret_that_stops_working_raises_one_alert_and_not_one_a_day() {
 
 #[test]
 fn a_failed_delivery_is_tried_again_because_nothing_was_remembered() {
-    let memory = Memory::default();
+    let memory = worked("bot_token");
     let findings = [found("bot_token", Verdict::Rejected)];
     assert_eq!(decide(&memory, &findings, today(), &none(), 14).len(), 1);
     assert_eq!(decide(&memory, &findings, today(), &none(), 14).len(), 1);
