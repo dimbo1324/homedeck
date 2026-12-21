@@ -183,7 +183,7 @@ The daily `secrets_check` job (07:30) asks each service whether its key is still
 bot checks its own token. When one is refused you get one alert `secret_invalid` naming it (never
 its value); it is not repeated while the secret stays bad. Then:
 
-1. `hdctl doctor` or the bot's secrets view shows which secret and since when (`GET /v1/secrets`).
+1. `GET /v1/secrets` lists every secret with its verdict and since when (names only, never a value).
 2. Issue a new key at the provider (BotFather, the model provider, my.telegram.org), write it to
    the one file of that secret in `<secrets>`, and recreate the service named in the table above.
 3. The next daily check says `secret_recovered` once; run `hdctl jobs run secrets_check` to not wait.
