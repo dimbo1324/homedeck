@@ -1,57 +1,38 @@
 # Task Checklist
 
-**Task:** HomeDeck Server, third session of the task begun on 2026-12-20 (the second one's
-filled checklist is commit `a4e92d3`). Make the owner's requirements reachable for every
-assistant, review and merge the two subagent branches, finish the logging in every service,
-and let the services work on a machine without a local model.
+**Task:** HomeDeck Server, fourth session: the first of the owner's requirements Q72 and Q73,
+chosen because they need neither the owner's keys nor a model download. (The third session's
+filled checklist is commit `ce718c8`.)
 
-**Date:** 2026-12-21, 00:24 to 03:45 -03:00
+**Date:** 2026-12-21, started 15:12 -03:00
 **Branch:** `feat/server-foundation` (worked in the worktree branch
-`claude/homedeck-server-patches-4ac589` and pushed to it)
+`claude/homedeck-server-patches-4ac589`). Merging into `main` comes later, on the owner's word.
 
-Owner instructions in force: Q71, Q72 and Q73 in `docs/__arch__/open-questions.md`; the
-standing ones are listed in `docs/__arch__/server-handoff.md`.
+## Preparation
 
-## Rules and state
+- [ ] This checklist committed
 
-- [+] The shared rules (`.ai/`, `AGENTS.md`) lead to the server's rules and to Q72, Q73
-- [+] The handoff between sessions is a file in the repository (Q73, item 6)
-- [+] This checklist committed
+## Backups (Q72 item 1, Q73 item 2)
 
-## Logging
+- [ ] The database in zip volumes of at most 4 GB, cut on logical boundaries, each complete on
+      its own, with a manifest and SHA-256, from one consistent snapshot
+- [ ] The services' logs archived the same way, so they outlive Docker's rotation (Q72 item 5)
+- [ ] A restore from the volumes into a throwaway database, checked against the manifest: on
+      demand and once a month, with the result told to the owner
+- [ ] `hdctl`, the HTTP contract and the bot say what a backup is now
 
-- [+] `feat/server-logging-rest` reviewed, corrected and merged (agent, control-api, tools)
-- [+] server-tools: the search steps; server-digest: building and rewriting a digest
-- [+] `feat/python-logging` reviewed, corrected and merged (the Python mirror)
-- [+] bot, enricher, vision and linker start through it and log their processes
-- [+] The missing tests of the mirror: the trace through the bus and HTTP, received ids, the
-      guard against the contract, settings, areas, the consumer summary
+## The bot (Q72 item 3, Q73 items 3 and 5)
 
-## Without a local model (Q71)
-
-- [+] The privacy check can be tested for both kinds of machine
-- [+] The agent and the digests leave `local_only` chats out and say so
-- [+] Python: `machine` and the privacy rule mirrored; enricher and vision skip and say so
-- [+] The enricher sizes its batch and threads from the machine
+- [ ] 15 prompt presets as buttons, from a file read at run time
+- [ ] `/menu`: every action as buttons, grouped
+- [ ] The runbook, `server/docs/runbook.md`
 
 ## Verification
 
-- [+] Rust: fmt, clippy, unit tests, Docker tests
-- [+] Python: ruff, format, pyright, pytest, Docker tests
-- [+] `cargo xtask gate`, full
-
-## Added on the way
-
-- [+] Dependencies: rmcp, async-nats and testcontainers upgraded, no open advisory in `server/`
-- [+] Defects found by tests that had never been run: topics had no Russian keywords; library
-      errors could quote a message in a Python log line
-- [+] First start of the stack on this PC (profile `cpu`), from an archive file to the search and
-      the linker; six start-up defects fixed (NATS password, volume owners, the search model's
-      way in, stale image versions, CrispASR's submodule and libraries)
-- [-] collector, bot, agent, enricher and transcriber not started: they need the owner's keys
-      and model files
+- [ ] Both deliveries reviewed; Rust and Python checks and Docker tests pass
+- [ ] Tried on the running stack: a backup, its restore check, the logs' archive
+- [ ] `cargo xtask gate`, full
 
 ## Completion
 
-- [+] `server/docs/logging.md`, `architecture.md` and the handoff say what is true
-- [+] Checklist filled; report to the owner
+- [ ] Documents and the handoff say what is true; checklist filled; report to the owner
