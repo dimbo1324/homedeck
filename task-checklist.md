@@ -24,8 +24,8 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 - [+] `hdctl doctor` and the one-command check after an update
 - [+] Ratings of the agent's answers
 - [+] The spending guard: daily token limits, a warning when the free chain is exhausted
-- [ ] Container memory limits and the light mode
-- [ ] Retention in one section of the settings
+- [+] Container memory limits and the light mode
+- [+] Retention in one section of the settings
 - [ ] A version and "what's new"; secret reminders; the export to Markdown
 - [ ] The table of what works without what
 
@@ -38,7 +38,7 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 ## Storage in parts (Q72 item 4, second half)
 
 - [+] The design, with what a container, the archive format and Postgres allow
-- [ ] (step 1 of 8 merged) The code of the chosen design
+- [+] The code of the chosen design (without the Postgres tablespace on a Linux host)
 
 ## Completion
 

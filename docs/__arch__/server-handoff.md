@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T17:25-03:00 (two subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T17:40-03:00 (one subagent is writing the Markdown export).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -35,22 +35,12 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 - The code is `server/`: its own Cargo workspace, and a uv workspace in `server/python`.
 - `main`: what the owner merged. `feat/server-next`: the integration branch of the unbuilt work,
   checked out in `.claude/worktrees/homedeck-server-patches-4ac589`.
-- Part branches from it, one per piece, each in `.claude/worktrees/next-<name>`; local until they
-  are read by the lead and merged into `feat/server-next`, then their worktrees are removed:
-
-  | Branch | What | State |
-  |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | done, merged; its worktree is removed |
-  | `feat/next-doctor` | `hdctl doctor`, the one-command check | done, merged; its worktree is removed |
-  | `feat/next-answers` | ratings of answers, the spending guard | done, merged; its worktree is removed |
-  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | steps 1 to 4 written (step 1 merged); fixes and steps 5 to 8 being written (beta) |
-  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export, the degradation table | being written (delta) |
-  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | done, merged; its worktree is removed |
-
-  All but `feat/next-doctor` stand at the tip of `feat/server-next`.
-  `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
-  given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
-  storage, 0010 the digest's job id (merged). **Three subagents at once** (owner, 2026-12-21, evening; it was two before): they share the usage limit.
+- One part branch is open: `feat/next-upkeep`, in `.claude/worktrees/next-upkeep` (the Markdown export
+  and its doors, `docs/degradation.md`, a few missing lines of `logging.md` and the runbook). All the
+  others (`next-report-tests`, `next-doctor`, `next-answers`, `next-storage`, `next-contracts`) are
+  merged and their worktrees removed. `git log feat/server-next..feat/next-upkeep` says what is not
+  merged yet. Migrations 0005 to 0010 are all in use; the next number is 0011. **Three subagents at
+  once** (owner, 2026-12-21, evening): they share the usage limit.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -144,8 +134,7 @@ percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come wi
 `schedules/tests.rs` must expect two more default jobs), `logging.md` (what is kept of a line),
 the runbook's disk section, `contracts/http/`.
 
-The control API's unit tests of all this are written and merged; what is still missing is in
-"Where each piece stopped" below.
+The control API's unit tests of all this are written and merged; they are complete.
 
 **Ratings of answers** (complete, with tests): migration `0006_answer_ratings.sql` (an id, the
 alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
@@ -165,10 +154,23 @@ with `up_to_n_times`.
 `smart` call goes to the local twin, or to `small` where no local model runs. Unproven: LiteLLM's reply
 header `x-litellm-attempted-fallbacks`; without it only a 429 or a 5xx counts as the chain running out.
 
-**Storage in parts, step 1** (`server_common::storage`, `homedeck_common/storage.py`,
-`contracts/storage/keys.json`): the registry, part numbers in keys and media paths, which part is
-online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
-then delete nothing. Look first at the `toml` round trip of `jiff::Timestamp`.
+**Storage in parts** (complete but for the Linux tablespace, with tests; `docs/storage-parts.md`, "As
+built"): `server_common::storage`, the collector's `switch.rs`, the indexer's `parts.rs` and
+`engine/sync.rs`, `waiting.rs` in the transcriber and vision, the control API's `storage/`, migration
+`0009_storage_parts.sql`, `hdctl storage list|switch|join`, the bot's `/storage`, `deploy/storage.ps1`
+(parsed, never run). Rules that hold it together: an offline part or an unreadable registry never
+causes a deletion; the newest part owns a message (in SQL, whatever the order of reading); after a trim
+the months are read again from the older parts; part 1 cannot be detached, because the settings and the
+registry are on its disk. Look first at: `collector/src/switch/tests.rs` (a crash at every write),
+`indexer/src/it/parts.rs`, the `WHERE` of the two upserts, `startup.rs`, `hdctl`'s `storage/join.rs`. No
+test runs the whole switch of the control API against a collector.
+
+**Upkeep** (complete but for the export): `mem_limit` for every container and `deploy/machines/light.env`;
+`[retention]` with a daily job, and `hd_rebuild_aux` in `0008_upkeep.sql`, so a removed transcript leaves
+the search too; the version (`server_common::version`), `server/CHANGELOG.md` and the bot's "what's new"
+(`release_notes.py`); `[secrets]` and the daily `secrets_check`. Look first at `secret_watch/litellm.rs`:
+the field names of LiteLLM's `GET /health` were never seen on a running LiteLLM, and with other names it
+would report nothing.
 
 **Contract gaps** (complete, with tests): the sign-in steps now leave the collector in the words the
 bot and `hdctl` wait for (`code_sent`, `password_needed`, `signed_in`, `failed`; before this they
@@ -179,59 +181,31 @@ keeps the stored one; `digests.job_id` (migration 0010), so a job delivered agai
 failure, goes on with its own row; CrispASR pinned to `v0.8.61`. Look first at `ON CONFLICT (job_id) DO
 UPDATE … WHERE` in `server-digest/src/store.rs` and the `GROUP BY 1, 2, 4` in `routes/media.rs`.
 
-## Where each piece stopped
-
-Take them up in this order, at most three at once; each brief names the branch and the section of
-this file.
-
-1. Tests and documents of the reports: written and merged. Look first at `control-api/src/integration/reports.rs`
-   (the disk watch test asserts nothing on a machine with more than half of the disk free).
-2. `hdctl doctor`, `hdctl check` and the spending guard: written and merged, see "Unbuilt".
-3. (done)
-4. **`feat/next-storage`**: steps 2 to 8 of the design.
-5. **`feat/next-upkeep`**: items 4 to 7 below.
-
 ## What is left to write
 
-In this order; one item, one branch or a few commits. Each is specified in
-`server/docs/conventions.md`; the notes here are what is already known.
+1. On `feat/next-upkeep`: the Markdown export (Q73 item 16: `POST /v1/export/markdown`, `hdctl export`, the
+   bot's `/export`, a job that is off by default), `docs/degradation.md` (item 12), the lines of
+   `logging.md` and the runbook for `retention`, `secrets_check` and the `secret_*` alerts.
+2. The Postgres tablespace of a part on a **Linux** host (`hdctl storage switch <n> --only database`);
+   on Windows it is impossible, and the way there is in the runbook.
+3. Small: an integration test of `secret_watch::pass`; `docs/backups.md` does not say that backups may be
+   in several parts; media files of the copied months are not copied at a switch (by design: they
+   stay in the older part, and wait when it is offline).
 
-1. `hdctl doctor` (Q73 item 4) and the one-command check (item 7). The CLI only
-   (`server/cli/hdctl`): `doctor` looks at Docker, the secrets folder (present and not empty, never
-   the content), model files, disk space, ports, `/healthz` and `/readyz` of every service, an
-   API key by one tiny model call through LiteLLM; every finding with what to do. The check writes
-   `server/deploy/smoke/invented_archive.py`'s chat, waits for the index, searches, asks the
-   agent, cleans up after itself.
-2. Ratings of answers (item 10): **written, unbuilt** on `feat/next-answers` (migration 0006,
-   `POST /v1/answers/{id}/rating`, the bot's thumbs, `hdctl rate`, `agent.rate` log line, the
-   weekly report's `ratings`). Look first at `ALTER TABLE agent_turns ADD COLUMN id bigserial UNIQUE`,
-   the `FOR UPDATE` in `agent/ratings.rs`, and `answer_ratings` being in `DATA_TABLES` of
-   `cleanup/database.rs` (added, so the TRUNCATE of `agent_turns` works).
-3. The spending guard (item 9): **written, unbuilt** on `feat/next-answers` (migration 0007,
-   `[spending]` in `server.toml`, `server_common::spending` and `homedeck_common/spending.py`, the
-   ledger `server_db::spending::PgSpending`, `GET /v1/spending`, `hdctl spending`, the bot's
-   `/spending`, the control API's `spending::watch` raising `spending_warn`, `spending_limit`,
-   `models_exhausted`, `models_recovered`). Look first at: `LlmClient::chat_degrading` and its call
-   sites (agent `run.rs`, digest `editorial.rs`, `link_tool.rs`); the `x-litellm-attempted-fallbacks`
-   header (assumed, never seen against a real LiteLLM: if it is absent a fallback is not noticed,
-   only a 429 or a 5xx counts as the chain running out); the `$3::bigint` casts in
-   `server-db/src/spending.rs` and `spending.py`; `model_spending` and `model_chain_days` being in
-   `DATA_TABLES` of `cleanup/database.rs`. The count is read per alias, never per provider; a count
-   that cannot be read refuses a limited call (fail closed).
-4. Memory limits and the light mode (item 8): `mem_limit` in `compose.yaml` from what was measured
-   (eight services took 320 MB; the enricher needs about 3 GB for bge-m3), and
-   `deploy/machines/light.env` without `media`.
-5. Retention in one place (item 13): `[retention]` in `server.toml`; today `[backup] keep` and
-   `keep_logs`, link pages 30 days in the indexer, nothing for transcripts.
-6. A version and "what's new" (item 14), secret reminders (item 15: the bot can ask Telegram, LiteLLM
-   can try each key; the control API has no way out), the Markdown export (item 16: digests, saved
-   answers and reports into `exports/`, Obsidian front matter).
-7. The table of what works without what (item 12): a document, after the first run with keys.
-8. Storage in parts (Q72 item 4, second half): the design is written, `server/docs/storage-parts.md`,
-   and told to the owner; the code follows it in eight steps (shared module; the collector's
-   switch; the indexer; transcriber and vision; the control API; the doors; `storage.ps1`;
-   documents). The rule that matters most: a part that is not online never causes a deletion.
-9. The contract gaps: **written, unbuilt, merged**.
+Then the code of Q72 and Q73 is written, and the next step is the owner's word to build it.
+
+## When building is allowed again
+
+Expect many small errors: about 40 commits were never compiled. In this order:
+
+1. `cargo check --workspace --all-targets` in `server/`, then clippy, then `cargo test --workspace`.
+   `Cargo.lock` was edited by hand: let cargo settle it, and look at the difference.
+2. `uv sync --all-packages --locked`, pyright, pytest (ruff is clean).
+3. The Docker tests (`cargo xtask server --docker`), every one: they hold the SQL of the migrations
+   0005 to 0010 and the upserts.
+4. The images, the stack, `hdctl doctor`, `hdctl check`; then the full gate, then `main` on the owner's
+   word.
+5. By hand on a spare folder: `deploy/storage.ps1 add`, a switch, `detach`, `attach`.
 
 ## Designing and reviewing against Q72 and Q73
 
@@ -259,14 +233,8 @@ In this order; one item, one branch or a few commits. Each is specified in
    `server/deploy/smoke/invented_archive.py` writes the invented chat; the check itself is still
    by hand (Q73, item 7, makes it one command).
 3. Contract gaps: written, see "Unbuilt".
-4. Q72, what is left: disk watch and storage in parts (the largest; containers see only what is
-   mounted, so moving to a new disk means recreating them with another mount), cleanup buttons,
-   a check that video notes are really transcribed.
-5. Q73, what is left: the morning report, `hdctl doctor`, the one-command check, container memory
-   limits and the light mode, the spending guard, ratings of answers, the weekly evolution report,
-   the table of what works without what, retention settings, a version with "what's new", secret
-   reminders, the Markdown export. Done: `/menu`, the runbook, the handoff in the repository;
-   the restore check is in the unbuilt backups.
+4. Q72, what is left: a check that video notes are really transcribed (needs the speech models).
+5. Q73: see "What is left to write".
 6. Updates of `redis` and `reqwest`, as a task of their own (no advisory asks for them).
 
 ## Waiting for the owner
