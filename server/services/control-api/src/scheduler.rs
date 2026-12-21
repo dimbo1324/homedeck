@@ -7,6 +7,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use server_common::heartbeat::SLEEP_GAP;
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
+use server_db::DbError;
 
 use crate::jobs;
 use crate::schedules;
@@ -19,7 +22,7 @@ const TICK: Duration = Duration::from_secs(30);
 /// procedure runs first, then the ticks begin.
 pub(crate) async fn run(state: AppState, startup_gap: Option<Timestamp>) {
     if let Some(down_since) = startup_gap {
-        wake::handle(&state, down_since).await;
+        trace_id::scope(trace_id::current_or_new(), wake::handle(&state, down_since)).await;
     }
     let mut ticker = tokio::time::interval(TICK);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -31,23 +34,30 @@ pub(crate) async fn run(state: AppState, startup_gap: Option<Timestamp>) {
         }
         let now = Timestamp::now();
         if is_sleep_gap(last_tick, now) {
-            wake::handle(&state, last_tick).await;
+            trace_id::scope(trace_id::current_or_new(), wake::handle(&state, last_tick)).await;
             last_tick = Timestamp::now();
             continue;
         }
         last_tick = now;
-        run_due(&state, now).await;
+        trace_id::scope(trace_id::current_or_new(), run_due(&state, now)).await;
     }
 }
 
 pub(crate) async fn run_due(state: &AppState, now: Timestamp) {
-    let due = match schedules::due(&state.pool, now).await {
-        Ok(due) => due,
-        Err(error) => {
-            tracing::error!(%error, "could not read the due schedules");
-            return;
-        }
-    };
+    let span = process!(debug, "control.schedule_tick");
+    if let Err(error) = observe(span, start_due(state, now)).await {
+        tracing::error!(%error, "could not read the due schedules");
+    }
+}
+
+async fn start_due(state: &AppState, now: Timestamp) -> Result<(), DbError> {
+    let due = schedules::due(&state.pool, now).await?;
+    if due.is_empty() {
+        skipped();
+        return Ok(());
+    }
+    note("due", due.len());
+    let mut started = 0;
     for row in due {
         let Some(cron) = row.cron() else {
             tracing::error!(job = %row.name, "a schedule holds a cron expression that does not parse");
@@ -64,10 +74,12 @@ pub(crate) async fn run_due(state: &AppState, now: Timestamp) {
                 continue;
             }
         }
-        tracing::info!(job = %row.name, "running a scheduled job");
         let event_id = jobs::scheduled_event_id(&row.name, scheduled_for);
         jobs::spawn(state, row, event_id, "scheduler".to_string());
+        started += 1;
     }
+    note("started", started);
+    Ok(())
 }
 
 /// Whether the time between two ticks is longer than the sleep gap: the machine slept with

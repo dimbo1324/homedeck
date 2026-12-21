@@ -4,6 +4,8 @@ use jiff::Timestamp;
 use serde_json::Value;
 use server_common::CommonError;
 use server_common::events::{AlertLevel, DigestBuildJob, Envelope, PeriodJob};
+use server_common::logging::{note, observe, trace_id};
+use server_common::process;
 use server_common::subjects;
 use server_common::time::days_before;
 
@@ -36,8 +38,10 @@ pub(crate) enum JobError {
 pub(crate) fn spawn(state: &AppState, row: ScheduleRow, event_id: String, requested_by: String) {
     let state = state.clone();
     let tracker = state.tasks.clone();
-    tracker.spawn(async move {
-        let outcome = execute(&state, &row, event_id, &requested_by).await;
+    let trace = trace_id::current_or_new();
+    tracker.spawn(trace_id::scope(trace, async move {
+        let work = execute(&state, &row, event_id, &requested_by);
+        let outcome = observed(&row.name, &requested_by, work).await;
         let text = match outcome {
             Ok(text) => text,
             Err(error) => {
@@ -52,7 +56,15 @@ pub(crate) fn spawn(state: &AppState, row: ScheduleRow, event_id: String, reques
         {
             tracing::warn!(job = %row.name, %error, "could not record a job's outcome");
         }
-    });
+    }));
+}
+
+async fn observed<F>(name: &str, requested_by: &str, work: F) -> Result<String, JobError>
+where
+    F: std::future::Future<Output = Result<String, JobError>>,
+{
+    let span = process!("control.job", job = name, requested_by);
+    observe(span, work).await
 }
 
 async fn raise_backup_alert(state: &AppState) {
@@ -97,9 +109,12 @@ async fn execute(
                 requested_by: requested_by.to_string(),
             };
             publish(state, subject, event_id, job).await?;
+            note("kind", "period");
+            note("subject", subject);
             Ok(format!("published {subject}"))
         }
         "backup" => {
+            note("kind", "backup");
             let result = backup::run(state).await?;
             // The nightly maintenance slot also forgets dedup marks no stream can redeliver.
             let pruned = match server_db::dedup::prune(&state.pool).await {
@@ -109,6 +124,7 @@ async fn execute(
                     0
                 }
             };
+            note("pruned", pruned);
             Ok(format!(
                 "backup written, {} bytes; {pruned} dedup marks pruned",
                 result.bytes
@@ -117,6 +133,7 @@ async fn execute(
         "digest" => {
             let job = digest_job(state, &row.payload, requested_by).await?;
             publish(state, subjects::JOB_DIGEST_BUILD, event_id, job).await?;
+            note("kind", "digest");
             Ok("digest build requested".to_string())
         }
         other => Err(JobError::Config(format!(

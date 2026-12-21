@@ -12,6 +12,8 @@ use server_common::bus::{
 };
 use server_common::config::DigestMode;
 use server_common::events::DigestEvent;
+use server_common::logging::{note, observe, skipped, trace_id};
+use server_common::process;
 use server_common::subjects;
 use server_db::failed_jobs::PgFailedJobs;
 
@@ -74,23 +76,45 @@ pub(crate) async fn run_publish_loop(state: AppState) {
             () = state.cancel.cancelled() => return,
             _ = ticker.tick() => {}
         }
-        if let Err(error) = publish_due(&state).await {
+        let pass = trace_id::scope(trace_id::current_or_new(), publish_due(&state)).await;
+        if let Err(error) = pass {
             tracing::warn!(%error, "the auto-publish pass failed");
         }
     }
 }
 
 pub(crate) async fn publish_due(state: &AppState) -> Result<(), server_db::DbError> {
+    observe(process!(debug, "control.auto_publish"), pass(state)).await
+}
+
+async fn pass(state: &AppState) -> Result<(), server_db::DbError> {
     if effective::load(state).await?.digest_mode != DigestMode::Auto {
+        skipped();
         return Ok(());
     }
-    for id in store::auto_due(&state.pool, Timestamp::now()).await? {
+    let due = store::auto_due(&state.pool, Timestamp::now()).await?;
+    if due.is_empty() {
+        skipped();
+        return Ok(());
+    }
+    note("due", due.len());
+    let mut approved = 0;
+    for id in due {
         if state.cancel.is_cancelled() {
-            return Ok(());
+            break;
         }
-        let Some(row) = store::approve_draft(&state.pool, id, AUTO_ACTOR).await? else {
+        let span = process!("control.digest_approve", digest_id = id, by = AUTO_ACTOR);
+        let approving = async {
+            let row = store::approve_draft(&state.pool, id, AUTO_ACTOR).await?;
+            if row.is_none() {
+                skipped();
+            }
+            Ok::<_, server_db::DbError>(row)
+        };
+        let Some(row) = observe(span, approving).await? else {
             continue;
         };
+        approved += 1;
         let audited = server_db::audit::record(
             &state.pool,
             AUTO_ACTOR,
@@ -106,10 +130,11 @@ pub(crate) async fn publish_due(state: &AppState) -> Result<(), server_db::DbErr
         if let Err(failure) = routes::emit_approved(state, &row).await {
             tracing::error!(
                 digest_id = id,
-                ?failure,
+                reason = %failure,
                 "an auto-approved digest could not be announced; publish it by hand"
             );
         }
     }
+    note("approved", approved);
     Ok(())
 }

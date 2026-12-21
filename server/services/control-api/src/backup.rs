@@ -6,6 +6,8 @@ use std::time::Instant;
 
 use jiff::Timestamp;
 use server_common::api::BackupResult;
+use server_common::logging::{note, observe};
+use server_common::process;
 use tokio::process::Command;
 
 use crate::failure::ApiFailure;
@@ -35,6 +37,10 @@ impl From<BackupError> for ApiFailure {
 }
 
 pub(crate) async fn run(state: &AppState) -> Result<BackupResult, BackupError> {
+    observe(process!("control.backup"), dump(state)).await
+}
+
+async fn dump(state: &AppState) -> Result<BackupResult, BackupError> {
     let _running = state
         .backup_lock
         .try_lock()
@@ -73,7 +79,8 @@ pub(crate) async fn run(state: &AppState) -> Result<BackupResult, BackupError> {
     tokio::fs::rename(&partial, &target).await?;
     let bytes = tokio::fs::metadata(&target).await?.len();
     let kept = prune(&directory).await?;
-    tracing::info!(file = %target.display(), bytes, kept, "backup written");
+    note("bytes", bytes);
+    note("kept", kept);
     Ok(BackupResult {
         file: target.display().to_string(),
         bytes,

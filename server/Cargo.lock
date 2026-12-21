@@ -51,6 +51,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "tracing-subscriber",
  "wiremock",
 ]
 
@@ -971,6 +972,7 @@ dependencies = [
  "toml",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "wiremock",
 ]
 

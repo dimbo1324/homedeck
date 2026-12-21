@@ -11,6 +11,7 @@ mod budget;
 pub mod context;
 pub mod embed;
 pub mod error;
+mod observed;
 mod pg_query;
 pub mod privacy;
 mod registry;

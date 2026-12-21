@@ -2,15 +2,17 @@
 //! written once and every door gives the same answer, within the same limits.
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use server_common::logging::note;
+use server_common::process;
 
 use crate::budget;
 use crate::context::{SourceInfo, ToolContext};
 use crate::error::{Result, ToolError};
+use crate::observed::observed;
 
 /// What a model (or an MCP client) is told about a tool.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -107,20 +109,17 @@ impl ToolRegistry {
             .iter()
             .find(|tool| tool.spec().name == name)
             .ok_or_else(|| ToolError::not_found(format!("there is no tool named `{name}`")))?;
-        let started = Instant::now();
-        let mut outcome = tool.call(ctx, args).await?;
-        let config = &ctx.env.config;
-        budget::finalize(&mut outcome, &config.search, &config.agent);
-        tracing::info!(
-            tool = name,
-            actor = %ctx.actor,
-            sources = outcome.sources.len(),
-            chats = outcome.chats.len(),
-            truncated = outcome.truncated,
-            took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            "tool call"
-        );
-        Ok(outcome)
+        let span = process!(debug, "tools.call", tool = name, actor = %ctx.actor);
+        observed(span, async {
+            let mut outcome = tool.call(ctx, args).await?;
+            let config = &ctx.env.config;
+            budget::finalize(&mut outcome, &config.search, &config.agent);
+            note("sources", outcome.sources.len());
+            note("chats", outcome.chats.len());
+            note("truncated", outcome.truncated);
+            Ok(outcome)
+        })
+        .await
     }
 }
 
