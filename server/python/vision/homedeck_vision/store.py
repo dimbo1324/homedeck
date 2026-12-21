@@ -6,7 +6,8 @@ from typing import Any
 
 import asyncpg
 
-from homedeck_common.events import MediaJob
+from homedeck_common.events import MediaJob, MediaType
+from homedeck_common.storage import PART_OFFLINE_REASON
 
 _UPSERT_STATE = """
 INSERT INTO message_media
@@ -118,6 +119,42 @@ async def finish(
 async def mark(pool: "asyncpg.Pool[Any]", job: MediaJob, status: str, reason: str) -> None:
     """`failed` or `skipped`, with the reason (never a text from the file)."""
     await _set_state(pool, job, status, None, None, None, reason[:500])
+
+
+async def wait_for_part(pool: "asyncpg.Pool[Any]", job: MediaJob) -> None:
+    """The file is in a storage part that is not online: the row waits as `deferred` with the
+    reason, is never failed, and `waiting_for_part` hands it out again."""
+    await _set_state(pool, job, "deferred", None, None, None, PART_OFFLINE_REASON)
+
+
+async def waiting_for_part(pool: "asyncpg.Pool[Any]", limit: int) -> list[MediaJob]:
+    """Up to `limit` pictures and documents waiting for a part to come back, oldest first. The
+    recordings that wait for the same reason are the transcriber's."""
+    rows = await pool.fetch(
+        "SELECT mm.chat_id, mm.msg_id, mm.date, mm.type, mm.mime, mm.file_path, mm.sha256, "
+        "mm.size, m.grouped_id FROM message_media mm "
+        "LEFT JOIN messages m ON m.chat_id = mm.chat_id AND m.msg_id = mm.msg_id "
+        "AND m.date = mm.date "
+        "WHERE mm.status = 'deferred' AND mm.error = $1 AND mm.type IN ('photo', 'document') "
+        "AND mm.file_path IS NOT NULL AND mm.sha256 IS NOT NULL "
+        "ORDER BY mm.date, mm.msg_id LIMIT $2",
+        PART_OFFLINE_REASON,
+        limit,
+    )
+    return [
+        MediaJob(
+            chat_id=row["chat_id"],
+            msg_id=row["msg_id"],
+            date=row["date"],
+            media_type=MediaType.parse(row["type"]),
+            file_path=row["file_path"],
+            sha256=row["sha256"],
+            mime=row["mime"],
+            size=row["size"],
+            grouped_id=row["grouped_id"],
+        )
+        for row in rows
+    ]
 
 
 async def description_of(pool: "asyncpg.Pool[Any]", chat_id: int, msg_id: int) -> str | None:

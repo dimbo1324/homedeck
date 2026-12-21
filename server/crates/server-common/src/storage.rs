@@ -27,6 +27,9 @@ pub const FIRST_PART: u32 = 1;
 pub const MAX_PART: u32 = 99;
 pub const PARTS_DIR_VARIABLE: &str = "HOMEDECK_PARTS_DIR";
 pub const DEFAULT_PARTS_DIR: &str = "/data/parts";
+/// The reason stored beside the status `deferred` of a media row whose file is in a part that
+/// is not online: the row waits there, and is taken again when the part is back.
+pub const PART_OFFLINE_REASON: &str = "part_offline";
 
 /// What a part can hold. Each kind has exactly one active part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

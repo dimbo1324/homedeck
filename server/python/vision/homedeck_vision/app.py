@@ -6,7 +6,6 @@ import contextlib
 import os
 import shutil
 from functools import partial
-from pathlib import Path
 
 import pytesseract
 
@@ -18,7 +17,8 @@ from homedeck_common.logging import get_logger
 from homedeck_common.privacy import PgLocalOnly
 from homedeck_common.settings import ServiceEnv
 from homedeck_common.shutdown import install_signal_handlers, run_until_stopped
-from homedeck_vision import __version__
+from homedeck_common.storage import Storage
+from homedeck_vision import __version__, waiting
 from homedeck_vision.config import VisionConfig
 from homedeck_vision.describe import Describer
 from homedeck_vision.handler import VisionHandler, consumer_spec
@@ -49,12 +49,16 @@ async def run() -> int:
     pool = await db.connect_pool(env.postgres(), stop)
     bus = await Bus.connect(env.nats, SERVICE, stop)
     llm = LlmClient(env.litellm_url, env.litellm_key())
+
+    def storage() -> Storage:
+        return Storage.load(env.paths)
+
     pipeline = Pipeline(
         pool=pool,
         bus=bus,
         describer=Describer(llm, PgLocalOnly(pool)),
         config=config,
-        archive=Path(env.paths.archive),
+        storage=storage,
         stop=stop,
     )
     checks = [
@@ -74,6 +78,7 @@ async def run() -> int:
             {
                 "health": health.serve(env.http_addr, checks, stop),
                 "heartbeat": heartbeat.run(db.PgHeartbeat(pool, __version__), SERVICE, stop),
+                "part-wait": waiting.run(pool, pipeline, storage, stop),
                 "media-consumer": run_consumer(
                     bus,
                     consumer_spec(config.concurrency),

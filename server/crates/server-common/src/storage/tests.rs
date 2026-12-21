@@ -680,3 +680,8 @@ fn a_damaged_part_one_file_is_an_error_not_a_default() {
         Err(StorageError::Invalid { .. })
     ));
 }
+
+#[test]
+fn the_waiting_reason_is_the_one_the_python_services_write() {
+    assert_eq!(PART_OFFLINE_REASON, "part_offline");
+}

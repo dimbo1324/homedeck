@@ -99,7 +99,7 @@
         "media_type": { "$ref": "#/$defs/mediaType" },
         "file_path": {
           "type": "string",
-          "description": "Relative to the archive root, '/' separated."
+          "description": "Relative to the archive root, '/' separated; for a file in storage part 2 or later, `p<n>/` in front (docs/storage-parts.md)."
         },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "mime": { "type": ["string", "null"] },

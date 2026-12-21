@@ -20,6 +20,7 @@ FIRST_PART = 1
 MAX_PART = 99
 PARTS_DIR_VARIABLE = "HOMEDECK_PARTS_DIR"
 DEFAULT_PARTS_DIR = "/data/parts"
+PART_OFFLINE_REASON = "part_offline"
 
 Kind = Literal["archive", "backups", "exports"]
 KINDS: tuple[Kind, ...] = ("archive", "backups", "exports")

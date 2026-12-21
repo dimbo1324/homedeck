@@ -2,8 +2,9 @@
 //! the engine reads (spec F-TR-3): mono, 16 kHz, 16-bit WAV. The arguments are the ones
 //! homedeck-transcribe's extraction builds (`media.rs`, `extract_spec`).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
+use server_common::storage::{ResolveError, Storage};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::{EngineConfig, PROBE_TIMEOUT, TOOL_TIMEOUT};
@@ -13,39 +14,25 @@ use crate::process::{self, RunEnd};
 pub(crate) enum MediaError {
     #[error("the recording is missing or is not a plain file")]
     Missing,
+    #[error("part {0}, which holds the recording, is not attached")]
+    PartOffline(u32),
     #[error("the recording could not be converted: {0}")]
     Convert(String),
     #[error("cancelled")]
     Cancelled,
 }
 
-/// A job's `file_path` is relative to the archive root with `/` separators. It is data from
-/// the bus: plain names only, and no link on the way (invariant I7).
-pub(crate) fn resolve(archive_root: &Path, file_path: &str) -> Result<PathBuf, MediaError> {
-    // `Path::components` drops a `.` in the middle, so the raw text is checked first.
-    let plain = file_path
-        .split('/')
-        .all(|part| !part.is_empty() && part != "." && part != "..");
-    if !plain || file_path.contains('\\') || file_path.contains('\0') {
-        return Err(MediaError::Missing);
-    }
-    let mut full = archive_root.to_path_buf();
-    for component in Path::new(file_path).components() {
-        match component {
-            Component::Normal(name) => full.push(name),
-            _ => return Err(MediaError::Missing),
-        }
-        let metadata = std::fs::symlink_metadata(&full).map_err(|_| MediaError::Missing)?;
-        if metadata.file_type().is_symlink() {
-            return Err(MediaError::Missing);
-        }
-    }
-    let metadata = std::fs::symlink_metadata(&full).map_err(|_| MediaError::Missing)?;
-    if metadata.is_file() {
-        Ok(full)
-    } else {
-        Err(MediaError::Missing)
-    }
+/// A job's `file_path` is the part's number (for part 2 and later) and a path under that
+/// part's archive, with `/` separators. It is data from the bus: plain names only, and no link
+/// on the way (invariant I7). A file of a part that is not online is not an error of the file:
+/// the job waits for the part.
+pub(crate) fn resolve(storage: &Storage, file_path: &str) -> Result<PathBuf, MediaError> {
+    storage
+        .resolve_media(file_path)
+        .map_err(|error| match error {
+            ResolveError::PartOffline(number) => MediaError::PartOffline(number),
+            _ => MediaError::Missing,
+        })
 }
 
 /// The length of the recording in seconds, from `ffprobe`; `None` when it cannot say.

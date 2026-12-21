@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use server_common::bus::Bus;
-use server_common::env::{NatsEnv, PostgresEnv};
+use server_common::env::{DataPaths, NatsEnv, PostgresEnv};
 use server_common::events::{MediaJob, MediaType};
 use server_common::secret::SecretString;
+use server_common::storage::{Kind, PartEntry, PartMeta, Registry, media_path};
 use sqlx::PgPool;
 use testcontainers::core::{IntoContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
@@ -117,7 +118,15 @@ impl Env {
             pool: pool.clone(),
             bus: bus.clone(),
             engine,
-            archive,
+            paths: DataPaths {
+                archive,
+                config: dir.path().join("config"),
+                exports: dir.path().join("exports"),
+                backups: dir.path().join("backups"),
+                models: dir.path().join("models"),
+                session: dir.path().join("session"),
+            },
+            parts_root: dir.path().join("parts"),
             server_toml: dir.path().join("server.toml"),
             cancel: CancellationToken::new(),
         });
@@ -150,9 +159,56 @@ printf '{"result":{"language":"ru"},"transcription":[{"text":" привет ми
             .map_or(0, |text| text.lines().count())
     }
 
+    /// Part 2 as the host script opens it, in the registry and on disk; `attached` false leaves
+    /// it in the registry but not mounted, as after a `detach`.
+    pub(super) fn open_part_two(&self, attached: bool) {
+        let root = self.dir.path().join("parts/2");
+        for kind in Kind::ALL {
+            std::fs::create_dir_all(root.join(kind.as_str())).unwrap();
+        }
+        std::fs::create_dir_all(root.join("archive/chat/media")).unwrap();
+        std::fs::create_dir_all(self.dir.path().join("config")).unwrap();
+        PartMeta::new(2, "inst", "2026-12-01T00:00:00Z".parse().unwrap())
+            .write(&root.join("part.json"))
+            .unwrap();
+        let mut registry = Registry::single();
+        registry.installation = "inst".to_string();
+        registry
+            .with_part(PartEntry {
+                number: 2,
+                host_path: "E:/part-2".to_string(),
+                opened_at: "2026-12-01T00:00:00Z".parse().unwrap(),
+                attached,
+            })
+            .unwrap()
+            .write(&self.dir.path().join("config/storage.toml"))
+            .unwrap();
+    }
+
+    /// The disk of part 2 is pulled out: its folder is gone from the container.
+    pub(super) fn pull_part_two(&self) {
+        std::fs::remove_dir_all(self.dir.path().join("parts/2")).unwrap();
+    }
+
+    /// A recording whose file is in part 2 (`recording` makes one in part 1).
+    pub(super) fn recording_in_part_two(&self, msg_id: i64, content: &[u8]) -> MediaJob {
+        let relative = format!("chat/media/{msg_id}.ogg");
+        let folder = self.dir.path().join("parts/2/archive/chat/media");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(format!("{msg_id}.ogg")), content).unwrap();
+        MediaJob {
+            file_path: media_path(2, &relative),
+            ..self.recording_job(msg_id, content, relative)
+        }
+    }
+
     pub(super) fn recording(&self, msg_id: i64, content: &[u8]) -> MediaJob {
         let relative = format!("chat/media/{msg_id}.ogg");
-        std::fs::write(self.worker.archive.join(&relative), content).unwrap();
+        std::fs::write(self.worker.paths.archive.join(&relative), content).unwrap();
+        self.recording_job(msg_id, content, relative)
+    }
+
+    fn recording_job(&self, msg_id: i64, content: &[u8], relative: String) -> MediaJob {
         MediaJob {
             chat_id: -1001,
             msg_id,
