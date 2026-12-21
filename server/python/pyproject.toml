@@ -20,6 +20,7 @@ dev = [
     "asyncpg-stubs>=0.30",
     "pytest-cov>=6.0",
     "hypothesis>=6.120",
+    "jsonschema>=4.23",
     "respx>=0.22",
     "testcontainers[postgres,nats]>=4.9",
     "fakeredis>=2.26",
