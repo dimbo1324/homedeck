@@ -26,8 +26,8 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 - [+] The spending guard: daily token limits, a warning when the free chain is exhausted
 - [+] Container memory limits and the light mode
 - [+] Retention in one section of the settings
-- [ ] A version and "what's new"; secret reminders; the export to Markdown
-- [ ] The table of what works without what
+- [+] A version and "what's new"; secret reminders; the export to Markdown
+- [+] The table of what works without what
 
 ## Contract gaps
 
@@ -42,6 +42,6 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 
 ## Completion
 
-- [ ] Every delivery read by the lead; merged into `feat/server-next`; pushed
-- [ ] The handoff lists what is unbuilt and where to look first; the desktop pointer updated
-- [ ] Checklist filled with `+`/`-`; report to the owner (Russian)
+- [+] (the code that deletes, moves or refuses was read line by line, the rest in part) Every delivery read by the lead; merged into `feat/server-next`; pushed
+- [+] The handoff lists what is unbuilt and where to look first; the desktop pointer updated
+- [+] Checklist filled with `+`/`-`; report to the owner (Russian)

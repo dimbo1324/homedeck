@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use serde_json::Value;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ChatInfo {
     pub(super) chat_id: i64,
@@ -24,9 +26,45 @@ pub(super) struct Sources {
     pub(super) private: bool,
 }
 
+/// A chat the database does not know counts as private, as everywhere in the system.
 pub(super) fn of_chat_ids(chat_ids: impl IntoIterator<Item = i64>, chats: &[ChatInfo]) -> Sources {
     let wanted: BTreeSet<i64> = chat_ids.into_iter().collect();
-    collect(chats.iter().filter(|chat| wanted.contains(&chat.chat_id)))
+    let mut sources = collect(chats.iter().filter(|chat| wanted.contains(&chat.chat_id)));
+    sources.private |= wanted
+        .iter()
+        .any(|id| chats.iter().all(|chat| chat.chat_id != *id));
+    sources
+}
+
+/// The chats a digest's shown items were made from. A digest never links to a private chat, so
+/// the links alone would call such a digest public; they only add the names of an item the
+/// owner wrote into the text, which has no `chat_ids`.
+pub(super) fn of_digest_items(items: &Value, chats: &[ChatInfo]) -> Sources {
+    let shown = || {
+        items
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|item| item.get("removed").and_then(Value::as_bool) != Some(true))
+    };
+    let list = |item: &Value, key: &str| -> Vec<Value> {
+        item.get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let ids: Vec<i64> = shown()
+        .flat_map(|item| list(item, "chat_ids"))
+        .filter_map(|id| id.as_i64())
+        .collect();
+    let links: Vec<Value> = shown().flat_map(|item| list(item, "links")).collect();
+    let by_id = of_chat_ids(ids, chats);
+    let by_link = of_links(links.iter().filter_map(Value::as_str), chats);
+    let names: BTreeSet<String> = by_id.names.into_iter().chain(by_link.names).collect();
+    Sources {
+        names: names.into_iter().collect(),
+        private: by_id.private || by_link.private,
+    }
 }
 
 pub(super) fn of_links<'a>(

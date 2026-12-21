@@ -206,3 +206,25 @@ async fn a_note_an_older_part_already_holds_is_not_written_again() {
     let edited = write_all(active.path(), &read, vec![entry("2026-12-21_1.md", "two")]).await;
     assert_eq!((edited.written, edited.unchanged, edited.failed), (1, 0, 0));
 }
+
+#[test]
+fn a_digest_made_from_a_private_chat_is_private_though_it_links_to_nothing() {
+    let chats = [
+        chat(1, "Open", Some("open_chat"), false),
+        chat(2, "Hidden", None, true),
+    ];
+    let made_from = |ids: serde_json::Value, removed: bool| {
+        serde_json::json!([
+            { "no": 1, "links": ["https://t.me/open_chat/5"], "chat_ids": [1] },
+            { "no": 2, "links": [], "chat_ids": ids, "removed": removed },
+        ])
+    };
+    let private = sources::of_digest_items(&made_from(serde_json::json!([2]), false), &chats);
+    assert_eq!(private.names, ["Hidden", "Open"]);
+    assert!(private.private);
+    let removed = sources::of_digest_items(&made_from(serde_json::json!([2]), true), &chats);
+    assert_eq!(removed.names, ["Open"]);
+    assert!(!removed.private);
+    let unknown = sources::of_digest_items(&made_from(serde_json::json!([77]), false), &chats);
+    assert!(unknown.private);
+}

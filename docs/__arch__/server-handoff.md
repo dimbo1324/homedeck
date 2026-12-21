@@ -14,7 +14,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > Commit small, end the subject with `[skip ci]`, say `(unbuilt)` in it while that is true, never push to
 > `main` without the owner's word, and leave this file true when you stop (the desktop session writes it).
 
-**State as of 2026-12-21T17:40-03:00 (one subagent is writing the Markdown export).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T17:50-03:00 (nobody is writing; two sessions are prepared, see `sessions/README.md`).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -34,12 +34,9 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 - The code is `server/`: its own Cargo workspace, and a uv workspace in `server/python`.
 - `main`: what the owner merged. `feat/server-next`: the integration branch of the unbuilt work,
   checked out in `.claude/worktrees/homedeck-server-patches-4ac589`.
-- One part branch is open: `feat/next-upkeep`, in `.claude/worktrees/next-upkeep` (the Markdown export
-  and its doors, `docs/degradation.md`, a few missing lines of `logging.md` and the runbook). All the
-  others (`next-report-tests`, `next-doctor`, `next-answers`, `next-storage`, `next-contracts`) are
-  merged and their worktrees removed. `git log feat/server-next..feat/next-upkeep` says what is not
-  merged yet. Migrations 0005 to 0010 are all in use; the next number is 0011. **Three subagents at
-  once** (owner, 2026-12-21, evening): they share the usage limit.
+- No part branch is open. The next work goes on in two folders beside the repository:
+  `homedeck-server-rust` (`feat/server-next`) and `homedeck-server-python` (`feat/server-python`), as
+  `sessions/README.md` says. Migrations 0005 to 0010 are in use; the next number is 0011.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -161,7 +158,7 @@ registry are on its disk. Look first at: `collector/src/switch/tests.rs` (a cras
 `indexer/src/it/parts.rs`, the `WHERE` of the two upserts, `startup.rs`, `hdctl`'s `storage/join.rs`. No
 test runs the whole switch of the control API against a collector.
 
-**Upkeep** (complete but for the export): `mem_limit` for every container and `deploy/machines/light.env`;
+**Upkeep** (complete): `mem_limit` for every container and `deploy/machines/light.env`;
 `[retention]` with a daily job, and `hd_rebuild_aux` in `0008_upkeep.sql`, so a removed transcript leaves
 the search too; the version (`server_common::version`), `server/CHANGELOG.md` and the bot's "what's new"
 (`release_notes.py`); `[secrets]` and the daily `secrets_check`. Look first at `secret_watch/litellm.rs`:
@@ -179,9 +176,8 @@ UPDATE … WHERE` in `server-digest/src/store.rs` and the `GROUP BY 1, 2, 4` in 
 
 ## What is left to write
 
-1. On `feat/next-upkeep`: the Markdown export (Q73 item 16: `POST /v1/export/markdown`, `hdctl export`, the
-   bot's `/export`, a job that is off by default), `docs/degradation.md` (item 12), the lines of
-   `logging.md` and the runbook for `retention`, `secrets_check` and the `secret_*` alerts.
+1. The Markdown export (`control-api/src/markdown_export/`) writes a report as a block of JSON: render
+   the morning and the weekly report as text, the way `hdctl report` does.
 2. The Postgres tablespace of a part on a **Linux** host (`hdctl storage switch <n> --only database`);
    on Windows it is impossible, and the way there is in the runbook.
 3. Small: an integration test of `secret_watch::pass`; `docs/backups.md` does not say that backups may be

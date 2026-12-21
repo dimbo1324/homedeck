@@ -78,18 +78,6 @@ pub(super) async fn digests(
         .collect())
 }
 
-fn item_links(items: &Value) -> Vec<&str> {
-    items
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|item| item.get("removed").and_then(Value::as_bool) != Some(true))
-        .filter_map(|item| item.get("links").and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect()
-}
-
 fn digest_rating(up: i64, down: i64) -> Option<&'static str> {
     match (up, down) {
         (0, 0) => None,
@@ -101,7 +89,7 @@ fn digest_rating(up: i64, down: i64) -> Option<&'static str> {
 
 fn digest_entry(row: DigestRow, zone: &TimeZone, chats: &[ChatInfo]) -> Entry {
     let created = from_db(row.created_at);
-    let sources = sources::of_links(item_links(&row.items), chats);
+    let sources = sources::of_digest_items(&row.items, chats);
     let date = moment(created, zone);
     let front = Front {
         kind: "digest",
