@@ -13,6 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 server-common.workspace = true
+# The archive format for the invented chat of `hdctl check`, and the volumes and sockets of
+# this machine for `hdctl doctor`; both already build in this workspace.
+homedeck-chats.workspace = true
+homedeck-system.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
 clap.workspace = true
