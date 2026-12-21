@@ -31,7 +31,7 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 
 ## Contract gaps
 
-- [ ] `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`,
+- [+] `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`,
       `SearchHit.link_public`, a multimodal `ChatMessage` in Python, `deferred` in `/media`, the
       digest's heading, a repeated digest build; `CRISPASR_REF` pinned
 

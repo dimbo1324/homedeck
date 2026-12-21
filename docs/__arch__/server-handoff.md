@@ -45,12 +45,12 @@ model is not downloaded), transcriber (no speech models), the ops profile.
   | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard being written (gamma) |
   | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged; steps 2 to 4 being written (beta) |
   | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
-  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | being written (the lead) |
+  | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | done, merged; its worktree is removed |
 
   All but `feat/next-doctor` stand at the tip of `feat/server-next`.
   `git log feat/server-next..feat/next-<name>` says what a branch holds. Migration numbers are
   given out so that the branches do not clash: 0006 ratings, 0007 spending, 0008 upkeep, 0009
-  storage. **Three subagents at once** (owner, 2026-12-21, evening; it was two before): they share the usage limit.
+  storage, 0010 the digest's job id (merged). **Three subagents at once** (owner, 2026-12-21, evening; it was two before): they share the usage limit.
 - Rules: `server/docs/conventions.md` (with the owner's requirements Q72 and Q73),
   `server/docs/logging.md`, `server/docs/architecture.md`; the specification is
   `server/docs/SPEC.md`.
@@ -156,6 +156,15 @@ clap's `#[value(name = "none")]`.
 online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
 then delete nothing. Look first at the `toml` round trip of `jiff::Timestamp`.
 
+**Contract gaps** (complete, with tests): the sign-in steps now leave the collector in the words the
+bot and `hdctl` wait for (`code_sent`, `password_needed`, `signed_in`, `failed`; before this they
+were `need_code`, …, so no sign-in could have finished), with `wait_seconds`; `CheckIssueWire.repaired`;
+`DigestModeUpdate` and `SettingsPatch.confirm`; `SearchHit.link_public`; pictures in Python's
+`ChatMessage`; the reason of `deferred` media; `DigestView.title`, and an edit that drops the heading
+keeps the stored one; `digests.job_id` (migration 0010), so a job delivered again, or retried after a
+failure, goes on with its own row; CrispASR pinned to `v0.8.61`. Look first at `ON CONFLICT (job_id) DO
+UPDATE … WHERE` in `server-digest/src/store.rs` and the `GROUP BY 1, 2, 4` in `routes/media.rs`.
+
 ## Where each piece stopped
 
 Take them up in this order, at most three at once; each brief names the branch and the section of
@@ -181,7 +190,7 @@ this file.
    Unverified: `jiff::fmt::rfc2822::parse`, `TimeZone::iana_name`, the named pipe client.
 3. **`feat/next-answers`**: the spending guard (item 3 below), migration `0007`.
 4. **`feat/next-storage`**: steps 2 to 8 of the design.
-5. **`feat/next-upkeep`** and **`feat/next-contracts`**: items 4 to 7 and 9 below.
+5. **`feat/next-upkeep`**: items 4 to 7 below.
 
 ## What is left to write
 
@@ -215,7 +224,7 @@ In this order; one item, one branch or a few commits. Each is specified in
    and told to the owner; the code follows it in eight steps (shared module; the collector's
    switch; the indexer; transcriber and vision; the control API; the doors; `storage.ps1`;
    documents). The rule that matters most: a part that is not online never causes a deletion.
-9. The contract gaps listed under "Next, in order".
+9. The contract gaps: **written, unbuilt, merged**.
 
 ## Designing and reviewing against Q72 and Q73
 
@@ -242,10 +251,7 @@ In this order; one item, one branch or a few commits. Each is specified in
    the whole path: a voice message transcribed, a question answered with citations, a digest.
    `server/deploy/smoke/invented_archive.py` writes the invented chat; the check itself is still
    by hand (Q73, item 7, makes it one command).
-3. Contract gaps: `wait_seconds` in `CollectorReply::Login`, `CheckIssueWire.repaired`, `confirm`
-   in `DigestModeView`/`SettingsPatch`, `SearchHit.link_public`, a multimodal `ChatMessage` in
-   Python, the `deferred` status in `/media`, the digest's heading, a repeated digest build
-   creating a new row.
+3. Contract gaps: written, see "Unbuilt".
 4. Q72, what is left: disk watch and storage in parts (the largest; containers see only what is
    mounted, so moving to a new disk means recreating them with another mount), cleanup buttons,
    a check that video notes are really transcribed.
@@ -285,7 +291,7 @@ In this order; one item, one branch or a few commits. Each is specified in
   listed in `[mcp] allowed_hosts` of `server.toml`, or MCP answers 403.
 - An image that builds may still not run: CrispASR built, and missed its libraries. Run the
   program inside the image before calling it done.
-- CrispASR is cloned from its `main` (`CRISPASR_REF`): pin it to a release.
+- CrispASR is pinned (`CRISPASR_REF`); after raising it, run the program inside the image.
 - The pre-commit hook is not installed in a worktree: format by hand.
 - A patch for `git apply` written by Python on Windows needs `newline=""`.
 - `AGENTS.md` is within 60 bytes of its budget: a longer rule goes into an extended module.
