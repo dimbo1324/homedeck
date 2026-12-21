@@ -96,8 +96,14 @@ async fn summarize(ctx: &ToolContext, row: &LinkRow, chats: &[i64]) -> Option<St
         tags: vec!["service:agent".to_string(), "task:link_summary".to_string()],
         ..ChatRequest::default()
     };
-    let response = match ctx.env.llm.chat(alias, request).await {
-        Ok(response) => response,
+    let local_model = server_common::machine::current().local_model;
+    let response = match ctx
+        .env
+        .llm
+        .chat_degrading(alias, request, local_model)
+        .await
+    {
+        Ok((response, _)) => response,
         Err(error) => {
             tracing::warn!(%error, url_hash = %row.url_hash, "link summary failed");
             return None;

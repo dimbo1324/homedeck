@@ -196,6 +196,22 @@ impl LlmClient {
         }
     }
 
+    /// [`chat_json`](Self::chat_json) with the step down of [`chat_degrading`](Self::chat_degrading).
+    pub async fn chat_json_degrading<T: serde::de::DeserializeOwned>(
+        &self,
+        alias: CheckedAlias,
+        mut request: ChatRequest,
+        local_model: bool,
+    ) -> Result<(T, ChatResponse)> {
+        request.json = true;
+        let (response, _) = self.chat_degrading(alias, request, local_model).await?;
+        let text = strip_fence(response.text());
+        let value = serde_json::from_str(text).map_err(|error| {
+            CommonError::Llm(format!("the model's JSON did not parse: {error}"))
+        })?;
+        Ok((value, response))
+    }
+
     async fn counted(&self, alias: CheckedAlias, request: ChatRequest) -> Result<ChatResponse> {
         let prompt_estimate = estimate_prompt_tokens(&request);
         let outcome = self.send(alias, request, prompt_estimate).await;

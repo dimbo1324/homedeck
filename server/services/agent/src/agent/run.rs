@@ -156,7 +156,12 @@ pub(super) async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
             tags: tags.clone(),
             ..ChatRequest::default()
         };
-        let response = ctx.env.llm.chat(alias, request).await?;
+        let (response, used) = ctx
+            .env
+            .llm
+            .chat_degrading(alias, request, input.local_model)
+            .await?;
+        alias = used;
         let calls = response.message.tool_calls.clone().unwrap_or_default();
         if calls.is_empty() {
             let text = response.text().to_string();
@@ -186,7 +191,12 @@ pub(super) async fn run(input: RunInput<'_>) -> Result<RunOutput, AgentError> {
         tags,
         ..ChatRequest::default()
     };
-    let response = ctx.env.llm.chat(alias, request).await?;
+    let (response, used) = ctx
+        .env
+        .llm
+        .chat_degrading(alias, request, input.local_model)
+        .await?;
+    alias = used;
     let text = response.text().to_string();
     finish(&text, response.model, tool_calls, seen, alias)
 }

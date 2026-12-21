@@ -61,3 +61,12 @@ fn common_errors_map_to_their_kind() {
         DigestError::Invalid(_)
     ));
 }
+
+#[test]
+fn a_refused_paid_call_is_a_model_gateway_failure_with_the_reason() {
+    let refusal = server_common::spending::Refusal::CountUnreadable {
+        alias: "smart".into(),
+    };
+    let error = DigestError::from(CommonError::Spending(refusal));
+    assert!(matches!(&error, DigestError::Llm(reason) if reason.contains("could not be read")));
+}
