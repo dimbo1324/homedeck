@@ -11,14 +11,15 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use rmcp::model::{
-    CallToolRequestParam, CallToolResult, Content, Implementation, ListToolsResult,
-    PaginatedRequestParam, ServerCapabilities, ServerInfo, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use serde_json::{Value, json};
+use server_common::config::McpConfig;
 use server_tools::privacy::Aliases;
 use server_tools::{ToolContext, ToolEnv, ToolRegistry};
 use tower::Layer;
@@ -65,34 +66,28 @@ impl McpTools {
 }
 
 impl ServerHandler for McpTools {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         let mut implementation = Implementation::from_build_env();
         implementation.name = "homedeck-agent".to_string();
         implementation.version = env!("CARGO_PKG_VERSION").to_string();
-        ServerInfo {
-            capabilities: ServerCapabilities::builder().enable_tools().build(),
-            server_info: implementation,
-            instructions: Some(INSTRUCTIONS.to_string()),
-            ..Default::default()
-        }
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(implementation)
+            .with_instructions(INSTRUCTIONS)
     }
 
     async fn list_tools(
         &self,
-        _request: Option<PaginatedRequestParam>,
+        _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        Ok(ListToolsResult {
-            tools: self.tools.as_ref().clone(),
-            next_cursor: None,
-        })
+        Ok(ListToolsResult::with_all_items(self.tools.as_ref().clone()))
     }
 
     async fn call_tool(
         &self,
-        request: CallToolRequestParam,
+        request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
+    ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
         if !self.registry.contains(&name) {
             return Err(McpError::invalid_params(
@@ -116,12 +111,21 @@ impl ServerHandler for McpTools {
             tracing::warn!(%error, "an MCP call was not audited");
         }
         Ok(match result {
-            Ok(outcome) => CallToolResult::success(vec![Content::text(outcome.value.to_string())]),
-            Err(error) => CallToolResult::error(vec![Content::text(
+            Ok(outcome) => {
+                CallToolResult::success(vec![ContentBlock::text(outcome.value.to_string())])
+            }
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(
                 json!({ "error": error.code(), "message": error.to_string() }).to_string(),
             )]),
-        })
+        }
+        .into())
     }
+}
+
+fn server_config(mcp: &McpConfig) -> StreamableHttpServerConfig {
+    StreamableHttpServerConfig::default()
+        .with_allowed_hosts(mcp.allowed_hosts.iter().map(|host| host.trim()))
+        .with_allowed_origins(mcp.allowed_origins.iter().map(|origin| origin.trim()))
 }
 
 pub(crate) fn router(
@@ -129,12 +133,13 @@ pub(crate) fn router(
     registry: Arc<ToolRegistry>,
     aliases: Arc<Mutex<Aliases>>,
     bearer: Bearer,
+    mcp: &McpConfig,
 ) -> Router {
     let handler = McpTools::new(env, registry, aliases);
     let service = StreamableHttpService::new(
         move || Ok(handler.clone()),
         LocalSessionManager::default().into(),
-        StreamableHttpServerConfig::default(),
+        server_config(mcp),
     );
     let guarded = from_fn_with_state(bearer, require).layer(service);
     Router::new().nest_service("/mcp", guarded)

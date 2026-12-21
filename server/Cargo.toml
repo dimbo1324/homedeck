@@ -80,7 +80,7 @@ reqwest = { version = "0.12", default-features = false, features = [
 ] }
 ureq = { version = "3", default-features = false, features = ["json"] }
 # MCP over Streamable HTTP (agent). Licence to be confirmed by `cargo deny` before release.
-rmcp = { version = "0.8", features = [
+rmcp = { version = "3.9", default-features = false, features = [
   "server",
   "macros",
   "transport-streamable-http-server",

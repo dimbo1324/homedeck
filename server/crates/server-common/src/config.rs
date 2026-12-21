@@ -20,6 +20,7 @@ pub struct ServerConfig {
     pub linker: LinkerConfig,
     pub search: SearchConfig,
     pub agent: AgentConfig,
+    pub mcp: McpConfig,
     pub schedules: Vec<ScheduleOverride>,
     pub logging: crate::logging::LoggingConfig,
 }
@@ -52,6 +53,16 @@ impl ServerConfig {
                 "owner.timezone `{}` is not an IANA zone",
                 self.owner.timezone
             )));
+        }
+        if self
+            .mcp
+            .allowed_hosts
+            .iter()
+            .all(|host| host.trim().is_empty())
+        {
+            return Err(CommonError::Config(
+                "mcp.allowed_hosts must name at least one host".to_string(),
+            ));
         }
         if !(0.0..=1.0).contains(&self.relevance.threshold) {
             return Err(CommonError::Config(
@@ -319,6 +330,28 @@ impl Default for AgentConfig {
             tool_output_token_budget: 6000,
             answer_cache_similarity: 0.92,
             answer_cache_hours: 24,
+        }
+    }
+}
+
+/// Who may reach the agent's MCP endpoint by name. The `Host` header is checked against
+/// `allowed_hosts` (a DNS-rebinding guard); an empty list would switch the check off, so it
+/// is refused at load. An entry without a port matches any port. `allowed_origins` stays
+/// empty for clients that are not browsers; when set, a request carrying `Origin` must match.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct McpConfig {
+    pub allowed_hosts: Vec<String>,
+    pub allowed_origins: Vec<String>,
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self {
+            allowed_hosts: ["localhost", "127.0.0.1", "::1", "agent"]
+                .map(String::from)
+                .to_vec(),
+            allowed_origins: Vec::new(),
         }
     }
 }

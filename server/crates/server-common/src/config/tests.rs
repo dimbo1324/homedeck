@@ -126,3 +126,28 @@ fn schedule_overrides_are_read() {
     assert_eq!(config.schedules[0].enabled, Some(false));
     assert_eq!(config.schedules[0].cron, None);
 }
+
+#[test]
+fn the_mcp_hosts_default_to_loopback_and_the_service_name() {
+    let config = ServerConfig::default();
+    assert_eq!(
+        config.mcp.allowed_hosts,
+        vec!["localhost", "127.0.0.1", "::1", "agent"]
+    );
+    assert!(config.mcp.allowed_origins.is_empty());
+}
+
+#[test]
+fn the_mcp_hosts_can_be_set_and_cannot_be_emptied() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "[mcp]\nallowed_hosts = [\"hd.tail.ts.net\"]\n");
+    let config = ServerConfig::load(&path).unwrap();
+    assert_eq!(config.mcp.allowed_hosts, vec!["hd.tail.ts.net"]);
+    for text in [
+        "[mcp]\nallowed_hosts = []\n",
+        "[mcp]\nallowed_hosts = [\" \"]\n",
+    ] {
+        let path = write(&dir, text);
+        assert!(ServerConfig::load(&path).is_err());
+    }
+}

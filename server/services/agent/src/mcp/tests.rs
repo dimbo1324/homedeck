@@ -79,6 +79,7 @@ async fn the_endpoint_needs_the_mcp_token_and_answers_an_initialise_request() {
         world.registry.clone(),
         Arc::new(Mutex::new(Aliases::default())),
         Bearer::new(SecretString::new("mcp-test-token")),
+        &McpConfig::default(),
     );
     let initialise = serde_json::json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -89,6 +90,7 @@ async fn the_endpoint_needs_the_mcp_token_and_answers_an_initialise_request() {
         let mut builder = Request::builder()
             .method("POST")
             .uri("/mcp")
+            .header("host", "localhost:8080")
             .header("content-type", "application/json")
             .header("accept", "application/json, text/event-stream");
         if let Some(token) = token {
@@ -122,4 +124,70 @@ async fn the_endpoint_needs_the_mcp_token_and_answers_an_initialise_request() {
             .status(),
         StatusCode::OK
     );
+}
+
+fn with_host(host: &str, token: Option<&str>) -> Request<Body> {
+    let initialise = serde_json::json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": { "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": { "name": "test", "version": "1" } }
+    })
+    .to_string();
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("host", host)
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream");
+    if let Some(token) = token {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    builder.body(Body::from(initialise)).unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn a_foreign_host_is_refused_and_the_usual_ones_are_accepted() {
+    let world = start().await;
+    let config = McpConfig {
+        allowed_hosts: vec!["localhost".into(), "agent".into(), "100.64.0.7".into()],
+        allowed_origins: Vec::new(),
+    };
+    let router = router(
+        world.env.clone(),
+        world.registry.clone(),
+        Arc::new(Mutex::new(Aliases::default())),
+        Bearer::new(SecretString::new("mcp-test-token")),
+        &config,
+    );
+    let status = |host: &'static str, token: Option<&'static str>| {
+        let router = router.clone();
+        async move {
+            router
+                .oneshot(with_host(host, token))
+                .await
+                .unwrap()
+                .status()
+        }
+    };
+    for host in ["localhost:8080", "agent:8080", "100.64.0.7:8090"] {
+        assert_eq!(status(host, Some("mcp-test-token")).await, StatusCode::OK);
+    }
+    for host in ["evil.example", "evil.example:8080", "127.0.0.1:8080"] {
+        assert_eq!(
+            status(host, Some("mcp-test-token")).await,
+            StatusCode::FORBIDDEN
+        );
+    }
+    assert_eq!(status("evil.example", None).await, StatusCode::UNAUTHORIZED);
+}
+
+#[test]
+fn the_default_hosts_cover_the_loopback_names_and_the_service_name() {
+    let hosts = McpConfig::default().allowed_hosts;
+    for name in ["localhost", "127.0.0.1", "::1", "agent"] {
+        assert!(hosts.iter().any(|host| host == name), "{name}");
+    }
+    let built = server_config(&McpConfig::default());
+    assert_eq!(built.allowed_hosts, hosts);
+    assert!(built.allowed_origins.is_empty());
 }
