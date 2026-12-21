@@ -332,7 +332,10 @@ there; `/storage` in the bot shows the same.
 If the switch answers `timeout`, the collector may still be copying and writes the registry
 itself when it ends: wait, then look at `hdctl storage list`; do not run it again at once.
 
-**A disk was pulled out (or died).** The containers that mounted it do not start. On the host run
+**A disk was pulled out (or died).** The containers that mounted it do not start
+(`mkdir E:\homedeck-part-2: The system cannot find the path specified`). If the disk is there and only
+the folder is gone, they do start, over an empty folder Docker makes: the part counts as away. In both
+cases, on the host run
 `storage.ps1 refresh`: it leaves the missing part out of `compose.storage.yaml` and starts
 everything. Search, answers and digests go on, since they live in Postgres. What waits: media
 not yet transcribed or described (rows `deferred`, reason `part_offline`, taken up again by

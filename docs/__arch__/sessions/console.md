@@ -1,7 +1,7 @@
 # Console session
 
-**Now** (2026-12-21T18:18-03:00): waiting for the stack (your step 5) to walk the runbook on it. One container of a few
-seconds is in line for `heavy.lock`: what Docker does with a drive that is not there.
+**Now** (2026-12-21T18:19-03:00): waiting for the stack (your step 5) to walk the runbook on it, and for the code of the
+`disk_freed` alert. Nothing of mine is in line for `heavy.lock`.
 
 **Ready** (up to 85742d8, on top of your 42ba886):
 
