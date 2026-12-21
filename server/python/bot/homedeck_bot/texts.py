@@ -427,6 +427,7 @@ REPORT_REASONS: Final = {
     "queue_backlog": "Очередь {subject} копится: {value} в ожидании.",
     "model_failures": "Модель {subject} часто отвечает ошибкой: {value}.",
     "collection_stopped": "Сбор сообщений остановлен.",
+    "part_offline": "Диск части хранилища {subject} не подключён: его файлы ждут.",
 }
 REPORT_OBSERVATIONS: Final = {
     "too_little_history": "Данных пока мало для сравнения: нужна хотя бы неделя с половиной.",

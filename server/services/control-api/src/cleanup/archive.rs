@@ -17,15 +17,29 @@ use crate::state::AppState;
 /// Deleting a large archive takes a while, and the facade is stopped and started around it.
 pub(crate) const WIPE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
+/// Chat folders and bytes of the archive in every online part; a part that is not attached
+/// is not counted (the plan names it as staying).
 pub(crate) async fn measure(state: &AppState) -> Result<Counts, CleanupError> {
-    let root: PathBuf = state.env.paths.archive.clone();
+    let storage = crate::storage::load(state)
+        .await
+        .map_err(|error| match error {
+            crate::storage::StorageApiError::Registry(inner) => CleanupError::Registry(inner),
+            other => CleanupError::Task(other.to_string()),
+        })?;
+    let roots: Vec<PathBuf> = storage
+        .online_dirs(server_common::storage::Kind::Archive)
+        .into_iter()
+        .map(|(_, dir)| dir)
+        .collect();
     tokio::task::spawn_blocking(move || {
         let mut counts = Counts::default();
-        let folders = iter_chat_folders(&root)
-            .map_err(|_| std::io::Error::other("the archive could not be listed"))?;
-        for folder in folders {
-            counts.items += 1;
-            counts.bytes = counts.bytes.saturating_add(tree_stats(&folder)?.bytes);
+        for root in roots {
+            let folders = iter_chat_folders(&root)
+                .map_err(|_| std::io::Error::other("the archive could not be listed"))?;
+            for folder in folders {
+                counts.items += 1;
+                counts.bytes = counts.bytes.saturating_add(tree_stats(&folder)?.bytes);
+            }
         }
         Ok::<_, std::io::Error>(counts)
     })

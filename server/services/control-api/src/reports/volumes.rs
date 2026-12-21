@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 
 use server_common::api::VolumeFigure;
 use server_common::env::DataPaths;
+use server_common::storage::Storage;
 
 use crate::diskinfo;
+use crate::storage::roots;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reading {
@@ -59,6 +61,44 @@ pub(crate) fn folders(paths: &DataPaths) -> Vec<(&'static str, PathBuf)> {
         ("models", paths.models.clone()),
         ("session", paths.session.clone()),
     ]
+}
+
+/// A role name for a sealed part's disk: `part2`, `part3`, … (the roles are fixed words, so
+/// numbers beyond the table share `parts`).
+fn part_role(number: u32) -> &'static str {
+    const ROLES: [&str; 16] = [
+        "part1", "part2", "part3", "part4", "part5", "part6", "part7", "part8", "part9", "part10",
+        "part11", "part12", "part13", "part14", "part15", "part16",
+    ];
+    usize::try_from(number)
+        .ok()
+        .and_then(|number| number.checked_sub(1))
+        .and_then(|index| ROLES.get(index))
+        .copied()
+        .unwrap_or("parts")
+}
+
+/// The folders to look at with the registry in hand: the data folders as written now (the
+/// active part's archive, backups and exports), and the disk of every other online part, so
+/// that a disk that is only read from is not forgotten.
+pub(crate) fn folders_with_parts(
+    paths: &DataPaths,
+    storage: &Storage,
+) -> Vec<(&'static str, PathBuf)> {
+    let shown = roots::effective(paths, storage);
+    let mut found = folders(&shown);
+    for number in storage.online_parts() {
+        let Some(dirs) = storage.dirs(number) else {
+            continue;
+        };
+        let written_now = [&shown.archive, &shown.backups, &shown.exports]
+            .iter()
+            .any(|dir| **dir == dirs.archive || **dir == dirs.backups || **dir == dirs.exports);
+        if !written_now {
+            found.push((part_role(number), dirs.archive));
+        }
+    }
+    found
 }
 
 /// One volume per device, in the order of the first role found on it.
@@ -115,7 +155,19 @@ async fn read(role: &'static str, path: PathBuf) -> Option<Reading> {
 /// call is left out, not reported as empty.
 pub(crate) async fn measure(paths: &DataPaths) -> Vec<Volume> {
     let mut readings = Vec::new();
-    for (role, path) in folders(paths) {
+    let wanted = {
+        let paths = paths.clone();
+        tokio::task::spawn_blocking(move || match roots::load(&paths) {
+            Ok(storage) => folders_with_parts(&paths, &storage),
+            Err(error) => {
+                tracing::warn!(%error, "the storage registry cannot be read; only the data folders are measured");
+                folders(&paths)
+            }
+        })
+        .await
+        .unwrap_or_default()
+    };
+    for (role, path) in wanted {
         if let Some(reading) = read(role, path).await {
             readings.push(reading);
         }

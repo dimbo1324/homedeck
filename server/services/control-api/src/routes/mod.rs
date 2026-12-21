@@ -12,6 +12,7 @@ mod media;
 mod reports;
 mod settings;
 pub(crate) mod status;
+mod storage;
 pub(crate) mod usage;
 
 use axum::Router;
@@ -103,6 +104,9 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/cleanup", get(cleanup::overview))
         .route("/v1/cleanup/prepare", post(cleanup::prepare))
         .route("/v1/cleanup/run", post(cleanup::run))
+        .route("/v1/storage", get(storage::overview))
+        .route("/v1/storage/switch/prepare", post(storage::prepare))
+        .route("/v1/storage/switch/run", post(storage::run))
         .route("/v1/audit", post(audit::record))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),

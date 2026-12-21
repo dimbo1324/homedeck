@@ -14,6 +14,7 @@ use server_common::api::{
 };
 use server_common::logging::{note, observe};
 use server_common::process;
+use server_common::storage::Kind as StorageKind;
 use server_db::settings::{self, keys};
 
 use self::error::{Reason, StepFailure};
@@ -84,6 +85,7 @@ pub(crate) async fn prepare(
             .collect(),
         needs_phrase,
         phrase: needs_phrase.then(|| CLEANUP_PHRASE.to_string()),
+        offline_parts: offline_parts(state).await,
     })
 }
 
@@ -167,6 +169,7 @@ async fn execute(state: &AppState, caller: &Caller, ordered: &[CleanupTarget]) -
         outcome: outcome.to_string(),
         steps,
         took_s: started.elapsed().as_secs_f64(),
+        offline_parts: offline_parts(state).await,
     }
 }
 
@@ -228,38 +231,99 @@ async fn remove(
             Ok(removed)
         }
         CleanupTarget::Database => database::run(state).await,
-        CleanupTarget::Backups => empty_folder(kind_root(state, Kind::Postgres)).await,
+        CleanupTarget::Backups => {
+            empty_folders(online_roots(state, StorageKind::Backups, Some(Kind::Postgres)).await?)
+                .await
+        }
         CleanupTarget::Logs => {
-            let removed = empty_folder(kind_root(state, Kind::Logs)).await?;
+            let removed =
+                empty_folders(online_roots(state, StorageKind::Backups, Some(Kind::Logs)).await?)
+                    .await?;
             settings::set(&state.pool, keys::LOG_ARCHIVE_UNTIL, &Timestamp::now())
                 .await
                 .map_err(|error| StepFailure::new(Reason::Database, error))?;
             Ok(removed)
         }
-        CleanupTarget::Exports => empty_folder(state.env.paths.exports.clone()).await,
+        CleanupTarget::Exports => {
+            empty_folders(online_roots(state, StorageKind::Exports, None).await?).await
+        }
     }
 }
 
-fn kind_root(state: &AppState, kind: Kind) -> PathBuf {
-    state.env.paths.backups.join(kind.directory())
+/// The folders of one kind in every online part. A part that is not attached has none to
+/// offer: what it holds stays, and the plan and the result say so (`offline_parts`).
+async fn online_roots(
+    state: &AppState,
+    kind: StorageKind,
+    backup_kind: Option<Kind>,
+) -> Result<Vec<PathBuf>, CleanupError> {
+    let storage = crate::storage::load(state)
+        .await
+        .map_err(|error| match error {
+            crate::storage::StorageApiError::Registry(inner) => CleanupError::Registry(inner),
+            other => CleanupError::Task(other.to_string()),
+        })?;
+    Ok(storage
+        .online_dirs(kind)
+        .into_iter()
+        .map(|(_, dir)| backup_kind.map_or(dir.clone(), |sub| dir.join(sub.directory())))
+        .collect())
 }
 
-async fn empty_folder(root: PathBuf) -> Result<Counts, StepFailure> {
-    Ok(tokio::task::spawn_blocking(move || files::empty(&root)).await??)
+/// The parts that are not attached, which every plan and result of a cleanup names.
+async fn offline_parts(state: &AppState) -> Vec<u32> {
+    match crate::storage::load(state).await {
+        Ok(storage) => storage
+            .offline_parts()
+            .into_iter()
+            .filter(|number| {
+                *number != server_common::storage::FIRST_PART
+                    || storage
+                        .registry()
+                        .part(*number)
+                        .is_some_and(|entry| !entry.attached)
+            })
+            .collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+async fn empty_folders(roots: Vec<PathBuf>) -> Result<Counts, StepFailure> {
+    let mut total = Counts::default();
+    for root in roots {
+        let removed = tokio::task::spawn_blocking(move || files::empty(&root)).await??;
+        total.items += removed.items;
+        total.bytes = total.bytes.saturating_add(removed.bytes);
+    }
+    Ok(total)
 }
 
 async fn measure(state: &AppState, target: CleanupTarget) -> Result<Counts, CleanupError> {
     match target {
         CleanupTarget::Database => Ok(database::measure(&state.pool).await?),
         CleanupTarget::Archive => archive::measure(state).await,
-        CleanupTarget::Backups => measure_folder(kind_root(state, Kind::Postgres)).await,
-        CleanupTarget::Logs => measure_folder(kind_root(state, Kind::Logs)).await,
-        CleanupTarget::Exports => measure_folder(state.env.paths.exports.clone()).await,
+        CleanupTarget::Backups => {
+            measure_folders(online_roots(state, StorageKind::Backups, Some(Kind::Postgres)).await?)
+                .await
+        }
+        CleanupTarget::Logs => {
+            measure_folders(online_roots(state, StorageKind::Backups, Some(Kind::Logs)).await?)
+                .await
+        }
+        CleanupTarget::Exports => {
+            measure_folders(online_roots(state, StorageKind::Exports, None).await?).await
+        }
     }
 }
 
-async fn measure_folder(root: PathBuf) -> Result<Counts, CleanupError> {
-    Ok(tokio::task::spawn_blocking(move || files::measure(&root)).await??)
+async fn measure_folders(roots: Vec<PathBuf>) -> Result<Counts, CleanupError> {
+    let mut total = Counts::default();
+    for root in roots {
+        let counts = tokio::task::spawn_blocking(move || files::measure(&root)).await??;
+        total.items += counts.items;
+        total.bytes = total.bytes.saturating_add(counts.bytes);
+    }
+    Ok(total)
 }
 
 async fn views(state: &AppState, targets: &[CleanupTarget]) -> Vec<CleanupTargetView> {

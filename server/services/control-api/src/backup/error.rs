@@ -30,6 +30,8 @@ pub(crate) enum BackupError {
     Cancelled,
     #[error("a backup task failed: {0}")]
     Task(String),
+    #[error("the storage registry cannot be used: {0}")]
+    Registry(#[from] server_common::storage::StorageError),
 }
 
 impl From<tokio::task::JoinError> for BackupError {

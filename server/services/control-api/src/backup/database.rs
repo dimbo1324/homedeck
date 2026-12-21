@@ -20,6 +20,7 @@ use super::retention::{self, PARTIAL_SUFFIX, PartialGuard};
 use super::snapshot::{BLOCK_BYTES, BlockRange, CopyOutcome, Snapshot, TableInfo, quote};
 use crate::diskinfo;
 use crate::state::AppState;
+use crate::storage::roots;
 
 pub(crate) struct Finished {
     pub(crate) manifest: Manifest,
@@ -38,7 +39,7 @@ struct Job<'a> {
 pub(crate) async fn run(state: &AppState) -> Result<Finished, BackupError> {
     let started_at = Timestamp::now();
     let limit = state.config.backup.max_volume_bytes;
-    let root = state.env.paths.backups.join(Kind::Postgres.directory());
+    let root = roots::backup_write_root(state, Kind::Postgres.directory()).await?;
     tokio::fs::create_dir_all(&root).await?;
     retention::clear_partial(&root).await?;
     let id = retention::fresh_stamp(&root, started_at);

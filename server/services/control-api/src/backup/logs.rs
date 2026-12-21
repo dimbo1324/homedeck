@@ -22,6 +22,7 @@ use crate::docker::{self, LOG_SERVICES};
 use crate::reports::figures::FigureBook;
 use crate::reports::store as figures;
 use crate::state::AppState;
+use crate::storage::roots;
 
 mod lines;
 
@@ -60,7 +61,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
     }
 
     let limit = state.config.backup.max_volume_bytes;
-    let root = state.env.paths.backups.join(Kind::Logs.directory());
+    let root = roots::backup_write_root(state, Kind::Logs.directory()).await?;
     tokio::fs::create_dir_all(&root).await?;
     retention::clear_partial(&root).await?;
     let id = retention::fresh_stamp(&root, started_at);

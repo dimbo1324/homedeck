@@ -30,6 +30,7 @@ pub mod reason {
     pub const QUEUE_BACKLOG: &str = "queue_backlog";
     pub const MODEL_FAILURES: &str = "model_failures";
     pub const COLLECTION_STOPPED: &str = "collection_stopped";
+    pub const PART_OFFLINE: &str = "part_offline";
 }
 
 /// Codes of the weekly report's `observations`.

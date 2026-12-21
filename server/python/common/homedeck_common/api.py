@@ -558,6 +558,7 @@ class CleanupPlan(Model):
     consequences: list[str] = Field(default_factory=list[str])
     needs_phrase: bool = False
     phrase: str | None = None
+    offline_parts: list[int] = Field(default_factory=list[int])
 
 
 class CleanupRunRequest(Model):
@@ -576,6 +577,67 @@ class CleanupStepResult(Model):
 class CleanupResult(Model):
     outcome: str
     steps: list[CleanupStepResult] = Field(default_factory=list[CleanupStepResult])
+    took_s: float = 0.0
+    offline_parts: list[int] = Field(default_factory=list[int])
+
+
+# --- storage in parts (docs/storage-parts.md) ---
+
+STORAGE_KINDS: Final = ("archive", "backups", "exports")
+
+
+class StoragePartView(Model):
+    number: int
+    host_path: str = ""
+    attached: bool
+    online: bool
+    active_for: list[str] = Field(default_factory=list[str])
+    opened_at: Timestamp | None = None
+    chats: int = 0
+    messages: int = 0
+    bytes: int = 0
+    first_at: Timestamp | None = None
+    last_at: Timestamp | None = None
+    last_seen_at: Timestamp | None = None
+    offline_since: Timestamp | None = None
+
+
+class StorageOverview(Model):
+    installation: str = ""
+    parts: list[StoragePartView] = Field(default_factory=list[StoragePartView])
+    busy: bool = False
+
+
+class StorageSwitchPrepareRequest(Model):
+    number: int
+    only: list[str] = Field(default_factory=list[str])
+
+
+class StorageSwitchPlan(Model):
+    token: str
+    expires_at: Timestamp
+    number: int
+    kinds: list[str] = Field(default_factory=list[str])
+    consequences: list[str] = Field(default_factory=list[str])
+
+
+class StorageSwitchRunRequest(Model):
+    token: str
+
+
+class StorageSwitchStep(Model):
+    kind: str
+    outcome: str
+    reason: str | None = None
+    chats: int = 0
+    files: int = 0
+    bytes: int = 0
+
+
+class StorageSwitchResult(Model):
+    outcome: str
+    number: int
+    steps: list[StorageSwitchStep] = Field(default_factory=list[StorageSwitchStep])
     took_s: float = 0.0
 
 

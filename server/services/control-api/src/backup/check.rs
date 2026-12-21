@@ -15,6 +15,7 @@ use super::error::BackupError;
 use super::manifest::{Kind, Manifest, PieceKind};
 use super::retention;
 use crate::state::AppState;
+use crate::storage::roots;
 
 pub(crate) mod throwaway;
 mod verify;
@@ -24,15 +25,18 @@ pub(crate) async fn run(
     id: Option<String>,
 ) -> Result<BackupCheckResult, BackupError> {
     let _running = state.check_lock.try_lock().map_err(|_| BackupError::Busy)?;
-    let root = state.env.paths.backups.join(Kind::Postgres.directory());
+    let readable = roots::backup_read_roots(state, Kind::Postgres.directory()).await?;
     let id = match id {
         Some(id) if retention::is_stamp(&id) => id,
         Some(_) => return Err(BackupError::BadId),
-        None => retention::finished(&root)
-            .await?
-            .into_iter()
-            .next()
-            .ok_or(BackupError::NotFound)?,
+        None => {
+            let mut newest = Vec::new();
+            for (_, root) in &readable {
+                newest.extend(retention::finished(root).await?);
+            }
+            newest.sort_unstable_by(|a, b| b.cmp(a));
+            newest.into_iter().next().ok_or(BackupError::NotFound)?
+        }
     };
     let span = process!("control.backup_check", backup = %id);
     let outcome = observe(span, check(state, &id)).await;
@@ -42,7 +46,10 @@ pub(crate) async fn run(
 
 async fn check(state: &AppState, id: &str) -> Result<BackupCheckResult, BackupError> {
     let started = Instant::now();
-    let root = state.env.paths.backups.join(Kind::Postgres.directory());
+    let readable = roots::backup_read_roots(state, Kind::Postgres.directory()).await?;
+    let root = roots::holder(&readable, id)
+        .ok_or(BackupError::NotFound)?
+        .to_path_buf();
     let manifest = retention::read_manifest(&root, id).await?;
     let folder = root.join(id);
     let mut result = BackupCheckResult {
@@ -84,11 +91,8 @@ pub(crate) async fn restore_and_compare(
     throwaway::sweep(&state.pool).await?;
     let name = format!("{PREFIX}{}", Timestamp::now().as_nanosecond());
     let scratch = Throwaway::create(&state.pool, name).await?;
-    let work = state
-        .env
-        .paths
-        .backups
-        .join(format!(".check-{}", Timestamp::now().as_nanosecond()));
+    let beside = folder.parent().unwrap_or(&state.env.paths.backups);
+    let work = beside.join(format!(".check-{}", Timestamp::now().as_nanosecond()));
     tokio::fs::create_dir_all(&work).await?;
     let loaded = load_all(state, folder, manifest, &scratch, &work, result).await;
     if let Err(error) = tokio::fs::remove_dir_all(&work).await {
