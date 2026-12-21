@@ -13,7 +13,7 @@ mod model_calls;
 mod models;
 mod ports;
 mod render;
-mod secrets;
+pub(crate) mod secrets;
 mod services;
 mod setup;
 mod stack;

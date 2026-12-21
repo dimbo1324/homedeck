@@ -77,6 +77,9 @@ pub(crate) enum Command {
     /// Check this machine and the stack: Docker, secrets, model files, disk, ports, the services,
     /// the clock. Says what to fix; exits 1 when something is a problem.
     Doctor(DoctorArgs),
+    /// Prove the system works after an update: an invented chat is written, indexed, searched
+    /// in three languages and put to the agent, then removed. Run it on the host.
+    Check(CheckArgs),
     /// Print the system's morning or weekly report of itself.
     Report {
         #[arg(value_enum)]
@@ -95,6 +98,16 @@ pub(crate) struct DoctorArgs {
     /// Also make one tiny call per model alias through LiteLLM (a few tokens of each provider).
     #[arg(long)]
     pub(crate) models: bool,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct CheckArgs {
+    /// The folder with `compose.yaml` and `.env`; found by walking up from here when omitted.
+    #[arg(long)]
+    pub(crate) deploy_dir: Option<PathBuf>,
+    /// The longest wait for the index to show the chat, in seconds.
+    #[arg(long, default_value_t = 120)]
+    pub(crate) wait: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]

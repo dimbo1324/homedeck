@@ -122,8 +122,8 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Backup(BackupCommand::Check { id }) => ops::backup_check(context, id).await,
         Command::Cleanup(args) => cleanup::run(context, args).await,
         Command::Report { kind, fresh } => report::run(context, kind, fresh).await,
-        Command::Doctor(_) => Err(CliError::other(
-            "doctor runs before a token exists and is not dispatched here",
+        Command::Doctor(_) | Command::Check(_) => Err(CliError::other(
+            "doctor and check run before a token exists and are not dispatched here",
         )),
     }
 }

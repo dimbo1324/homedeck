@@ -16,6 +16,7 @@ hdctl jobs list | run <name>
 hdctl reindex [--chat X] [--from 2026-12-01]
 hdctl backup now | list | check [<id>]
 hdctl doctor [--models] [--deploy-dir server/deploy] [--json]
+hdctl check [--wait 120] [--deploy-dir server/deploy] [--json]
 ```
 
 ## Global options
@@ -57,6 +58,34 @@ the secrets, the ports and the clock; and inside the stack (`docker compose exec
 doctor`) for every service's `/readyz`. `--models` needs LiteLLM's key and address, so run it
 where they are: `docker compose exec agent hdctl doctor --models`. `--json` prints the whole
 report for a machine. The exit code is 1 when there is at least one problem, else 0.
+
+## `hdctl check`
+
+One command that proves the system works after an update. It runs on the host, from the
+repository, because it writes into the archive folder. It writes the invented chat of
+`deploy/smoke/invented_archive.py` (eight messages in Russian, Spanish and English, in the
+collector's own format, through `homedeck-chats`), waits for the index, searches in the three
+languages, asks the agent one question and checks that it cites the invented chat, and removes the
+chat again, also when a step fails:
+
+| Step | What it proves |
+|---|---|
+| Reach the system | the control API answers and takes the token |
+| Clear the last run | a chat left by a stopped run is gone, so the index cannot answer from it |
+| Write the invented chat | the archive folder is writable and the chat is in the archive's format |
+| Wait for the index | the indexer reads the chat (all eight messages in the library's count), within `--wait` seconds |
+| Search in Russian, Spanish, English | the agent finds the expected message of the chat |
+| Ask the agent | a model answers and cites messages of the invented chat only |
+| Clean up | the folder, and the chat's rows in the index, are gone |
+
+The result is one sentence: `All works.`, or `It broke at "<step>": <what>` and `What to do:
+<fix>`. A step after the break is `not run`; the cleanup still runs. A missing model key (no
+provider key file filled, or the gateway refusing) makes the question `skipped` with the reason,
+never a failure. `--json` prints every step. The exit code is 1 when a step failed.
+
+The chat has an id no real chat can have (`server_common::selfcheck`), is not `local_only`, and is
+dated 2001, outside every window of the reports and digests. It is removed from the index by
+`POST /v1/selfcheck/purge`, which takes no id: the owner's doors only, audited like a cleanup.
 
 ## Exit codes
 

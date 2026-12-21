@@ -1,6 +1,7 @@
 //! The HomeDeck Server command line. Exit codes: 0 ok, 1 error, 2 usage, 3 unauthorized.
 
 mod args;
+mod check;
 mod client;
 mod commands;
 mod doctor;
@@ -48,6 +49,7 @@ pub(crate) fn resolve_token(cli: &Cli) -> Result<String, CliError> {
 async fn run(cli: Cli) -> Result<(), CliError> {
     match &cli.command {
         Command::Doctor(args) => return doctor::run(&cli, args, resolve_token(&cli)).await,
+        Command::Check(args) => return check::run(&cli, args).await,
         _ => {}
     }
     let token = resolve_token(&cli)?;
