@@ -77,20 +77,22 @@ COPY --from=builder /out/control-api /usr/local/bin/control-api
 ENTRYPOINT ["/usr/local/bin/control-api"]
 
 # CrispASR for the processor: a machine without an NVIDIA card (owner decision 2026-12-20,
-# Q71). The default target in compose.yaml; compose.gpu.yaml switches to the CUDA one.
+# Q71). The libraries are copied with their links, whose names the program asks for, and the
+# build stops here if one is missing rather than at the first voice message. The default target in compose.yaml; compose.gpu.yaml switches to the CUDA one.
 FROM debian:bookworm-slim AS crispasr-cpu
 ARG CRISPASR_REPO=https://github.com/CrispStrobe/CrispASR.git
 ARG CRISPASR_REF=main
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch "${CRISPASR_REF}" "${CRISPASR_REPO}" /crispasr
+RUN git clone --depth 1 --recurse-submodules --shallow-submodules --branch "${CRISPASR_REF}" "${CRISPASR_REPO}" /crispasr
 WORKDIR /crispasr
 RUN cmake -B build -DCMAKE_BUILD_TYPE=Release \
- && cmake --build build --config Release -j"$(nproc)" \
+ && cmake --build build --config Release --target crispasr-cli -j"$(nproc)" \
  && mkdir -p /opt/crispasr \
- && find build -maxdepth 3 -type f -name 'crispasr*' -perm -u+x -exec cp {} /opt/crispasr/ \; \
- && find build -type f -name '*.so*' -exec cp {} /opt/crispasr/ \;
+ && cp build/bin/crispasr /opt/crispasr/ \
+ && find build \( -type f -o -type l \) -name '*.so*' -exec cp -P {} /opt/crispasr/ \; \
+ && ! LD_LIBRARY_PATH=/opt/crispasr ldd /opt/crispasr/crispasr | grep 'not found'
 
 FROM debian:bookworm-slim AS transcriber-cpu
 RUN apt-get update \
@@ -114,13 +116,14 @@ ARG CRISPASR_REF=main
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git cmake build-essential ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch "${CRISPASR_REF}" "${CRISPASR_REPO}" /crispasr
+RUN git clone --depth 1 --recurse-submodules --shallow-submodules --branch "${CRISPASR_REF}" "${CRISPASR_REPO}" /crispasr
 WORKDIR /crispasr
 RUN cmake -B build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release \
- && cmake --build build --config Release -j"$(nproc)" \
+ && cmake --build build --config Release --target crispasr-cli -j"$(nproc)" \
  && mkdir -p /opt/crispasr \
- && find build -maxdepth 3 -type f -name 'crispasr*' -perm -u+x -exec cp {} /opt/crispasr/ \; \
- && find build -type f -name '*.so*' -exec cp {} /opt/crispasr/ \;
+ && cp build/bin/crispasr /opt/crispasr/ \
+ && find build \( -type f -o -type l \) -name '*.so*' -exec cp -P {} /opt/crispasr/ \; \
+ && ! LD_LIBRARY_PATH=/opt/crispasr ldd /opt/crispasr/crispasr | grep 'not found'
 
 FROM nvidia/cuda:${CUDA_VERSION}-runtime-ubuntu24.04 AS transcriber
 RUN apt-get update \
