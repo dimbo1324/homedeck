@@ -67,9 +67,7 @@ def morning(report: MorningReport, tz: ZoneInfo) -> str:
         blocks.append(f"{texts.REPORT_HEAD_DISKS}\n{_bullets(volumes)}")
     blocks.append(f"{texts.REPORT_HEAD_BACKUP}\n{_backup_lines(report, tz)}")
     blocks.append(f"{texts.REPORT_HEAD_FAILURES}\n{_failure_lines(report)}")
-    queues = [
-        f"{esc(item.stream)}/{esc(item.consumer)}: {item.pending}" for item in report.queues
-    ]
+    queues = [f"{esc(item.stream)}/{esc(item.consumer)}: {item.pending}" for item in report.queues]
     if queues:
         blocks.append(f"{texts.REPORT_HEAD_QUEUES}\n{_bullets(queues)}")
     blocks.append(
@@ -151,7 +149,9 @@ def _speed(item: ProcessSpeed) -> str:
 def _ranking(title: str, ranking: UsageRanking) -> str | None:
     parts = [f"{esc(item.name)} {item.count}" for item in ranking.most[:MAX_LISTED]]
     if ranking.never:
-        parts.append(texts.REPORT_WEEK_NEVER.format(names=esc(", ".join(ranking.never[:MAX_LISTED]))))
+        parts.append(
+            texts.REPORT_WEEK_NEVER.format(names=esc(", ".join(ranking.never[:MAX_LISTED])))
+        )
     if ranking.idle:
         parts.append(texts.REPORT_WEEK_IDLE.format(names=esc(", ".join(ranking.idle[:MAX_LISTED]))))
     return f"{title}: " + "; ".join(parts) if parts else None
@@ -162,7 +162,9 @@ def _growth(item: GrowthLine) -> str:
     change = "" if item.change_percent is None else f" ({_num(item.change_percent)}%)"
     return texts.REPORT_GROWTH_LINE.format(
         subject=name or esc(item.subject),
-        current=item.current if name is None or item.subject == "messages_per_week" else fmt_bytes(item.current),
+        current=item.current
+        if name is None or item.subject == "messages_per_week"
+        else fmt_bytes(item.current),
         change=change,
     )
 

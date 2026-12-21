@@ -8,7 +8,7 @@
 //! With a [`Spending`] attached ([`LlmClient::with_spending`]) every call is counted into the
 //! day's tokens and a paid alias past its limit is refused with
 //! [`CommonError::Spending`] before anything is sent; [`LlmClient::chat_degrading`] is the
-//! call for a caller that would rather step down to the local twin than fail.
+//! call for a caller that would rather step down to another alias than fail.
 
 use std::time::{Duration, Instant};
 
@@ -170,10 +170,10 @@ impl LlmClient {
         observe(span, self.counted(alias, request)).await
     }
 
-    /// [`chat`](Self::chat) that, when the guard refuses a paid alias and the machine serves a
-    /// local model, asks the local twin instead. The alias that really answered comes back
-    /// with the reply, so a caller records the true one. Without a local model the refusal
-    /// is returned as it is, for the caller to report the step as skipped.
+    /// [`chat`](Self::chat) that, when the guard refuses a paid alias, asks the one below it
+    /// ([`CheckedAlias::degraded_for`]). The alias that really answered comes back with the
+    /// reply, so a caller records the true one. When that one is refused too, or there is none,
+    /// the refusal is returned, for the caller to report the step as skipped.
     pub async fn chat_degrading(
         &self,
         alias: CheckedAlias,
@@ -182,13 +182,13 @@ impl LlmClient {
     ) -> Result<(ChatResponse, CheckedAlias)> {
         match self.chat(alias, request.clone()).await {
             Err(CommonError::Spending(refusal)) => match alias.degraded_for(local_model) {
-                Some(local) => {
+                Some(below) => {
                     tracing::info!(
                         from = alias.as_str(),
-                        to = local.as_str(),
-                        "a refused paid call stepped down to the local model"
+                        to = below.as_str(),
+                        "a refused paid call stepped down to another model"
                     );
-                    Ok((self.chat(local, request).await?, local))
+                    Ok((self.chat(below, request).await?, below))
                 }
                 None => Err(CommonError::Spending(refusal)),
             },

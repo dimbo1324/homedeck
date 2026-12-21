@@ -125,7 +125,8 @@ alias is refused:
 
 - on a machine with a local model, the call goes to the local twin (`smart-local`,
   `local-small`) instead: slower, answers may be thinner;
-- without one, the step is skipped and says why: the agent answers with an error naming the
+- without one, a `smart` call goes to the free `small` chain;
+- when `small` is itself paid and at its limit, the step is skipped and says why: the agent answers with an error naming the
   limit, a digest keeps its score order and drops the editorial pass, a link keeps no summary, a
   picture is stored without a description (status in the `error` column of its media row).
 

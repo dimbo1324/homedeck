@@ -79,9 +79,7 @@ async def test_an_estimated_reply_is_counted_and_marked(pool: Any) -> None:
     ledger = PgSpending(pool)
     await ledger.add_usage(UsageRecord("2026-12-21", "smart", "gemini", 6, 4, True))
     await ledger.add_usage(usage("2026-12-21", "smart", "gemini", 1, 1))
-    row = await pool.fetchrow(
-        "SELECT calls, estimated_calls, estimated_tokens FROM model_spending"
-    )
+    row = await pool.fetchrow("SELECT calls, estimated_calls, estimated_tokens FROM model_spending")
     assert (row["calls"], row["estimated_calls"], row["estimated_tokens"]) == (2, 1, 10)
 
 

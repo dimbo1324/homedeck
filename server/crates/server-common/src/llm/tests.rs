@@ -403,7 +403,7 @@ mod spending {
     }
 
     #[tokio::test]
-    async fn without_a_local_model_the_refusal_reaches_the_caller_and_nothing_is_sent() {
+    async fn without_a_local_model_a_refused_smart_call_goes_to_the_small_chain() {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
@@ -412,8 +412,28 @@ mod spending {
         let (client, _) = counting(&server, &["smart"], 14);
         let smart = alias(ModelAlias::Smart).await;
         client.chat(smart, ChatRequest::default()).await.unwrap();
-        let error = client
+        let (_, used) = client
             .chat_degrading(smart, ChatRequest::default(), false)
+            .await
+            .unwrap();
+        assert_eq!(used.alias(), ModelAlias::Small);
+        let requests = server.received_requests().await.unwrap();
+        let last: Value = requests[1].body_json().unwrap();
+        assert_eq!(last["model"], "small");
+    }
+
+    #[tokio::test]
+    async fn when_nothing_is_left_below_the_refusal_reaches_the_caller_and_nothing_is_sent() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(answer("hi")))
+            .mount(&server)
+            .await;
+        let (client, _) = counting(&server, &["small"], 14);
+        let small = alias(ModelAlias::Small).await;
+        client.chat(small, ChatRequest::default()).await.unwrap();
+        let error = client
+            .chat_degrading(small, ChatRequest::default(), false)
             .await
             .unwrap_err();
         assert!(matches!(error, CommonError::Spending(_)));

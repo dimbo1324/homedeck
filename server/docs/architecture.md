@@ -73,8 +73,8 @@ Delivery: durable pull consumers, explicit ack, five attempts with pauses of 10 
   and per the model that answered into `model_spending` (one atomic upsert, shared by the agent,
   the digests, the enricher and vision, so the total survives a restart), and before a call to
   a paid alias (`[spending] paid_aliases`) it refuses at the day's limit with a typed error.
-  The step down is only ever to the local twin, which a `local_only` chat may already use; a
-  local alias is never limited. The control API's watch reads the same tables and raises the
+  The step down is to the local twin, or from `smart` to `small` where no local model runs; a
+  `local_only` chat never has a cloud alias to begin with, and a local alias is never limited. The control API's watch reads the same tables and raises the
   alerts. See `contracts/http/control-api.md` ("Spending") and the runbook.
 - **Logs**: identifiers only, one shape for every service, a trace id across services
   (`docs/logging.md`); a guard redacts what slips through.

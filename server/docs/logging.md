@@ -109,8 +109,8 @@ Q73 item 9; every line follows the rules above and carries an alias and counts, 
 | `control.alert` | control-api | with `alert=spending_warn`, `spending_limit`, `models_exhausted` or `models_recovered`, like the disk watch's `disk_low` |
 
 A refused paid call is a warning, not a process: `a paid model call was refused` with `alias` and
-`reason` (`limit_reached` or `count_unreadable`), and `a refused paid call stepped down to the
-local model` with `from` and `to` (Python: `alias_from`, `alias_to`) when the local twin took over.
+`reason` (`limit_reached` or `count_unreadable`), and `a refused paid call stepped down to
+another model` with `from` and `to` (Python: `alias_from`, `alias_to`) when the alias below took over.
 `the day's token count could not be read`, `a reply's tokens could not be counted` and `the model
 chain's state could not be noted` say the ledger (Postgres) failed; the reply itself is never lost
 to it. The area `llm` selects them too.

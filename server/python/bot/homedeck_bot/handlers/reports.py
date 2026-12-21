@@ -38,9 +38,7 @@ async def report_command(message: Message) -> None:
 
 
 @router.callback_query(ReportCb.filter())
-async def on_report_button(
-    query: CallbackQuery, callback_data: ReportCb, ctx: BotContext
-) -> None:
+async def on_report_button(query: CallbackQuery, callback_data: ReportCb, ctx: BotContext) -> None:
     message = callback_message(query)
     if message is None:
         await toast(query, texts.STALE_BUTTON, alert=True)

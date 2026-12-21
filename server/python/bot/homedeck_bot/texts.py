@@ -187,7 +187,9 @@ SPENDING_CHAIN_WORDS: Final = {
     "degraded": "ответы идут от слабых запасных моделей",
     "exhausted": "бесплатные модели исчерпаны",
 }
-SPENDING_CHAIN_LINE: Final = "• {alias}: {state} (обычных {clean}, слабых {degraded}, без ответа {exhausted})"
+SPENDING_CHAIN_LINE: Final = (
+    "• {alias}: {state} (обычных {clean}, слабых {degraded}, без ответа {exhausted})"
+)
 SPENDING_WARN_AT: Final = "Предупреждение — при {percent}% лимита."
 
 # --- interests ---
@@ -383,9 +385,7 @@ CLEANUP_CONSEQUENCES: Final = {
     "no_backup_left": "Не останется ни одной резервной копии.",
     "no_way_back": "Не останется копии ничего: вернуть данные будет нельзя.",
     "old_logs_lost": "Сохранённые архивы логов пропадут.",
-    "container_logs_stay": (
-        "Собственные файлы логов Docker останутся: отсюда их удалить нельзя."
-    ),
+    "container_logs_stay": ("Собственные файлы логов Docker останутся: отсюда их удалить нельзя."),
     "exports_lost": "Выгруженные файлы пропадут.",
 }
 BACKUP_RUNNING: Final = "Делаю резервную копию и архив логов, это может занять несколько минут…"
@@ -518,7 +518,9 @@ REPORT_WEEK_SPENDING_LINE: Final = (
     "{alias}: {tokens} ток., у лимита дней {at_limit}, близко дней {warned}, "
     "отказов {refused}, слабых ответов {degraded}, без ответа {exhausted}"
 )
-REPORT_RATINGS_LINE: Final = "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+REPORT_RATINGS_LINE: Final = (
+    "👍 {up} · 👎 {down} · хороших {percent}% (неделей раньше: {before}) · ответов {answers}"
+)
 REPORT_RATINGS_GROUP: Final = "{alias}{cache}: 👍 {up} · 👎 {down}"
 REPORT_RATINGS_CACHE: Final = " (из кэша)"
 REPORT_WEEK_GROWTH: Final = "<b>Рост</b>"
@@ -527,8 +529,7 @@ REPORT_SPEED_LINE: Final = "{process}: {runs} запусков, обычно {p5
 REPORT_SPEED_WAS: Final = " (раньше {was})"
 REPORT_FAILURE_LINE: Final = "{process} {error}: {count} из {runs} ({percent}%)"
 REPORT_WEEK_MODEL_LINE: Final = (
-    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, "
-    "токенов {tokens}"
+    "{alias}: {calls} обращ., ошибок {failed}, запасная модель {fallbacks}, токенов {tokens}"
 )
 REPORT_GROWTH_LINE: Final = "{subject}: {current}{change}"
 REPORT_GROWTH_NAMES: Final = {

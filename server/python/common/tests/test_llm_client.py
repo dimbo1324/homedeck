@@ -202,13 +202,13 @@ async def test_a_reply_is_counted_per_alias_and_per_the_model_that_answered() ->
 async def test_a_reply_without_usage_is_counted_by_an_estimate_and_marked() -> None:
     wire = {
         "model": "m",
-        "choices": [{"message": {"role": "assistant", "content": "abcdef"}, "finish_reason": "stop"}],
+        "choices": [
+            {"message": {"role": "assistant", "content": "abcdef"}, "finish_reason": "stop"}
+        ],
     }
     respx.post(URL).mock(return_value=httpx.Response(200, json=wire))
     llm, ledger = counting([], 0)
-    response = await llm.chat(
-        alias(), ChatRequest(messages=[ChatMessage.user("123456789")])
-    )
+    response = await llm.chat(alias(), ChatRequest(messages=[ChatMessage.user("123456789")]))
     assert response.estimated
     assert (response.prompt_tokens, response.completion_tokens) == (3, 2)
     assert ledger.usage[0].estimated
@@ -241,12 +241,23 @@ async def test_a_refused_call_steps_down_to_the_local_twin_where_one_runs() -> N
 
 
 @respx.mock
-async def test_without_a_local_model_the_refusal_reaches_the_caller_and_nothing_is_sent() -> None:
+async def test_without_a_local_model_a_refused_smart_call_goes_to_the_small_chain() -> None:
     route = respx.post(URL).mock(return_value=reply("hi"))
     llm, _ = counting(["smart"], 10)
     await llm.chat(alias(), request())
+    _, used = await llm.chat_degrading(alias(), request(), False)
+    assert used.alias is ModelAlias.SMALL
+    assert json.loads(route.calls.last.request.content)["model"] == "small"
+
+
+@respx.mock
+async def test_with_nothing_below_the_refusal_reaches_the_caller_and_nothing_is_sent() -> None:
+    route = respx.post(URL).mock(return_value=reply("hi"))
+    llm, _ = counting(["small"], 10)
+    small = alias(ModelAlias.SMALL)
+    await llm.chat(small, request())
     with pytest.raises(SpendingRefusedError):
-        await llm.chat_degrading(alias(), request(), False)
+        await llm.chat_degrading(small, request(), False)
     assert route.call_count == 1
 
 
@@ -290,9 +301,7 @@ async def test_the_fallback_header_makes_a_reply_degraded() -> None:
         "usage": {"prompt_tokens": 1, "completion_tokens": 1},
     }
     respx.post(URL).mock(
-        return_value=httpx.Response(
-            200, json=wire, headers={"x-litellm-attempted-fallbacks": "2"}
-        )
+        return_value=httpx.Response(200, json=wire, headers={"x-litellm-attempted-fallbacks": "2"})
     )
     llm, ledger = counting([], 0)
     response = await llm.chat(alias(), request())

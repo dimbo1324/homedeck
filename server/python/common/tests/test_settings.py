@@ -300,9 +300,7 @@ class TestSpendingConfig:
         assert utc.spending_zone() == ZoneInfo("UTC")
         own = ServerConfig.load(self.write(tmp_path, owner + '[spending]\nday_zone = "owner"\n'))
         assert own.spending_zone() == ZoneInfo("America/Montevideo")
-        named = ServerConfig.load(
-            self.write(tmp_path, '[spending]\nday_zone = "Europe/Berlin"\n')
-        )
+        named = ServerConfig.load(self.write(tmp_path, '[spending]\nday_zone = "Europe/Berlin"\n'))
         assert named.spending_zone() == ZoneInfo("Europe/Berlin")
 
     @pytest.mark.parametrize(

@@ -212,10 +212,10 @@ class LlmClient:
     async def chat_degrading(
         self, alias: CheckedAlias, request: ChatRequest, local_model: bool
     ) -> tuple[ChatResponse, CheckedAlias]:
-        """`chat()` that, when the guard refuses a paid alias and the machine serves a local
-        model, asks the local twin instead. The alias that really answered comes back with the
-        reply. Without a local model the refusal is raised as it is, for the caller to report
-        the step as skipped."""
+        """`chat()` that, when the guard refuses a paid alias, asks the one below it
+        (`CheckedAlias.degraded_for`). The alias that really answered comes back with the reply.
+        When that one is refused too, or there is none, the refusal is raised, for the caller to
+        report the step as skipped."""
         try:
             return await self.chat(alias, request), alias
         except SpendingRefusedError:
@@ -223,7 +223,7 @@ class LlmClient:
             if twin is None:
                 raise
             log.info(
-                "a refused paid call stepped down to the local model",
+                "a refused paid call stepped down to another model",
                 alias_from=alias.value,
                 alias_to=twin.value,
             )

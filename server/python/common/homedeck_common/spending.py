@@ -254,9 +254,7 @@ class Spending:
             )
         if not alias.is_local:
             degraded = facts.fallbacks >= self.config.exhausted_after_fallbacks
-            await self._note(
-                day, alias, ChainOutcome.DEGRADED if degraded else ChainOutcome.CLEAN
-            )
+            await self._note(day, alias, ChainOutcome.DEGRADED if degraded else ChainOutcome.CLEAN)
 
     async def record_failure(self, alias: ModelAlias, status: int | None) -> None:
         """A call that came back as an HTTP failure of the gateway (`status`), or did not reach

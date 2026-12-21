@@ -117,9 +117,7 @@ async def test_the_limit_reached_between_check_and_call_is_kept_and_the_next_cal
 
 async def test_concurrent_replies_are_all_counted() -> None:
     spending, ledger = guard(limit=0)
-    await asyncio.gather(
-        *(spending.record_reply(ModelAlias.SMART, reply(3, 2)) for _ in range(50))
-    )
+    await asyncio.gather(*(spending.record_reply(ModelAlias.SMART, reply(3, 2)) for _ in range(50)))
     assert await ledger.used_tokens(spending.day(), "smart") == 250
 
 
@@ -175,4 +173,3 @@ def test_an_estimate_rounds_up_and_counts_tool_definitions_and_calls() -> None:
     assert estimate_completion_tokens(ChatMessage.assistant("абвгде")) == 2
     call = {"function": {"name": "ab", "arguments": "cdef"}}
     assert estimate_completion_tokens(ChatMessage("assistant", None, [call])) == 2
-

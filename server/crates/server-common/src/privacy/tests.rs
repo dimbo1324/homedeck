@@ -224,7 +224,7 @@ fn aliases_have_stable_names_and_locality() {
 }
 
 #[tokio::test]
-async fn a_refused_cloud_alias_steps_down_to_its_local_twin_only_where_one_runs() {
+async fn a_refused_cloud_alias_steps_down_to_its_local_twin_or_to_the_small_chain() {
     let scope = Scope::AllChats;
     let smart = check_for(CLOUD_ONLY, ModelAlias::Smart, &scope, &OPEN)
         .await
@@ -233,7 +233,10 @@ async fn a_refused_cloud_alias_steps_down_to_its_local_twin_only_where_one_runs(
         smart.degraded_for(WITH_LOCAL).map(CheckedAlias::alias),
         Some(ModelAlias::SmartLocal)
     );
-    assert!(smart.degraded_for(CLOUD_ONLY).is_none());
+    assert_eq!(
+        smart.degraded_for(CLOUD_ONLY).map(CheckedAlias::alias),
+        Some(ModelAlias::Small)
+    );
     let small = check_for(CLOUD_ONLY, ModelAlias::Small, &scope, &OPEN)
         .await
         .unwrap();
@@ -241,6 +244,7 @@ async fn a_refused_cloud_alias_steps_down_to_its_local_twin_only_where_one_runs(
         small.degraded_for(WITH_LOCAL).map(CheckedAlias::alias),
         Some(ModelAlias::LocalSmall)
     );
+    assert!(small.degraded_for(CLOUD_ONLY).is_none());
 }
 
 #[tokio::test]
@@ -254,6 +258,7 @@ async fn a_local_alias_has_nothing_to_step_down_to() {
     .await
     .unwrap();
     assert!(local.degraded_for(WITH_LOCAL).is_none());
+    assert!(local.degraded_for(CLOUD_ONLY).is_none());
 }
 
 #[test]

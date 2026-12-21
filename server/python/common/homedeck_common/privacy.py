@@ -103,12 +103,17 @@ class CheckedAlias:
         return self._alias.value
 
     def degraded_for(self, local_model: bool) -> CheckedAlias | None:
-        """The local alias of the same size, for a call the spending guard refused. It needs no
-        new check: a local model sees nothing a cloud one may not. None when this machine
-        serves no local model, or the alias is local already."""
-        if not local_model or self._alias.is_local:
+        """Whom to ask instead when the spending guard refused a call: the local alias of the
+        same size, or, where no local model runs, `small` for `smart`. It needs no new check:
+        only a task already allowed to reach the cloud has a cloud alias. None when nothing is
+        left below this alias."""
+        if self._alias.is_local:
             return None
-        return CheckedAlias(self._alias.local, _token=_TOKEN)
+        if local_model:
+            return CheckedAlias(self._alias.local, _token=_TOKEN)
+        if self._alias is ModelAlias.SMART:
+            return CheckedAlias(ModelAlias.SMALL, _token=_TOKEN)
+        return None
 
     @classmethod
     def without_chat_data(cls, alias: ModelAlias, machine: Machine | None = None) -> CheckedAlias:
