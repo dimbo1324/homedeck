@@ -13,7 +13,7 @@ from typing import Any, Final
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 from homedeck_common.logging import processes, trace_id
-from homedeck_common.logging.guard import guard, guard_value
+from homedeck_common.logging.guard import describe_error, guard, guard_value
 from homedeck_common.logging.levels import TRACE
 
 RESERVED: Final = frozenset(
@@ -48,8 +48,8 @@ def timestamp() -> str:
 
 
 def _exception_fields(exc_info: object) -> dict[str, str]:
-    """What an exception may say: its class and message, and where it was raised. The
-    traceback is left out: it quotes code and values."""
+    """What an exception may say (`describe_error`), and where it was raised. The traceback is
+    left out: it quotes code and values."""
     if exc_info is True:
         exc_info = sys.exc_info()
     if isinstance(exc_info, BaseException):
@@ -59,9 +59,7 @@ def _exception_fields(exc_info: object) -> dict[str, str]:
     error = exc_info[1]  # pyright: ignore[reportUnknownVariableType]
     if not isinstance(error, BaseException):
         return {}
-    reason = str(error)
-    name = type(error).__name__
-    fields = {"error": f"{name}: {reason}" if reason else name}
+    fields = {"error": describe_error(error)}
     traceback = error.__traceback__
     while traceback is not None and traceback.tb_next is not None:
         traceback = traceback.tb_next

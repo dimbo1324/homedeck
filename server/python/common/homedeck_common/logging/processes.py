@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from types import TracebackType
 from typing import Any, Final, Self
 
-from homedeck_common.logging.guard import guard_value
+from homedeck_common.logging.guard import describe_error, guard_value
 from homedeck_common.logging.levels import FILE_LEVELS
 
 OK: Final = "ok"
@@ -104,9 +104,7 @@ def classify(error: BaseException | None) -> tuple[str, str | None]:
         return UNFINISHED, None
     declared = getattr(error, "log_outcome", FAILED)
     outcome = declared if declared in _OUTCOMES_FROM_ERRORS else FAILED
-    reason = str(error)
-    name = type(error).__name__
-    return outcome, f"{name}: {reason}" if reason else name
+    return outcome, describe_error(error)
 
 
 class process:  # noqa: N801

@@ -12,6 +12,7 @@ from typing import Final, TextIO, cast
 import structlog
 
 from homedeck_common.logging import levels, processes
+from homedeck_common.logging.guard import describe_error
 from homedeck_common.logging.levels import LoggingConfig
 from homedeck_common.logging.line import json_renderer, plain_renderer, shaper
 from homedeck_common.settings import DataPaths
@@ -162,7 +163,7 @@ async def service(
     try:
         code = await run()
     except Exception as error:
-        _log().error("stopped by an error", error=f"{type(error).__name__}: {error}")
+        _log().error("stopped by an error", error=describe_error(error))
         raise
     finally:
         stop_following()

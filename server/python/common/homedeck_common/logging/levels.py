@@ -29,17 +29,18 @@ PIN_LEVELS: Final = {
 }
 DEFAULT_LEVEL: Final = "info"
 
+# The names are Rust's too; one without modules here selects something only Rust has.
 AREAS: Final[dict[str, tuple[str, ...]]] = {
     "bus": ("homedeck_common.bus",),
     "db": ("homedeck_common.db", "asyncpg"),
-    "digest": ("homedeck_bot.digest", "homedeck_bot.handlers.digests"),
+    "digest": ("homedeck_bot.digest",),
     "gpu": ("homedeck_common.gpu_lock",),
     "http": ("homedeck_common.clients", "httpx", "httpcore"),
     "llm": ("homedeck_common.llm",),
     "privacy": ("homedeck_common.privacy",),
-    "search": ("homedeck_bot.handlers.search",),
+    "search": (),
     "telegram": ("aiogram",),
-    "tools": ("homedeck_bot.handlers.ask",),
+    "tools": (),
 }
 
 LIBRARIES: Final = (

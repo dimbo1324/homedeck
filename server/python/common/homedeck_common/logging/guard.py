@@ -78,6 +78,17 @@ def guard_value(value: Any, depth: int = 0) -> Any:
     return scrub_text(str(value))
 
 
+def describe_error(error: BaseException) -> str:
+    """What an error may say in a log line. Our own exceptions carry messages written to be
+    logged; a library's may quote its input (pydantic prints the value that failed, asyncpg
+    the argument), so only its class is named."""
+    kind = type(error)
+    reason = str(error)
+    if reason and kind.__module__.startswith("homedeck_"):
+        return f"{kind.__name__}: {reason}"
+    return kind.__name__
+
+
 def guard(name: str, value: Any) -> Any:
     """What a field may carry into a log line."""
     return REDACTED if is_forbidden(name) else guard_value(value)

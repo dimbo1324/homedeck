@@ -5,8 +5,10 @@ from typing import Any
 
 import pytest
 from common_helpers import Logs, check_line
+from pydantic import BaseModel, ValidationError
 
 from homedeck_common.bus import HandlerFatal, HandlerRetry
+from homedeck_common.errors import BusError
 from homedeck_common.logging import (
     REDACTED,
     bind_context,
@@ -70,13 +72,13 @@ class TestTheLine:
     def test_a_logged_exception_says_what_and_where_but_not_the_traceback(self, logs: Logs) -> None:
         logs.start()
         try:
-            raise RuntimeError(f"failed at {BOT_TOKEN}")  # noqa: TRY301
-        except RuntimeError:
+            raise BusError(f"failed at {BOT_TOKEN}")  # noqa: TRY301
+        except BusError:
             log.exception("boom")
         line = logs.last()
         check_line(line)
         assert line["level"] == "error"
-        assert line["error"] == "RuntimeError: failed at bot<redacted>"
+        assert line["error"] == "BusError: failed at bot<redacted>"
         assert line["location"].startswith("test_logging_line.py:")
         assert "Traceback" not in json.dumps(line)
         assert BOT_TOKEN not in json.dumps(line)
@@ -171,18 +173,36 @@ class TestOutcomes:
 
     async def test_a_failure_is_logged_and_still_raised(self, logs: Logs) -> None:
         logs.start()
-        with pytest.raises(ValueError, match="no good"):
+        with pytest.raises(BusError, match="no good"):
             async with process("linker.fetch", url_hash="u"):
-                raise ValueError("no good")
+                raise BusError("no good")
         (line,) = finished(logs)
-        assert (line["outcome"], line["error"]) == ("failed", "ValueError: no good")
+        assert (line["outcome"], line["error"]) == ("failed", "BusError: no good")
         check_line(line)
+
+    async def test_a_librarys_error_is_only_named_because_it_may_quote_its_input(
+        self, logs: Logs
+    ) -> None:
+        class Message(BaseModel):
+            msg_id: int
+
+        logs.start()
+        with pytest.raises(ValidationError, match="a private sentence"):
+            async with process("bus.handle"):
+                Message.model_validate({"msg_id": "a private sentence"})
+        assert finished(logs)[0]["error"] == "ValidationError"
+        try:
+            Message.model_validate({"msg_id": "a private sentence"})
+        except ValidationError:
+            log.exception("a payload did not parse")
+        assert logs.last()["error"] == "ValidationError"
+        assert "private" not in json.dumps(logs.lines())
 
     async def test_the_error_is_guarded(self, logs: Logs) -> None:
         logs.start()
-        with pytest.raises(RuntimeError, match="calling"):
+        with pytest.raises(BusError, match="calling"):
             async with process("linker.fetch"):
-                raise RuntimeError(f"calling https://user:hunter2@host/x with {BOT_TOKEN}")
+                raise BusError(f"calling https://user:hunter2@host/x with {BOT_TOKEN}")
         error = finished(logs)[0]["error"]
         assert "hunter2" not in error
         assert BOT_TOKEN not in error
@@ -429,16 +449,16 @@ class TestTheService:
 
     async def test_an_exception_is_logged_and_raised(self, logs: Logs) -> None:
         async def run() -> int:
-            raise RuntimeError("no database")
+            raise BusError("no database")
 
-        with pytest.raises(RuntimeError, match="no database"):
+        with pytest.raises(BusError, match="no database"):
             await service(
                 "svc", "1", run, {"HOMEDECK_CONFIG_DIR": str(logs.directory)}, logs.stream
             )
         stopped = logs.last()
         assert (stopped["msg"], stopped["error"]) == (
             "stopped by an error",
-            "RuntimeError: no database",
+            "BusError: no database",
         )
 
     async def test_the_trace_of_a_scope_is_on_the_lines(self, logs: Logs) -> None:
