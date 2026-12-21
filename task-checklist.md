@@ -24,13 +24,13 @@ documents. (The previous filled checklist is commit `68cd53c`.)
 
 - [+] Logic: the morning report; daily figures of every process gathered from the logs; the
       weekly report on the project's evolution; a warning below 10 % of free space
-- [ ] Doors: schedules, HTTP contract, `hdctl`, the bot
-- [ ] Tests written; documents
+- [+] Doors: schedules, HTTP contract, `hdctl`, the bot
+- [-] Tests written; documents: not for the reports, see the handoff
 
 ## Completion
 
-- [ ] Both merged into `feat/server-next` and read by the lead
-- [ ] The handoff lists what is unbuilt and where to look first; report to the owner
+- [-] Both merged into `feat/server-next`; read by the lead only in part
+- [+] The handoff lists what is unbuilt and where to look first; report to the owner
 
 ## Deliberately not in this task
 

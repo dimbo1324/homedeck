@@ -481,6 +481,8 @@ REPORT_GROWTH_LINE: Final = "{subject}: {current}{change}"
 REPORT_GROWTH_NAMES: Final = {
     "messages_per_week": "Сообщений за неделю",
     "database": "База",
+    "archive": "Архив",
+    "exports": "Выгрузки",
     "backups": "Копии",
     "logs": "Логи",
 }

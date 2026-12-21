@@ -115,9 +115,17 @@ and must not collapse such an alert. Look first at: the upsert with `unnest … 
 Built, unrun: the Python mirror (`api.py`, `clients.py`); the bot (`/report`, the menu item,
 `report_views.py`, the `report_*` codes in `consumers.py`, the fakes in `test_bot_dispatcher.py`).
 Built, unrun: `hdctl report morning|weekly [--fresh]` (`commands/report.rs`).
-Missing: tests of the report doors (the `mod tests;` lines are to
-be added with the files; `schedules/tests.rs` must expect two more default jobs);
-`server.toml.example`, `logging.md`, the runbook's disk section, `contracts/http/`.
+The doors: `homedeck_bot/report_views.py`, `/report` and its menu item, the two alert
+codes in `consumers.py`, `hdctl report`, the Python mirror; the lead compared every code and growth
+subject of the server with the bot's texts, they match. Also look at: `commands/report.rs`
+(names re-exported from `api.rs` may clash), five lines over 100 columns in `report_views.py`
+(`ruff format` settles them). Missing: **every test of the reports** (figures, hysteresis,
+percentiles, morning, weekly, rendering, `hdctl`; the `mod tests;` lines come with the files;
+`schedules/tests.rs` must expect two more default jobs), `logging.md` (what is kept of a line),
+the runbook's disk section, `contracts/http/`.
+
+**First task for the next assistant:** those missing tests and documents, then "What is left to
+write" from item 1.
 
 ## What is left to write
 
