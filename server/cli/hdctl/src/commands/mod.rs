@@ -3,6 +3,7 @@ mod cleanup;
 mod digest;
 mod ops;
 mod query;
+mod report;
 mod telegram;
 
 use std::io::{BufRead, IsTerminal, Write};
@@ -119,6 +120,7 @@ pub(crate) async fn dispatch(context: &Context, command: Command) -> Result<(), 
         Command::Backup(BackupCommand::List) => ops::backup_list(context).await,
         Command::Backup(BackupCommand::Check { id }) => ops::backup_check(context, id).await,
         Command::Cleanup(args) => cleanup::run(context, args).await,
+        Command::Report { kind, fresh } => report::run(context, kind, fresh).await,
     }
 }
 

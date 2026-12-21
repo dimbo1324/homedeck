@@ -67,6 +67,20 @@ pub(crate) enum Command {
     Backup(BackupCommand),
     /// Remove the system's data or chosen parts of it. Irreversible: shows a plan first.
     Cleanup(CleanupArgs),
+    /// Print the system's morning or weekly report of itself.
+    Report {
+        #[arg(value_enum)]
+        kind: ReportChoice,
+        /// Build it now instead of reading the stored one.
+        #[arg(long)]
+        fresh: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum ReportChoice {
+    Morning,
+    Weekly,
 }
 
 #[derive(Debug, Subcommand)]

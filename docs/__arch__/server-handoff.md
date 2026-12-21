@@ -114,7 +114,8 @@ and must not collapse such an alert. Look first at: the upsert with `unnest … 
 `reports/store.rs`, the weekly SQL casts, `observe()`'s type inference around `ReportError`.
 Built, unrun: the Python mirror (`api.py`, `clients.py`); the bot (`/report`, the menu item,
 `report_views.py`, the `report_*` codes in `consumers.py`, the fakes in `test_bot_dispatcher.py`).
-Missing: `hdctl report`; every test (the `mod tests;` lines are to
+Built, unrun: `hdctl report morning|weekly [--fresh]` (`commands/report.rs`).
+Missing: tests of the report doors (the `mod tests;` lines are to
 be added with the files; `schedules/tests.rs` must expect two more default jobs);
 `server.toml.example`, `logging.md`, the runbook's disk section, `contracts/http/`.
 
