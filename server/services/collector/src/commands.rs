@@ -19,7 +19,8 @@ use tokio_util::sync::CancellationToken;
 use crate::convert::{error_reply, reply_from, telegram_error};
 use crate::host::{Host, StopRefused};
 use crate::status::StatusCache;
-use crate::wipe::{self, WipeError, Wiped};
+use crate::switch::{self, Switched};
+use crate::wipe::{self, WipeError, Wiped, WipedParts};
 
 const MAX_ACTOR_CHARS: usize = 64;
 const MAX_PHONE_CHARS: usize = 32;
@@ -126,6 +127,18 @@ fn build(command: &str, request: CollectorRequest) -> Result<ServiceCommand, Col
     }
 }
 
+fn busy() -> CollectorReply {
+    error_reply(
+        "busy",
+        "a command still runs; the collector was not stopped",
+    )
+}
+
+fn refused_switch(error: &switch::SwitchError) -> CollectorReply {
+    tracing::warn!(code = error.code(), "the storage switch was refused");
+    error_reply(error.code(), error.to_string())
+}
+
 fn actor_of(request: &CollectorRequest) -> String {
     request
         .actor
@@ -224,47 +237,116 @@ impl Dispatcher {
                 Ok(reply) | Err(Refused(reply)) => reply,
             };
         }
+        if command == commands::STORAGE_SWITCH {
+            return match observe(span, self.storage_switch(request.number)).await {
+                Ok(reply) | Err(Refused(reply)) => reply,
+            };
+        }
         match observe(span, self.execute(command, request)).await {
             Ok(reply) | Err(Refused(reply)) => reply,
         }
     }
 
-    /// Stops the facade, removes the chat folders, starts it again. The control API mounts the
-    /// archive read-only on purpose, so this is the only place a cleanup can delete it.
+    /// Stops the facade, removes the chat folders of every online part, starts it again. The
+    /// control API mounts the archive read-only on purpose, so this is the only place a
+    /// cleanup can delete it. A part that is not attached is named in the reply and left alone.
     async fn wipe(&self) -> Result<CollectorReply, Refused> {
-        let root = self.host.archive_root();
+        let site = self.host.site();
         let outcome = self
             .host
-            .while_stopped(move || wipe::wipe_archive(&root))
+            .while_stopped(move || {
+                let storage = site.storage().map_err(|error| {
+                    tracing::error!(%error, "the storage registry cannot be read for a wipe");
+                    WipeError::Registry
+                })?;
+                wipe::wipe_parts(&storage)
+            })
             .await;
         match outcome {
-            Ok(Ok(Wiped {
-                chats,
-                files,
-                bytes,
+            Ok(Ok(WipedParts {
+                wiped:
+                    Wiped {
+                        chats,
+                        files,
+                        bytes,
+                    },
+                offline,
             })) => {
                 note("chats", chats);
                 note("files", files);
                 note("bytes", bytes);
+                note("offline_parts", offline.len());
                 Ok(CollectorReply::Wiped {
                     chats,
                     files,
                     bytes,
+                    offline_parts: offline,
                 })
             }
-            Ok(Err(error @ WipeError::Listing)) => {
+            Ok(Err(error @ (WipeError::Listing | WipeError::Registry))) => {
                 Err(Refused(error_reply("wipe_failed", error.to_string())))
             }
             Ok(Err(error @ WipeError::Removing { .. })) => {
                 Err(Refused(error_reply("wipe_incomplete", error.to_string())))
             }
-            Err(StopRefused::Busy) => Err(Refused(error_reply(
-                "busy",
-                "a command still runs; the collector was not stopped",
-            ))),
+            Err(StopRefused::Busy) => Err(Refused(busy())),
             Err(StopRefused::Task) => Err(Refused(error_reply(
                 "internal",
                 "the wipe could not be run",
+            ))),
+        }
+    }
+
+    /// The archive continues in part `number` (docs/storage-parts.md, "The switch"). What can
+    /// be refused without stopping the collector is refused first; the rest runs with the
+    /// facade stopped, which starts again on whichever part the registry names afterwards.
+    async fn storage_switch(&self, number: Option<u32>) -> Result<CollectorReply, Refused> {
+        let number = number.ok_or_else(|| Refused(missing("number")))?;
+        let site = self.host.site();
+        let checked = {
+            let site = site.clone();
+            tokio::task::spawn_blocking(move || switch::preflight(&site, number)).await
+        };
+        match checked {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => return Err(Refused(refused_switch(&error))),
+            Err(_) => {
+                return Err(Refused(error_reply(
+                    "internal",
+                    "the switch could not be checked",
+                )));
+            }
+        }
+        let outcome = self
+            .host
+            .while_stopped(move || switch::run_from_disk(&site, number))
+            .await;
+        match outcome {
+            Ok(Ok(Switched {
+                number,
+                chats,
+                files,
+                bytes,
+                skipped_folders,
+            })) => {
+                note("part", number);
+                note("chats", chats);
+                note("files", files);
+                note("bytes", bytes);
+                note("skipped_folders", skipped_folders);
+                Ok(CollectorReply::Switched {
+                    number,
+                    chats,
+                    files,
+                    bytes,
+                    skipped_folders,
+                })
+            }
+            Ok(Err(error)) => Err(Refused(refused_switch(&error))),
+            Err(StopRefused::Busy) => Err(Refused(busy())),
+            Err(StopRefused::Task) => Err(Refused(error_reply(
+                "internal",
+                "the switch could not be run",
             ))),
         }
     }

@@ -25,11 +25,13 @@ class Commands:
     LOGOUT: Final = "logout"
     LIST_DIALOGS: Final = "list_dialogs"
     WIPE_ARCHIVE: Final = "wipe_archive"
+    STORAGE_SWITCH: Final = "storage_switch"
 
 
 class CollectorRequest(Model):
     chat_id: int | None = None
     days: NonNegative | None = None
+    number: NonNegative | None = None
     percent: NonNegative | None = None
     repair: bool = False
     phone: str | None = None
@@ -120,6 +122,16 @@ class ReplyWiped(Model):
     chats: NonNegative
     files: NonNegative
     bytes: NonNegative
+    offline_parts: list[NonNegative] = Field(default_factory=list)
+
+
+class ReplySwitched(Model):
+    outcome: Literal["switched"] = "switched"
+    number: NonNegative
+    chats: NonNegative
+    files: NonNegative
+    bytes: NonNegative
+    skipped_folders: NonNegative
 
 
 class ReplyChecked(Model):
@@ -154,6 +166,7 @@ CollectorReply = Annotated[
     | ReplyChats
     | ReplyTrimmed
     | ReplyWiped
+    | ReplySwitched
     | ReplyChecked
     | ReplyLogin
     | ReplyDialogs

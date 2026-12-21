@@ -635,3 +635,48 @@ fn kinds_are_named_by_their_folder() {
     }
     assert_eq!(Kind::parse("database"), None);
 }
+
+#[test]
+fn part_one_keeps_its_file_beside_the_registry_and_is_live_without_one() {
+    let disks = Disks::new();
+    let storage = disks.storage(registry_with_two());
+    assert_eq!(
+        storage.meta_path(1),
+        disks.dir.path().join("data/config").join(PART_ONE_FILE)
+    );
+    assert_eq!(
+        storage.meta_path(2),
+        disks.dir.path().join("parts/2").join(PART_FILE)
+    );
+    let meta = storage.read_meta(1).unwrap();
+    assert_eq!(meta.number, 1);
+    assert_eq!(meta.archive, ArchiveState::Live);
+    assert_eq!(meta.installation, "inst-01");
+    assert!(storage.verify_part(1).is_ok());
+
+    let mut sealed = meta.clone();
+    sealed.sealed_at = Some(at("2027-06-01T00:00:00Z"));
+    storage.write_meta(&sealed).unwrap();
+    assert_eq!(storage.read_meta(1).unwrap(), sealed);
+}
+
+#[test]
+fn a_part_file_of_another_part_that_is_missing_stays_an_error() {
+    let disks = Disks::new();
+    let storage = disks.storage(registry_with_two());
+    assert!(matches!(
+        storage.read_meta(2),
+        Err(StorageError::Read { .. })
+    ));
+}
+
+#[test]
+fn a_damaged_part_one_file_is_an_error_not_a_default() {
+    let disks = Disks::new();
+    let storage = disks.storage(registry_with_two());
+    std::fs::write(storage.meta_path(1), "{ nope").unwrap();
+    assert!(matches!(
+        storage.read_meta(1),
+        Err(StorageError::Invalid { .. })
+    ));
+}

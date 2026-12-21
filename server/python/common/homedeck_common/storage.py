@@ -15,6 +15,7 @@ from homedeck_common.settings import DataPaths
 
 REGISTRY_FILE = "storage.toml"
 PART_FILE = "part.json"
+PART_ONE_FILE = "part-1.json"
 FIRST_PART = 1
 MAX_PART = 99
 PARTS_DIR_VARIABLE = "HOMEDECK_PARTS_DIR"
@@ -237,6 +238,7 @@ class Storage:
     registry: Registry
     part_one: Mapping[Kind, Path]
     parts_root: Path
+    config_dir: Path | None = None
 
     @classmethod
     def load(cls, paths: DataPaths, environ: Mapping[str, str] | None = None) -> "Storage":
@@ -248,12 +250,19 @@ class Storage:
             "backups": paths.backups,
             "exports": paths.exports,
         }
-        return cls(registry, part_one, parts_root)
+        return cls(registry, part_one, parts_root, paths.config)
 
     def root_of(self, number: int) -> Path:
         if number == FIRST_PART:
             return self.part_one["archive"].parent
         return self.parts_root / str(number)
+
+    def meta_path(self, number: int) -> Path:
+        """Part 1 has no folder of its own in a container: its file sits beside the registry."""
+        if number == FIRST_PART:
+            config = self.config_dir or self.part_one["archive"].parent / "config"
+            return config / PART_ONE_FILE
+        return self.root_of(number) / PART_FILE
 
     def folder(self, number: int, kind: Kind) -> Path | None:
         if self.registry.part(number) is None:
@@ -277,7 +286,7 @@ class Storage:
             # Its parent is `/data`, which every container has: only the archive tells.
             archive = self.folder(FIRST_PART, "archive")
             return archive is not None and archive.is_dir()
-        marker = self.root_of(number) / PART_FILE
+        marker = self.meta_path(number)
         return marker.is_file() and not marker.is_symlink()
 
     def online_parts(self) -> list[int]:
