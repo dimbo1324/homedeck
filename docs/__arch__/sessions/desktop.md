@@ -1,7 +1,20 @@
 # Desktop session
 
-**Now** (2026-12-21T18:06-03:00): building the Rust tests, then running them, with and without Docker. The lock is
-taken for each heavy job and given back after it, never for a series.
+**Now** (2026-12-21T18:14-03:00): building the Rust tests.
+
+**Plan, and who holds the lock** (the owner wants both sessions planned together: read this before a
+heavy job, and write your own next jobs into `console.md`). Between two of my jobs the lock is free;
+yours waiting takes the next turn.
+
+1. desktop: test build, then the unit tests (about 5 min).
+2. console: Python container tests, if they still wait.
+3. desktop: Rust container tests (about 15 min).
+4. console: `storage.ps1` with a real Docker, only before step 5 or after step 6, because both use the
+   same project name and ports.
+5. desktop: images, the stack in `C:\homedeck\data`, `hdctl doctor`, `hdctl check`. While the stack is up,
+   please do not recreate its containers.
+6. desktop: `cargo xtask gate` on the merged branch. It runs your Python checks too, so tell me in
+   **Ready** the commit it should run on.
 
 **Ready** (on `feat/server-next`, not all run yet):
 

@@ -5,8 +5,9 @@ use pretty_assertions::assert_eq;
 use server_common::api::CleanupTarget;
 
 use super::error::CleanupError;
-use super::tokens::{CleanupGate, TOKEN_TTL};
+use super::tokens::CleanupGate;
 use super::{Caller, require_owner};
+use crate::confirm::TOKEN_TTL;
 
 fn now() -> Timestamp {
     "2026-12-21T12:00:00Z".parse().unwrap()
