@@ -71,9 +71,12 @@ Delivery: durable pull consumers, explicit ack, five attempts with pauses of 10 
   LiteLLM's configuration). A chat the database does not know yet counts as local only.
 - **Logs**: identifiers only, one shape for every service, a trace id across services
   (`docs/logging.md`); a guard redacts what slips through.
-- **No local model, no model**: on a machine without one, a task touching a `local_only`
-  chat is refused by `privacy::check` (`LocalModelUnavailable`) and left undone, never sent
-  to a cloud alias.
+- **No local model, no model**: on a machine without one, `privacy::check` refuses a task
+  touching a `local_only` chat (`LocalModelUnavailable`); it is never sent to a cloud alias.
+  The agent and the digests do not even try: they leave such chats out before anything is
+  loaded (the agent reads in the MCP door's mode), say how many were left out
+  (`private_left_out`), and a question about private chats only gets a fixed answer and no
+  model.
 - **The linker** is on the `sandbox` network with NATS alone, as a NATS user that may only
   consume its own jobs and publish link results; it cannot reach Postgres or command the
   collector, and it refuses private and local addresses on every hop.
@@ -105,7 +108,7 @@ The same images and the same code run on two kinds of machine (Q71), chosen by a
 | Compose files | `compose.yaml` + `compose.gpu.yaml` | `compose.yaml` |
 | Speech | CrispASR on CUDA, under the GPU lock | CrispASR on the processor (`transcriber-cpu`) |
 | Local model | Ollama (profile `local-llm`), `config.yaml` | none, `config.cloud.yaml` |
-| `local_only` chats | summarised and classified locally | collected, indexed, searched; no model |
+| `local_only` chats | summarised and classified locally | collected, indexed, searched; left out of answers and digests, which say so |
 
 `server_common::machine` tells a worker what it has (threads, memory, the card, whether a
 local model runs); every value can be overridden by an environment variable. LiteLLM serves
