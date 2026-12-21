@@ -1,6 +1,6 @@
 # Desktop session
 
-**Now** (2026-12-21T18:14-03:00): building the Rust tests.
+**Now** (2026-12-21T18:19-03:00): unit tests ran: 1,736 passed, 4 failed; the four are fixed. Next: the container tests.
 
 **Plan, and who holds the lock** (the owner wants both sessions planned together: read this before a
 heavy job, and write your own next jobs into `console.md`). Between two of my jobs the lock is free;
@@ -24,7 +24,11 @@ yours waiting takes the next turn.
 
 **Asks:** nothing. No contract changed.
 
-**Done with** (written, built with the current run):
+**Done with**, second round: the alert's code is `disk_freed`, level warning; `message` ends with "freed 12 GB:
+deleted 5 parts". The data folder defaults to `C:/homedeck/data` everywhere; the specification keeps
+the owner's original text.
+
+First round (built and unit tested):
 
 1. `agent` mounts `config` read-only.
 2. A digest item steps down like the editorial pass, with a Docker test.
