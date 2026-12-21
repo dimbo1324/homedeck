@@ -5,7 +5,7 @@ use knowledge_core::hot::{self as formula, MmrCandidate};
 use server_common::api::DigestItemView;
 use server_common::digest_render;
 use server_common::events::{AlertLevel, DigestBuildJob, DigestEvent, DigestStatus};
-use server_common::logging::note;
+use server_common::logging::{note, skipped};
 use server_common::process;
 use server_common::subjects;
 use server_common::time::display;
@@ -19,7 +19,7 @@ use crate::hot_source::{self, Candidate};
 use crate::observed::observed;
 use crate::profile::{self, MemberId};
 use crate::scope;
-use crate::store::{self, StoredItem, StoredMember};
+use crate::store::{self, Started, StoredItem, StoredMember};
 
 const POOL_SIZE: usize = 40;
 const EMIT_ATTEMPTS: u32 = 3;
@@ -27,17 +27,44 @@ const DEFAULT_MODEL: &str = "smart";
 
 /// Builds a draft: inserts the row (`building`), fills it, marks it `draft` and emits
 /// `digest.draft`. A failure marks the row `failed` and raises the `digest_failed` alert.
-pub async fn build(deps: &DigestDeps, job: &DigestBuildJob) -> Result<i64, DigestError> {
+/// `job_id` is the event id of the job: the same job delivered again never makes a second digest.
+pub async fn build(
+    deps: &DigestDeps,
+    job: &DigestBuildJob,
+    job_id: &str,
+) -> Result<i64, DigestError> {
     let target = if job.target.trim().is_empty() {
         deps.config.digest.default_target.clone()
     } else {
         job.target.clone()
     };
-    observed(process!("digest.build"), build_draft(deps, job, target)).await
+    observed(
+        process!("digest.build"),
+        build_draft(deps, job, job_id, target),
+    )
+    .await
 }
 
-async fn build_draft(deps: &DigestDeps, job: &DigestBuildJob, target: String) -> Result<i64> {
-    let id = store::insert_building(&deps.pool, job, &target).await?;
+async fn build_draft(
+    deps: &DigestDeps,
+    job: &DigestBuildJob,
+    job_id: &str,
+    target: String,
+) -> Result<i64> {
+    let id = match store::start_build(&deps.pool, job, &target, job_id).await? {
+        Started::Building(id) => id,
+        Started::Drafted(id) => {
+            note("digest_id", id);
+            note("already_drafted", true);
+            emit_draft(deps, id, &target, job.period_from, job.period_to).await?;
+            return Ok(id);
+        }
+        Started::Decided(id) => {
+            note("digest_id", id);
+            skipped();
+            return Ok(id);
+        }
+    };
     note("digest_id", id);
     match assemble(deps, job, id).await {
         Ok(()) => {

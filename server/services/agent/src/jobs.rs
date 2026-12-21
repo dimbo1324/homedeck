@@ -1,10 +1,10 @@
 //! The JOBS consumer: `job.digest.build` and `job.digest.rewrite` (durable `agent-jobs`).
 //! The work is `server-digest`'s; this is the delivery rules around it.
 //!
-//! A digest build writes a new draft, so it is not an upsert: the event id is recorded in
-//! `event_dedup` once the work succeeded, and a redelivery of a finished job is dropped. A
-//! crash between the work and the record builds one draft twice, which costs the owner a click;
-//! recording first would instead lose a scheduled digest.
+//! The event id of a finished job is recorded in `event_dedup`, and a redelivery of it is dropped.
+//! A crash between the work and the record delivers the job again: a build then finds its own row
+//! by the event id (`digests.job_id`) and never writes a second draft. Recording first would
+//! instead lose a scheduled digest.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -95,7 +95,7 @@ impl DigestJobs {
         }
         let built = with_keepalive(
             delivery,
-            server_digest::build(&self.deps, &envelope.payload),
+            server_digest::build(&self.deps, &envelope.payload, &envelope.id),
         )
         .await;
         let id = built.map_err(classify)?;
