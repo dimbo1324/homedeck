@@ -18,6 +18,12 @@ Inside a database volume: `schema/pre-data.dump`, `data/<schema>.<table>.dump`,
 rows). `manifest.json` lists all volumes in order (size, SHA-256, pieces), the rows of every table
 at the snapshot, the schema version, the server version and the start and end time.
 
+**With storage in several parts** (`storage-parts.md`): a new backup goes to the part that is active
+for backups, whole: a set never spans two parts. Lists, checks, pruning and the monthly restore
+drill read the sets of every part that is online; those of a detached part are not listed, counted
+or pruned until it is back. Part 1 has them under `backups/`, part *n* under `backups/` of its own
+folder.
+
 ## How it is made
 
 - One exported snapshot (`pg_export_snapshot()` in a held REPEATABLE READ transaction) is given to

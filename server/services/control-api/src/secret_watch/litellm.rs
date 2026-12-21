@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
+use server_common::SecretString;
 
 use super::decision::{Finding, Verdict};
 use crate::state::AppState;
@@ -99,14 +100,7 @@ pub(super) fn findings(health: &Value) -> Vec<Finding> {
 }
 
 /// Asks LiteLLM; a failure to ask is no finding at all, so nothing is alerted or cleared.
-pub(super) async fn probe(state: &AppState) -> Vec<Finding> {
-    let key = match state.env.litellm_key() {
-        Ok(key) => key,
-        Err(error) => {
-            tracing::warn!(%error, "the secret check has no LiteLLM key to ask with");
-            return Vec::new();
-        }
-    };
+pub(super) async fn probe(state: &AppState, key: &SecretString) -> Vec<Finding> {
     let url = format!("{}/health", state.env.litellm_url.trim_end_matches('/'));
     let sent = state
         .http

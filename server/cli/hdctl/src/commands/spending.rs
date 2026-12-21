@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
-use server_common::api::{ChainState, SpendingReport, SpendingStatus, SpendingWeek};
+use server_common::api::SpendingReport;
+use server_common::report_render::{chain_word, status_word};
 
 use super::Context;
 use crate::error::CliError;
@@ -8,74 +9,6 @@ use crate::error::CliError;
 pub(crate) async fn run(context: &Context) -> Result<(), CliError> {
     let value = context.client.get(&["v1", "spending"], &[]).await?;
     context.show(value, |report: SpendingReport| render(&report))
-}
-
-fn status_word(status: SpendingStatus) -> &'static str {
-    match status {
-        SpendingStatus::Free => "free, not limited",
-        SpendingStatus::Unlimited => "paid, no limit set",
-        SpendingStatus::Ok => "ok",
-        SpendingStatus::Warning => "WARNING",
-        SpendingStatus::LimitReached => "LIMIT REACHED",
-    }
-}
-
-fn chain_word(state: ChainState) -> &'static str {
-    match state {
-        ChainState::Ok => "ok",
-        ChainState::Degraded => "answers come from the weaker models",
-        ChainState::Exhausted => "no model of the chain answered",
-    }
-}
-
-/// One line per alias and per chain that is not fine, for the morning report.
-pub(crate) fn summary_lines(report: &SpendingReport) -> Vec<String> {
-    let mut lines: Vec<String> = report
-        .aliases
-        .iter()
-        .map(|alias| {
-            let tokens = alias.tokens_in + alias.tokens_out;
-            match alias.limit {
-                Some(limit) => format!(
-                    "{}: {tokens} of {limit} tokens - {}",
-                    alias.alias,
-                    status_word(alias.status)
-                ),
-                None => format!(
-                    "{}: {tokens} tokens - {}",
-                    alias.alias,
-                    status_word(alias.status)
-                ),
-            }
-        })
-        .collect();
-    lines.extend(
-        report
-            .chains
-            .iter()
-            .filter(|chain| chain.state != ChainState::Ok)
-            .map(|chain| format!("chain {}: {}", chain.alias, chain_word(chain.state))),
-    );
-    lines
-}
-
-/// One line per alias for the weekly report.
-pub(crate) fn week_lines(weeks: &[SpendingWeek]) -> Vec<String> {
-    weeks
-        .iter()
-        .map(|week| {
-            format!(
-                "{}: {} tokens, {} days at the limit, {} days near it, {} refused, {} degraded, {} exhausted",
-                week.alias,
-                week.tokens,
-                week.days_at_limit,
-                week.days_warned,
-                week.refused,
-                week.degraded,
-                week.exhausted
-            )
-        })
-        .collect()
 }
 
 pub(crate) fn render(report: &SpendingReport) -> String {

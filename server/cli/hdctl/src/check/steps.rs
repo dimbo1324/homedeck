@@ -224,7 +224,7 @@ pub(crate) async fn search(env: &Env<'_>, probe: &Probe) -> Outcome {
                     env.timing.search_wait.as_secs()
                 ),
                 format!(
-                    "the chat is indexed but not searchable in {}: hdctl reindex --chat={CHAT_ID}; docker compose logs --tail 50 indexer agent",
+                    "the chat is indexed but not searchable in {}: docker compose logs --tail 50 indexer agent, then run hdctl check again (it removes the invented chat, so there is nothing to reindex)",
                     probe.language
                 ),
             );

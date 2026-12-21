@@ -114,6 +114,8 @@ services:
     environment:
       HOMEDECK_SERVICE: control-api
       NATS_USER: svc
+      AGENT_URL: http://agent:8080 # for hdctl inside the container, whose own default is localhost
+      CONTROL_API_URL: http://control-api:8080
     secrets: [pg_password, nats_password, internal_token, litellm_key]
     volumes:
       - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config
@@ -228,7 +230,11 @@ services:
     environment:
       HOMEDECK_SERVICE: agent
       NATS_USER: svc
+      AGENT_URL: http://agent:8080
+      CONTROL_API_URL: http://control-api:8080
     secrets: [pg_password, nats_password, internal_token, mcp_token, litellm_key]
+    volumes:
+      - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
     ports: ["${TAILSCALE_IP:-127.0.0.1}:8090:8080"]
     networks: [core, edge]
     depends_on:

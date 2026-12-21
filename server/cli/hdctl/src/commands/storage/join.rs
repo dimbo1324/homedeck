@@ -50,7 +50,14 @@ struct Located {
 }
 
 pub(crate) fn run(args: &StorageJoinArgs) -> Result<Report, CliError> {
-    let storage = Storage::load(&DataPaths::from_env()).map_err(|error| {
+    let paths = DataPaths::from_env();
+    if !paths.archive.is_dir() {
+        return Err(CliError::usage(
+            "there is no archive folder here: the parts are mounted in the containers, so run \
+             docker compose exec control-api hdctl storage join --to /data/exports/joined",
+        ));
+    }
+    let storage = Storage::load(&paths).map_err(|error| {
         CliError::other(format!("the storage registry cannot be used: {error}"))
     })?;
     run_over(&storage, args)

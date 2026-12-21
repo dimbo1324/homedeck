@@ -1,6 +1,6 @@
 use pretty_assertions::assert_eq;
 
-use super::entries::Entry;
+use super::entries::{Entry, report_text};
 use super::front::{self, Front};
 use super::sources::{self, ChatInfo};
 use super::write_all;
@@ -227,4 +227,24 @@ fn a_digest_made_from_a_private_chat_is_private_though_it_links_to_nothing() {
     assert!(!removed.private);
     let unknown = sources::of_digest_items(&made_from(serde_json::json!([77]), false), &chats);
     assert!(unknown.private);
+}
+
+#[test]
+fn a_kept_report_becomes_markdown_and_one_that_cannot_be_read_stays_json() {
+    let empty = serde_json::json!({ "most": [], "never": [], "idle": [] });
+    let weekly = serde_json::json!({
+        "at": "2026-12-21T06:00:00Z", "week_from": "2026-12-14T06:00:00Z",
+        "week_to": "2026-12-21T06:00:00Z", "history_days": 12, "enough_history": true,
+        "slowest": [], "slower": [], "failures": [], "new_failures": [],
+        "tools": { "most": [{ "name": "search_messages", "count": 12 }], "never": [], "idle": [] },
+        "commands": empty, "presets": empty,
+        "models": [], "growth": [], "disk_forecasts": [], "observations": []
+    });
+    let utc = jiff::tz::TimeZone::UTC;
+    assert_eq!(
+        report_text("weekly", &weekly, &utc),
+        "# Weekly report, 2026-12-14 06:00:00 +00:00 to 2026-12-21 06:00:00 +00:00 (12 days of history)\n\n## Tools\n\n- search_messages: 12"
+    );
+    let strange = report_text("morning", &serde_json::json!({ "old": 1 }), &utc);
+    assert!(strange.contains("```json") && strange.contains("\"old\": 1"));
 }

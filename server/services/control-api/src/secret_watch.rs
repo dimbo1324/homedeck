@@ -14,6 +14,8 @@ mod litellm;
 mod run;
 mod telegram;
 
+#[cfg(test)]
+pub(crate) use run::pass;
 pub(crate) use run::{record_bot_token, run, statuses};
 
 #[cfg(test)]

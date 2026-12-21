@@ -13,6 +13,7 @@ mod digests;
 mod harness;
 mod ops;
 mod reports;
+mod secrets;
 mod selfcheck;
 mod spending;
 mod startup;

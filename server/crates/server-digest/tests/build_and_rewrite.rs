@@ -1,10 +1,17 @@
 mod support;
 
+use std::sync::Arc;
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use server_common::api::DigestItemView;
+use server_common::config::SpendingConfig;
 use server_common::events::DigestRewriteJob;
 use server_common::ids::new_event_id;
+use server_common::spending::{Spending, SpendingLedger, UsageRecord, day_of};
+use server_db::spending::PgSpending;
 use server_digest::{DigestError, build, rewrite};
 use support::*;
 
@@ -519,4 +526,61 @@ async fn a_published_digest_or_a_missing_item_cannot_be_rewritten() {
         rewrite(&world.deps, &job(None)).await,
         Err(DigestError::Invalid(_))
     ));
+}
+
+#[tokio::test]
+#[ignore = "needs Docker"]
+async fn with_the_paid_alias_at_its_limit_the_items_are_written_by_the_small_chain() {
+    let mut world = world_on(false).await;
+    seed_public(&world).await;
+    let ledger = Arc::new(PgSpending(world.pool.clone()));
+    ledger
+        .add_usage(&UsageRecord {
+            day: day_of(Timestamp::now(), &TimeZone::UTC),
+            alias: "smart".to_string(),
+            model: "paid-model".to_string(),
+            tokens_in: 1000,
+            tokens_out: 0,
+            estimated: false,
+        })
+        .await
+        .unwrap();
+    let config = SpendingConfig {
+        paid_aliases: vec!["smart".to_string()],
+        daily_tokens: 1000,
+        ..SpendingConfig::default()
+    };
+    world.deps.llm =
+        world
+            .deps
+            .llm
+            .clone()
+            .with_spending(Spending::new(config, TimeZone::UTC, ledger));
+    mock_item(
+        &world.llm,
+        json!({
+            "title": "Открытие счетов", "body": "Обсуждали открытие счетов.",
+            "links": [], "rubric": "Банки и деньги",
+        }),
+    )
+    .await;
+    mock_editorial(
+        &world.llm,
+        json!({"title": "Недельный дайджест", "order": [1], "rubrics": {}}),
+    )
+    .await;
+
+    let id = build(&world.deps, &job(), &new_event_id()).await.unwrap();
+
+    assert_eq!(status_of(&world.pool, id).await, "draft");
+    let items = digest_items(&world.pool, id).await;
+    assert_eq!(items[0]["title"], "Открытие счетов");
+    for mark in [ITEM_MARK, EDITOR_MARK] {
+        let requests = requests_with(&world.llm, mark).await;
+        assert!(!requests.is_empty(), "{mark}");
+        assert!(
+            requests.iter().all(|body| body["model"] == "small"),
+            "{mark}"
+        );
+    }
 }

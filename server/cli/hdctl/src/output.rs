@@ -4,6 +4,8 @@ use serde::Serialize;
 
 use crate::error::CliError;
 
+pub(crate) use server_common::report_render::bytes;
+
 /// `2026-12-20 15:04:05 -03:00`: always with its zone offset, in the machine's own zone.
 pub(crate) fn time(at: Timestamp) -> String {
     at.to_zoned(TimeZone::system())
@@ -47,21 +49,6 @@ pub(crate) fn duration(seconds: i64) -> String {
         (0, 0, m) => format!("{m} min"),
         (0, h, m) => format!("{h} h {m} min"),
         (d, h, _) => format!("{d} d {h} h"),
-    }
-}
-
-pub(crate) fn bytes(count: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
-    let mut value = count as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{count} B")
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
     }
 }
 

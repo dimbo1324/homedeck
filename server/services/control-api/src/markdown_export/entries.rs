@@ -4,6 +4,8 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 use serde_json::Value;
+use server_common::api::{MorningReport, WeeklyReport};
+use server_common::report_render::{self, Style};
 use server_db::{PgPool, Result, from_db};
 use sqlx::FromRow;
 
@@ -204,6 +206,23 @@ pub(super) async fn reports(pool: &PgPool, zone: &TimeZone) -> Result<Vec<Entry>
         .collect())
 }
 
+/// The report as a person reads it. A payload this version cannot read (kept by another one)
+/// is still exported, as the JSON it is.
+pub(super) fn report_text(kind: &str, payload: &Value, zone: &TimeZone) -> String {
+    let text = match kind {
+        "morning" => MorningReport::deserialize(payload)
+            .map(|report| report_render::morning(&report, zone, Style::Markdown)),
+        "weekly" => WeeklyReport::deserialize(payload)
+            .map(|report| report_render::weekly(&report, zone, Style::Markdown)),
+        other => Err(serde::de::Error::custom(format!("unknown report {other}"))),
+    };
+    text.unwrap_or_else(|error| {
+        tracing::warn!(kind, %error, "a kept report is exported as JSON");
+        let json = serde_json::to_string_pretty(payload).unwrap_or_default();
+        format!("# {kind} report\n\n```json\n{json}\n```")
+    })
+}
+
 fn report_entry(id: i64, kind: &str, at: Timestamp, payload: &Value, zone: &TimeZone) -> Entry {
     let date = moment(at, zone);
     let label = format!("report-{kind}");
@@ -216,8 +235,7 @@ fn report_entry(id: i64, kind: &str, at: Timestamp, payload: &Value, zone: &Time
         rating: None,
         private: false,
     };
-    let json = serde_json::to_string_pretty(payload).unwrap_or_default();
-    let body = format!("# {kind} report\n\n```json\n{json}\n```");
+    let body = report_text(kind, payload, zone);
     Entry {
         folder: REPORTS,
         name: front::file_name(&day(at, zone), Some(kind), id),

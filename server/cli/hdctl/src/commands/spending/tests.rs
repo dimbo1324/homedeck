@@ -74,7 +74,7 @@ fn a_quiet_day_says_so() {
 #[test]
 fn the_reports_get_one_short_line_per_alias_and_only_the_chains_in_trouble() {
     let report = serde_json::from_value(report()).expect("a report");
-    let lines = super::summary_lines(&report);
+    let lines = server_common::report_render::summary_lines(&report);
     assert_eq!(
         lines,
         [
@@ -97,7 +97,7 @@ fn a_week_line_names_the_days_at_and_near_the_limit() {
         exhausted: 1,
     };
     assert_eq!(
-        super::week_lines(&[week]),
+        server_common::report_render::week_lines(&[week]),
         [
             "smart: 5000 tokens, 2 days at the limit, 1 days near it, 4 refused, 5 degraded, 1 exhausted"
         ]

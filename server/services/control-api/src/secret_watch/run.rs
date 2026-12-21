@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use server_common::SecretString;
 use server_common::api::{BotTokenReport, SecretView, SecretsReport};
 use server_common::config::SECRET_NAMES;
 use server_common::logging::{note, observe};
@@ -72,10 +73,18 @@ async fn load_memory(state: &AppState) -> Memory {
 
 pub(crate) async fn run(state: &AppState) -> Result<String> {
     let span = process!("control.secret_check");
-    observe(span, pass(state)).await
+    observe(span, async {
+        let key = state.env.litellm_key();
+        if let Err(error) = &key {
+            tracing::warn!(%error, "the secret check has no LiteLLM key to ask with");
+        }
+        pass(state, key.ok().as_ref()).await
+    })
+    .await
 }
 
-async fn pass(state: &AppState) -> Result<String> {
+/// One pass; without a LiteLLM key nothing is said about the providers' keys.
+pub(crate) async fn pass(state: &AppState, litellm_key: Option<&SecretString>) -> Result<String> {
     let now = Timestamp::now();
     let mut findings = vec![bot_finding(state, now).await];
     let snapshot = crate::collector::snapshot(state).await;
@@ -83,7 +92,9 @@ async fn pass(state: &AppState) -> Result<String> {
         name: "telegram_session".to_string(),
         verdict: telegram::verdict(snapshot.as_ref(), now),
     });
-    findings.extend(litellm::probe(state).await);
+    if let Some(key) = litellm_key {
+        findings.extend(litellm::probe(state, key).await);
+    }
 
     let before = load_memory(state).await;
     let mut memory = before.clone();

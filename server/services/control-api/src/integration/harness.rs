@@ -39,6 +39,7 @@ pub(crate) struct Options {
     /// Other ways to start `pg_dump` and `pg_restore` than inside the Postgres container.
     pub(crate) tools: Option<PgTools>,
     pub(crate) docker_enabled: bool,
+    pub(crate) litellm_url: String,
 }
 
 impl Default for Options {
@@ -47,6 +48,7 @@ impl Default for Options {
             config: ServerConfig::default(),
             tools: None,
             docker_enabled: true,
+            litellm_url: String::new(),
         }
     }
 }
@@ -72,6 +74,7 @@ impl Harness {
             config,
             tools,
             docker_enabled,
+            litellm_url,
         } = options;
         let postgres = Postgres::default()
             .with_name("pgvector/pgvector")
@@ -130,7 +133,7 @@ impl Harness {
             http_addr: "127.0.0.1:0".parse().expect("an address"),
             control_api_url: String::new(),
             agent_url: String::new(),
-            litellm_url: String::new(),
+            litellm_url,
             valkey_url: String::new(),
         };
         let specs = schedules::build_specs(&config).expect("specs");

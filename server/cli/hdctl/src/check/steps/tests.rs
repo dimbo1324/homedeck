@@ -332,7 +332,7 @@ async fn a_search_passes_when_the_expected_message_comes_back() {
 }
 
 #[tokio::test]
-async fn a_search_that_never_finds_it_names_the_language_and_the_reindex() {
+async fn a_search_that_never_finds_it_names_the_language_and_the_logs() {
     let world = World::new().await;
     mount_json(
         &world.agent,
@@ -348,7 +348,7 @@ async fn a_search_that_never_finds_it_names_the_language_and_the_reindex() {
         what.contains("1 of the chat's messages, not the one expected"),
         "{what}"
     );
-    assert!(fix.contains("Russian") && fix.contains("hdctl reindex --chat"));
+    assert!(fix.contains("Russian") && fix.contains("logs --tail 50 indexer agent"));
 }
 
 #[tokio::test]

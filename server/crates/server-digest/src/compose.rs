@@ -129,7 +129,11 @@ async fn write(
             tags: vec!["service:digest".to_string(), "task:item".to_string()],
             ..ChatRequest::default()
         };
-        match deps.llm.chat_json::<Reply>(alias, request).await {
+        match deps
+            .llm
+            .chat_json_degrading::<Reply>(alias, request, deps.local_model)
+            .await
+        {
             Ok((reply, response)) => {
                 reached = true;
                 if let Some(mut composed) = validate(reply, context) {

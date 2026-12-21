@@ -30,6 +30,7 @@ pub mod llm;
 pub mod logging;
 pub mod machine;
 pub mod privacy;
+pub mod report_render;
 pub mod secret;
 pub mod selfcheck;
 pub mod shutdown;
