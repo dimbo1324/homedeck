@@ -5,9 +5,9 @@
 # `uv lock` is run on a machine that can, the sync resolves versions at build time.
 
 ARG PYTHON_VERSION=3.12
-ARG PLAYWRIGHT_VERSION=v1.49.0-noble
+ARG PLAYWRIGHT_VERSION=v1.66.1-noble
 
-FROM ghcr.io/astral-sh/uv:0.5 AS uv
+FROM ghcr.io/astral-sh/uv:0.13 AS uv
 
 FROM python:${PYTHON_VERSION}-slim AS base
 COPY --from=uv /uv /usr/local/bin/uv
@@ -39,6 +39,8 @@ ENTRYPOINT ["python", "-m", "homedeck_bot"]
 FROM base AS enricher
 COPY --from=deps /opt/venv /opt/venv
 COPY server/python/ /app/
+# The model volume takes this folder's owner when it is created.
+RUN install -d -o homedeck /models/hf
 USER homedeck
 EXPOSE 8080
 ENTRYPOINT ["python", "-m", "homedeck_enricher"]

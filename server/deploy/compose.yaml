@@ -235,6 +235,7 @@ services:
       HOMEDECK_SERVICE: enricher
       NATS_USER: svc
       HF_HOME: /models/hf
+      HF_HUB_OFFLINE: "1"
     secrets: [pg_password, nats_password, litellm_key]
     volumes:
       - ${HOMEDECK_DATA:-D:/homedeck-data}/config:/data/config:ro
@@ -243,6 +244,24 @@ services:
     depends_on: *needs-core
     healthcheck: *healthcheck
     profiles: [ai]
+
+  # Once, before the enricher's first start: the enricher has no way out, so its model
+  # (BAAI/bge-m3, about 2.3 GB) is fetched into its volume by
+  #   docker compose --profile setup run --rm models
+  models:
+    build: { <<: *python-build, target: enricher, args: { PACKAGE: enricher } }
+    environment:
+      HF_HOME: /models/hf
+    entrypoint:
+      [
+        "python",
+        "-c",
+        "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-m3', device='cpu')",
+      ]
+    volumes:
+      - hf-models:/models/hf
+    networks: [egress]
+    profiles: [setup]
 
   analytics:
     <<: *service

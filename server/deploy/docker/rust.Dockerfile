@@ -36,7 +36,12 @@ COPY --from=builder /out/hdctl /usr/local/bin/hdctl
 USER homedeck
 EXPOSE 8080
 
+# A new named volume takes the owner of the folder it covers: without this one the session
+# folder belongs to root and the collector cannot save its sign-in.
 FROM runtime AS collector
+USER root
+RUN install -d -o homedeck -m 700 /data/session
+USER homedeck
 COPY --from=builder /out/collector /usr/local/bin/collector
 ENTRYPOINT ["/usr/local/bin/collector"]
 

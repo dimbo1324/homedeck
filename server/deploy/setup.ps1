@@ -130,6 +130,8 @@ Write-Host "  - put the speech models in $DataDir\models (Hugging Face):"
 Write-Host '      ggerganov/whisper.cpp        ggml-large-v3-turbo-q5_0.bin'
 Write-Host '      cstr/gigaam-multilingual-v2-GGUF  gigaam-multilingual-v2-e2e-rnnt-q8_0.gguf'
 Write-Host '      ggml-org/whisper-vad         ggml-silero-v6.2.0.bin'
+Write-Host '  - before the first start, the search model (BAAI/bge-m3, about 2.3 GB):'
+Write-Host '      docker compose --profile setup run --rm models'
 if ($Machine -eq 'nvidia') {
     Write-Host '  - after the first start: docker compose exec ollama ollama pull qwen3-vl:4b'
 }
