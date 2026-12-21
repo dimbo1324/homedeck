@@ -131,20 +131,148 @@ async fn reindex_sends_the_chat_and_the_start() {
     assert!(output(&context).contains("Reindex requested (R1)."));
 }
 
+fn backup_json() -> serde_json::Value {
+    json!({
+        "id": "2026-12-20T03-00-00Z",
+        "folder": "/data/backups/postgres/2026-12-20T03-00-00Z",
+        "volumes": [
+            { "number": 1, "file": "homedeck-db-2026-12-20T03-00-00Z-001.zip", "bytes": 1048576, "sha256": "aa" },
+            { "number": 2, "file": "homedeck-db-2026-12-20T03-00-00Z-002.zip", "bytes": 1048576, "sha256": "bb" }
+        ],
+        "pieces": 31, "rows": 12345, "bytes": 2097152, "took_s": 4.25, "kept": 14,
+        "logs": { "outcome": "ok", "id": "L", "folder": "/data/backups/logs/L", "volumes": 1, "files": 9,
+                  "lines": 777, "bytes": 5000, "kept": 3, "reason": null }
+    })
+}
+
 #[tokio::test]
-async fn backup_now_reports_the_file_and_what_was_kept() {
+async fn backup_now_reports_the_volumes_and_the_log_archive() {
     let server = MockServer::start().await;
-    Mock::given(method("POST")).and(path("/v1/backup"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "file": "/data/backups/postgres/2026-12-20.dump", "bytes": 2097152, "took_s": 4.25, "kept": 14 })))
+    Mock::given(method("POST"))
+        .and(path("/v1/backup"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(backup_json()))
         .expect(1)
-        .mount(&server).await;
+        .mount(&server)
+        .await;
     let context = context(&server.uri(), &server.uri(), false);
     super::backup_now(&context).await.expect("ok");
     let text = output(&context);
     assert!(
-        text.contains("2026-12-20.dump") && text.contains("2.0 MiB"),
+        text.contains("2026-12-20T03-00-00Z") && text.contains("2.0 MiB"),
+        "{text}"
+    );
+    assert!(
+        text.contains("2 volume(s)") && text.contains("31 pieces") && text.contains("12345 rows"),
         "{text}"
     );
     assert!(text.contains("4.2 s") || text.contains("4.3 s"), "{text}");
     assert!(text.contains("14 kept"));
+    assert!(text.contains("Logs: ok, 777 lines in 9 file(s)"), "{text}");
+}
+
+#[tokio::test]
+async fn a_skipped_log_archive_says_why() {
+    let server = MockServer::start().await;
+    let mut body = backup_json();
+    body["logs"] = json!({ "outcome": "skipped", "id": null, "folder": null, "volumes": 0, "files": 0,
+        "lines": 0, "bytes": 0, "kept": 0, "reason": "no Docker proxy is configured" });
+    Mock::given(method("POST"))
+        .and(path("/v1/backup"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+    let context = context(&server.uri(), &server.uri(), false);
+    super::backup_now(&context).await.expect("ok");
+    let text = output(&context);
+    assert!(
+        text.contains("Logs: skipped (no Docker proxy is configured)"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn backup_list_shows_both_kinds_newest_first() {
+    let server = MockServer::start().await;
+    let one = |id: &str| {
+        json!({ "id": id, "started_at": "2026-12-20T03:00:00Z", "finished_at": "2026-12-20T03:01:00Z",
+        "volumes": 2, "bytes": 2097152, "server_version": "0.1.0" })
+    };
+    Mock::given(method("GET"))
+        .and(path("/v1/backups"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "postgres": [one("2026-12-20T03-00-00Z"), one("2026-12-19T03-00-00Z")],
+            "logs": [one("2026-12-20T03-01-00Z")]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = context(&server.uri(), &server.uri(), false);
+    super::backup_list(&context).await.expect("ok");
+    let text = output(&context);
+    assert!(
+        text.contains("Database backups") && text.contains("Log archives"),
+        "{text}"
+    );
+    let newer = text.find("2026-12-20T03-00-00Z").expect("newer");
+    let older = text.find("2026-12-19T03-00-00Z").expect("older");
+    assert!(newer < older);
+}
+
+fn check_json(ok: bool, failures: &[&str]) -> serde_json::Value {
+    json!({ "id": "2026-12-20T03-00-00Z", "ok": ok, "volumes": 2, "pieces": 31, "tables": 20, "rows": 99,
+        "took_s": 1.5, "failures": failures })
+}
+
+#[tokio::test]
+async fn a_passing_check_succeeds_and_names_the_backup() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/backup/check"))
+        .and(wiremock::matchers::body_json(
+            json!({ "id": "2026-12-20T03-00-00Z" }),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(check_json(true, &[])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let context = context(&server.uri(), &server.uri(), false);
+    super::backup_check(&context, Some("2026-12-20T03-00-00Z".into()))
+        .await
+        .expect("ok");
+    let text = output(&context);
+    assert!(
+        text.contains("restores") && text.contains("20 tables"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_failing_check_prints_each_failure_and_exits_with_an_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/backup/check"))
+        .and(wiremock::matchers::body_json(json!({ "id": null })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(check_json(
+            false,
+            &[
+                "volume 2 (x.zip) is missing",
+                "table public.chats: restored 3 rows, the manifest says 4",
+            ],
+        )))
+        .mount(&server)
+        .await;
+    let context = context(&server.uri(), &server.uri(), false);
+    let error = super::backup_check(&context, None)
+        .await
+        .expect_err("failed");
+    assert!(error.to_string().contains("did not pass"));
+    let text = output(&context);
+    assert!(
+        text.contains("FAILS") && text.contains("volume 2 (x.zip) is missing"),
+        "{text}"
+    );
+    assert!(
+        text.contains("restored 3 rows, the manifest says 4"),
+        "{text}"
+    );
 }

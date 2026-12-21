@@ -28,6 +28,7 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
             "hot",
             "topics",
             "backup",
+            "backup_check",
             "golden",
             "digest.weekly"
         ]
@@ -39,6 +40,11 @@ fn the_default_jobs_are_the_ones_of_the_spec() {
     assert_eq!(by_name("topics").misfire, Misfire::RunOnce);
     assert_eq!(by_name(BACKUP_JOB).cron, "0 0 3 * * *");
     assert_eq!(by_name(BACKUP_JOB).payload, json!({ "kind": "backup" }));
+    assert_eq!(by_name("backup_check").cron, "0 0 4 1 * *");
+    assert_eq!(
+        by_name("backup_check").payload,
+        json!({ "kind": "backup_check" })
+    );
     assert!(
         !by_name("golden").enabled,
         "the golden set waits for stage 5"

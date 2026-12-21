@@ -9,6 +9,7 @@ use crate::failure::ApiFailure;
 use crate::state::AppState;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+const ARCHIVE_TIMEOUT: Duration = Duration::from_secs(900);
 const MAX_LINE_CHARS: usize = 2000;
 pub(crate) const MAX_TAIL: usize = 500;
 
@@ -99,6 +100,53 @@ pub(crate) async fn logs(
         .collect();
     let skip = lines.len().saturating_sub(tail.min(MAX_TAIL));
     Ok(lines.into_iter().skip(skip).collect())
+}
+
+/// The log stream of a container between two instants, with Docker's own timestamp in front
+/// of every line; `None` when the container does not exist. Not bounded by [`MAX_TAIL`]: this
+/// is for the archive, which reads every line and cuts them itself.
+pub(crate) async fn log_stream(
+    state: &AppState,
+    service: &str,
+    since: Option<i64>,
+    until: i64,
+) -> Result<Option<reqwest::Response>, ApiFailure> {
+    if !LOG_SERVICES.contains(&service) {
+        return Err(ApiFailure::not_found("no such service"));
+    }
+    let url = format!(
+        "{}/containers/{}/logs",
+        state.docker.base_url,
+        container(state, service)
+    );
+    let mut query = vec![
+        ("stdout", "1".to_string()),
+        ("stderr", "1".to_string()),
+        ("timestamps", "1".to_string()),
+        ("until", until.to_string()),
+    ];
+    if let Some(since) = since {
+        query.push(("since", since.to_string()));
+    }
+    let response = state
+        .http
+        .get(url)
+        .query(&query)
+        .timeout(ARCHIVE_TIMEOUT)
+        .send()
+        .await
+        .map_err(proxy_unreachable)?;
+    match response.status() {
+        status if status.is_success() => Ok(Some(response)),
+        StatusCode::NOT_FOUND => Ok(None),
+        status => {
+            tracing::warn!(
+                status = status.as_u16(),
+                "the Docker proxy refused a log request"
+            );
+            Err(ApiFailure::upstream("the Docker proxy refused the request"))
+        }
+    }
 }
 
 pub(crate) async fn restart(state: &AppState, service: &str) -> Result<(), ApiFailure> {

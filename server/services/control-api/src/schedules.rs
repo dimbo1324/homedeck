@@ -16,6 +16,7 @@ use crate::cron::{CronError, CronSchedule};
 
 const THREE_DAYS: Duration = Duration::from_secs(3 * 24 * 3600);
 pub(crate) const BACKUP_JOB: &str = "backup";
+pub(crate) const BACKUP_CHECK_JOB: &str = "backup_check";
 pub(crate) const DIGEST_PREFIX: &str = "digest.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +116,14 @@ pub(crate) fn build_specs(config: &ServerConfig) -> Result<Vec<ScheduleSpec>, Sc
             misfire: Misfire::RunOnce,
             max_catchup: None,
             payload: json!({ "kind": "backup" }),
+        },
+        ScheduleSpec {
+            name: BACKUP_CHECK_JOB.to_string(),
+            cron: "0 0 4 1 * *".to_string(),
+            enabled: true,
+            misfire: Misfire::RunOnce,
+            max_catchup: None,
+            payload: json!({ "kind": "backup_check" }),
         },
         period_job(
             "golden",

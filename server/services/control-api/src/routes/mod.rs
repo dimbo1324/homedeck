@@ -81,6 +81,8 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/v1/jobs/{name}/run", post(jobs::run))
         .route("/v1/reindex", post(jobs::reindex))
         .route("/v1/backup", post(jobs::backup_now))
+        .route("/v1/backup/check", post(jobs::backup_check))
+        .route("/v1/backups", get(jobs::backup_list))
         .route("/v1/media/queues", get(media::get_queues))
         .route("/v1/usage", get(usage::get_usage))
         .route("/v1/interests", get(interests::get_interests))

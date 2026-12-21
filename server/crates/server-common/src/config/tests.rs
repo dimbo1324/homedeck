@@ -99,6 +99,7 @@ fn the_shipped_example_parses_and_says_what_it_documents() {
     assert_eq!(config.linker.max_bytes, 5_000_000);
     assert_eq!(config.search.cache_seconds, 60);
     assert_eq!(config.agent.answer_cache_hours, 24);
+    assert_eq!(config.backup, BackupConfig::default());
 }
 
 #[test]
@@ -149,5 +150,34 @@ fn the_mcp_hosts_can_be_set_and_cannot_be_emptied() {
     ] {
         let path = write(&dir, text);
         assert!(ServerConfig::load(&path).is_err());
+    }
+}
+
+#[test]
+fn the_backup_defaults_are_four_gigabytes_fourteen_and_every_log() {
+    let backup = ServerConfig::default().backup;
+    assert_eq!(backup.max_volume_bytes, 4_000_000_000);
+    assert_eq!(backup.keep, 14);
+    assert_eq!(backup.keep_logs, 0);
+}
+
+#[test]
+fn the_backup_section_is_read_and_its_limits_are_enforced() {
+    let dir = tempfile::tempdir().unwrap();
+    let ok = write(
+        &dir,
+        "[backup]\nmax_volume_bytes = 1_000_000\nkeep = 3\nkeep_logs = 30\n",
+    );
+    let config = ServerConfig::load(&ok).unwrap();
+    assert_eq!(config.backup.max_volume_bytes, 1_000_000);
+    assert_eq!(config.backup.keep, 3);
+    assert_eq!(config.backup.keep_logs, 30);
+    for bad in [
+        "[backup]\nmax_volume_bytes = 999_999\n",
+        "[backup]\nmax_volume_bytes = 4_000_000_001\n",
+        "[backup]\nkeep = 0\n",
+    ] {
+        let path = write(&dir, bad);
+        assert!(ServerConfig::load(&path).is_err(), "{bad}");
     }
 }

@@ -22,6 +22,7 @@ pub struct ServerConfig {
     pub agent: AgentConfig,
     pub mcp: McpConfig,
     pub schedules: Vec<ScheduleOverride>,
+    pub backup: BackupConfig,
     pub logging: crate::logging::LoggingConfig,
 }
 
@@ -74,7 +75,7 @@ impl ServerConfig {
                 "digest.top_n and digest.max_per_chat must be at least 1".to_string(),
             ));
         }
-        Ok(())
+        self.backup.validate()
     }
 
     /// The owner's zone, for schedules and for what a person reads. Storage is UTC.
@@ -353,6 +354,48 @@ impl Default for McpConfig {
                 .to_vec(),
             allowed_origins: Vec::new(),
         }
+    }
+}
+
+pub const MIN_VOLUME_BYTES: u64 = 1_000_000;
+pub const MAX_VOLUME_BYTES: u64 = 4_000_000_000;
+
+/// Backups of the database and of the logs (Q72 item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupConfig {
+    /// No volume is larger. The ceiling is the owner's 4 GB, which also keeps a volume inside
+    /// ZIP's own 32-bit limits; the floor lets a test force several volumes.
+    pub max_volume_bytes: u64,
+    /// Database backups kept, the newest first.
+    pub keep: usize,
+    /// Log archives kept; 0 keeps all of them.
+    pub keep_logs: usize,
+}
+
+impl Default for BackupConfig {
+    fn default() -> Self {
+        Self {
+            max_volume_bytes: MAX_VOLUME_BYTES,
+            keep: 14,
+            keep_logs: 0,
+        }
+    }
+}
+
+impl BackupConfig {
+    fn validate(&self) -> Result<()> {
+        if !(MIN_VOLUME_BYTES..=MAX_VOLUME_BYTES).contains(&self.max_volume_bytes) {
+            return Err(CommonError::Config(format!(
+                "backup.max_volume_bytes must be between {MIN_VOLUME_BYTES} and {MAX_VOLUME_BYTES}"
+            )));
+        }
+        if self.keep == 0 {
+            return Err(CommonError::Config(
+                "backup.keep must be at least 1".to_string(),
+            ));
+        }
+        Ok(())
     }
 }
 

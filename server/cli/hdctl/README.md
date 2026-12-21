@@ -14,7 +14,7 @@ hdctl hot [--period day|week|month]
 hdctl digest create [--period week] [--target @channel] | list [--status draft] | show <id> | approve <id> | publish <id> | reject <id>
 hdctl jobs list | run <name>
 hdctl reindex [--chat X] [--from 2026-12-01]
-hdctl backup now
+hdctl backup now | list | check [<id>]
 ```
 
 ## Global options

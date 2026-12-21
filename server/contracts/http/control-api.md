@@ -83,7 +83,9 @@ service, switching digests to auto mode.
 | GET | `/v1/jobs` | — | `[JobView]` |
 | POST | `/v1/jobs/{name}/run` | — | `Accepted` |
 | POST | `/v1/reindex` | `ReindexRequest` | `Accepted` |
-| POST | `/v1/backup` | — | `BackupResult` |
+| POST | `/v1/backup` | — | `BackupResult` (the database backup in volumes, then the log archive) |
+| GET | `/v1/backups` | — | `BackupList` |
+| POST | `/v1/backup/check` | `BackupCheckRequest` (`id` optional: the newest) | `BackupCheckResult` |
 | GET | `/v1/media/queues` | — | `MediaQueues` |
 | GET | `/v1/usage?period=day\|week` | — | `UsageReport` |
 | GET | `/v1/interests` | — | `InterestsView` |

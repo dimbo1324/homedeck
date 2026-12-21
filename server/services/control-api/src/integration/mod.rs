@@ -6,6 +6,7 @@
 
 mod api_security;
 mod background;
+mod backup;
 mod chats;
 mod digests;
 mod harness;

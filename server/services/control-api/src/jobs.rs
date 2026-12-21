@@ -9,7 +9,7 @@ use server_common::process;
 use server_common::subjects;
 use server_common::time::days_before;
 
-use crate::backup::{self, BackupError};
+use crate::backup::{self, BackupError, check};
 use crate::effective;
 use crate::schedules::{self, ScheduleRow};
 use crate::state::AppState;
@@ -30,6 +30,8 @@ pub(crate) enum JobError {
     Bus(#[from] CommonError),
     #[error("backup: {0}")]
     Backup(#[from] BackupError),
+    #[error("the restore check failed: {0}")]
+    Check(String),
     #[error("database: {0}")]
     Db(#[from] server_db::DbError),
 }
@@ -47,7 +49,7 @@ pub(crate) fn spawn(state: &AppState, row: ScheduleRow, event_id: String, reques
             Err(error) => {
                 tracing::warn!(job = %row.name, %error, "a job failed");
                 if row.name == schedules::BACKUP_JOB {
-                    raise_backup_alert(&state).await;
+                    raise_backup_alert(&state, &error.to_string()).await;
                 }
                 format!("failed: {error}")
             }
@@ -67,14 +69,14 @@ where
     observe(span, work).await
 }
 
-async fn raise_backup_alert(state: &AppState) {
+async fn raise_backup_alert(state: &AppState, reason: &str) {
     let raised = state
         .bus
         .alert(
             AlertLevel::Warning,
             "backup_failed",
-            "Не удалось сделать резервную копию Postgres.",
-            serde_json::json!({ "job": schedules::BACKUP_JOB }),
+            format!("Не удалось сделать резервную копию Postgres: {reason}"),
+            serde_json::json!({ "job": schedules::BACKUP_JOB, "reason": reason }),
         )
         .await;
     if let Err(error) = raised {
@@ -116,6 +118,10 @@ async fn execute(
         "backup" => {
             note("kind", "backup");
             let result = backup::run(state).await?;
+            if result.logs.outcome == "failed" {
+                let reason = result.logs.reason.clone().unwrap_or_default();
+                raise_backup_alert(state, &format!("the log archive failed: {reason}")).await;
+            }
             // The nightly maintenance slot also forgets dedup marks no stream can redeliver.
             let pruned = match server_db::dedup::prune(&state.pool).await {
                 Ok(count) => count,
@@ -126,9 +132,23 @@ async fn execute(
             };
             note("pruned", pruned);
             Ok(format!(
-                "backup written, {} bytes; {pruned} dedup marks pruned",
-                result.bytes
+                "backup written, {} volumes, {} bytes; logs {}; {pruned} dedup marks pruned",
+                result.volumes.len(),
+                result.bytes,
+                result.logs.outcome
             ))
+        }
+        "backup_check" => {
+            note("kind", "backup_check");
+            let result = check::run(state, None).await?;
+            if result.ok {
+                Ok(format!(
+                    "backup {} restored: {} tables, {} rows",
+                    result.id, result.tables, result.rows
+                ))
+            } else {
+                Err(JobError::Check(result.failures.join("; ")))
+            }
         }
         "digest" => {
             let job = digest_job(state, &row.payload, requested_by).await?;

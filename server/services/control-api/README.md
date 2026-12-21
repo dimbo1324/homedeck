@@ -38,7 +38,7 @@ and MCP are thin clients of it. Rust, axum 0.8.
 | Variable | Default |
 |---|---|
 | `HOMEDECK_HTTP_ADDR` | `0.0.0.0:8080` |
-| `DOCKER_PROXY_URL` | `http://docker-proxy:2375` |
+| `DOCKER_PROXY_URL` | `http://docker-proxy:2375`; set to nothing, the log archive is skipped |
 | `COMPOSE_PROJECT_NAME` | `homedeck-server` (containers are `<project>-<service>-1`) |
 | `LITELLM_DATABASE` | `litellm` (same credentials as the main database) |
 | `VALKEY_URL` | `redis://valkey:6379` |
@@ -47,7 +47,7 @@ Plus the shared environment of `server_common::env::ServiceEnv`.
 
 ## Runtime needs
 
-`pg_dump` (the `postgresql-client` package) must be in the image: the nightly backup runs it.
+`pg_dump` and `pg_restore` (the `postgresql-client` package) must be in the image: the nightly backup and the restore check run them. Backups: `docs/backups.md`.
 The API never mounts the Docker socket; logs and restarts go through docker-socket-proxy and
 only for the allowlisted compose services.
 

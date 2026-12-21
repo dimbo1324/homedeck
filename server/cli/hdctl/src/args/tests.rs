@@ -289,6 +289,17 @@ fn jobs_reindex_and_backup() {
         ok(&["backup", "now"]),
         Command::Backup(BackupCommand::Now)
     ));
+    assert!(matches!(
+        ok(&["backup", "list"]),
+        Command::Backup(BackupCommand::List)
+    ));
+    assert!(matches!(
+        ok(&["backup", "check"]),
+        Command::Backup(BackupCommand::Check { id: None })
+    ));
+    assert!(
+        matches!(ok(&["backup", "check", "2026-12-20T03-00-00Z"]), Command::Backup(BackupCommand::Check { id: Some(id) }) if id == "2026-12-20T03-00-00Z")
+    );
     assert!(parse(&["backup"]).is_err());
 }
 

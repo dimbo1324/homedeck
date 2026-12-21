@@ -18,6 +18,8 @@ use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
+use crate::backup::PgTools;
+
 pub(crate) const SERVICE: &str = "control-api";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,6 +32,9 @@ pub(crate) struct CachedStatus {
 pub(crate) struct DockerConfig {
     pub(crate) base_url: String,
     pub(crate) project: String,
+    /// False when `DOCKER_PROXY_URL` is set to nothing: the owner's way to say there is no
+    /// proxy, so the log archive is skipped instead of failing.
+    pub(crate) enabled: bool,
 }
 
 pub(crate) type LibraryFingerprint = Vec<(String, String, Option<i64>)>;
@@ -52,6 +57,8 @@ pub(crate) struct Inner {
     pub(crate) down_alerted: Mutex<HashMap<String, bool>>,
     pub(crate) quiet_until: AtomicI64,
     pub(crate) backup_lock: Mutex<()>,
+    pub(crate) check_lock: Mutex<()>,
+    pub(crate) pg_tools: PgTools,
     pub(crate) tasks: TaskTracker,
     pub(crate) cancel: CancellationToken,
 }

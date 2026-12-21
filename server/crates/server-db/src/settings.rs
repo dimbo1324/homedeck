@@ -15,6 +15,8 @@ pub mod keys {
     /// The hot-score weights fitted from feedback (stage 5), overriding `[hot.weights]`.
     pub const HOT_WEIGHTS_FITTED: &str = "hot.weights.fitted";
     pub const CONTROL_API_STARTED_AT: &str = "control_api.started_at";
+    /// The instant up to which the container logs are archived; moved only after an archive is written.
+    pub const LOG_ARCHIVE_UNTIL: &str = "backup.log_archive_until";
 }
 
 pub async fn get<T: DeserializeOwned>(pool: &PgPool, key: &str) -> Result<Option<T>> {

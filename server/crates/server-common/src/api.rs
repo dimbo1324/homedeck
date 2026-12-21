@@ -20,7 +20,8 @@ pub const HEADER_CHANNEL: &str = "x-channel";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiError {
     /// `unauthorized`, `forbidden`, `not_found`, `bad_request`, `conflict`,
-    /// `confirmation_required`, `collector_unavailable`, `upstream`, `internal`.
+    /// `confirmation_required`, `collector_unavailable`, `upstream`, `insufficient_storage`,
+    /// `internal`.
     pub code: String,
     pub message: String,
 }
@@ -313,12 +314,83 @@ pub struct ReindexRequest {
     pub from: Option<String>,
 }
 
+/// One zip of a backup: it opens alone, whatever the others are.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BackupResult {
+pub struct BackupVolumeView {
+    pub number: u32,
     pub file: String,
     pub bytes: u64,
+    pub sha256: String,
+}
+
+/// `POST /v1/backup`: the database backup and, after it, the archive of the logs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupResult {
+    /// The folder's name, `YYYY-MM-DDTHH-MM-SSZ` (UTC).
+    pub id: String,
+    pub folder: String,
+    pub volumes: Vec<BackupVolumeView>,
+    pub pieces: usize,
+    pub rows: u64,
+    /// The volumes' total.
+    pub bytes: u64,
     pub took_s: f64,
+    /// Database backups left after retention.
     pub kept: usize,
+    pub logs: LogArchiveResult,
+}
+
+/// What the log archive did: `ok`, `skipped` (nothing new, or no Docker proxy) or `failed`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LogArchiveResult {
+    pub outcome: String,
+    pub id: Option<String>,
+    pub folder: Option<String>,
+    pub volumes: usize,
+    pub files: usize,
+    pub lines: u64,
+    pub bytes: u64,
+    pub kept: usize,
+    /// Why it was skipped or failed.
+    pub reason: Option<String>,
+}
+
+/// One backup folder, read from its `manifest.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupSummary {
+    pub id: String,
+    pub started_at: Timestamp,
+    pub finished_at: Timestamp,
+    pub volumes: usize,
+    pub bytes: u64,
+    pub server_version: String,
+}
+
+/// `GET /v1/backups`, the newest first.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BackupList {
+    pub postgres: Vec<BackupSummary>,
+    pub logs: Vec<BackupSummary>,
+}
+
+/// `POST /v1/backup/check`: no `id` checks the newest database backup.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BackupCheckRequest {
+    pub id: Option<String>,
+}
+
+/// The outcome of restoring a backup into a throwaway database. `failures` says what is
+/// wrong, one line each (a volume, a piece, a table), never a row.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupCheckResult {
+    pub id: String,
+    pub ok: bool,
+    pub volumes: usize,
+    pub pieces: usize,
+    pub tables: usize,
+    pub rows: u64,
+    pub took_s: f64,
+    pub failures: Vec<String>,
 }
 
 /// `GET /v1/media/queues` (spec `/media`).

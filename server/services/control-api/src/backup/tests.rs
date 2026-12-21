@@ -1,86 +1,96 @@
-use super::{BackupError, KEEP, prune};
-use crate::failure::ApiFailure;
 use axum::http::StatusCode;
+use pretty_assertions::assert_eq;
 
-fn touch(dir: &std::path::Path, name: &str) {
-    std::fs::write(dir.join(name), b"dump").expect("a file");
-}
+use super::manifest::{Kind, Manifest, Piece, PieceKind, VolumeEntry};
+use super::{BackupError, empty_logs, log_result};
+use crate::backup::logs::LogOutcome;
+use crate::failure::ApiFailure;
 
-#[tokio::test]
-async fn only_the_newest_fourteen_dumps_are_kept() {
-    let dir = tempfile::tempdir().expect("a directory");
-    for day in 1..=20 {
-        touch(dir.path(), &format!("2026-12-{day:02}.dump"));
-    }
-    let kept = prune(dir.path()).await.expect("pruned");
-    assert_eq!(kept, KEEP);
-    let mut left: Vec<String> = std::fs::read_dir(dir.path())
-        .expect("a listing")
-        .map(|entry| {
-            entry
-                .expect("an entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    left.sort();
-    assert_eq!(left.len(), 14);
-    assert_eq!(left.first().map(String::as_str), Some("2026-12-07.dump"));
-    assert_eq!(left.last().map(String::as_str), Some("2026-12-20.dump"));
-}
-
-#[tokio::test]
-async fn fewer_than_fourteen_dumps_are_all_kept() {
-    let dir = tempfile::tempdir().expect("a directory");
-    for day in 1..=3 {
-        touch(dir.path(), &format!("2026-12-{day:02}.dump"));
-    }
-    assert_eq!(prune(dir.path()).await.expect("pruned"), 3);
-    assert_eq!(std::fs::read_dir(dir.path()).expect("a listing").count(), 3);
-}
-
-#[tokio::test]
-async fn other_files_and_partial_dumps_are_never_touched_or_counted() {
-    let dir = tempfile::tempdir().expect("a directory");
-    for day in 1..=16 {
-        touch(dir.path(), &format!("2026-12-{day:02}.dump"));
-    }
-    touch(dir.path(), "2026-12-17.dump.partial");
-    touch(dir.path(), "notes.txt");
-    std::fs::create_dir(dir.path().join("2020-01-01.dump")).expect("a directory named like a dump");
-    assert_eq!(prune(dir.path()).await.expect("pruned"), 14);
-    assert!(dir.path().join("2026-12-17.dump.partial").exists());
-    assert!(dir.path().join("notes.txt").exists());
-    assert!(dir.path().join("2020-01-01.dump").exists());
-    assert!(!dir.path().join("2026-12-01.dump").exists());
-    assert!(!dir.path().join("2026-12-02.dump").exists());
-    assert!(dir.path().join("2026-12-03.dump").exists());
-}
-
-#[tokio::test]
-async fn an_empty_directory_keeps_nothing() {
-    let dir = tempfile::tempdir().expect("a directory");
-    assert_eq!(prune(dir.path()).await.expect("pruned"), 0);
-}
-
-#[tokio::test]
-async fn a_missing_directory_is_an_io_error() {
-    let dir = tempfile::tempdir().expect("a directory");
-    let error = prune(&dir.path().join("absent"))
-        .await
-        .expect_err("an error");
-    assert!(matches!(error, BackupError::Io(_)));
+#[test]
+fn each_failure_has_the_status_the_caller_can_act_on() {
+    let status = |error: BackupError| ApiFailure::from(error).status();
+    assert_eq!(status(BackupError::Busy), StatusCode::CONFLICT);
+    assert_eq!(status(BackupError::NotFound), StatusCode::NOT_FOUND);
+    assert_eq!(status(BackupError::BadId), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        status(BackupError::NoSpace {
+            needed: 10,
+            free: 1
+        }),
+        StatusCode::INSUFFICIENT_STORAGE
+    );
+    assert_eq!(
+        status(BackupError::Dump("x".into())),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    assert_eq!(
+        status(BackupError::Cancelled),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
 }
 
 #[test]
-fn a_busy_backup_is_a_conflict_and_other_failures_are_internal() {
-    assert_eq!(
-        ApiFailure::from(BackupError::Busy).status(),
-        StatusCode::CONFLICT
+fn a_full_disk_says_how_much_was_needed_and_how_much_there_is() {
+    let message = BackupError::NoSpace {
+        needed: 5_000,
+        free: 100,
+    }
+    .to_string();
+    assert!(
+        message.contains("5000") && message.contains("100"),
+        "{message}"
     );
+}
+
+#[test]
+fn a_skipped_log_archive_carries_its_reason_and_no_files() {
+    let result = log_result(LogOutcome::Skipped("no Docker proxy is configured".into()));
+    assert_eq!(result.outcome, "skipped");
     assert_eq!(
-        ApiFailure::from(BackupError::Dump("x".into())).status(),
-        StatusCode::INTERNAL_SERVER_ERROR
+        result.reason.as_deref(),
+        Some("no Docker proxy is configured")
     );
+    assert_eq!((result.files, result.lines, result.volumes), (0, 0, 0));
+}
+
+#[test]
+fn an_archived_log_set_is_summed_from_its_manifest() {
+    let at = jiff::Timestamp::from_second(1_800_000_000).expect("an instant");
+    let piece = |name: &str, lines: u64| Piece {
+        rows: Some(lines),
+        ..Piece::new(name, PieceKind::Log)
+    };
+    let manifest = Manifest {
+        format: 1,
+        kind: Kind::Logs,
+        id: "2026-12-21T03-00-00Z".into(),
+        server_version: "0.1.0".into(),
+        postgres_version: None,
+        schema_version: None,
+        started_at: at,
+        finished_at: at,
+        max_volume_bytes: 1_000_000,
+        covers_from: None,
+        covers_to: Some(at),
+        tables: Vec::new(),
+        volumes: vec![VolumeEntry {
+            number: 1,
+            file: "f.zip".into(),
+            bytes: 900,
+            sha256: "aa".into(),
+            pieces: vec![piece("a/1.jsonl", 10), piece("b/1.jsonl", 5)],
+        }],
+    };
+    let result = log_result(LogOutcome::Archived {
+        manifest,
+        folder: "/data/backups/logs/x".into(),
+        kept: 4,
+    });
+    assert_eq!(result.outcome, "ok");
+    assert_eq!(
+        (result.files, result.lines, result.bytes, result.kept),
+        (2, 15, 900, 4)
+    );
+    assert_eq!(result.folder.as_deref(), Some("/data/backups/logs/x"));
+    assert_eq!(empty_logs().outcome, "skipped");
 }
