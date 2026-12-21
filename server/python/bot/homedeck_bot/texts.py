@@ -274,6 +274,12 @@ SETTINGS_SAVED: Final = "Сохранено."
 # --- alerts ---
 ALERT_EMOJI: Final = {"info": "ℹ️", "warning": "⚠️", "critical": "🚨"}
 ALERT_REPEATED: Final = "(повторялось ещё {count} р.)"
+ALERT_DISK_FREED: Final = (
+    "<b>Удалена старая переписка</b>\n"
+    "На диске архива стало мало места, и сборщик удалил самые старые файлы: {parts}, "
+    "освобождено {gigabytes} ГБ. Эти сообщения пропадут и из поиска. Последние дни не тронуты.\n"
+    "Чтобы это не повторилось, освободите место или подключите диск: /storage."
+)
 
 # --- strangers ---
 STRANGER_ACTION: Final = "stranger"

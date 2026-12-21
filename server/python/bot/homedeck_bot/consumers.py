@@ -161,6 +161,9 @@ class AlertHandler:
 
     @staticmethod
     def collapse_key(alert: Alert) -> str:
+        if alert.code == views.ALERT_CODE_DISK_FREED:
+            # Each one is history lost: only a repeat with the same figures is folded.
+            return f"{alert.code}:{alert.service}:{alert.message}"
         details = alert.details if isinstance(alert.details, dict) else {}
         qualifier = details.get("service") or details.get("chat_id") or details.get("subject") or ""
         return f"{alert.code}:{alert.service}:{qualifier}"

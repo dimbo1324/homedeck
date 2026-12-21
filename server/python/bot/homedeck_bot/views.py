@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Final
 from zoneinfo import ZoneInfo
 
 from homedeck_bot import texts
@@ -333,7 +334,15 @@ def settings(view: SettingsView, tz: ZoneInfo) -> str:
     return "\n".join(lines)
 
 
+ALERT_CODE_DISK_FREED: Final = "disk_freed"
+_DISK_FREED: Final = re.compile(r"freed (\d+) GB: deleted (\d+) parts")
+
+
 def alert(alert: Alert, repeats: int) -> str:
     emoji = texts.ALERT_EMOJI.get(alert.level.value, "ℹ️")
     suffix = f"\n{texts.ALERT_REPEATED.format(count=repeats)}" if repeats else ""
+    freed = _DISK_FREED.search(alert.message) if alert.code == ALERT_CODE_DISK_FREED else None
+    if freed is not None:
+        body = texts.ALERT_DISK_FREED.format(gigabytes=freed[1], parts=freed[2])
+        return f"{emoji} {body}{suffix}"
     return f"{emoji} <b>{esc(alert.service)}</b> · {esc(alert.code)}\n{esc(alert.message)}{suffix}"

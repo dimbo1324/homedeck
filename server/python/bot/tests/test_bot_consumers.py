@@ -308,6 +308,15 @@ class TestAlerts:
         assert AlertHandler.collapse_key(with_service) == "c:s:x"
         assert AlertHandler.collapse_key(listing) == "c:s:"
 
+    async def test_two_deletions_of_history_are_two_messages(
+        self, bot: FakeBot, alerts: AlertHandler
+    ) -> None:
+        for event_id, freed in (("a", 12), ("b", 3)):
+            message = f"freed {freed} GB: deleted 1 parts"
+            payload = alert_payload(code="disk_freed", message=message)
+            await alerts(make_delivery("evt.alert.warning", payload, event_id=event_id))
+        assert len(bot.sent) == 4
+
     async def test_an_alert_reaches_every_owner_escaped(
         self, bot: FakeBot, alerts: AlertHandler, pool: DedupPool
     ) -> None:

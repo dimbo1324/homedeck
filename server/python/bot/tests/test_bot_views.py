@@ -376,6 +376,17 @@ class TestMisc:
         assert views.alert(alert, 0) == "🚨 <b>collector</b> · disk_high\ndisk &lt;full&gt;"
         assert views.alert(alert, 3).endswith("(повторялось ещё 3 р.)")
 
+    def test_deleted_history_is_said_in_russian_with_how_much_went(self) -> None:
+        said = "so the oldest collected history was deleted: freed 12 GB: deleted 5 parts"
+        alert = Alert(
+            level=AlertLevel.WARNING, code="disk_freed", service="collector", message=said
+        )
+        text = views.alert(alert, 0)
+        assert "файлы: 5, освобождено 12 ГБ" in text
+        assert is_balanced(text)
+        reworded = alert.model_copy(update={"message": "other words"})
+        assert "other words" in views.alert(reworded, 0)
+
     @pytest.mark.parametrize(
         ("level", "emoji"), [(AlertLevel.INFO, "ℹ️"), (AlertLevel.WARNING, "⚠️")]
     )
