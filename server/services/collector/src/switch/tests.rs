@@ -6,6 +6,7 @@ use homedeck_chats::UtcSeconds;
 use homedeck_chats::reader::scan_part;
 use homedeck_chats::state::{ChatState, load_state, save_state};
 use pretty_assertions::assert_eq;
+use server_common::env::DataPaths;
 use server_common::storage::{PartEntry, PartMeta, Registry};
 
 use super::*;

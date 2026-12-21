@@ -83,7 +83,7 @@ fn a_host_layout_takes_its_folders_from_the_env_file_and_the_process_overrides_i
         Some(Path::new("/from/process"))
     );
     assert_eq!(
-        layout.paths.expect("paths").archive,
+        layout.paths.as_ref().expect("paths").archive,
         Path::new("/from/env").join("archive")
     );
     assert_eq!(
@@ -164,6 +164,7 @@ fn a_layout_without_a_secrets_folder_reads_no_secret() {
 }
 
 mod parts {
+    use pretty_assertions::assert_eq;
     use server_common::storage::{Kind, PartEntry, Registry};
 
     use super::*;

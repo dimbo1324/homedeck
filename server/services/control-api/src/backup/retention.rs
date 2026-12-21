@@ -153,10 +153,10 @@ impl PartialGuard {
 
 impl Drop for PartialGuard {
     fn drop(&mut self) {
-        if let Some(path) = self.path.take() {
-            if let Err(error) = std::fs::remove_dir_all(&path) {
-                tracing::warn!(%error, "could not remove an unfinished backup");
-            }
+        if let Some(path) = self.path.take()
+            && let Err(error) = std::fs::remove_dir_all(&path)
+        {
+            tracing::warn!(%error, "could not remove an unfinished backup");
         }
     }
 }

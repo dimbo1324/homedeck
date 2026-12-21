@@ -5,7 +5,7 @@ use crate::llm::{ChatMessage, ChatRequest};
 
 /// Cyrillic text runs near two characters to a token and English near four; three keeps an
 /// estimate from under-counting the owner's mostly Russian chats.
-pub const CHARS_PER_TOKEN: usize = 3;
+pub(crate) const CHARS_PER_TOKEN: usize = 3;
 
 fn tokens_of(chars: usize) -> u64 {
     u64::try_from(chars.div_ceil(CHARS_PER_TOKEN)).unwrap_or(u64::MAX)

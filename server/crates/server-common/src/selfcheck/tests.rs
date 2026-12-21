@@ -5,8 +5,8 @@ use super::*;
 #[test]
 fn the_reserved_id_is_below_everything_telegram_can_issue() {
     const LOWEST_MARKED_CHANNEL_ID: i64 = -1_000_000_000_000 - (1_i64 << 52);
-    assert!(CHAT_ID < LOWEST_MARKED_CHANNEL_ID);
-    assert!(CHAT_ID < 0, "a group id is negative, a user's positive");
+    const { assert!(CHAT_ID < LOWEST_MARKED_CHANNEL_ID) };
+    const { assert!(CHAT_ID < 0, "a group id is negative, a user's positive") };
 }
 
 #[test]
@@ -28,5 +28,5 @@ fn the_slug_is_a_valid_folder_prefix_and_the_title_is_not_a_secret() {
         SLUG.chars()
             .all(|c| c.is_ascii_lowercase() || c == '_' || c == '-')
     );
-    assert!(MESSAGES > 0);
+    const { assert!(MESSAGES > 0) };
 }

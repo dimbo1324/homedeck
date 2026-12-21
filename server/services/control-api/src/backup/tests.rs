@@ -82,7 +82,7 @@ fn an_archived_log_set_is_summed_from_its_manifest() {
         }],
     };
     let result = log_result(LogOutcome::Archived {
-        manifest,
+        manifest: Box::new(manifest),
         folder: "/data/backups/logs/x".into(),
         kept: 4,
     });

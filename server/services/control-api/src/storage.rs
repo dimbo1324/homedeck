@@ -5,7 +5,6 @@
 
 use std::collections::BTreeSet;
 
-use jiff::Timestamp;
 use server_common::api::{StorageOverview, StoragePartView};
 use server_common::storage::{Kind, Storage};
 use tokio::sync::Mutex as AsyncMutex;
@@ -91,10 +90,6 @@ pub(crate) async fn overview(state: &AppState) -> Result<StorageOverview, Storag
             || state.backup_lock.try_lock().is_err()
             || state.check_lock.try_lock().is_err(),
     })
-}
-
-pub(crate) fn now() -> Timestamp {
-    Timestamp::now()
 }
 
 #[cfg(test)]

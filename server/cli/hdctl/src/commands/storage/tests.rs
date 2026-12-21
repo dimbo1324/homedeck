@@ -1,6 +1,5 @@
 use std::io::Cursor;
 
-use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_json, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};

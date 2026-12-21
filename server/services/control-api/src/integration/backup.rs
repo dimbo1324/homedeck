@@ -117,8 +117,7 @@ fn latest(harness: &Harness) -> (String, PathBuf, Manifest) {
     let root = root(harness, Kind::Postgres);
     let id = folders(&root)
         .into_iter()
-        .filter(|name| !name.ends_with(".partial"))
-        .next_back()
+        .rfind(|name| !name.ends_with(".partial"))
         .expect("a backup");
     let folder = root.join(&id);
     let manifest = read_manifest(&folder);

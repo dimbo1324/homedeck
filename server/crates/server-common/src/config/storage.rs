@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{CommonError, Result};
 
-pub const DEFAULT_WARN_FREE_PERCENT: f64 = 10.0;
-pub const DEFAULT_CRITICAL_FREE_PERCENT: f64 = 5.0;
-pub const MAX_WARN_FREE_PERCENT: f64 = 50.0;
+pub(crate) const DEFAULT_WARN_FREE_PERCENT: f64 = 10.0;
+pub(crate) const DEFAULT_CRITICAL_FREE_PERCENT: f64 = 5.0;
+pub(crate) const MAX_WARN_FREE_PERCENT: f64 = 50.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

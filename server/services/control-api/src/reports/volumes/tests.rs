@@ -127,7 +127,7 @@ proptest! {
         let readings: Vec<Reading> = ROLES
             .iter()
             .zip(devices.iter())
-            .map(|(role, device)| reading(*role, *device, total, total / 2))
+            .map(|(role, device)| reading(role, *device, total, total / 2))
             .collect();
         let volumes = group(readings);
         let mut distinct = devices.clone();
@@ -157,7 +157,7 @@ proptest! {
             free_bytes: free.min(total),
         };
         let percent = volume.free_percent();
-        prop_assert!(percent >= 0.0 && percent <= 100.0 + 1e-9, "{percent}");
+        prop_assert!((0.0..=100.0 + 1e-9).contains(&percent), "{percent}");
     }
 }
 

@@ -202,9 +202,8 @@ pub(crate) async fn search(env: &Env<'_>, probe: &Probe) -> Outcome {
         return Outcome::Skipped("the ai profile is off, so no agent runs to search".to_string());
     }
     let started = Instant::now();
-    let mut hits_seen = 0;
     loop {
-        match remote::search(env.client, probe.query).await {
+        let hits_seen = match remote::search(env.client, probe.query).await {
             Ok(page) => {
                 if let Some(found) = matching_hit(&page, probe) {
                     return Outcome::Passed(format!(
@@ -212,10 +211,10 @@ pub(crate) async fn search(env: &Env<'_>, probe: &Probe) -> Outcome {
                         probe.query
                     ));
                 }
-                hits_seen = page.hits.len();
+                page.hits.len()
             }
             Err(error) => return failed_from(&error),
-        }
+        };
         if started.elapsed() >= env.timing.search_wait {
             return Outcome::failed(
                 format!(

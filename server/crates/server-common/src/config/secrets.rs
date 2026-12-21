@@ -21,7 +21,7 @@ pub const SECRET_NAMES: [&str; 6] = [
 ];
 
 pub const DEFAULT_WARN_DAYS: u32 = 14;
-pub const MAX_WARN_DAYS: u32 = 365;
+pub(crate) const MAX_WARN_DAYS: u32 = 365;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

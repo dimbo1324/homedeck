@@ -35,15 +35,15 @@ pub fn part_key(part: u32, key: &str) -> String {
 }
 
 pub fn parse_part_key(text: &str) -> Result<(u32, &str), KeyError> {
-    if let Some(rest) = text.strip_prefix('p') {
-        if rest.starts_with(|c: char| c.is_ascii_digit()) {
-            let (digits, key) = rest.split_once(':').ok_or(KeyError)?;
-            let number = prefixed_number(digits).ok_or(KeyError)?;
-            if key.is_empty() || forbidden(key) {
-                return Err(KeyError);
-            }
-            return Ok((number, key));
+    if let Some(rest) = text.strip_prefix('p')
+        && rest.starts_with(|c: char| c.is_ascii_digit())
+    {
+        let (digits, key) = rest.split_once(':').ok_or(KeyError)?;
+        let number = prefixed_number(digits).ok_or(KeyError)?;
+        if key.is_empty() || forbidden(key) {
+            return Err(KeyError);
         }
+        return Ok((number, key));
     }
     if text.is_empty() || forbidden(text) {
         return Err(KeyError);
@@ -69,12 +69,13 @@ pub fn parse_media_path(text: &str) -> Result<(u32, &str), KeyError> {
         return Err(KeyError);
     }
     let first = text.split('/').next().unwrap_or_default();
-    if let Some(digits) = first.strip_prefix('p') {
-        if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
-            let number = prefixed_number(digits).ok_or(KeyError)?;
-            let rest = text.get(first.len() + 1..).filter(|rest| !rest.is_empty());
-            return rest.map(|rest| (number, rest)).ok_or(KeyError);
-        }
+    if let Some(digits) = first.strip_prefix('p')
+        && !digits.is_empty()
+        && digits.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        let number = prefixed_number(digits).ok_or(KeyError)?;
+        let rest = text.get(first.len() + 1..).filter(|rest| !rest.is_empty());
+        return rest.map(|rest| (number, rest)).ok_or(KeyError);
     }
     Ok((FIRST_PART, text))
 }

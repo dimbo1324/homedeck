@@ -52,7 +52,9 @@ pub(crate) const DATA_TABLES: &[&str] = &[
     "facts",
 ];
 
-/// The owner's own configuration and the system's memory of what was done.
+/// The owner's own configuration and the system's memory of what was done: the tests hold every
+/// table to one of the two lists.
+#[cfg(test)]
 pub(crate) const KEPT_TABLES: &[&str] = &[
     "_sqlx_migrations",
     "library_entries",

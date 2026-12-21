@@ -638,9 +638,10 @@ proptest! {
         let found = failures(&input(&rows, enough));
         prop_assert!(found.frequent.len() <= TOP);
         prop_assert!(found.new.len() <= TOP);
-        prop_assert!(found.frequent.iter().all(|stat| {
+        let counted = found.frequent.iter().all(|stat| {
             stat.count >= MIN_FAILURES && stat.count <= stat.runs && (0.0..=100.0).contains(&stat.percent)
-        }));
+        });
+        prop_assert!(counted);
         prop_assert!(found.frequent.windows(2).all(|pair| pair[0].count >= pair[1].count));
         if !enough {
             prop_assert!(found.new.is_empty());
@@ -651,10 +652,11 @@ proptest! {
     fn a_ranking_is_sorted_and_holds_only_names_of_its_own_process(rows in arbitrary_rows()) {
         let ranking = tools(&input(&rows, true));
         prop_assert!(ranking.most.len() <= TOP);
-        prop_assert!(ranking.most.windows(2).all(|pair| {
+        let sorted = ranking.most.windows(2).all(|pair| {
             pair[0].count > pair[1].count
                 || (pair[0].count == pair[1].count && pair[0].name < pair[1].name)
-        }));
+        });
+        prop_assert!(sorted);
         prop_assert!(ranking.most.iter().all(|entry| entry.name == "a"));
         prop_assert!(ranking.idle.iter().all(|name| name == "a"));
         let now: i64 = ranking.most.iter().map(|entry| entry.count).sum();

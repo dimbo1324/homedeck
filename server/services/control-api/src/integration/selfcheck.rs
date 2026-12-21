@@ -94,7 +94,7 @@ async fn the_purge_removes_the_reserved_chat_and_touches_no_other() {
     ] {
         assert!(tables.contains(&table), "{table}: {tables:?}");
     }
-    assert!(body["total"].as_u64().expect("a total") >= 3 + 1 + 1 + 1 + 1);
+    assert!(body["total"].as_u64().expect("a total") > 3 + 1 + 1 + 1);
     for sql in [
         "SELECT count(*) FROM messages WHERE chat_id = $1",
         "SELECT count(*) FROM archive_progress WHERE chat_id = $1",

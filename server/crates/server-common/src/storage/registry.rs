@@ -211,13 +211,12 @@ impl Registry {
         host_path: Option<&str>,
     ) -> Result<Self, StorageError> {
         self.part(number).ok_or(StorageError::UnknownPart(number))?;
-        if !attached {
-            if let Some(kind) = Kind::ALL
+        if !attached
+            && let Some(kind) = Kind::ALL
                 .into_iter()
                 .find(|kind| self.active.of(*kind) == number)
-            {
-                return Err(StorageError::PartActive(number, kind));
-            }
+        {
+            return Err(StorageError::PartActive(number, kind));
         }
         let mut next = self.clone();
         for entry in &mut next.parts {

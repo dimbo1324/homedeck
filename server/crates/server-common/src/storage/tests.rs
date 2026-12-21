@@ -157,8 +157,9 @@ proptest! {
         digits in "(0[0-9]{0,2}|1|[1-9][0-9]{2})",
         rest in "[a-z0-9]{1,6}",
     ) {
-        prop_assert_eq!(parse_part_key(&format!("p{digits}:{rest}")), Err(KeyError));
-        prop_assert_eq!(parse_media_path(&format!("p{digits}/{rest}")), Err(KeyError));
+        let (key, path) = (format!("p{digits}:{rest}"), format!("p{digits}/{rest}"));
+        prop_assert_eq!(parse_part_key(&key), Err(KeyError));
+        prop_assert_eq!(parse_media_path(&path), Err(KeyError));
     }
 }
 
@@ -258,7 +259,8 @@ fn a_broken_registry_is_an_error_and_never_one_part() {
 
 #[test]
 fn a_registry_that_breaks_a_rule_is_refused() {
-    let cases: [(&str, fn(&mut Registry)); 10] = [
+    type Spoil = fn(&mut Registry);
+    let cases: [(&str, Spoil); 10] = [
         ("number zero", |r| r.parts[1].number = 0),
         ("number 100", |r| r.parts[1].number = 100),
         ("duplicate", |r| r.parts[1].number = 1),

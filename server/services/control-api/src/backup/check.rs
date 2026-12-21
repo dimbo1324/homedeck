@@ -133,11 +133,12 @@ pub(crate) async fn load_all(
                 return Ok(());
             }
             let loaded = match piece.kind {
-                PieceKind::PgDump => state
-                    .pg_tools
-                    .restore(&state.postgres, scratch.name(), &path, &state.cancel)
-                    .await
-                    .map(|()| ()),
+                PieceKind::PgDump => {
+                    state
+                        .pg_tools
+                        .restore(&state.postgres, scratch.name(), &path, &state.cancel)
+                        .await
+                }
                 PieceKind::Copy => {
                     let statement = piece.load.as_deref().unwrap_or_default();
                     throwaway::load_copy(&mut connection, statement, &path)

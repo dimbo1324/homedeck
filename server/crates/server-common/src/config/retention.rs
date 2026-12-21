@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{CommonError, Result};
 
 pub const DEFAULT_LINK_PAGES_DAYS: u32 = 30;
-pub const MAX_DAYS: u32 = 36_500;
+pub(crate) const MAX_DAYS: u32 = 36_500;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

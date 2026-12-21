@@ -31,7 +31,7 @@ const CHUNK_MAX: u64 = 256 * 1024 * 1024;
 pub(crate) enum LogOutcome {
     Skipped(String),
     Archived {
-        manifest: Manifest,
+        manifest: Box<Manifest>,
         folder: PathBuf,
         kept: usize,
     },
@@ -135,7 +135,7 @@ async fn run(state: &AppState) -> Result<LogOutcome, BackupError> {
     note("figures", book.len());
     note("bytes", manifest.bytes());
     Ok(LogOutcome::Archived {
-        manifest,
+        manifest: Box::new(manifest),
         folder,
         kept,
     })

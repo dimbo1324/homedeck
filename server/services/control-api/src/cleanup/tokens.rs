@@ -11,8 +11,6 @@ use tokio::sync::Mutex as AsyncMutex;
 use super::error::CleanupError;
 use crate::confirm::{Confirmations, TokenError};
 
-pub(crate) use crate::confirm::TOKEN_TTL;
-
 impl From<TokenError> for CleanupError {
     fn from(error: TokenError) -> Self {
         match error {

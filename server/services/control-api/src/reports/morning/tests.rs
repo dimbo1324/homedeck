@@ -498,10 +498,11 @@ proptest! {
     ) {
         let list = ranked(counts.clone(), keep);
         prop_assert!(list.len() <= keep.min(counts.len()));
-        prop_assert!(list.windows(2).all(|pair| {
+        let sorted = list.windows(2).all(|pair| {
             pair[0].count > pair[1].count
                 || (pair[0].count == pair[1].count && pair[0].name < pair[1].name)
-        }));
+        });
+        prop_assert!(sorted);
     }
 
     #[test]

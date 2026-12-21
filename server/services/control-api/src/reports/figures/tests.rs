@@ -486,14 +486,11 @@ fn percentiles_come_from_the_buckets_and_never_pass_the_slowest_run() {
 }
 
 #[test]
-fn percentiles_of_nothing_are_zero_and_so_is_the_mean() {
+fn percentiles_of_nothing_are_zero() {
     let empty = Sums::default();
     for p in [0.0, 0.5, 0.95, 1.0] {
         assert_eq!(empty.percentile_ms(p), 0);
     }
-    assert_eq!(empty.mean_ms(), 0);
-    assert_eq!(sums_of(&[100, 200, 300]).mean_ms(), 200);
-    assert_eq!(sums_of(&[1, 2]).mean_ms(), 1);
 }
 
 #[test]
@@ -571,7 +568,8 @@ proptest! {
         fields["title"] = json!(format!("SECRET-{words}"));
         fields["error"] = json!(error);
         let (key, _) = parse("collector", at(), &line(fields)).expect("a finished line");
-        prop_assert!(!format!("{key:?}").contains("SECRET"));
+        let shown = format!("{key:?}");
+        prop_assert!(!shown.contains("SECRET"));
         prop_assert!(!key.label.contains("SECRET"));
     }
 
@@ -579,9 +577,10 @@ proptest! {
     fn a_label_value_is_short_and_made_of_safe_characters(value in any::<String>()) {
         if let Some(cleaned) = clean_value(&value) {
             prop_assert!(cleaned.chars().count() <= LABEL_VALUE_MAX);
-            prop_assert!(cleaned.chars().all(|c| {
+            let safe = cleaned.chars().all(|c| {
                 c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | ':' | '/' | '{' | '}')
-            }));
+            });
+            prop_assert!(safe);
         } else {
             prop_assert!(value.is_empty());
         }

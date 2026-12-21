@@ -110,13 +110,6 @@ impl Sums {
         }
         slowest
     }
-
-    pub(crate) fn mean_ms(&self) -> u64 {
-        if self.count <= 0 {
-            return 0;
-        }
-        u64::try_from(self.total_ms / self.count).unwrap_or(0)
-    }
 }
 
 #[derive(Debug, Default)]
@@ -138,10 +131,12 @@ impl FigureBook {
         self.entries.len()
     }
 
+    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
+    #[cfg(test)]
     pub(crate) fn runs(&self) -> i64 {
         self.entries.values().map(|sums| sums.count).sum()
     }
