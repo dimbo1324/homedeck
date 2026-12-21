@@ -15,7 +15,7 @@ first and leaves it true at its end; history is in git, so nothing here is a log
 > `(unbuilt)` in it, never push to `main` without the owner's word. Take the next item of "What is
 > left to write" below, and leave this file true when you stop.
 
-**State as of 2026-12-21T16:55-03:00 (work resumed; three subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
+**State as of 2026-12-21T17:25-03:00 (three subagents are writing).** `main` (`68cd53c`) holds two kinds of code; newer, unbuilt
 work is on `feat/server-next` and on the part branches listed under "Where things are":
 
 - **Built and proven**, up to commit `2eb55ef`: the full gate was green (13 sections). The stack
@@ -40,11 +40,11 @@ model is not downloaded), transcriber (no speech models), the ops profile.
 
   | Branch | What | State |
   |---|---|---|
-  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the control API's unit tests (about 215) are merged; the rest is listed in "Where each piece stopped" |
-  | `feat/next-doctor` | `hdctl doctor`, the one-command check | being finished (alpha): doctor, then `hdctl check`; **not merged** |
-  | `feat/next-answers` | ratings of answers, then the spending guard | ratings merged; the guard being written (gamma) |
-  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | step 1 of 8 merged; steps 2 to 4 being written (beta) |
-  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export | not started |
+  | `feat/next-report-tests` | tests and documents of the reports and the disk watch | the rest being written (epsilon) |
+  | `feat/next-doctor` | `hdctl doctor`, the one-command check | done, merged; its worktree is removed |
+  | `feat/next-answers` | ratings of answers, the spending guard | done, merged; its worktree is removed |
+  | `feat/next-storage` | storage in parts, by `server/docs/storage-parts.md` | steps 1 to 4 written (step 1 merged); fixes and steps 5 to 8 being written (beta) |
+  | `feat/next-upkeep` | memory limits, light mode, retention, version, secrets, export, the degradation table | being written (delta) |
   | `feat/next-contracts` | the contract gaps, `CRISPASR_REF` | done, merged; its worktree is removed |
 
   All but `feat/next-doctor` stand at the tip of `feat/server-next`.
@@ -66,7 +66,9 @@ model is not downloaded), transcriber (no speech models), the ops profile.
    without a local model its steps are skipped and reported as skipped (the lead's reading, the
    owner's to reverse).
 5. The lead runs on Claude Opus 5.6 at effort `high`, three subagents on Claude Sonnet 5.6 at effort
-   `medium` (owner, 2026-12-21). Every delivery is strictly reviewed; work
+   `medium` (owner, 2026-12-21). The app reads the agents' definitions from the main checkout when a
+   session starts, and its alias `sonnet` means Sonnet 5.5: until the definitions that pin
+   `claude-sonnet-5-6` (on `feat/server-next`) are in `main`, subagents run on 5.5. Every delivery is strictly reviewed; work
    autonomously.
 6. Touch nothing of Telegram on this machine; stop no process that is not ours.
 7. Reports to the owner are Russian, files are English.
@@ -151,6 +153,18 @@ alias and "from the cache" on `agent_turns`; one row per rated answer), `POST
 report's `ratings`. Look first at `ADD COLUMN id bigserial UNIQUE` with the foreign key on it, and
 clap's `#[value(name = "none")]`.
 
+**`hdctl doctor` and `hdctl check`** (complete, with tests): `cli/hdctl/src/doctor/`, `check/`,
+`server_common::selfcheck`, `POST /v1/selfcheck/purge` (the chat's id is a constant of the server). The
+check writes into the archive folder on the host: once storage in parts is merged it must write into
+the **active** part. Look first at `doctor/services.rs`, `check/steps.rs`, the tests that script polling
+with `up_to_n_times`.
+
+**The spending guard** (complete, with tests): `[spending]` (nothing is paid until the owner lists
+`paid_aliases`), migration `0007_model_spending.sql`, `server_common::spending`,
+`homedeck_common/spending.py`, the control API's `spending/`, `/spending`, `hdctl spending`. A refused
+`smart` call goes to the local twin, or to `small` where no local model runs. Unproven: LiteLLM's reply
+header `x-litellm-attempted-fallbacks`; without it only a 429 or a 5xx counts as the chain running out.
+
 **Storage in parts, step 1** (`server_common::storage`, `homedeck_common/storage.py`,
 `contracts/storage/keys.json`): the registry, part numbers in keys and media paths, which part is
 online. Nothing uses it yet. A broken `storage.toml` is an error, never "one part": callers must
@@ -176,19 +190,8 @@ this file.
    run twice, both reports over seeded rows, the routes, one alert and not one every ten minutes);
    the test over the sources that neither `services/agent` nor `server-tools` can reach a cleanup;
    `logging.md`, the runbook's disk section, `contracts/http/control-api.md`.
-2. **`feat/next-doctor`** (merge `feat/server-next` into it first). Written in
-   `cli/hdctl/src/`: `layout.rs`, `doctor/{finding,render,stack,docker_api,docker,setup,secrets,
-   models,disk,ports}.rs` with tests; **not wired in**, so never even parsed as part of the crate.
-   Design: each check has an async `gather` that fills a facts enum and a pure `judge(facts) ->
-   Vec<Finding>`; a warning or problem cannot be built without a fix; `Mode` is host or container,
-   and what a mode cannot see is "not checked". To write: `doctor/services.rs` (`/healthz`,
-   `/readyz`, the failing dependency), `doctor/clock.rs`, `doctor/model_calls.rs` (`--models`),
-   `doctor/mod.rs`, the wiring in `main.rs`, `args.rs`, `commands/mod.rs` before the token is
-   resolved, README and runbook. Then the one-command check, not started. The lead's decision for
-   its cleanup: a narrow control API call that purges only the reserved test chat from the index
-   (confirmed and audited like a cleanup), not emptied files that the indexer happens to notice.
-   Unverified: `jiff::fmt::rfc2822::parse`, `TimeZone::iana_name`, the named pipe client.
-3. **`feat/next-answers`**: the spending guard (item 3 below), migration `0007`.
+2. `hdctl doctor`, `hdctl check` and the spending guard: written and merged, see "Unbuilt".
+3. (done)
 4. **`feat/next-storage`**: steps 2 to 8 of the design.
 5. **`feat/next-upkeep`**: items 4 to 7 below.
 

@@ -21,9 +21,9 @@ lead's review. Everything on it is **unbuilt**. `main` is not touched.
 
 ## New code (Q73, with tests and documents each)
 
-- [ ] (doctor half written on `feat/next-doctor`) `hdctl doctor` and the one-command check after an update
+- [+] `hdctl doctor` and the one-command check after an update
 - [+] Ratings of the agent's answers
-- [ ] The spending guard: daily token limits, a warning when the free chain is exhausted
+- [+] The spending guard: daily token limits, a warning when the free chain is exhausted
 - [ ] Container memory limits and the light mode
 - [ ] Retention in one section of the settings
 - [ ] A version and "what's new"; secret reminders; the export to Markdown
