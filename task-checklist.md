@@ -5,7 +5,7 @@ be rewritten in Go. Here: remove it, keep everything else working, make the docu
 filled checklist is commit `e6a04ac1`.)
 
 **Date:** started 2026-12-22
-**Branch:** `chore/split-server`; merging and pushing wait for the owner's word.
+**Branch:** `chore/split-server`; merged into `main` and pushed on the owner's word of 2026-12-22, without the gate.
 
 ## Preparation
 
