@@ -210,7 +210,9 @@ pub(crate) fn collect(project_root: &Path, options: &HistoryOptions) -> Result<H
 
         let mut diff_options = DiffOptions::new();
         if let Some(scope) = &pathspec {
-            diff_options.pathspec(scope);
+            diff_options
+                .pathspec(scope)
+                .map_err(|error| git_error("limit the comparison to the project", &error))?;
         }
         let diff = repository
             .diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), Some(&mut diff_options))

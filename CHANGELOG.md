@@ -135,6 +135,8 @@ that build it is a separate file, `.ai/CHANGELOG.md`.
 
 - `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), and the yanked `serde` and
   `pin-project-lite` versions replaced.
+- `git2` 0.22 with libgit2 2.0 (RUSTSEC-2026-0706). homedeck never called the affected
+  function, so earlier versions were not exposed.
 
 ## 2.3.1 — 2026-11-30
 

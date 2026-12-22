@@ -51,7 +51,7 @@ aho-corasick = "1.1"
 # (fetch/clone/push), which this crate must never perform (invariant I1).
 # `vendored-libgit2` statically compiles libgit2 via the `cc` crate at build time, so
 # no system libgit2/pkg-config/cmake is required on any of the three CI OSes.
-git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
+git2 = { version = "0.22", default-features = false, features = ["vendored-libgit2"] }
 # S4: streamed SHA-256 over raw file bytes for `snapshot_project` (BLUEPRINT §A.6).
 # Deliberately not git2's internal object-hashing, which hashes git-blob-formatted
 # content (with a header prefix) rather than raw bytes, and would silently diverge from

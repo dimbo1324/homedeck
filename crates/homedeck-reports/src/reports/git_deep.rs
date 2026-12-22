@@ -19,7 +19,9 @@
 
 use std::path::Path;
 
-use git2::{BranchType, Patch, Repository, Sort, Status, StatusOptions};
+use git2::{
+    BranchType, Diff, DiffOptions, Patch, Repository, Sort, Status, StatusOptions, Statuses,
+};
 
 use crate::context::{ReportContext, redact_line};
 use crate::error::ReportError;
@@ -82,10 +84,24 @@ fn short_status_code(status: Status) -> String {
     format!("{index_char}{wt_char}")
 }
 
-fn status_short(repo: &Repository) -> Vec<String> {
+/// `update_index(false)` here and in [`workdir_diff`]: by default libgit2 2.0 writes
+/// refreshed stat data into the project's own `.git/index`, and invariant I2 forbids that.
+fn workdir_statuses(repo: &Repository) -> Result<Statuses<'_>, git2::Error> {
     let mut opts = StatusOptions::new();
-    opts.include_untracked(true).recurse_untracked_dirs(true);
-    let Ok(statuses) = repo.statuses(Some(&mut opts)) else {
+    opts.update_index(false)
+        .include_untracked(true)
+        .recurse_untracked_dirs(true);
+    repo.statuses(Some(&mut opts))
+}
+
+fn workdir_diff(repo: &Repository) -> Result<Diff<'_>, git2::Error> {
+    let mut opts = DiffOptions::new();
+    opts.update_index(false);
+    repo.diff_index_to_workdir(None, Some(&mut opts))
+}
+
+fn status_short(repo: &Repository) -> Vec<String> {
+    let Ok(statuses) = workdir_statuses(repo) else {
         return Vec::new();
     };
     let branch = crate::git_support::current_branch_name(repo)
@@ -106,7 +122,7 @@ fn all_branches(repo: &Repository) -> Vec<String> {
     let mut items: Vec<(String, bool)> = Vec::new();
     for item in branches.flatten() {
         let (branch, branch_type) = item;
-        let Ok(Some(name)) = branch.name() else {
+        let Ok(name) = branch.name() else {
             continue;
         };
         let display = match branch_type {
@@ -128,7 +144,7 @@ fn remotes_verbose(repo: &Repository) -> Vec<String> {
         return Vec::new();
     };
     let mut lines = Vec::new();
-    for name in names.iter().flatten().flatten() {
+    for name in names.iter().flatten() {
         let Ok(remote) = repo.find_remote(name) else {
             continue;
         };
@@ -151,7 +167,7 @@ fn patch_path(patch: &Patch<'_>) -> String {
 }
 
 fn diff_stat(repo: &Repository) -> Vec<String> {
-    let Ok(diff) = repo.diff_index_to_workdir(None, None) else {
+    let Ok(diff) = workdir_diff(repo) else {
         return Vec::new();
     };
     let mut lines = Vec::new();
@@ -179,7 +195,7 @@ fn diff_stat(repo: &Repository) -> Vec<String> {
 }
 
 fn diff_name_only(repo: &Repository) -> Vec<String> {
-    let Ok(diff) = repo.diff_index_to_workdir(None, None) else {
+    let Ok(diff) = workdir_diff(repo) else {
         return Vec::new();
     };
     diff.deltas()
@@ -199,9 +215,7 @@ fn ls_files(repo: &Repository) -> Vec<String> {
 }
 
 fn ls_files_untracked(repo: &Repository) -> Vec<String> {
-    let mut opts = StatusOptions::new();
-    opts.include_untracked(true).recurse_untracked_dirs(true);
-    let Ok(statuses) = repo.statuses(Some(&mut opts)) else {
+    let Ok(statuses) = workdir_statuses(repo) else {
         return Vec::new();
     };
     let mut lines = Vec::new();
@@ -366,6 +380,33 @@ mod tests {
         assert!(content.contains("main.py"));
         assert!(!content.contains("sk-super-secret-value"));
         assert!(content.contains("<REDACTED>"));
+    }
+
+    #[test]
+    fn writing_the_report_leaves_the_project_index_untouched() {
+        let fixture = Fixture::new(|root| {
+            let repo = init_repo(root);
+            write_file(root, "main.py", "print('hi')\n");
+            commit_all(&repo, "init");
+        });
+        let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(fixture.root.path().join("main.py"))
+            .unwrap()
+            .set_modified(an_hour_ago)
+            .unwrap();
+        let index = fixture.root.path().join(".git").join("index");
+        let before = std::fs::read(&index).unwrap();
+        let out_dir = tempfile::tempdir().unwrap();
+
+        write_git_deep_report(&fixture.context("full"), &out_dir.path().join(JOB.filename))
+            .unwrap();
+
+        assert!(
+            std::fs::read(&index).unwrap() == before,
+            "the git report rewrote .git/index"
+        );
     }
 
     /// The `git rev-parse --show-toplevel` section used to print libgit2's own workdir,

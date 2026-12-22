@@ -5,6 +5,9 @@
 //! untracked) is "added", and everything else — including a staged-but-uncommitted
 //! new file, which legacy's own parser does **not** special-case — falls through to
 //! "modified". `git2`'s `Status` flags are mapped to preserve that exact priority.
+//!
+//! Both queries pass `update_index(false)`: by default libgit2 2.0 writes refreshed stat
+//! data into the project's own `.git/index`, and invariant I2 forbids writing there.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -25,6 +28,7 @@ pub fn uncommitted_selection(source_root: &Path) -> DiffSelection {
 
     let mut status_opts = StatusOptions::new();
     status_opts
+        .update_index(false)
         .include_untracked(true)
         .recurse_untracked_dirs(true)
         .renames_head_to_index(true)
@@ -113,7 +117,7 @@ pub fn uncommitted_selection(source_root: &Path) -> DiffSelection {
 fn tracked_first_lines(repo: &git2::Repository) -> std::collections::HashMap<String, u32> {
     let head_tree = repo.head().ok().and_then(|head| head.peel_to_tree().ok());
     let mut options = Git2DiffOptions::new();
-    options.context_lines(0);
+    options.update_index(false).context_lines(0);
     let Ok(mut diff) = repo.diff_tree_to_workdir_with_index(head_tree.as_ref(), Some(&mut options))
     else {
         return std::collections::HashMap::new();
@@ -182,6 +186,31 @@ mod tests {
                     .into_iter()
                     .collect()
             )
+        );
+    }
+
+    #[test]
+    fn reading_the_selection_leaves_the_project_index_untouched() {
+        let (dir, repo) = init_repo();
+        let tracked = dir.path().join("tracked.py");
+        fs::write(&tracked, "print(1)").unwrap();
+        commit_all(&repo, "init");
+        let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        fs::File::options()
+            .write(true)
+            .open(&tracked)
+            .unwrap()
+            .set_modified(an_hour_ago)
+            .unwrap();
+        let index = repo.path().join("index");
+        let before = fs::read(&index).unwrap();
+
+        let selection = uncommitted_selection(dir.path());
+
+        assert_eq!(selection.paths, Some(HashSet::new()));
+        assert!(
+            fs::read(&index).unwrap() == before,
+            "reading the status rewrote .git/index"
         );
     }
 

@@ -97,7 +97,9 @@ pub(crate) fn collect(project_root: &Path) -> Result<StagedContent> {
 
     let mut options = DiffOptions::new();
     if let Some(scope) = crate::git_scope::scope_pathspec(&repository, project_root) {
-        options.pathspec(scope);
+        options
+            .pathspec(scope)
+            .map_err(|error| git_error("limit the comparison to the project", &error))?;
     }
     let diff = repository
         .diff_tree_to_index(head_tree.as_ref(), None, Some(&mut options))

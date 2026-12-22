@@ -112,7 +112,10 @@ fn short_status_code(status: Status) -> String {
 
 fn status_short(repo: &Repository) -> Vec<String> {
     let mut opts = StatusOptions::new();
-    opts.include_untracked(true).recurse_untracked_dirs(true);
+    // libgit2 2.0 writes to the project's `.git/index` unless told not to (invariant I2).
+    opts.update_index(false)
+        .include_untracked(true)
+        .recurse_untracked_dirs(true);
     let Ok(statuses) = repo.statuses(Some(&mut opts)) else {
         return Vec::new();
     };
@@ -597,6 +600,41 @@ mod tests {
         assert!(content.contains("$ git show --stat --name-status HEAD"));
         assert!(content.contains("b.py"));
         assert!(content.contains("Secret redaction is disabled."));
+    }
+
+    #[test]
+    fn writing_the_report_leaves_the_project_index_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = init_repo(dir.path());
+        let tracked = dir.path().join("main.py");
+        std::fs::write(&tracked, "print('hi')\n").unwrap();
+        commit_all(&repo, "init");
+        let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&tracked)
+            .unwrap()
+            .set_modified(an_hour_ago)
+            .unwrap();
+        let index = repo.path().join("index");
+        let before = std::fs::read(&index).unwrap();
+        let out_dir = tempfile::tempdir().unwrap();
+
+        write_git_report(
+            dir.path(),
+            &dir.path().display().to_string(),
+            &out_dir.path().join("git_report.txt"),
+            true,
+            Some(&homedeck_security::Redactor::plain()),
+            &no_log,
+            &CancellationToken::new(),
+        )
+        .unwrap();
+
+        assert!(
+            std::fs::read(&index).unwrap() == before,
+            "the git report rewrote .git/index"
+        );
     }
 
     #[test]

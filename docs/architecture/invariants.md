@@ -111,6 +111,11 @@ broken by the code meant to hold it — the CLI did exactly that until this date
 function now serves all three callers (engine, CLI `--out`, `homedeck-sanitize`), where
 the rule was previously written three times and behaved differently in each.
 
+Reading a project's Git state counts too. Since libgit2 2.0 a status or a working-tree diff
+writes refreshed stat data into `.git/index` by default, so every such query passes
+`update_index(false)`, and a test beside each reader (`homedeck-diff`, `homedeck-engine`,
+`homedeck-reports`) compares the index before and after (2026-12-22).
+
 ## I3. A secret never leaves the redactor
 
 The value of a detected secret never reaches a log, a report, the history, the database,
