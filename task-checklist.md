@@ -1,37 +1,33 @@
 # Task Checklist
 
-**Task:** HomeDeck Server, desktop session: build and prove what was written without a compiler,
-then write what "What is left to write" in `docs/__arch__/server-handoff.md` lists. The owner
-allowed building in the prompt of this session. (The previous filled checklist is commit
-`dab5c7e`.)
+**Task:** HomeDeck Server leaves this repository (owner, 2026-12-22): `server/` becomes a repository of its own, to
+be rewritten in Go. Here: remove it, keep everything else working, make the documents true. (The previous
+filled checklist is commit `e6a04ac1`.)
 
-**Date:** started 2026-12-21T17:47-03:00
-**Branch:** `feat/server-next`, merged into `main` at the end on the owner's word.
+**Date:** started 2026-12-22
+**Branch:** `chore/split-server`; merging and pushing wait for the owner's word.
 
 ## Preparation
 
-- [+] This checklist committed
+- [ ] The server, its specification and its decisions are complete in the new folder, compared file by file
+- [ ] This checklist committed
 
-## Building and proving
+## Removal
 
-- [+] `cargo check --workspace --all-targets`; `Cargo.lock` settled and its difference read
-- [+] `cargo fmt`, clippy with warnings denied
-- [+] `cargo test --workspace`
-- [+] The Rust tests that need Docker, every one (four failed, were repaired and rerun)
-- [+] The images build and their programs run
-- [+] The stack is up; `hdctl doctor`; `hdctl check` (without keys and models: the agent's answer,
-      collection, speech and search by meaning were not tried)
-- [-] `cargo xtask gate`, full: not run, the owner asked for the merge at once
+- [ ] `server/` and its handoff document removed from the tree
+- [ ] The gate and the task runner: the sections `server rust` and `server python`, the command `server`
+- [ ] Root `Cargo.toml`, `.prettierignore`
 
-## What is left to write
+## Documents
 
-- [+] Reports as text in the Markdown export
-- [-] The database tablespace of a part on a Linux host: of no use on the owner's Windows machines, see the
-      handoff
-- [+] An integration test of `secret_watch::pass`; `docs/backups.md` on backups in several parts
+- [ ] `ROADMAP.md` §17, the decision of 2026-12-22 in `open-questions.md`
+- [ ] Rule modules, `.ai/CHANGELOG.md`, `AGENTS.md` regenerated
+- [ ] No reference to a removed file is left
+
+## Verification
+
+- [ ] `cargo xtask gate`
 
 ## Completion
 
-- [+] The console session's commits and its unfinished work taken over; the owner closed it
-- [-] A switch to a second storage part on the live stack: skipped, the owner was in a hurry
-- [+] The handoff says what is true; merged into `main` on the owner's word; report to the owner (Russian)
+- [ ] Report to the owner (Russian)
