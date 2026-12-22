@@ -6,6 +6,15 @@ History of changes to the AI assistant rule system (`.ai/`, `CLAUDE.md`, `AGENTS
 
 Format: date, what changed, why, who decided. Newest first.
 
+## 2026-12-22 — HomeDeck Server has its own repository
+
+**Changed.** `project/10-project-map.md` no longer sends work in `server/` to the server's conventions and
+no longer lists `server-handoff.md`; `project/11-commands.md` loses the command `cargo xtask server`,
+`project/15-command-reference.md` the section on the server's gate sections, `project/16-repository-map.md`
+the description of `server/`. **Why.** The server left this repository, to be rewritten in Go (Q74), and took
+its rules along; the checks it needed run in its own gate. No rule for the desktop application or the
+command line changed. **Decided by** the owner (2026-12-22).
+
 ## 2026-12-21 — the team runs on Claude Opus 5.6 and Claude Sonnet 5.6
 
 **Changed.** `CLAUDE.md` and the five `homedeck-senior-*` agents (`.claude/agents/`, with the same

@@ -63,16 +63,6 @@ Split out of `10-project-map.md` so the compiled `AGENTS.md` stays under its siz
 - `homedeck-engine` — the eight-step pipeline and the single-file export.
 - `homedeck-cli` — headless binary. `xtask` — task runner and quality gate.
 
-## HomeDeck Server (`server/`)
-
-The self-hosted server over the same Telegram archive (Q70): its own Cargo workspace (services
-`collector`, `indexer`, `transcriber`, `analytics`, `agent`, `control-api`; the `hdctl` command
-line; shared crates) and a uv workspace in `server/python` (`common`, `bot`, `enricher`,
-`vision`, `linker`), over Postgres, NATS and Valkey, run by Docker Compose. Before any work there
-read `server/docs/conventions.md` (its rules, including the owner's requirements Q72 and Q73,
-which every task is designed and reviewed against), `server/docs/logging.md`,
-`server/docs/architecture.md` and the current state in `docs/__arch__/server-handoff.md`.
-
 ## Other areas
 
 - `apps/desktop/ui` — React 19 + TypeScript + Vite + Tailwind CSS v4 + zustand frontend

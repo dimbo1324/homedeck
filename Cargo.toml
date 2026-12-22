@@ -1,9 +1,6 @@
 [workspace]
 resolver = "2"
 members = ["crates/*", "apps/desktop/src-tauri"]
-# HomeDeck Server is its own workspace (owner decision 2026-12-20): its services hold
-# network runtimes the desktop's invariant I1 forbids here, and its lock is its own.
-exclude = ["server"]
 # `homedeck-ai-api` — stage S13's API path — used to be excluded here (Q41, 2026-09-06),
 # because it carried `ureq` and `keyring` for code no user could reach, and a member is
 # compiled on every platform whether or not a binary reaches it. Owner decision 2026-09-12

@@ -40,7 +40,6 @@ cargo xtask install-hooks   # install the formatting pre-commit hook
 cargo xtask package         # build this platform's installer bundle(s)
 cargo xtask doctor          # read-only environment diagnostics
 cargo xtask golden          # regenerate the legacy golden references (needs Python)
-cargo xtask server [--docker]  # HomeDeck Server's sections only (15-command-reference.md)
 ```
 
 Prefer `gate` over ad-hoc command sequences. `cargo xtask fmt` formats both toolchains;

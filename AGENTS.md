@@ -337,8 +337,8 @@ handoff with local-only analysis.
 
 ## Repository map
 
-Crates, desktop modules and tooling areas: `16-repository-map.md`. Work in `server/` also
-obeys `server/docs/conventions.md` (owner requirements Q72, Q73).
+Crates, desktop modules and tooling areas: `16-repository-map.md`. HomeDeck Server is a
+repository of its own since 2026-12-22 (Q74); nothing of it is developed here.
 
 ## Internal vs external documents
 
@@ -347,7 +347,7 @@ to exactly one audience.
 
 **Internal — everything in `docs/__arch__/`.** For whoever builds this: `BLUEPRINT.md`
 (the specification), `ROADMAP.md` (the plan and what is done), `open-questions.md` (owner
-decisions), `server-handoff.md` (the server's state). The legacy implementation is no longer in the tree: it lives in git history
+decisions). The legacy implementation is no longer in the tree: it lives in git history
 (`.ai/project/14-legacy-reference.md`). No external document links to them; rule modules and code comments may.
 
 **External.** For whoever picks the product up: `README.md`, `CHANGELOG.md`,
@@ -437,7 +437,6 @@ cargo xtask install-hooks   # install the formatting pre-commit hook
 cargo xtask package         # build this platform's installer bundle(s)
 cargo xtask doctor          # read-only environment diagnostics
 cargo xtask golden          # regenerate the legacy golden references (needs Python)
-cargo xtask server [--docker]  # HomeDeck Server's sections only (15-command-reference.md)
 ```
 
 Prefer `gate` over ad-hoc command sequences. `cargo xtask fmt` formats both toolchains;

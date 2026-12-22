@@ -68,7 +68,7 @@ Every acceptance item met, the quality gate green, state documents updated
 | S14 | Packaging, signing, distribution | Release | S11 | **partial** — NSIS (per-user, consent page), `.deb`/`.rpm`/`.AppImage`, `SHA256SUMS.txt`, CLI + man page + completions in `.deb`/`.rpm`, GitHub Releases with SLSA provenance on `v*` tags, macOS `.dmg` (2026-11-29), secret-gated Windows/macOS signing and GPG-signed checksums; not done: a certificate or signing key (owner), notarisation; no auto-update by decision (Q1) |
 
 Outside this table by owner decisions: Inventory, Transcription (§15), Telegram and Assistant
-(§16, T0–T7), and **HomeDeck Server (§17, SV0–SV6, from 2026-12-20)**.
+(§16, T0–T7). HomeDeck Server was a track here for two days and is now a repository of its own (§17).
 
 **Tranches.** *Core* — a working engine without an interface. *Interface* — ways to use
 it. *Value* — capabilities beyond parity. *Release* — delivery to users.
@@ -872,40 +872,12 @@ ChatImport repository after two to four weeks (§14.7).
 
 Semantic search, a digest on a button, facts with an expiry date, other sources.
 
-## 17. HomeDeck Server (2026-12-20)
+## 17. HomeDeck Server: moved out (2026-12-22)
 
-Owner instruction 2026-12-20: a server on a dedicated laptop that collects chosen Telegram
-chats in full and keeps following them, understands their content (voice, pictures, links),
-searches and analyses it, answers questions through a model with read-only tools (also over
-MCP), publishes digests of hot topics to the owner's channel after the owner approves them,
-is run from a Telegram bot and a CLI, and comes back by itself after a power-off. The
-specification is `server/docs/SPEC.md`; decisions in `open-questions.md` (Q70). The code
-lives in `server/`, a separate Cargo workspace beside this one, with Python services in a uv
-workspace. Outside S0–S14 and T0–T7 by that instruction. **The order SV0 → SV6 is binding.**
-
-| # | Stage | Acceptance (spec §11, abridged) |
-|---|---|---|
-| SV0 | Server prepared (Windows, WSL2, Docker, GPU, power, remote access, backup) | `nvidia-smi` in a container; Docker up after a reboot without a login; SSH over Tailscale; a first Kopia snapshot |
-| SV1 | Collection and control: collector, indexer, control API, bot, `hdctl`, Postgres, NATS | sign-in; a large chat downloaded with FloodWait handled; a new message in Postgres within 60 s; edits and deletions reflected; archive on the Windows folder checked; wake-up summary after a power-off; a stranger gets no answer and an audit row |
-| SV2 | Search, model, MCP: FTS + trigram + vectors, enricher, LiteLLM + Ollama, agent | search with a period ≤ 1 s; answers with checked citations; MCP from the working laptop; provider fallback; a `local_only` chat never reaches a cloud model |
-| SV3 | Media and links: transcriber, vision, linker, GPU lock, night queue | voice, screenshot text and article text found by search; SSRF refused; never two GPU jobs at once |
-| SV4 | Hot topics and digests: archive fields, analytics, topics, interests, digest workflow | Sunday draft arrives; publish, remove item and rewrite work; no names; a missed Sunday is caught up |
-| SV5 | Efficiency and quality: sketches, semantic cache, reranker, golden set, fitted weights | statistics grow with top-K; cache hit rate ≥ 30 % on repeated questions; golden-set accuracy tracked with an alert |
-| SV6 | Knowledge and clean-up: facts with validity, summary pyramid, value-based clean-up, new sources | — |
-
-**Progress, 2026-12-21 (no status yet: SV1's acceptance needs a Telegram sign-in).** The code of
-SV1–SV5 is written; the full gate, server included, is green, and so are the tests against real
-Postgres and NATS. The stack ran for the first time on the owner's PC without an NVIDIA card:
-an invented chat went from the archive to the search and its link to the linker under one trace,
-in 320 MB of memory. Every service logs its processes in one shape (`server/docs/logging.md`);
-without a local model `local_only` chats are left out and that is said.
-
-**Later on 2026-12-21.** The requirements of Q72 and Q73 are written, built and tested: backups in
-volumes with a restore check, cleanup, storage in parts, the disk watch, the morning and weekly
-reports, `hdctl doctor` and `hdctl check`, ratings, the spending guard, retention, secret reminders, the
-Markdown export. The stack ran with them and `hdctl check` said "All works". Open: the full gate on the
-merged state, everything that needs the owner's keys and the models, and a database tablespace on a
-Linux host. The state between sessions is `server-handoff.md`.
+The self-hosted server over the Telegram archive (stages SV0–SV6, started on 2026-12-20) was developed
+in `server/` until 2026-12-22, when the owner gave it a repository of its own, where it is rewritten in
+Go. Its specification, roadmap and state are there; its history up to that day is here, last in commit
+`e6a04ac1`. Nothing of it is planned in this repository. Decision: `open-questions.md`, Q74.
 
 ---
 
